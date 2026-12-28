@@ -56,8 +56,8 @@ jobs:
 
       - name: Build server
         run: |
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DPCH_ENABLE=OFF
-          cmake --build build
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target enum_codegen xi_connect xi_map xi_profile xi_search xi_world
 
       - name: Build launcher
         run: dotnet build launcher -c Release -o launcher/dist/build

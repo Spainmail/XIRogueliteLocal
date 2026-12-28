@@ -1,0 +1,198 @@
+{
+  "job": "THF",
+  "id": 6,
+  "name": "Thief",
+  "starter": true,
+  "skills": [
+    {
+      "name": "Dagger",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Evasion",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Parrying",
+      "rank": "A",
+      "steps": [
+        { "rank": "A+", "price": 100 },
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 }
+      ]
+    },
+    {
+      "name": "Marksmanship",
+      "rank": "C+",
+      "steps": [
+        { "rank": "B-", "price": 100 },
+        { "rank": "B", "price": 200 },
+        { "rank": "B+", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Perfect Dodge", "level": 1, "steps": [] },
+    {
+      "name": "Steal",
+      "level": 5,
+      "steps": [
+        { "level": 3, "price": 50 },
+        { "level": 1, "price": 100 }
+      ]
+    },
+    {
+      "name": "Sneak Attack",
+      "level": 15,
+      "steps": [
+        { "level": 10, "price": 100 },
+        { "level": 5, "price": 200 }
+      ]
+    },
+    {
+      "name": "Flee",
+      "level": 25,
+      "steps": [
+        { "level": 18, "price": 200 },
+        { "level": 10, "price": 400 }
+      ]
+    },
+    {
+      "name": "Trick Attack",
+      "level": 30,
+      "steps": [
+        { "level": 21, "price": 200 },
+        { "level": 12, "price": 400 }
+      ]
+    },
+    {
+      "name": "Mug",
+      "level": 35,
+      "steps": [
+        { "level": 25, "price": 200 },
+        { "level": 15, "price": 400 }
+      ]
+    },
+    {
+      "name": "Hide",
+      "level": 45,
+      "steps": [
+        { "level": 32, "price": 300 },
+        { "level": 20, "price": 600 }
+      ]
+    },
+    {
+      "name": "Accomplice and Collaborator",
+      "level": 65,
+      "steps": [
+        { "level": 48, "price": 400 },
+        { "level": 30, "price": 800 }
+      ]
+    }
+  ],
+  "about": {
+    "Assassin": "Lets Trick Attack pass on the extra damage and enmity of weapon skills.",
+    "Bully": "Weakens a monster for 30 seconds.",
+    "Despoil": "Steals an item and weakens the target.",
+    "Larceny": "Steals a monster's strongest effect. One-hour recast on its own timer."
+  },
+  "bonuses": [
+    { "level": 1, "effects": [{ "name": "Dagger damage", "value": 1 }] },
+    {
+      "level": 2,
+      "effects": [{ "name": "\"Perfect Dodge\": duration", "value": 5, "unit": " sec" }],
+      "support": false
+    },
+    { "level": 3, "effects": [{ "name": "Evasion", "value": 5 }] },
+    { "level": 4, "effects": [{ "name": "Critical hit rate", "value": 2, "unit": "%" }] },
+    { "level": 5, "effects": [{ "name": "Gilfinder", "value": 1 }] },
+    { "level": 6, "effects": [{ "name": "\"Steal\": success rate", "value": 10, "unit": "%" }] },
+    { "level": 7, "effects": [{ "name": "Enmity", "value": -2 }] },
+    { "level": 8, "effects": [{ "name": "Triple Attack", "value": 1, "unit": "%" }] },
+    { "level": 9, "effects": [{ "name": "Accuracy from behind (Ambush)", "value": 3 }] },
+    { "level": 10, "effects": [{ "name": "Evasion", "value": 5 }] },
+    { "level": 11, "effects": [{ "name": "Subtle Blow", "value": 5 }] },
+    { "level": 12, "effects": [{ "name": "Critical hit damage", "value": 3, "unit": "%" }] },
+    { "level": 13, "effects": [{ "name": "Enmity", "value": -3 }] },
+    { "level": 14, "effects": [{ "name": "Critical hit rate", "value": 2, "unit": "%" }] },
+    { "level": 15, "effects": [{ "name": "Treasure Hunter", "value": 1 }] },
+    { "level": 16, "effects": [{ "name": "\"Sneak Attack\": recast", "value": -5, "unit": " sec" }] },
+    { "level": 17, "effects": [{ "name": "\"Steal\": success rate", "value": 10, "unit": "%" }] },
+    { "level": 18, "effects": [{ "name": "Triple Attack", "value": 1, "unit": "%" }] },
+    {
+      "level": 19,
+      "effects": [{ "name": "\"Perfect Dodge\": duration", "value": 5, "unit": " sec" }],
+      "support": false
+    },
+    { "level": 20, "effects": [{ "name": "Evasion", "value": 10 }] },
+    { "level": 21, "effects": [{ "name": "\"Sneak Attack\": DEX bonus", "value": 10, "unit": "%" }] },
+    { "level": 22, "effects": [{ "name": "Dual Wield", "value": 10, "unit": "%" }] },
+    { "level": 23, "ability": "Despoil" },
+    { "level": 24, "effects": [{ "name": "Critical hit rate", "value": 2, "unit": "%" }] },
+    { "level": 25, "effects": [{ "name": "Accuracy from behind (Ambush)", "value": 5 }] },
+    { "level": 26, "effects": [{ "name": "\"Flee\": duration", "value": 5, "unit": " sec" }] },
+    { "level": 27, "effects": [{ "name": "Triple Attack", "value": 2, "unit": "%" }] },
+    { "level": 28, "effects": [{ "name": "Enmity", "value": -5 }] },
+    { "level": 29, "effects": [{ "name": "\"Sneak Attack\": recast", "value": -5, "unit": " sec" }] },
+    { "level": 30, "ability": "Bully" },
+    { "level": 31, "effects": [{ "name": "Critical hit damage", "value": 3, "unit": "%" }] },
+    { "level": 32, "effects": [{ "name": "\"Trick Attack\": recast", "value": -5, "unit": " sec" }] },
+    { "level": 33, "effects": [{ "name": "Evasion", "value": 10 }] },
+    { "level": 34, "effects": [{ "name": "\"Trick Attack\": AGI bonus", "value": 10, "unit": "%" }] },
+    { "level": 35, "effects": [{ "name": "\"Mug\": gil", "value": 25, "unit": "%" }] },
+    { "level": 36, "effects": [{ "name": "Triple Attack", "value": 2, "unit": "%" }] },
+    { "level": 37, "effects": [{ "name": "Dual Wield", "value": 5, "unit": "%" }] },
+    { "level": 38, "ability": "Larceny" },
+    { "level": 39, "trait": "Assassin" },
+    { "level": 40, "effects": [{ "name": "Gilfinder", "value": 1 }] },
+    { "level": 41, "effects": [{ "name": "\"Perfect Dodge\": duration", "value": 5, "unit": " sec" }] },
+    { "level": 42, "ability": "Feint" },
+    { "level": 43, "effects": [{ "name": "Critical hit rate", "value": 3, "unit": "%" }] },
+    { "level": 44, "effects": [{ "name": "\"Trick Attack\": recast", "value": -5, "unit": " sec" }] },
+    { "level": 45, "effects": [{ "name": "Treasure Hunter", "value": 1 }] },
+    { "level": 46, "effects": [{ "name": "\"Flee\": duration", "value": 10, "unit": " sec" }] },
+    { "level": 47, "effects": [{ "name": "Evasion", "value": 10 }] },
+    { "level": 48, "effects": [{ "name": "\"Sneak Attack\": recast", "value": -5, "unit": " sec" }] },
+    { "level": 49, "effects": [{ "name": "Triple Attack", "value": 2, "unit": "%" }] },
+    { "level": 50, "effects": [{ "name": "Enmity", "value": -5 }] },
+    { "level": 51, "effects": [{ "name": "Accuracy from behind (Ambush)", "value": 7 }] },
+    { "level": 52, "effects": [{ "name": "Critical hit damage", "value": 4, "unit": "%" }] },
+    { "level": 53, "effects": [{ "name": "Dual Wield", "value": 5, "unit": "%" }] },
+    { "level": 54, "ability": "Assassin's Charge" },
+    { "level": 55, "effects": [{ "name": "\"Sneak Attack\": DEX bonus", "value": 10, "unit": "%" }] },
+    { "level": 56, "effects": [{ "name": "Aura Steal: chance", "value": 20, "unit": "%" }] },
+    { "level": 57, "effects": [{ "name": "Subtle Blow", "value": 5 }] },
+    { "level": 58, "effects": [{ "name": "Evasion", "value": 10 }] },
+    { "level": 59, "ability": "Conspirator" },
+    { "level": 60, "effects": [{ "name": "Triple Attack", "value": 2, "unit": "%" }] },
+    { "level": 61, "effects": [{ "name": "\"Trick Attack\": AGI bonus", "value": 10, "unit": "%" }] },
+    { "level": 62, "effects": [{ "name": "\"Mug\": gil", "value": 25, "unit": "%" }] },
+    { "level": 63, "effects": [{ "name": "\"Feint\": evasion penalty", "value": 25 }], "needs": 42 },
+    { "level": 64, "effects": [{ "name": "Critical hit rate", "value": 3, "unit": "%" }] },
+    { "level": 65, "effects": [{ "name": "Accomplice and Collaborator: enmity taken", "value": 10, "unit": "%" }] },
+    { "level": 66, "effects": [{ "name": "Dual Wield", "value": 5, "unit": "%" }] },
+    { "level": 67, "effects": [{ "name": "Critical hit damage", "value": 4, "unit": "%" }] },
+    { "level": 68, "effects": [{ "name": "Aura Steal: chance", "value": 20, "unit": "%" }] },
+    { "level": 69, "effects": [{ "name": "Evasion", "value": 12 }] },
+    { "level": 70, "effects": [{ "name": "Treasure Hunter", "value": 1 }] },
+    { "level": 71, "effects": [{ "name": "\"Bully\": duration", "value": 15, "unit": " sec" }], "needs": 30 },
+    { "level": 72, "effects": [{ "name": "\"Sneak Attack\": DEX bonus", "value": 20, "unit": "%" }] },
+    { "level": 73, "effects": [{ "name": "\"Trick Attack\": AGI bonus", "value": 20, "unit": "%" }] },
+    {
+      "level": 74,
+      "effects": [{ "name": "\"Assassin's Charge\": Quadruple Attack", "value": 10, "unit": "%" }],
+      "needs": 54
+    },
+    { "level": 75, "effects": [{ "name": "Triple Attack", "value": 3, "unit": "%" }] }
+  ]
+}

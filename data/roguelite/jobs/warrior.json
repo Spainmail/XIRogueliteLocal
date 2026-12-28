@@ -1,0 +1,200 @@
+{
+  "job": "WAR",
+  "id": 1,
+  "name": "Warrior",
+  "starter": true,
+  "skills": [
+    {
+      "name": "Great Axe",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Axe",
+      "rank": "A",
+      "steps": [
+        { "rank": "A+", "price": 100 },
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 }
+      ]
+    },
+    {
+      "name": "Great Sword",
+      "rank": "B+",
+      "steps": [
+        { "rank": "A", "price": 100 },
+        { "rank": "A+", "price": 200 }
+      ]
+    },
+    {
+      "name": "Sword",
+      "rank": "B",
+      "steps": [
+        { "rank": "B+", "price": 100 },
+        { "rank": "A", "price": 200 },
+        { "rank": "A+", "price": 400 }
+      ]
+    },
+    {
+      "name": "Shield",
+      "rank": "C+",
+      "steps": [
+        { "rank": "B-", "price": 100 },
+        { "rank": "B", "price": 200 },
+        { "rank": "B+", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Mighty Strikes", "level": 1, "steps": [] },
+    {
+      "name": "Provoke",
+      "level": 5,
+      "steps": [
+        { "level": 3, "price": 50 },
+        { "level": 1, "price": 100 }
+      ]
+    },
+    {
+      "name": "Berserk",
+      "level": 15,
+      "steps": [
+        { "level": 10, "price": 100 },
+        { "level": 5, "price": 200 }
+      ]
+    },
+    {
+      "name": "Defender",
+      "level": 25,
+      "steps": [
+        { "level": 18, "price": 200 },
+        { "level": 10, "price": 400 }
+      ]
+    },
+    {
+      "name": "Warcry",
+      "level": 35,
+      "steps": [
+        { "level": 25, "price": 200 },
+        { "level": 15, "price": 400 }
+      ]
+    },
+    {
+      "name": "Aggressor",
+      "level": 45,
+      "steps": [
+        { "level": 32, "price": 300 },
+        { "level": 20, "price": 600 }
+      ]
+    },
+    {
+      "name": "Retaliation",
+      "level": 60,
+      "steps": [
+        { "level": 45, "price": 400 },
+        { "level": 30, "price": 800 }
+      ]
+    }
+  ],
+  "about": {
+    "Fencer": "Works with a one-handed weapon and either a shield or an empty off hand.",
+    "Smite": "Raises attack with two-handed weapons.",
+    "Restraint": "Normal attacks build up weapon skill damage, to at most 30%.",
+    "Brazen Rush": "Starts at a 100% Double Attack rate that fades over 30 seconds. One-hour recast on its own timer.",
+    "Blood Rage": "Raises the party's critical hit rate by 20% for 30 seconds.",
+    "Tomahawk": "Lowers a monster's damage resistances."
+  },
+  "bonuses": [
+    { "level": 1, "effects": [{ "name": "Fencer: critical hit rate", "value": 3, "unit": "%" }] },
+    { "level": 2, "effects": [{ "name": "Double Attack", "value": 1, "unit": "%" }] },
+    { "level": 3, "effects": [{ "name": "Defense", "value": 10 }] },
+    { "level": 4, "effects": [{ "name": "Fencer: TP bonus", "value": 100 }] },
+    { "level": 5, "effects": [{ "name": "\"Provoke\": recast", "value": -2, "unit": " sec" }] },
+    { "level": 6, "effects": [{ "name": "Max HP", "value": 20 }] },
+    { "level": 7, "effects": [{ "name": "Attack", "value": 10 }] },
+    { "level": 8, "effects": [{ "name": "Accuracy", "value": 8 }] },
+    { "level": 9, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    {
+      "level": 10,
+      "effects": [{ "name": "\"Mighty Strikes\": duration", "value": 5, "unit": " sec" }],
+      "support": false
+    },
+    { "level": 11, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 12, "effects": [{ "name": "\"Provoke\": recast", "value": -3, "unit": " sec" }] },
+    { "level": 13, "effects": [{ "name": "Fencer: critical hit rate", "value": 2, "unit": "%" }] },
+    { "level": 14, "effects": [{ "name": "Defense", "value": 12 }] },
+    { "level": 15, "effects": [{ "name": "\"Berserk\": duration", "value": 15, "unit": " sec" }] },
+    { "level": 16, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 17, "effects": [{ "name": "Attack", "value": 12 }] },
+    { "level": 18, "effects": [{ "name": "\"Berserk\": attack", "value": 3, "unit": "%" }] },
+    { "level": 19, "effects": [{ "name": "Max HP", "value": 30 }] },
+    {
+      "level": 20,
+      "effects": [{ "name": "\"Mighty Strikes\": duration", "value": 5, "unit": " sec" }],
+      "support": false
+    },
+    { "level": 21, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 22, "effects": [{ "name": "Fencer: TP bonus", "value": 100 }] },
+    { "level": 23, "effects": [{ "name": "\"Berserk\": defense penalty", "value": -5, "unit": "%" }] },
+    { "level": 24, "effects": [{ "name": "Accuracy", "value": 10 }] },
+    { "level": 25, "effects": [{ "name": "Double Attack", "value": 3, "unit": "%" }] },
+    { "level": 26, "effects": [{ "name": "\"Defender\": defense", "value": 5, "unit": "%" }] },
+    { "level": 27, "effects": [{ "name": "Defense", "value": 15 }] },
+    { "level": 28, "effects": [{ "name": "\"Defender\": enmity", "value": 5 }] },
+    { "level": 29, "effects": [{ "name": "\"Provoke\": recast", "value": -3, "unit": " sec" }] },
+    { "level": 30, "effects": [{ "name": "Attack", "value": 12 }] },
+    { "level": 31, "effects": [{ "name": "Critical hit damage", "value": 3, "unit": "%" }] },
+    { "level": 32, "effects": [{ "name": "\"Berserk\": attack", "value": 3, "unit": "%" }] },
+    { "level": 33, "ability": "Restraint" },
+    { "level": 34, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 35, "effects": [{ "name": "\"Warcry\": duration", "value": 10, "unit": " sec" }] },
+    { "level": 36, "effects": [{ "name": "Max HP", "value": 40 }] },
+    { "level": 37, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 38, "ability": "Brazen Rush" },
+    { "level": 39, "effects": [{ "name": "\"Defender\": duration", "value": 30, "unit": " sec" }] },
+    { "level": 40, "effects": [{ "name": "Accuracy", "value": 10 }] },
+    { "level": 41, "effects": [{ "name": "Attack", "value": 15 }] },
+    { "level": 42, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 43, "ability": "Tomahawk" },
+    { "level": 44, "effects": [{ "name": "\"Defender\": defense", "value": 5, "unit": "%" }] },
+    { "level": 45, "effects": [{ "name": "\"Aggressor\": accuracy", "value": 5 }] },
+    { "level": 46, "effects": [{ "name": "Defense", "value": 15 }] },
+    { "level": 47, "effects": [{ "name": "\"Warcry\": TP bonus", "value": 100 }] },
+    { "level": 48, "effects": [{ "name": "\"Restraint\": build-up speed", "value": 25, "unit": "%" }], "needs": 33 },
+    { "level": 49, "effects": [{ "name": "\"Berserk\": attack", "value": 4, "unit": "%" }] },
+    { "level": 50, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 51, "effects": [{ "name": "\"Mighty Strikes\": duration", "value": 5, "unit": " sec" }] },
+    { "level": 52, "effects": [{ "name": "Critical hit damage", "value": 3, "unit": "%" }] },
+    { "level": 53, "effects": [{ "name": "Max HP", "value": 50 }] },
+    { "level": 54, "effects": [{ "name": "Attack", "value": 15 }] },
+    { "level": 55, "ability": "Blood Rage" },
+    { "level": 56, "effects": [{ "name": "\"Tomahawk\": duration", "value": 15, "unit": " sec" }], "needs": 43 },
+    { "level": 57, "effects": [{ "name": "\"Warcry\": TP bonus", "value": 100 }] },
+    { "level": 58, "effects": [{ "name": "\"Aggressor\": evasion penalty", "value": -10 }] },
+    { "level": 59, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 60, "effects": [{ "name": "\"Retaliation\": damage", "value": 10, "unit": "%" }] },
+    { "level": 61, "ability": "Warrior's Charge" },
+    { "level": 62, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 63, "effects": [{ "name": "Defense", "value": 20 }] },
+    { "level": 64, "effects": [{ "name": "\"Provoke\": recast", "value": -2, "unit": " sec" }] },
+    { "level": 65, "effects": [{ "name": "Critical hit damage", "value": 5, "unit": "%" }] },
+    { "level": 66, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 67, "effects": [{ "name": "\"Warcry\": TP bonus", "value": 100 }] },
+    { "level": 68, "effects": [{ "name": "Attack", "value": 20 }] },
+    { "level": 69, "effects": [{ "name": "\"Blood Rage\": duration", "value": 15, "unit": " sec" }], "needs": 55 },
+    { "level": 70, "effects": [{ "name": "\"Berserk\": defense penalty", "value": -5, "unit": "%" }] },
+    { "level": 71, "effects": [{ "name": "Max HP", "value": 60 }] },
+    { "level": 72, "effects": [{ "name": "\"Retaliation\": damage", "value": 15, "unit": "%" }] },
+    { "level": 73, "effects": [{ "name": "Accuracy", "value": 12 }] },
+    {
+      "level": 74,
+      "effects": [{ "name": "\"Warrior's Charge\": Triple Attack", "value": 10, "unit": "%" }],
+      "needs": 61
+    },
+    { "level": 75, "effects": [{ "name": "Double Attack", "value": 4, "unit": "%" }] }
+  ]
+}

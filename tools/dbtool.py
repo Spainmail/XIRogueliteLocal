@@ -245,6 +245,12 @@ player_data = [
     "ip_exceptions.sql",
     "linkshell_concierge.sql",
     "linkshells.sql",
+    "roguelite_abilities.sql",
+    "roguelite_bonuses.sql",
+    "roguelite_jobs.sql",
+    "roguelite_merits.sql",
+    "roguelite_skills.sql",
+    "roguelite_upgrades.sql",
     "server_variables.sql",
     "unity_system.sql",
 ]

@@ -13,6 +13,7 @@ namespace Roguelite
     public class Database
     {
         public const string Name = "xidb", User = "xi";
+        public const int Account = 1000;                      // the one account this launcher makes and plays on
         const string Quiet = "SET autocommit=0; SET unique_checks=0; SET foreign_key_checks=0;\n";
         readonly Install install;
         Process process;
@@ -203,7 +204,7 @@ namespace Roguelite
             Import(SqlFiles(server), to);
             if (Config.Login == "") { Config.Login = "player"; Config.Password = NewPassword(); install.Save(); }
             // the login server accepts MariaDB's PASSWORD() and stores a stronger hash at the first login (src/login/auth_session.cpp)
-            Query($"INSERT INTO accounts (id, login, password, timecreate, timelastmodify, status, priv) VALUES (1000, {Text(Config.Login)}, PASSWORD({Text(Config.Password)}), NOW(), NOW(), 1, 1);");
+            Query($"INSERT INTO accounts (id, login, password, timecreate, timelastmodify, status, priv) VALUES ({Account}, {Text(Config.Login)}, PASSWORD({Text(Config.Password)}), NOW(), NOW(), 1, 1);");
             Config.DbReady = true;
             Config.DbUpdatePending = false;
             install.Save();

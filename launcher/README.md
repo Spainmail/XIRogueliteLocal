@@ -40,6 +40,7 @@ can see. Press **Publish release** on it to make it public. Launchers download t
 | --- | --- |
 | `data/components.json` | Pinned versions and addresses of what the launcher downloads |
 | `data/catalog.json` | The add-ons on the ADD-ONS page |
+| `../data/roguelite/` | Prices and lists on the UPGRADES page, see [the guide](../docs/roguelite_upgrades.md) |
 | `../tools/player_migrate.py` | Updates a player's database without git |
 
 A player's own settings are in `launcher.json` next to the installed launcher. It has no EXP or drop rate settings on

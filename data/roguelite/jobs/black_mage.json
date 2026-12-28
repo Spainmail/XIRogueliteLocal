@@ -1,0 +1,145 @@
+{
+  "job": "BLM",
+  "id": 4,
+  "name": "Black Mage",
+  "starter": true,
+  "skills": [
+    {
+      "name": "Elemental Magic",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Dark Magic",
+      "rank": "A",
+      "steps": [
+        { "rank": "A+", "price": 100 },
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 }
+      ]
+    },
+    {
+      "name": "Staff",
+      "rank": "B-",
+      "steps": [
+        { "rank": "B", "price": 100 },
+        { "rank": "B+", "price": 200 },
+        { "rank": "A", "price": 400 }
+      ]
+    },
+    {
+      "name": "Enfeebling Magic",
+      "rank": "C+",
+      "steps": [
+        { "rank": "B-", "price": 100 },
+        { "rank": "B", "price": 200 },
+        { "rank": "B+", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Manafont", "level": 1, "steps": [] },
+    {
+      "name": "Elemental Seal",
+      "level": 15,
+      "steps": [
+        { "level": 10, "price": 100 },
+        { "level": 5, "price": 200 }
+      ]
+    }
+  ],
+  "about": {
+    "Subtle Sorcery": "Spells cause less enmity and land more easily. One-hour recast on its own timer.",
+    "Mana Wall": "Takes damage from MP instead of HP.",
+    "Enmity Douse": "Clears the caster's enmity on one monster.",
+    "Manawell": "Makes the next spell free.",
+    "Cascade": "Spends TP for a stronger spell."
+  },
+  "bonuses": [
+    { "level": 1, "effects": [{ "name": "Max MP", "value": 10 }] },
+    { "level": 2, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 3, "effects": [{ "name": "Enmity", "value": -2 }] },
+    { "level": 4, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 5, "effects": [{ "name": "Elemental magic accuracy", "value": 5 }] },
+    { "level": 6, "effects": [{ "name": "Elemental magic casting time", "value": -5, "unit": "%" }] },
+    { "level": 7, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 8, "effects": [{ "name": "Max MP", "value": 10 }] },
+    { "level": 9, "effects": [{ "name": "\"Manafont\": duration", "value": 10, "unit": " sec" }], "support": false },
+    { "level": 10, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 11, "effects": [{ "name": "Enmity", "value": -3 }] },
+    { "level": 12, "effects": [{ "name": "Magic burst damage", "value": 5, "unit": "%" }] },
+    { "level": 13, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 14, "effects": [{ "name": "Max MP", "value": 15 }] },
+    { "level": 15, "effects": [{ "name": "\"Elemental Seal\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 16, "effects": [{ "name": "Elemental magic casting time", "value": -5, "unit": "%" }] },
+    { "level": 17, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 18, "effects": [{ "name": "Burn, Frost and similar: damage", "value": 1 }] },
+    { "level": 19, "effects": [{ "name": "Elemental magic accuracy", "value": 5 }] },
+    { "level": 20, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 21, "effects": [{ "name": "\"Drain\" and \"Aspir\": amount", "value": 5, "unit": "%" }] },
+    { "level": 22, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 23, "effects": [{ "name": "Enmity", "value": -5 }] },
+    { "level": 24, "effects": [{ "name": "Burn, Frost and similar: duration", "value": 12, "unit": " sec" }] },
+    { "level": 25, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 26, "effects": [{ "name": "Max MP", "value": 20 }] },
+    { "level": 27, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 28, "effects": [{ "name": "Magic burst damage", "value": 5, "unit": "%" }] },
+    { "level": 29, "effects": [{ "name": "Elemental magic casting time", "value": -5, "unit": "%" }] },
+    { "level": 30, "effects": [{ "name": "\"Manafont\": duration", "value": 10, "unit": " sec" }], "support": false },
+    { "level": 31, "effects": [{ "name": "\"Elemental Seal\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 32, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 33, "effects": [{ "name": "Elemental magic accuracy", "value": 5 }] },
+    { "level": 34, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 35, "effects": [{ "name": "\"Drain\" and \"Aspir\": amount", "value": 5, "unit": "%" }] },
+    { "level": 36, "effects": [{ "name": "Conserve MP", "value": 5, "unit": "%" }] },
+    { "level": 37, "effects": [{ "name": "Burn, Frost and similar: damage", "value": 1 }] },
+    { "level": 38, "ability": "Subtle Sorcery" },
+    { "level": 39, "effects": [{ "name": "Enmity", "value": -5 }] },
+    { "level": 40, "effects": [{ "name": "Max MP", "value": 25 }] },
+    { "level": 41, "effects": [{ "name": "Magic burst damage", "value": 5, "unit": "%" }] },
+    { "level": 42, "ability": "Mana Wall" },
+    { "level": 43, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 44, "effects": [{ "name": "Burn, Frost and similar: duration", "value": 12, "unit": " sec" }] },
+    { "level": 45, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 46, "ability": "Enmity Douse" },
+    { "level": 47, "effects": [{ "name": "Elemental magic casting time", "value": -5, "unit": "%" }] },
+    { "level": 48, "effects": [{ "name": "\"Elemental Seal\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 49, "effects": [{ "name": "Elemental magic accuracy", "value": 5 }] },
+    { "level": 50, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 51, "effects": [{ "name": "Ancient Magic: Magic Attack", "value": 5 }] },
+    { "level": 52, "effects": [{ "name": "\"Drain\" and \"Aspir\": amount", "value": 10, "unit": "%" }] },
+    { "level": 53, "effects": [{ "name": "Magic burst damage", "value": 5, "unit": "%" }] },
+    {
+      "level": 54,
+      "effects": [{ "name": "TP gained from elemental magic (Occult Acumen)", "value": 25, "unit": "%" }]
+    },
+    { "level": 55, "effects": [{ "name": "Conserve MP", "value": 5, "unit": "%" }] },
+    { "level": 56, "ability": "Manawell" },
+    { "level": 57, "effects": [{ "name": "Max MP", "value": 30 }] },
+    { "level": 58, "effects": [{ "name": "Burn, Frost and similar: damage", "value": 1 }] },
+    { "level": 59, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 60, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 61, "effects": [{ "name": "Ancient Magic: Magic Attack", "value": 5 }] },
+    { "level": 62, "effects": [{ "name": "\"Manafont\": duration", "value": 10, "unit": " sec" }] },
+    { "level": 63, "effects": [{ "name": "Elemental magic casting time", "value": -5, "unit": "%" }] },
+    { "level": 64, "effects": [{ "name": "Elemental magic accuracy", "value": 5 }] },
+    { "level": 65, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 66, "effects": [{ "name": "\"Drain\" and \"Aspir\": amount", "value": 10, "unit": "%" }] },
+    { "level": 67, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 68, "ability": "Cascade" },
+    { "level": 69, "effects": [{ "name": "\"Mana Wall\": recast", "value": -60, "unit": " sec" }], "needs": 42 },
+    { "level": 70, "effects": [{ "name": "Magic burst damage", "value": 5, "unit": "%" }] },
+    { "level": 71, "effects": [{ "name": "Max MP", "value": 40 }] },
+    {
+      "level": 72,
+      "effects": [{ "name": "TP gained from elemental magic (Occult Acumen)", "value": 25, "unit": "%" }]
+    },
+    { "level": 73, "effects": [{ "name": "Ancient Magic: Magic Attack", "value": 10 }] },
+    { "level": 74, "effects": [{ "name": "Refresh (trait)", "value": 1, "unit": " MP per tick" }] },
+    { "level": 75, "effects": [{ "name": "Magic Attack", "value": 8 }] }
+  ]
+}

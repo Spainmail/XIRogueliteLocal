@@ -12,7 +12,7 @@ namespace Roguelite
 {
     class MainForm : Form
     {
-        const int W = 660, H = 500;
+        const int W = 660, H = 608;
         readonly World world;
         readonly Banner banner = new Banner { Bounds = new Rectangle(0, 0, W, 64) };
         readonly Bar bar = new Bar { Bounds = new Rectangle(12, H - 22, W - 24, 12) };
@@ -115,7 +115,7 @@ namespace Roguelite
             Fresh();
         }
 
-        /// <summary>Reads or buys upgrades. While the world runs this happens beside it, because PLAY is still busy then.</summary>
+        /// <summary>Reads or purchases upgrades. While the world runs this happens beside it, because PLAY is still busy then.</summary>
         async void Upgrade(Action<Reporter> job)
         {
             if (work == null) { Do(job); return; }
@@ -267,7 +267,7 @@ namespace Roguelite
         {
             filter = Look.Box(50, 0, 180);
             filter.TextChanged += (_, e) => FreshAddons();
-            addons = Look.Grid(0, 30, 636, 284);
+            addons = Look.Grid(0, 30, 636, 392);
             addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "On", Width = 40, ReadOnly = true });
             addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Name", Width = 130, ReadOnly = true });
             addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "What it does", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true });
@@ -275,9 +275,9 @@ namespace Roguelite
             foreach (DataGridViewColumn column in addons.Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
             addons.CellClick += (_, e) => { if (e.RowIndex >= 0 && (e.ColumnIndex == 0 || e.ColumnIndex == 3)) PressAddon(e.RowIndex, e.ColumnIndex); };
             addons.KeyDown += (_, e) => { if (e.KeyCode == Keys.Space && addons.CurrentRow != null) { PressAddon(addons.CurrentRow.Index, 0); e.Handled = true; } };
-            var web = Look.Button("Install from a link...", 0, 320, 180, (_, e) => InstallLink());
-            var file = Look.Button("Install from a zip...", 188, 320, 180, (_, e) => InstallFile());
-            var open = Look.Button("Open folder", 376, 320, 120, (_, e) => { if (Directory.Exists(world.Install.Ashita)) Look.Open(Path.Combine(world.Install.Ashita, "addons")); });
+            var web = Look.Button("Install from a link...", 0, 428, 180, (_, e) => InstallLink());
+            var file = Look.Button("Install from a zip...", 188, 428, 180, (_, e) => InstallFile());
+            var open = Look.Button("Open folder", 376, 428, 120, (_, e) => { if (Directory.Exists(world.Install.Ashita)) Look.Open(Path.Combine(world.Install.Ashita, "addons")); });
             panel.Controls.AddRange(new Control[] { Look.Label("Find", 0, 3, 48), filter, Look.Label("Changes apply the next time you press PLAY.", 250, 3, 386, 18, Look.Dim), addons, web, file, open });
             lockable.AddRange(new Control[] { addons, web, file });
         }
@@ -383,8 +383,8 @@ namespace Roguelite
         // ---- LOG ----
         void BuildLog(Panel panel)
         {
-            log.Bounds = new Rectangle(0, 0, 636, 312);
-            panel.Controls.AddRange(new Control[] { log, Look.Button("Copy", 0, 320, 100, (_, e) => { if (log.TextLength > 0) Clipboard.SetText(log.Text); }), Look.Button("Open logs folder", 108, 320, 160, (_, e) => { Directory.CreateDirectory(world.Install.Logs); Look.Open(world.Install.Logs); }) });
+            log.Bounds = new Rectangle(0, 0, 636, 420);
+            panel.Controls.AddRange(new Control[] { log, Look.Button("Copy", 0, 428, 100, (_, e) => { if (log.TextLength > 0) Clipboard.SetText(log.Text); }), Look.Button("Open logs folder", 108, 428, 160, (_, e) => { Directory.CreateDirectory(world.Install.Logs); Look.Open(world.Install.Logs); }) });
         }
     }
 }

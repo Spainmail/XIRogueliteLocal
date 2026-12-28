@@ -5,9 +5,12 @@ chapter 1: five rooms.
 
 ## Playing
 
+A menu offers to start a run a few seconds after logging in, and again after each run. Only `!run start`
+opens it at other times.
+
 | Command | Does |
 | --- | --- |
-| `!run start` | Starts a run with the companions in the party, which is made on the PARTY page of the launcher |
+| `!run start` | Opens the start menu. The party is made on the PARTY page of the launcher |
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run end` | Ends the run. The crystal offers this too, with everything earned kept |

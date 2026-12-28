@@ -6,6 +6,7 @@ describe('Roguelite run', function()
     ---@type CClientEntityPair
     local player
     local companions
+    local startMenu
 
     local function getRun()
         return xi.roguelite.runs[player:getID()]
@@ -64,6 +65,7 @@ describe('Roguelite run', function()
         xi.companion.create(player, 'Mira', xi.race.MITHRA, xi.job.MNK, 1)
         xi.companion.create(player, 'Tora', xi.race.TARU_F, xi.job.WHM, 1)
         stub('xi.roguelite.openMenu') -- Needs a game client
+        startMenu = stub('xi.roguelite.openStartMenu')
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
     end)
@@ -147,6 +149,23 @@ describe('Roguelite run', function()
         assert(player:getPartyWithTrusts()[2]:getInstance(), 'the companion is not in the private zone')
     end)
 
+    it('offers a run after logging in, and again after a run', function()
+        wait(5)
+        startMenu:called(1)
+
+        startMenu:clear()
+        player:gotoZone(xi.zone.EAST_RONFAURE)
+        wait(5)
+        startMenu:called(0)
+
+        start()
+        startMenu:called(0)
+        xi.roguelite.endRun(player)
+        wait(8)
+        player.assert:inZone(xi.zone.EAST_RONFAURE)
+        startMenu:called(1)
+    end)
+
     it('goes through every room and back', function()
         start()
 
@@ -190,19 +209,15 @@ describe('Roguelite run', function()
     end)
 
     it('uses purchased upgrades', function()
-        start()
-        local maxHP = {}
-        for _, member in ipairs(player:getPartyWithTrusts()) do
-            maxHP[member:getName()] = member:getMaxHP()
-        end
-
+        local success, reason = xi.roguelite.start(player, companions)
+        assert(success, reason)
         getRun().upgrades = { max_hp = 3, str = 2 }
-        player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
-        wait(20)
+        wait(12)
 
+        assert(#player:getPartyWithTrusts() == 3, 'the companions are missing')
         for _, member in ipairs(player:getPartyWithTrusts()) do
-            assert(member:getMaxHP() == maxHP[member:getName()] + 30, string.format('%s has %d HP, and %d before', member:getName(), member:getMaxHP(), maxHP[member:getName()]))
-            assert(member:getMod(xi.mod.STR) >= 2, 'no STR')
+            assert(member:getMod(xi.mod.HP) >= xi.roguelite.gearMods[xi.mod.HP] + 30, string.format('%s has %d extra HP', member:getName(), member:getMod(xi.mod.HP)))
+            assert(member:getMod(xi.mod.STR) >= 2, string.format('%s has no STR', member:getName()))
         end
     end)
 

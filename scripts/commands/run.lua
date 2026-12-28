@@ -14,7 +14,7 @@ commandObj.cmdprops =
 local usage =
 {
     '!run: tells what to do and where',
-    '!run start: starts a run with the companions in your party',
+    '!run start: opens the menu that starts a run',
     '!run next: goes on once a room is cleared',
     '!run end: gives up',
 }
@@ -26,40 +26,7 @@ commandObj.onTrigger = function(player, action)
     end
 
     if action == 'start' then
-        local companions = {}
-        local names      = { player:getName() }
-        for _, companion in ipairs(player:getCompanions()) do
-            if companion.position > 0 then
-                table.insert(companions, companion)
-                table.insert(names, companion.name)
-            end
-        end
-
-        if #companions == 0 then
-            player:printToPlayer('You have no companions with you. Choose your party on the PARTY page of the launcher.')
-        end
-
-        player:printToPlayer(string.format('Party: %s. A run sets the job each of them has now to level 1.', table.concat(names, ', ')))
-        player:customMenu({
-            title   = 'Start a run at level 1?',
-            options =
-            {
-                {
-                    'Not now',
-                    function()
-                    end,
-                },
-                {
-                    'Start the run',
-                    function(playerArg)
-                        local success, problem = xi.roguelite.start(playerArg, companions)
-                        if not success then
-                            playerArg:printToPlayer(problem)
-                        end
-                    end,
-                },
-            },
-        })
+        xi.roguelite.openStartMenu(player)
     elseif action == 'next' then
         if not xi.roguelite.nextRoom(player) then
             player:printToPlayer('You can go on once the room is cleared.')

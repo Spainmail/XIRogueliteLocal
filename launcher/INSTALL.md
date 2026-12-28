@@ -73,11 +73,12 @@ The server stops by itself when you close the game. The first start takes about 
 
 ## Playing a run
 
-Type these in the game's chat. A run has five rooms for now.
+A few seconds after you enter the game, a menu asks whether to start a run. It comes back after each run. A run has
+five rooms for now. You can also type these in the game's chat:
 
 | Command | What it does |
 | --- | --- |
-| `!run start` | Starts a run with your party. Everyone's current job goes back to level 1 and stays there after the run |
+| `!run start` | Opens the start menu, if you closed it. A run takes your party along. Everyone's current job goes back to level 1 and stays there after the run |
 | `!run` | Tells you what to do in this room |
 | `!run next` | Goes on after a cleared room. The crystal that appears does the same |
 | `!run end` | Ends the run and keeps what you earned |

@@ -12,6 +12,10 @@ xi.roguelite = xi.roguelite or {}
 ---@type table<integer, table>
 xi.roguelite.runs = xi.roguelite.runs or {}
 
+-- Players who are asked whether to start a run once they are ready, by id
+---@type table<integer, boolean>
+xi.roguelite.offers = xi.roguelite.offers or {}
+
 local roomVar     = '[Run]Room'     -- Character variable: the room, 0 without a run
 local closedVar   = 'RogueliteRoom' -- Keeps the zone lines closed. The server reads it in 0x05e_maprect.cpp
 local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belongs to
@@ -25,6 +29,7 @@ local sideObjectives   = 3
 local packDistance     = 12 -- Of a pack from its spot, so that two at the same spot are fought one after the other
 local roamDistance     = 4
 local maatGivesUp      = 20 -- HP in percent
+local offerMs          = 5000 -- After entering a zone, so that the game has loaded and the companions are there
 local arrivalTicks     = 4 -- Companions follow a little after the player
 local crystalLook      = 51 -- A home point
 local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
@@ -453,7 +458,8 @@ xi.roguelite.onInstanceCreatedCallback = function(player, instance)
 end
 
 local function finishRun(player, run)
-    xi.roguelite.runs[player:getID()] = nil
+    xi.roguelite.runs[player:getID()]   = nil
+    xi.roguelite.offers[player:getID()] = true
     player:setCharVar(roomVar, 0)
     player:setLocalVar(closedVar, 0)
 
@@ -925,7 +931,7 @@ xi.roguelite.start = function(player, companions)
         return false, 'You can not start a run right now.'
     end
 
-    if player:getInstance() or player:getBattlefield() then
+    if player:getInstance() or player:getBattlefield() or player:inMogHouse() then
         return false, 'You can not start a run here.'
     end
 
@@ -970,7 +976,8 @@ xi.roguelite.start = function(player, companions)
         end
     end
 
-    xi.roguelite.runs[player:getID()] = run
+    xi.roguelite.runs[player:getID()]   = run
+    xi.roguelite.offers[player:getID()] = nil
     player:setCharVar(roomVar, run.room)
     player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
 
@@ -991,10 +998,79 @@ xi.roguelite.start = function(player, companions)
 end
 
 ---@param player CBaseEntity
+xi.roguelite.openStartMenu = function(player)
+    local companions = {}
+    local names      = { player:getName() }
+    for _, companion in ipairs(player:getCompanions()) do
+        if companion.position > 0 then
+            table.insert(companions, companion)
+            table.insert(names, companion.name)
+        end
+    end
+
+    if #companions == 0 then
+        player:printToPlayer('You have no companions with you. Choose your party on the PARTY page of the launcher.', xi.msg.channel.SYSTEM_3)
+    end
+
+    player:printToPlayer(string.format('Party: %s. A run sets the job each of them has now to level 1.', table.concat(names, ', ')), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer('Type !run start to open this menu again.', xi.msg.channel.SYSTEM_3)
+    player:customMenu({
+        title   = 'Start a run at level 1?',
+        options =
+        {
+            {
+                'Not now',
+                function()
+                end,
+            },
+            {
+                'Start the run',
+                function(playerArg)
+                    local success, problem = xi.roguelite.start(playerArg, companions)
+                    if not success then
+                        playerArg:printToPlayer(problem, xi.msg.channel.SYSTEM_3)
+                    end
+                end,
+            },
+        },
+    })
+end
+
+-- Opens the start menu as soon as the player can use it. Leaving the zone stops this, and the next zone tries again.
+local function offerRun(player)
+    player:timer(offerMs, function(playerArg)
+        local playerId = playerArg:getID()
+        if not xi.roguelite.offers[playerId] or xi.roguelite.runs[playerId] then
+            return
+        end
+
+        if playerArg:isDead() or playerArg:hasEnmity() or playerArg:isInEvent() then
+            offerRun(playerArg)
+            return
+        end
+
+        xi.roguelite.offers[playerId] = nil
+        xi.roguelite.openStartMenu(playerArg)
+    end)
+end
+
+---@param player CBaseEntity
 ---@param zoning boolean
 xi.roguelite.onGameIn = function(player, zoning)
+    if player:isCompanion() then
+        return
+    end
+
     local room = player:getCharVar(roomVar)
     if room == 0 then
+        if not zoning then
+            xi.roguelite.offers[player:getID()] = true
+        end
+
+        if xi.roguelite.offers[player:getID()] and not player:inMogHouse() then
+            offerRun(player)
+        end
+
         return
     end
 
@@ -1014,6 +1090,7 @@ xi.roguelite.onGameIn = function(player, zoning)
         -- Down for too long, and sent home by the server
         if run.down then
             loseRun(player, run)
+            offerRun(player)
             return
         end
 

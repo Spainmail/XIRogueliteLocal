@@ -73,7 +73,8 @@ jobs:
 
       - name: Build server
         run: |
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DPCH_ENABLE=OFF -DCACHE_OPTION=sccache
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DPCH_ENABLE=OFF \
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCACHE_OPTION=sccache
           cmake --build build --target enum_codegen xi_connect xi_map xi_profile xi_search xi_world
 
       - name: Stop sccache

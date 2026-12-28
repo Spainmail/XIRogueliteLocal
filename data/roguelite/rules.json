@@ -1,0 +1,304 @@
+{
+  "supportMaxLevel": 37,
+  "bonusPrices": [
+    {
+      "upToLevel": 10,
+      "price": 40
+    },
+    {
+      "upToLevel": 20,
+      "price": 100
+    },
+    {
+      "upToLevel": 30,
+      "price": 200
+    },
+    {
+      "upToLevel": 50,
+      "price": 400
+    },
+    {
+      "upToLevel": 75,
+      "price": 800
+    }
+  ],
+  "newJob": {
+    "first": 10,
+    "step": 15
+  },
+  "meritUpgrades": [
+    {
+      "group": "Strength (player and companions)",
+      "id": "max_hp",
+      "name": "Max HP",
+      "text": "+10 max HP per rank.",
+      "prices": [20, 40, 60, 80, 100]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "max_mp",
+      "name": "Max MP",
+      "text": "+10 max MP per rank.",
+      "prices": [20, 40, 60, 80, 100]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "str",
+      "name": "STR",
+      "text": "+1 STR per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "dex",
+      "name": "DEX",
+      "text": "+1 DEX per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "vit",
+      "name": "VIT",
+      "text": "+1 VIT per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "agi",
+      "name": "AGI",
+      "text": "+1 AGI per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "int",
+      "name": "INT",
+      "text": "+1 INT per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "mnd",
+      "name": "MND",
+      "text": "+1 MND per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "chr",
+      "name": "CHR",
+      "text": "+1 CHR per rank.",
+      "prices": [15, 30, 45, 60, 75]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "weapon_skill_damage",
+      "name": "Weapon skill damage",
+      "text": "+2% weapon skill damage per rank.",
+      "prices": [30, 60, 90, 120, 150]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "critical_hit_rate",
+      "name": "Critical hit rate",
+      "text": "+1% critical hit rate per rank.",
+      "prices": [40, 80, 120, 160]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "enemy_critical_hit_rate",
+      "name": "Enemy critical hit rate",
+      "text": "Enemies land critical hits 1% less often per rank.",
+      "prices": [40, 80, 120, 160]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "spell_interruption_rate",
+      "name": "Spell interruption rate",
+      "text": "-2% spell interruption rate per rank.",
+      "prices": [20, 40, 60, 80, 100]
+    },
+    {
+      "group": "Strength (player and companions)",
+      "id": "one_hour_recast",
+      "name": "One-hour abilities",
+      "text": "Every one-hour ability is ready 10 minutes sooner per rank.",
+      "prices": [100, 200, 300]
+    },
+    {
+      "group": "Unlocks",
+      "id": "support_job",
+      "name": "Support job for the player",
+      "text": "Your own character can use a support job in runs.",
+      "prices": [100]
+    },
+    {
+      "group": "Unlocks",
+      "id": "companion_support_jobs",
+      "name": "Support jobs for companions",
+      "text": "Every companion can use a support job in runs.",
+      "prices": [200]
+    },
+    {
+      "group": "Unlocks",
+      "id": "more_companions",
+      "name": "More companions",
+      "text": "One more companion in the party per rank.",
+      "prices": [50, 150, 300]
+    },
+    {
+      "group": "Future runs",
+      "id": "exp",
+      "name": "EXP gained",
+      "text": "+5% EXP per rank.",
+      "prices": [40, 80, 120, 160, 200]
+    },
+    {
+      "group": "Future runs",
+      "id": "starting_level",
+      "name": "Starting level",
+      "text": "The whole party starts one level higher per rank, up to level 5.",
+      "prices": [50, 100, 150, 200]
+    },
+    {
+      "group": "Future runs",
+      "id": "starting_gil",
+      "name": "Starting gil",
+      "text": "More gil at the start of a run. The amounts are not settled yet.",
+      "prices": [20, 40, 60, 80, 100]
+    },
+    {
+      "group": "Future runs",
+      "id": "gil_found",
+      "name": "Gil found",
+      "text": "+10% gil per rank.",
+      "prices": [20, 40, 60, 80, 100]
+    },
+    {
+      "group": "Future runs",
+      "id": "movement_speed",
+      "name": "Movement speed",
+      "text": "+3% movement speed per rank.",
+      "prices": [40, 80, 120, 160]
+    },
+    {
+      "group": "Future runs",
+      "id": "recovery",
+      "name": "Recovery between rooms",
+      "text": "Recovers 10% of HP and MP between rooms per rank.",
+      "prices": [50, 100, 150]
+    },
+    {
+      "group": "Future runs",
+      "id": "second_chance",
+      "name": "Second chance",
+      "text": "The party comes back once more after a defeat per rank.",
+      "prices": [250, 500]
+    },
+    {
+      "group": "Future runs",
+      "id": "safer_defeats",
+      "name": "Safer defeats",
+      "text": "Keeps 10% more of the chapter's merits after a defeat per rank, up to 80%.",
+      "prices": [100, 200, 300]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "evisceration",
+      "name": "Evisceration",
+      "text": "Dagger. Every job that can use it learns it at skill 230.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "black_halo",
+      "name": "Black Halo",
+      "text": "Club. Every job that can use it learns it at skill 230.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "retribution",
+      "name": "Retribution",
+      "text": "Staff. Every job that can use it learns it at skill 230.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "savage_blade",
+      "name": "Savage Blade",
+      "text": "Sword. Every job that can use it learns it at skill 240.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "decimation",
+      "name": "Decimation",
+      "text": "Axe. Every job that can use it learns it at skill 240.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "steel_cyclone",
+      "name": "Steel Cyclone",
+      "text": "Great Axe. Every job that can use it learns it at skill 240.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "spiral_hell",
+      "name": "Spiral Hell",
+      "text": "Scythe. Every job that can use it learns it at skill 240.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "impulse_drive",
+      "name": "Impulse Drive",
+      "text": "Polearm. Every job that can use it learns it at skill 240.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "asuran_fists",
+      "name": "Asuran Fists",
+      "text": "Hand-to-Hand. Every job that can use it learns it at skill 250.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "ground_strike",
+      "name": "Ground Strike",
+      "text": "Great Sword. Every job that can use it learns it at skill 250.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "blade_ku",
+      "name": "Blade: Ku",
+      "text": "Katana. Every job that can use it learns it at skill 250.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "tachi_kasha",
+      "name": "Tachi: Kasha",
+      "text": "Great Katana. Every job that can use it learns it at skill 250.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "empyreal_arrow",
+      "name": "Empyreal Arrow",
+      "text": "Archery. Every job that can use it learns it at skill 250.",
+      "prices": [75]
+    },
+    {
+      "group": "Special weapon skills",
+      "id": "detonator",
+      "name": "Detonator",
+      "text": "Marksmanship. Every job that can use it learns it at skill 250.",
+      "prices": [75]
+    }
+  ]
+}

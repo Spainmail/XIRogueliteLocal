@@ -29,6 +29,8 @@ namespace Roguelite
         Button play; Label playText; Label playInfo;
         // SETUP
         TextBox gameFolder; RadioButton useCopy, useExisting; ComboBox serverFrom; Label steps, gameInfo; string serverZip = "";
+        // UPGRADES
+        UpgradePage upgrades; bool upgrading;
         // ADD-ONS
         DataGridView addons; TextBox filter;
 
@@ -42,13 +44,13 @@ namespace Roguelite
             SuspendLayout();
             Controls.Add(banner); Controls.Add(status); Controls.Add(bar);
             var x = 12;
-            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
+            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("UPGRADES", (Action<Panel>)(panel => upgrades = new UpgradePage(world, panel, Upgrade))), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
             {
                 var panel = new Panel { Bounds = new Rectangle(12, 104, W - 24, H - 104 - 50), BackColor = Look.Back, Visible = false };
                 tab.Item2(panel);
                 var name = tab.Item1;
-                var button = Look.Button(name, x, 72, 124, (_, e) => Show(name));
-                x += 128;
+                var button = Look.Button(name, x, 72, 101, (_, e) => Show(name));
+                x += 107;
                 pages[name] = panel; tabs[name] = button;
                 Controls.Add(button); Controls.Add(panel);
             }
@@ -64,6 +66,7 @@ namespace Roguelite
             page = name;
             foreach (var pair in pages) { pair.Value.Visible = pair.Key == name; tabs[pair.Key].ForeColor = pair.Key == name ? Look.Bright : Look.Dim; tabs[pair.Key].FlatAppearance.BorderColor = pair.Key == name ? Look.Bright : Look.Line; }
             Fresh();
+            if (name == "UPGRADES" && world.Ready) Upgrade(world.OpenProgress);
         }
 
         /// <summary>Reads what the visible page shows. Cheap, and only for the page in front.</summary>
@@ -72,6 +75,7 @@ namespace Roguelite
             if (page == "PLAY") FreshPlay();
             else if (page == "SETUP") FreshSetup();
             else if (page == "ADD-ONS") FreshAddons();
+            else if (page == "UPGRADES") upgrades.Fresh();
         }
 
         // ---- running things ----
@@ -108,6 +112,23 @@ namespace Roguelite
             if (closing) { Close(); return; }
             if (problem != null) { Say("PROBLEM: " + problem); MessageBox.Show(this, problem, App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             else after?.Invoke();
+            Fresh();
+        }
+
+        /// <summary>Reads or buys upgrades. While the world runs this happens beside it, because PLAY is still busy then.</summary>
+        async void Upgrade(Action<Reporter> job)
+        {
+            if (work == null) { Do(job); return; }
+            if (upgrading) return;
+            if (!playing || !world.Server.AnyRunning) { Say("Wait until this is finished."); return; }
+            upgrading = true;
+            string problem = null;
+            try { await Task.Run(() => job(new Reporter { Say = Say })); }
+            catch (PlayerException e) { problem = e.Message; }
+            catch (Exception e) { problem = "Unexpected problem: " + e.Message; Say(e.ToString()); }
+            upgrading = false;
+            if (IsDisposed) return;
+            if (problem != null) { Say("PROBLEM: " + problem); MessageBox.Show(this, problem, App.Name, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
             Fresh();
         }
 
@@ -343,13 +364,20 @@ namespace Roguelite
                     if (pick.ShowDialog(this) == DialogResult.OK && MessageBox.Show(this, "Replace every character and the whole world with this backup?\n\nThe world as it is now is backed up first.", App.Name, MessageBoxButtons.YesNo) == DialogResult.Yes) Do(to => world.Restore(pick.FileName, to));
             });
             var account = Look.Button("Show login", 0, 272, 150, (_, e) => MessageBox.Show(this, Config.Login == "" ? "The account is made during INSTALL." : "You never need to type these. The launcher logs you in.\n\nName: " + Config.Login + "\nPassword: " + Config.Password, App.Name));
+            var give = Look.Button("Add test points", 328, 200, 150, (_, e) => Upgrade(to => { world.OpenProgress(to); world.Progress.Give(500, 5000); to.Say("Added 500 merits, and 5,000 job points for every job."); }));
+            var reset = Look.Button("Reset upgrades", 486, 200, 150, (_, e) =>
+            {
+                if (MessageBox.Show(this, "Remove every merit, job point, unlocked job and upgrade?\n\nThis cannot be undone. Your characters stay.", App.Name, MessageBoxButtons.YesNo) == DialogResult.Yes)
+                    Upgrade(to => { world.OpenProgress(to); world.Progress.Reset(); to.Say("Upgrades and currencies are back at the start."); });
+            });
             panel.Controls.AddRange(new Control[]
             {
+                Look.Label("Upgrades, for testing", 328, 176, 300, 18, Look.Bright), give, reset,
                 Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move,
                 Look.Label("Characters and world", 0, 176, 300, 18, Look.Bright), backup, restore,
                 Look.Label("More", 0, 248, 300, 18, Look.Bright), account, Look.Button("Open folder", 158, 272, 150, (_, e) => Look.Open(world.Install.Root))
             });
-            lockable.AddRange(new Control[] { backup, restore });
+            lockable.AddRange(new Control[] { backup, restore, give, reset });
         }
 
         // ---- LOG ----

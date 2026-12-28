@@ -132,7 +132,8 @@ namespace Roguelite
             };
             process.OutputDataReceived += read;
             process.ErrorDataReceived += read;
-            Run.Start(process);
+            try { Run.Start(process); }
+            catch (PlayerException) { log.Dispose(); throw; }     // or the next try could not write to it
             Run.Tie(process);
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();

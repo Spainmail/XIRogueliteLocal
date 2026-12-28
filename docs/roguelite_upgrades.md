@@ -1,0 +1,70 @@
+# Upgrades and currencies
+
+Merits and job points here borrow only FFXI's names. They have nothing to do with FFXI's own merit and
+job point systems, or with the tables of those systems.
+
+The launcher shows and sells the upgrades on its UPGRADES page. Nothing in the game reads them or pays
+currency yet.
+
+## Data
+
+Prices and lists are JSON in `data/roguelite`, so tuning them needs no code. The server package brings
+them, and the launcher reads them from the installed server.
+
+`rules.json` holds the prices, the highest level for support job versions, and the merit upgrades. The
+number of `prices` is the number of ranks. An empty list shows the upgrade without selling it.
+
+`jobs/<job>.json` holds one job. `bonuses` needs one entry for each level from 1 to 75, in order:
+
+| Field | Meaning |
+| --- | --- |
+| `level` | The level that activates it. Purchases are saved by job and level |
+| `effects` | Numbers that add up: `name`, `value` and an optional `unit` |
+| `ability` | A new ability |
+| `trait` | Something without a number |
+| `rank` | The trait this is one more rank of, such as Wide Scan |
+| `needs` | The level of the entry that must be bought first |
+| `support` | `false` if it does nothing on a support job, so it isn't sold for one |
+
+`skills` lists the skills the job can improve, with the starting rank and up to three `steps`, bought
+in order. `abilities` lists what the job learns for free, with `steps` to learn it sooner. `about`
+explains a bonus whose text starts with that name.
+
+The skill, ability and merit prices are drafts and will change.
+
+## Tables
+
+Everything belongs to an account, so all characters and companions share it. Updates keep these tables.
+
+| Table | Holds |
+| --- | --- |
+| `roguelite_merits` | `accid`, `merits` |
+| `roguelite_jobs` | `accid`, `job`, `points`, `unlocked` |
+| `roguelite_bonuses` | One row per purchase: `accid`, `job`, `level`, `support` (1 for the support job version) |
+| `roguelite_skills` | `accid`, `job`, `skill` (its name in the job file), `steps` bought |
+| `roguelite_abilities` | `accid`, `job`, `ability` (its name in the job file), `support`, `steps` bought |
+| `roguelite_upgrades` | `accid`, `upgrade` (the id in `rules.json`), `rank` |
+
+- A missing row means nothing owned. Jobs with `"starter": true` are unlocked without a row.
+- A bonus or ability bought for the support job has two rows, one with `support` 0 and one with 1.
+
+## Paying rewards
+
+The launcher can sell something at the same moment, so always add to the stored amount. Never write
+back a total that was read earlier:
+
+```sql
+INSERT INTO roguelite_jobs (accid, job, points) VALUES (?, ?, ?)
+    ON DUPLICATE KEY UPDATE points = points + VALUES(points);
+
+INSERT INTO roguelite_merits (accid, merits) VALUES (?, ?)
+    ON DUPLICATE KEY UPDATE merits = merits + VALUES(merits);
+```
+
+The launcher also sells while the world runs, so the server should read purchases when a run starts and
+keep them for that run.
+
+## Trying it
+
+OPTIONS has buttons to add test points and to reset all upgrades. They go away once runs pay rewards.
+`RogueliteLauncher.exe --cli` lists the same actions as commands.

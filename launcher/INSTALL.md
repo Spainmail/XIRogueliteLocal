@@ -73,6 +73,9 @@ The server stops by itself when you close the game. The first start takes about 
 
 ## Using the launcher
 
+- **UPGRADES:** spend merits on new jobs and general upgrades, and job points on each job's bonuses,
+  skills and abilities. Pick one or more rows, then press **Buy**. For now nothing in the game pays points or uses the
+  upgrades. To try the page, press **Add test points** on the OPTIONS page.
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
 - **OPTIONS:** screen size, window mode, backups of your characters, and restoring them.

@@ -13,6 +13,7 @@ namespace Roguelite
         public readonly Database Database;
         public readonly Server Server;
         public readonly Ashita Ashita;
+        public Progress Progress { get; private set; }        // null until the UPGRADES page is opened
 
         public World(Install install)
         {
@@ -118,6 +119,21 @@ namespace Roguelite
             var mine = !Database.Running;
             Database.Start(to);
             try { work(); } finally { if (mine) Database.Stop(); }
+        }
+
+        /// <summary>Reads currencies and purchases. The database stays open until the launcher closes, so buying does not wait for it.</summary>
+        public void OpenProgress(Reporter to)
+        {
+            if (!Server.Installed || !Config.DbReady) throw new PlayerException("Press INSTALL on the SETUP page first.");
+            var rules = Rules.Load(Install.Server);
+            if (!Database.Running)
+            {
+                if (Config.DbUpdatePending) PrepareWorld(to); else Database.Start(to);
+                to.Say("Ready.");
+            }
+            var progress = new Progress(Database, rules);
+            progress.Read();
+            Progress = progress;
         }
 
         void RequireStopped() { if (Server.AnyRunning || Ashita.GameRunning) throw new PlayerException("Close the game and stop the server first."); }

@@ -238,7 +238,8 @@ namespace Roguelite
             {
                 var rank = Progress.Rank(upgrade);
                 var why = Progress.Lock(upgrade);
-                detail.Text = upgrade.text + "\n" + (why ?? (Progress.Rules.GroupOf(upgrade).nextRun ? "Lasts for one run. It is used up when the run starts, even if it does nothing." : ""));
+                var note = upgrade.prices.Count > 1 ? null : why ?? (Progress.Rules.GroupOf(upgrade).nextRun ? "Lasts for one run. It is used up when the run starts, even if it does nothing." : null);
+                detail.Text = upgrade.Describe(rank) + (note == null ? "" : "\n" + note);
                 Offer(buy, "Buy", why == null ? upgrade.prices[rank] : 0, Progress.Merits, () => Progress.Buy(upgrade));
             }
             else detail.Text = "";
@@ -249,7 +250,7 @@ namespace Roguelite
             var steps = Progress.Steps(job, skill);
             var next = steps < skill.steps.Count && Progress.Unlocked(job) ? skill.steps[steps] : null;
             var from = job;
-            detail.Text = $"A better rank raises the limit of {skill.name}. It counts only while {job.name} is the main job.";
+            detail.Text = $"Raises the limit of {skill.name} while {job.name} is the main job.\nCurrent rank: {skill.After(steps)}\n" + (steps < skill.steps.Count ? "Next rank: " + skill.steps[steps].rank : "This is the highest rank.");
             Offer(buy, next == null ? "Buy" : "Buy rank " + next.rank, next?.price ?? 0, Progress.Points(job), () => Progress.Buy(from, skill));
         }
 

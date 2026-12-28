@@ -10,7 +10,22 @@ namespace Roguelite
     {
         public class PriceStep { public int upToLevel, price; }
         public class NewJobPrice { public int first, step; }
-        public class MeritUpgrade { public string id, name, text; public List<int> prices; }
+        public class MeritUpgrade
+        {
+            public string id, name, text = "";
+            public List<int> prices;
+            public string effect, unit = "";                  // what a rank changes, for upgrades whose ranks have a number
+            public int perRank, start;                        // start: the value without any rank, if it is not 0
+
+            string At(int rank) => effect == null || rank == 0 && start == 0 ? "" : $" ({effect}{(start == 0 ? Bonus.Signed(perRank * rank) : (start + perRank * rank).ToString())}{unit})";
+
+            public string Describe(int rank)
+            {
+                var first = effect == null ? text : $"{effect}{Bonus.Signed(perRank)}{unit} per rank.";
+                if (prices.Count == 1) return first;
+                return $"{first}\nCurrent rank: {rank}{At(rank)}\n" + (rank < prices.Count ? $"Next rank: {rank + 1}{At(rank + 1)}" : "This is the highest rank.");
+            }
+        }
         public class MeritGroup
         {
             public string name;

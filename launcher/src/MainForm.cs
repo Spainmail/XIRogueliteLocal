@@ -250,7 +250,7 @@ namespace Roguelite
             {
                 var game = Game.Pick(text);
                 var old = Game.TooOld(game.Ffxi, world.Server.ClientVersion);
-                gameInfo.Text = old != null ? "Too old for the server: update it once in PlayOnline." : "Found. Game version from " + (Game.Build(game.Ffxi)?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "an unknown date") + ", " + game.Language + ".";
+                gameInfo.Text = old != null ? "Too old for the server: pick the folder that PlayOnline updates." : "Found. Game version from " + (Game.Build(game.Ffxi)?.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "an unknown date") + ", " + game.Language + ".";
                 gameInfo.ForeColor = old != null ? Look.Warn : Look.Dim;
             }
             catch (Exception e) when (e is PlayerException || e is ArgumentException || e is NotSupportedException || e is IOException) { gameInfo.Text = text == "" ? "Not found. Install and update the game first: INSTALL.md, part 1." : "No complete FINAL FANTASY XI in this folder."; gameInfo.ForeColor = Look.Warn; }

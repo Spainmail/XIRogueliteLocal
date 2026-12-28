@@ -105,16 +105,18 @@ namespace Roguelite
         {
             var built = Build(ffxi); var wanted = VersionDate(serverVersion);
             if (built == null || wanted == null || built >= wanted.Value.AddDays(-14)) return null;
-            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "Your FINAL FANTASY XI is from {0:MMMM yyyy}, but the server needs the {1:MMMM yyyy} version. Update it once in PlayOnline (see INSTALL.md, part 1), then press INSTALL again.", built, wanted);
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture, "The game in this folder is from {0:MMMM yyyy}, but the server needs the {1:MMMM yyyy} version:\n{2}\nIf PlayOnline updates a game in another folder, pick that one on the SETUP page. If this is the right folder, update it (see \"Later game updates\" in INSTALL.md). Then press INSTALL.", built, wanted, ffxi);
         }
 
-        /// <summary>Copies the game and PlayOnline next to the launcher. Only reads the original. Safe to run again: it copies what changed.</summary>
-        public static Found Copy(Found source, string target, Reporter to)
+        /// <summary>Copies the game and PlayOnline next to the launcher. Only reads the original. Safe to run again: it copies what changed.
+        /// "last" is the game the copy was made from before. After picking another one, newer files in the copy are replaced as well.</summary>
+        public static Found Copy(Found source, string target, string last, Reporter to)
         {
             var copy = new Found { Ffxi = Path.Combine(target, "FINAL FANTASY XI"), Viewer = Path.Combine(target, "PlayOnlineViewer"), Language = source.Language };
             if (Same(source.Ffxi, copy.Ffxi)) return copy;
             to.Say("Comparing game files...");
             to.Progress(-1);
+            var another = !Same(last, source.Ffxi);
             var jobs = new List<Tuple<FileInfo, string>>();
             foreach (var pair in new[] { Tuple.Create(source.Viewer, copy.Viewer), Tuple.Create(source.Ffxi, copy.Ffxi) })
                 foreach (var file in new DirectoryInfo(pair.Item1).EnumerateFiles("*", SearchOption.AllDirectories))
@@ -123,7 +125,7 @@ namespace Roguelite
                     var rel = file.FullName.Substring(pair.Item1.Length).TrimStart('\\', '/');
                     if (rel.StartsWith("patchfiles", StringComparison.OrdinalIgnoreCase)) continue;   // PlayOnline's own temporary files
                     var there = new FileInfo(Path.Combine(pair.Item2, rel));
-                    if (!there.Exists || there.Length != file.Length || there.LastWriteTimeUtc < file.LastWriteTimeUtc.AddSeconds(-2)) jobs.Add(Tuple.Create(file, there.FullName));
+                    if (!there.Exists || there.Length != file.Length || there.LastWriteTimeUtc < file.LastWriteTimeUtc.AddSeconds(-2) || another && there.LastWriteTimeUtc > file.LastWriteTimeUtc.AddSeconds(2)) jobs.Add(Tuple.Create(file, there.FullName));
                 }
             var total = jobs.Sum(j => j.Item1.Length);
             var free = new DriveInfo(Path.GetPathRoot(Path.GetFullPath(target))).AvailableFreeSpace;

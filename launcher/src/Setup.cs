@@ -53,12 +53,13 @@ namespace Roguelite
         {
             if (Install.Root.Any(c => c > 126)) throw new PlayerException("Please install into a folder with only plain English letters in its path. The game's tools cannot read others.\n" + Install.Root);
             var source = Game.Pick(gameFolder);
+            to.Say("Game folder: " + source.Ffxi);
             if (Ashita.GameRunning) throw new PlayerException("Close FINAL FANTASY XI first.");
 
             to.Say("[1/6] FINAL FANTASY XI");
             var isCopy = string.Equals(source.Ffxi, Path.Combine(Install.GameCopy, "FINAL FANTASY XI"), StringComparison.OrdinalIgnoreCase);
             if (Server.Installed && !isCopy) { var early = Game.TooOld(source.Ffxi, Server.ClientVersion); if (early != null) throw new PlayerException(early); }   // before copying many gigabytes
-            var game = copy && !isCopy ? Game.Copy(source, Install.GameCopy, to) : source;
+            var game = copy && !isCopy ? Game.Copy(source, Install.GameCopy, Config.SourceFfxi, to) : source;
             Config.UseCopy = copy || isCopy;
             if (!isCopy) { Config.SourceFfxi = source.Ffxi; Config.SourceViewer = source.Viewer; Config.Language = source.Language; }   // a copy is in no registry: keep the language it was made with
             Config.FfxiDir = game.Ffxi;

@@ -111,7 +111,7 @@ Keep your normal installation, even if you play on a separate copy. PlayOnline c
 | Message or problem | What to do |
 | --- | --- |
 | "No complete FINAL FANTASY XI in this folder" | Pick the folder that has `FFXiMain.dll` in it. |
-| "Too old for the server" | Follow [Later game updates](#later-game-updates). |
+| "Too old for the server" | First check that SETUP shows the folder that PlayOnline updates, not one from another private server. Then follow [Later game updates](#later-game-updates). |
 | "Network port ... is used by ..." | Close the program it names, often another FFXI server. |
 | The game closes after a few seconds | Check that DirectPlay is on (part 1, step 3). Then try **Installed game as it is** on the SETUP page. |
 | Anything else | Open the **LOG** page and press **Copy**. More logs are in the `logs` folder. |

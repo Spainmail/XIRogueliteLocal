@@ -309,6 +309,7 @@ auto logIn(CalledCompanion& called, CCharEntity* PMaster) -> CCharEntity*
     PChar->PSession              = &session;
     PChar->loc.destination       = PMaster->getZone();
     PChar->loc.p                 = PMaster->loc.p;
+    PChar->PInstance             = PMaster->PInstance; // Enters the same copy of an instanced zone
     PChar->m_moghouseID          = 0;
     PChar->jobs.genkai           = PMaster->jobs.genkai;
     PChar->m_LearnedWeaponskills = PMaster->m_LearnedWeaponskills;

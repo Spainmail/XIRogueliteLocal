@@ -61,6 +61,7 @@ BEGIN
     DELETE FROM `char_equip_saved`              WHERE `charid` = OLD.charid;
     DELETE FROM `char_exp`                      WHERE `charid` = OLD.charid;
     DELETE FROM `char_fishing_contest_history`  WHERE `charid` = OLD.charid;
+    DELETE FROM `char_flags`                    WHERE `charid` = OLD.charid;
     DELETE FROM `char_history`                  WHERE `charid` = OLD.charid;
     DELETE FROM `char_inventory`                WHERE `charid` = OLD.charid;
     DELETE FROM `char_jobs`                     WHERE `charid` = OLD.charid;
@@ -79,16 +80,11 @@ BEGIN
     DELETE FROM `char_style`                    WHERE `charid` = OLD.charid;
     DELETE FROM `char_unlocks`                  WHERE `charid` = OLD.charid;
     DELETE FROM `char_vars`                     WHERE `charid` = OLD.charid;
-    DELETE `companion_called` FROM `companion_called` INNER JOIN `companions` ON `companions`.`id` = `companion_called`.`companionid` WHERE `companions`.`charid` = OLD.charid;
-    DELETE `companion_effects` FROM `companion_effects` INNER JOIN `companions` ON `companions`.`id` = `companion_effects`.`companionid` WHERE `companions`.`charid` = OLD.charid;
-    DELETE `companion_recasts` FROM `companion_recasts` INNER JOIN `companions` ON `companions`.`id` = `companion_recasts`.`companionid` WHERE `companions`.`charid` = OLD.charid;
-    DELETE `companion_equip` FROM `companion_equip` INNER JOIN `companions` ON `companions`.`id` = `companion_equip`.`companionid` WHERE `companions`.`charid` = OLD.charid;
-    DELETE `companion_jobs`  FROM `companion_jobs`  INNER JOIN `companions` ON `companions`.`id` = `companion_jobs`.`companionid`  WHERE `companions`.`charid` = OLD.charid;
-    DELETE FROM `companions`                    WHERE `charid` = OLD.charid;
     DELETE FROM `auction_house`                 WHERE `seller` = OLD.charid;
     DELETE FROM `delivery_box`                  WHERE `charid` = OLD.charid;
     UPDATE `account_ip_record` SET `charid` = 0 WHERE `charid` = OLD.charid;
     UPDATE `delivery_box`      SET `sent` = 0   WHERE `box` = 2 AND `received` = 0 AND `sent` = 1 AND `senderid` = OLD.charid;
+    DELETE FROM `char_companions`               WHERE `charid` = OLD.charid OR `ownerid` = OLD.charid;
 END $$
 
 DROP TRIGGER IF EXISTS char_insert $$

@@ -111,6 +111,7 @@
 #include "blueutils.h"
 #include "char_points_queries.h"
 #include "charutils.h"
+#include "companionutils.h"
 #include "enums/item_lockflg.h"
 #include "items/transactions/player_trade.h"
 #include "items/transactions/synth.h"
@@ -4491,6 +4492,12 @@ void DistributeGil(CCharEntity* PChar, CMobEntity* PMob)
         // clang-format off
             PChar->ForAlliance([PMob, &members](CBattleEntity* PPartyMember)
             {
+                // Companions leave their share to the players
+                if (companionutils::IsCompanion(PPartyMember))
+                {
+                    return;
+                }
+
                 if (PPartyMember->getZone() == PMob->getZone() && isWithinDistance(PPartyMember->loc.p, PMob->loc.p, 100.0f)) // TODO: verify range
                 {
                     members.emplace_back(static_cast<CCharEntity*>(PPartyMember));
@@ -6923,6 +6930,7 @@ auto HomePoint(CCharEntity* PChar, bool resetHPMP) -> bool
 
         PChar->health.hp = PChar->GetMaxHP();
         PChar->health.mp = PChar->GetMaxMP();
+        companionutils::Restore(PChar->id);
 
         // Homepointing increases beastmen influence.
         const xi::Region deathRegion = PChar->loc.zone->GetRegionID();
@@ -7665,7 +7673,7 @@ void loadDeathTimestamp(CCharEntity* PChar)
         if (PChar->health.hp == 0)
         {
             PChar->SetDeathTime(timer::time_point(timer::now() - secondsSinceDeath));
-            PChar->Die(CCharEntity::death_duration - secondsSinceDeath);
+            PChar->Die(PChar->deathDuration() - secondsSinceDeath);
         }
     }
 }

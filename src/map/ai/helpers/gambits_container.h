@@ -27,7 +27,7 @@
 #include <common/types/hash_map.h>
 
 #include "ai/ai_container.h"
-#include "ai/controllers/trust_controller.h"
+#include "ai/helpers/gambits_host.h"
 #include "entities/char_entity.h"
 #include "entities/trust_entity.h"
 #include "mob_spell_container.h"
@@ -40,6 +40,12 @@
 
 namespace gambits
 {
+
+enum class GambitScope : uint8
+{
+    All,
+    RaiseOnly, // Out of combat, where the others have no target
+};
 
 enum class G_TARGET : uint16
 {
@@ -291,8 +297,9 @@ struct TrustSkill_t
 class CGambitsContainer
 {
 public:
-    CGambitsContainer(CTrustEntity* trust)
-    : POwner(trust)
+    CGambitsContainer(CBattleEntity* owner, const IGambitsHost* host)
+    : POwner(owner)
+    , m_host(host)
     {
     }
 
@@ -304,7 +311,7 @@ public:
     auto AddGambit(const Gambit_t& gambit) -> std::string;
     void RemoveGambit(const std::string& id);
     void RemoveAllGambits();
-    auto Tick(timer::time_point tick) -> Task<void>;
+    auto Tick(timer::time_point tick, GambitScope scope = GambitScope::All) -> Task<void>;
 
     // TODO: make private
     std::vector<TrustSkill_t> tp_skills;
@@ -318,7 +325,8 @@ private:
     auto PartyHasHealer() -> bool;
     auto PartyHasTank() -> bool;
 
-    CTrustEntity*         POwner;
+    CBattleEntity*        POwner;
+    const IGambitsHost*   m_host;
     timer::time_point     m_lastAction;
     std::vector<Gambit_t> gambits;
 

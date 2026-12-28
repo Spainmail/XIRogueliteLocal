@@ -24,6 +24,7 @@
 #include "common/macros.h"
 #include <memory>
 
+#include "ai/helpers/gambits_host.h"
 #include "mob_controller.h"
 
 class CCharEntity;
@@ -36,7 +37,7 @@ class CGambitsContainer;
 
 }
 
-class CTrustController : public CMobController
+class CTrustController : public CMobController, public gambits::IGambitsHost
 {
 public:
     CTrustController(CCharEntity*, CTrustEntity*);
@@ -55,8 +56,12 @@ public:
     static constexpr float CastingDistance = { 15.0f };
     static constexpr float WarpDistance    = { 30.0f };
 
-    auto GetTopEnmity() const -> CBattleEntity*;
-    auto GetPartyPosition() const -> uint8;
+    auto GetGambits() const -> gambits::CGambitsContainer* override;
+    auto GetMaster() const -> CCharEntity* override;
+    auto GetPartyPosition() const -> uint8 override;
+    auto GetTopEnmity() const -> CBattleEntity* override;
+    auto GetFallenMembers() const -> std::vector<CBattleEntity*> override;
+    auto GetSpells() const -> CMobSpellContainer* override;
 
     std::unique_ptr<gambits::CGambitsContainer> m_GambitsContainer;
 

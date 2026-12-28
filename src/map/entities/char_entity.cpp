@@ -1130,11 +1130,6 @@ void CCharEntity::RemoveTrust(CTrustEntity* PTrust)
 
     if (trustIt != PTrusts.end())
     {
-        if (PTrust->isCompanion())
-        {
-            companionutils::Forget(PTrust->companionId());
-        }
-
         PTrust->PAI->Despawn();
         PTrusts.erase(trustIt);
     }
@@ -1146,30 +1141,11 @@ void CCharEntity::ClearTrusts()
 {
     for (auto* PTrust : PTrusts)
     {
-        // Companions come along, see xi.companion.onZoneIn
-        if (PTrust->isCompanion())
-        {
-            companionutils::SaveState(PTrust);
-        }
-
         PTrust->PAI->Despawn();
     }
     PTrusts.clear();
 
     ReloadPartyInc();
-}
-
-// For a zone change that may still be refused. Leaving the zone clears the rest.
-void CCharEntity::ClearTrustsExceptCompanions()
-{
-    const auto trusts = PTrusts;
-    for (auto* PTrust : trusts)
-    {
-        if (!PTrust->isCompanion())
-        {
-            RemoveTrust(PTrust);
-        }
-    }
 }
 
 auto CCharEntity::persist() const -> CharPersist
@@ -1506,6 +1482,12 @@ auto CCharEntity::CanAttack(CBattleEntity* PTarget, std::unique_ptr<CBasicPacket
     TracyZoneScopedN("CCharEntity::CanAttack");
 
     if (PTarget->PAI->IsUntargetable())
+    {
+        return false;
+    }
+
+    // Only ever off for companions
+    if (!PAI->GetController()->IsAutoAttackEnabled())
     {
         return false;
     }
@@ -2272,7 +2254,7 @@ void CCharEntity::OnRaise()
         const bool  mijin       = PDeathState && PDeathState->params().mijin;
 
         // add weakness effect (75% reduction in HP/MP)
-        if (!mijin)
+        if (!mijin && settings::get<bool>("map.RAISE_WEAKNESS"))
         {
             auto weaknessTime = 5min;
 
@@ -2549,7 +2531,7 @@ void CCharEntity::Die()
         .mijin    = staged.mijin,
     };
 
-    Die(death_duration, params);
+    Die(deathDuration(), params);
     SetDeathTime(timer::now());
 
     setBlockingAid(false);
@@ -2580,7 +2562,6 @@ void CCharEntity::Die(timer::duration _duration, DeathParams params)
     TracyZoneScopedN("CCharEntity::Die");
 
     this->ClearTrusts();
-    companionutils::ForgetAll(this);
 
     if (StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Weakness))
     {
@@ -2638,6 +2619,18 @@ void CCharEntity::Raise()
     SetDeathTime(timer::time_point::min());
 }
 
+auto CCharEntity::deathDuration() const -> timer::duration
+{
+    // Companions wait for a raise as long as the player goes on
+    if (companionutils::IsCompanion(this))
+    {
+        return std::chrono::years(1);
+    }
+
+    // The client counts down from an hour at most
+    return std::chrono::minutes(std::clamp<uint32>(settings::get<uint32>("map.DEATH_TIME_LIMIT"), 1, 60));
+}
+
 void CCharEntity::SetDeathTime(timer::time_point timestamp)
 {
     m_DeathTimestamp = timestamp;
@@ -2650,7 +2643,7 @@ auto CCharEntity::GetTimeSinceDeath() const -> timer::duration
 
 auto CCharEntity::GetTimeUntilDeathHomepoint() const -> timer::duration
 {
-    return 60min - GetTimeSinceDeath();
+    return deathDuration() - GetTimeSinceDeath();
 }
 
 auto CCharEntity::GetTimeCreated() -> earth_time::time_point

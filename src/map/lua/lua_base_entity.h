@@ -821,20 +821,18 @@ public:
     auto spawnTrust(uint16 trustId) -> CBaseEntity*;
     void clearTrusts();
     auto getTrustID() -> uint32;
-
-    auto usesPlayerCombatRules() const -> bool; // true for players and companions
     auto isCompanion() const -> bool;
-    auto getCompanionId() const -> uint32;
     auto getCompanions() const -> sol::table;
     auto createCompanion(const std::string& name, uint8 race, uint8 face, uint8 mainJob) const -> uint8;
     auto deleteCompanion(uint32 companionId) const -> uint8;
     auto setCompanionJobs(uint32 companionId, uint8 mainJob, uint8 subJob) const -> uint8;
     auto setCompanionLevel(uint32 companionId, uint8 level) const -> uint8;
-    auto addCompanionExp(uint32 companionId, uint32 exp) const -> std::tuple<uint8, uint8>;
     auto equipCompanion(uint32 companionId, uint8 slot, uint16 itemId) const -> uint8;
     auto unequipCompanion(uint32 companionId, uint8 slot) const -> uint8;
-    auto spawnCompanion(uint32 companionId) const -> CBaseEntity*;
+    auto stripCompanion(uint32 companionId) const -> uint8;
+    auto callCompanion(uint32 companionId) const -> CBaseEntity*;
     auto dismissCompanion(uint32 companionId) const -> bool;
+    void setCompanionDistance(int16 combatDistance) const;
     auto getTrustMessagePage() -> std::optional<uint8>;
     void trustPartyMessage(uint32 message_id) const;
     auto addGambit(uint16 targ, const sol::table& predicates, const sol::table& reactions, const sol::object& retry) -> std::string;

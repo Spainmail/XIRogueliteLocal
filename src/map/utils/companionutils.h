@@ -26,19 +26,16 @@
 #include "entities/battle_entity.h"
 
 #include <array>
-#include <memory>
 #include <string>
 #include <vector>
 
 class CCharEntity;
-class CItemEquipment;
-class CTrustEntity;
+class CCompanionController;
 
-// Companions are party members a player makes, levels and dresses. They have a race, jobs and real gear
-// like a player, and fight through the trust controller and gambits.
+// Companions are party members a player makes, levels and dresses. Each is a character with an account of
+// its own, which the server logs in without a game client. CCompanionController plays them.
 //
-// The idea, and several fixes this relies on (the equipped-model packet layout, player formulas for
-// player-like trusts), come from the squad system of XI: Forever Offline (GPL v3).
+// The idea comes from the squad system of XI: Forever Offline (GPL v3).
 
 namespace companionutils
 {
@@ -49,26 +46,28 @@ enum class Result : uint8
     Ok             = 0,
     NotFound       = 1,  // the player has no such companion
     InvalidName    = 2,  // not 3 to 15 letters
-    NameTaken      = 3,  // the player already has a companion with this name
+    NameTaken      = 3,  // another character has this name
     InvalidLook    = 4,  // no such race or face
     InvalidJob     = 5,  // no such job, or main and sub are the same
     CalledOut      = 6,  // has to be dismissed first
-    WearsGear      = 7,  // has to give its gear back first
+    WearsGear      = 7,  // has to give its items back first
     ItemMissing    = 8,  // not in the inventory, or in use
     CannotWear     = 9,  // wrong job, race or slot
     LevelTooLow    = 10, // the item needs a higher level
     NeedsDualWield = 11, // second weapon without the trait
     SlotConflict   = 12, // does not go with the main weapon
-    InventoryFull  = 13, // the player can't take back what comes off
+    InventoryFull  = 13, // no room for what is handed over
     SlotEmpty      = 14, // nothing to take off
-    Failed         = 15, // the database refused
+    Failed         = 15, // the server or the database refused
+    NotCalled      = 16, // has to be called first
 };
 
 constexpr uint8 kGearSlots = SLOT_BACK + 1;
 
 struct Companion
 {
-    uint32      id{};
+    uint32      id{}; // Its character id
+    uint32      accountId{};
     std::string name;
     uint8       race{};
     uint8       face{};
@@ -77,39 +76,47 @@ struct Companion
     uint8       mainLevel{ 1 };
     uint8       subLevel{ 0 };
     uint32      exp{ 0 };
-    uint8       position{ 0 }; // order in the party, 0 if not called
+    uint8       position{ 0 }; // Order in which they were called, 0 if not called
 
-    std::array<std::unique_ptr<CItemEquipment>, kGearSlots> gear{};
+    std::array<uint16, kGearSlots> gear{}; // Item ids
 };
 
-struct ExpGain
-{
-    uint8 oldLevel{};
-    uint8 newLevel{};
-};
-
-auto LoadAll(const CCharEntity* PMaster) -> std::vector<Companion>;
+auto LoadAll(uint32 masterId) -> std::vector<Companion>;
 
 auto Create(const CCharEntity* PMaster, const std::string& name, uint8 race, uint8 face, xi::Job mainJob) -> Result;
 auto Remove(const CCharEntity* PMaster, uint32 companionId) -> Result;
 auto SetJobs(const CCharEntity* PMaster, uint32 companionId, xi::Job mainJob, xi::Job subJob) -> Result;
 auto SetLevel(const CCharEntity* PMaster, uint32 companionId, uint8 level) -> Result;
-auto AddExp(const CCharEntity* PMaster, uint32 companionId, uint32 exp) -> ExpGain;
 
-// Moves one item from the player's inventory to the companion. Whatever it replaces goes back to the player.
+// Moves one item from the player's inventory to a called companion and puts it on. An item the companion
+// already carries is used first. What comes off goes back to the player if there is room.
 auto Equip(CCharEntity* PMaster, uint32 companionId, uint8 slot, uint16 itemId) -> Result;
 auto Unequip(CCharEntity* PMaster, uint32 companionId, uint8 slot) -> Result;
 
-auto IsCalledOut(const CCharEntity* PMaster, uint32 companionId) -> bool;
-auto Spawn(CCharEntity* PMaster, uint32 companionId) -> CTrustEntity*;
-auto Dismiss(CCharEntity* PMaster, uint32 companionId) -> bool;
+// Takes back everything a called companion wears and carries
+auto Strip(CCharEntity* PMaster, uint32 companionId) -> Result;
 
-// A called companion follows the player between zones. Its state waits in the database meanwhile, and
-// Spawn puts it back.
-void SaveState(CTrustEntity* PTrust);
-void Forget(uint32 companionId); // Dismissed or defeated
-void ForgetAll(const CCharEntity* PMaster);
-void Follow(const CCharEntity* PMaster); // After a warp inside the zone
-void RefreshLevel(CCharEntity* PMaster, uint32 companionId);
+auto Call(CCharEntity* PMaster, uint32 companionId) -> CCharEntity*;
+auto Dismiss(const CCharEntity* PMaster, uint32 companionId) -> bool;
+
+auto IsCompanion(const CBaseEntity* PEntity) -> bool;
+
+// In the order they were called. One that is changing zones is in no zone.
+auto GetCalled(uint32 masterId) -> std::vector<CCharEntity*>;
+
+// Sets skills, spells, weapon skills and tactics for the current jobs, levels and weapons
+void Prepare(CCharEntity* PChar, CCompanionController& controller);
+
+// They get up when the player returns to the home point
+void Restore(uint32 masterId);
+
+void Tick(CCharEntity* PMaster);
+
+// The player logged in. Brings back everyone who was called when the player left.
+void Rejoin(CCharEntity* PMaster);
+
+// The player leaves the game. They stay called.
+void LogOut(uint32 masterId);
+void LogOutAll();
 
 } // namespace companionutils

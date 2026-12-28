@@ -34,8 +34,8 @@
 #include "utils/battleutils.h"
 #include "weapon_skill.h"
 
+#include "ai/controllers/mob_controller.h"
 #include "ai/controllers/player_controller.h"
-#include "ai/controllers/trust_controller.h"
 
 #include "packets/s2c/0x038_schedulor.h"
 #include "zone.h"
@@ -44,6 +44,44 @@
 
 namespace gambits
 {
+
+auto HostOf(const CBaseEntity* PEntity) -> IGambitsHost*
+{
+    if (PEntity == nullptr || PEntity->PAI == nullptr)
+    {
+        return nullptr;
+    }
+
+    return dynamic_cast<IGambitsHost*>(PEntity->PAI->GetController());
+}
+
+auto IsSpellCovered(const IGambitsHost& host, const xi::Spell spellId, const CBattleEntity* PTarget) -> bool
+{
+    auto*      PSpell  = spell::GetSpell(spellId);
+    const auto family  = PSpell->getSpellFamily();
+    bool       covered = false;
+
+    const auto check = [&](const CBattleEntity* PMember)
+    {
+        if (covered || HostOf(PMember) == nullptr || !PMember->PAI->IsCurrentState<CMagicState>())
+        {
+            return;
+        }
+
+        const auto* PState = static_cast<CMagicState*>(PMember->PAI->GetCurrentState());
+        auto*       POther = PState->GetSpell();
+
+        const bool sameFamily = family == POther->getSpellFamily();
+        const bool sameTarget = PTarget != nullptr && PTarget == PState->target().resolve();
+
+        covered = ((PSpell->isBuff() || PSpell->isDebuff()) && sameFamily && spellId <= POther->getID()) ||
+                  (PSpell->isCure() && sameTarget && PTarget->GetHPP() > 50) ||
+                  (PSpell->isNa() && sameFamily && spellId == POther->getID());
+    };
+    host.GetMaster()->ForPartyWithTrusts(check);
+
+    return covered;
+}
 
 // Return a new unique identifier for a gambit
 auto CGambitsContainer::NewGambitIdentifier(const Gambit_t& gambit) const -> std::string
@@ -62,7 +100,7 @@ auto CGambitsContainer::AddGambit(const Gambit_t& gambit) -> std::string
     {
         if (action.reaction == G_REACTION::MA && action.select == G_SELECT::SPECIFIC)
         {
-            if (!spell::CanUseSpell(static_cast<CBattleEntity*>(POwner), static_cast<xi::Spell>(action.select_arg)))
+            if (!spell::CanUseSpell(POwner, static_cast<xi::Spell>(action.select_arg)))
             {
                 available = false;
                 break;
@@ -103,12 +141,14 @@ void CGambitsContainer::RemoveAllGambits()
     m_timerConditionLastTrigger.clear();
 }
 
-auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
+auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) -> Task<void>
 {
     TracyZoneScoped;
 
-    auto* controller      = static_cast<CTrustController*>(POwner->PAI->GetController());
-    uint8 currentPartyPos = controller->GetPartyPosition();
+    // Characters have no mob skills
+    auto* controller      = POwner->PAI->GetController();
+    auto* mobController   = dynamic_cast<CMobController*>(controller);
+    uint8 currentPartyPos = m_host->GetPartyPosition();
     auto  position_offset = static_cast<std::chrono::milliseconds>(currentPartyPos * 100);
 
     if ((tick + position_offset) < m_lastAction)
@@ -130,7 +170,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
     // Deal with TP skills before any gambits
     // TODO: Should this be its own special gambit?
-    if (POwner->health.tp >= 1000 && TryTrustSkill())
+    if (scope == GambitScope::All && POwner->health.tp >= 1000 && TryTrustSkill())
     {
         co_return;
     }
@@ -138,6 +178,11 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
     // Didn't WS/MS, go for other Gambits
     for (auto& gambit : gambits)
     {
+        if (scope == GambitScope::RaiseOnly && gambit.target_selector != G_TARGET::PARTY_DEAD)
+        {
+            continue;
+        }
+
         if (tick < gambit.last_used + std::chrono::seconds(gambit.retry_delay))
         {
             continue;
@@ -168,7 +213,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         else if (targetType == G_TARGET::PARTY)
         {
             // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (isValidMember(target, PMember))
                     {
@@ -179,27 +224,19 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         }
         else if (targetType == G_TARGET::MASTER)
         {
-            potentialTargets.push_back(POwner->PMaster);
+            if (m_host->GetMaster()->isAlive())
+            {
+                potentialTargets.push_back(m_host->GetMaster());
+            }
         }
         else if (targetType == G_TARGET::PARTY_DEAD)
         {
-            auto* mob = POwner->GetBattleTarget();
-            if (mob != nullptr)
-            {
-                // clang-format off
-                    static_cast<CCharEntity*>(POwner->PMaster)->ForParty([&](CBattleEntity* PMember) {
-                        if (PMember->isDead())
-                        {
-                            potentialTargets.push_back(PMember);
-                        }
-                    });
-                // clang-format on
-            }
+            potentialTargets = m_host->GetFallenMembers();
         }
         else if (targetType == G_TARGET::TANK)
         {
             // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (isValidMember(target, PMember) &&
                         (PMember->GetMJob() == xi::Job::PLD || PMember->GetMJob() == xi::Job::RUN))
@@ -212,7 +249,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         else if (targetType == G_TARGET::MELEE)
         {
             // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (isValidMember(target, PMember) &&
                         melee_jobs.contains(PMember->GetMJob()))
@@ -225,7 +262,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         else if (targetType == G_TARGET::RANGED)
         {
             // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (isValidMember(target, PMember) &&
                         (PMember->GetMJob() == xi::Job::RNG || PMember->GetMJob() == xi::Job::COR))
@@ -238,7 +275,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         else if (targetType == G_TARGET::CASTER)
         {
             // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (isValidMember(target, PMember) &&
                         caster_jobs.contains(PMember->GetMJob()))
@@ -253,7 +290,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
             if (auto* PMob = dynamic_cast<CMobEntity*>(POwner->GetBattleTarget()))
             {
                 // clang-format off
-                    static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                    m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                     {
                         if (isValidMember(target, PMember) &&
                             PMob->PEnmityContainer->GetHighestEnmity() == PMember)
@@ -267,7 +304,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         else if (targetType == G_TARGET::CURILLA)
         {
             // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (isValidMember(target, PMember))
                     {
@@ -329,11 +366,11 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         {
             if (action.select == G_SELECT::SPECIFIC)
             {
-                return POwner->SpellContainer->GetAvailable(static_cast<xi::Spell>(action.select_arg));
+                return m_host->GetSpells()->GetAvailable(static_cast<xi::Spell>(action.select_arg));
             }
             else if (action.select == G_SELECT::HIGHEST)
             {
-                return POwner->SpellContainer->GetBestAvailable(static_cast<xi::SpellFamily>(action.select_arg));
+                return m_host->GetSpells()->GetBestAvailable(static_cast<xi::SpellFamily>(action.select_arg));
             }
             else if (action.select == G_SELECT::LOWEST)
             {
@@ -342,23 +379,23 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
             }
             else if (action.select == G_SELECT::BEST_INDI)
             {
-                auto* PMaster = static_cast<CCharEntity*>(POwner->PMaster);
-                return POwner->SpellContainer->GetBestIndiSpell(PMaster);
+                auto* PMaster = m_host->GetMaster();
+                return m_host->GetSpells()->GetBestIndiSpell(PMaster);
             }
             else if (action.select == G_SELECT::ENTRUSTED)
             {
-                auto* PMaster = static_cast<CCharEntity*>(POwner->PMaster);
+                auto* PMaster = m_host->GetMaster();
                 // Entrusted spells target master
-                return POwner->SpellContainer->GetBestEntrustedSpell(PMaster);
+                return m_host->GetSpells()->GetBestEntrustedSpell(PMaster);
             }
             else if (action.select == G_SELECT::BEST_AGAINST_TARGET)
             {
                 auto spell_to_cast = static_cast<xi::Spell>(action.select_arg);
-                return POwner->SpellContainer->GetBestAgainstTargetWeakness(resolvedTarget, spell_to_cast);
+                return m_host->GetSpells()->GetBestAgainstTargetWeakness(resolvedTarget, spell_to_cast);
             }
             else if (action.select == G_SELECT::DEF_BAR_ELEMENT)
             {
-                auto maybeSpellId = POwner->SpellContainer->GetAvailable(xi::Spell::Barfire);
+                auto maybeSpellId = m_host->GetSpells()->GetAvailable(xi::Spell::Barfire);
                 auto element      = POwner->GetLocalVar("[Gambit]CastElement");
 
                 if (element != 0)
@@ -391,28 +428,28 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
             }
             else if (action.select == G_SELECT::STORM_DAY)
             {
-                return POwner->SpellContainer->GetStormDay();
+                return m_host->GetSpells()->GetStormDay();
             }
             else if (action.select == G_SELECT::HELIX_DAY)
             {
-                return POwner->SpellContainer->GetHelixDay();
+                return m_host->GetSpells()->GetHelixDay();
             }
             else if (action.select == G_SELECT::EN_MOB_WEAKNESS)
             {
                 CBattleEntity* battleTarget = POwner->GetBattleTarget();
-                return POwner->SpellContainer->EnSpellAgainstTargetWeakness(battleTarget);
+                return m_host->GetSpells()->EnSpellAgainstTargetWeakness(battleTarget);
             }
             else if (action.select == G_SELECT::STORM_MOB_WEAKNESS)
             {
-                return POwner->SpellContainer->StormDayAgainstTargetWeakness(resolvedTarget);
+                return m_host->GetSpells()->StormDayAgainstTargetWeakness(resolvedTarget);
             }
             else if (action.select == G_SELECT::HELIX_MOB_WEAKNESS)
             {
-                return POwner->SpellContainer->HelixAgainstTargetWeakness(resolvedTarget);
+                return m_host->GetSpells()->HelixAgainstTargetWeakness(resolvedTarget);
             }
             else if (action.select == G_SELECT::RANDOM)
             {
-                return POwner->SpellContainer->GetSpell();
+                return m_host->GetSpells()->GetSpell();
             }
             else if (action.select == G_SELECT::MB_ELEMENT)
             {
@@ -435,9 +472,9 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                 {
                     for (auto& chain_element : battleutils::GetSkillchainMagicElement(resonance_element))
                     {
-                        for (size_t ii = POwner->SpellContainer->m_damageList.size(); ii > 0; --ii)
+                        for (size_t ii = m_host->GetSpells()->m_damageList.size(); ii > 0; --ii)
                         {
-                            auto       spell         = POwner->SpellContainer->m_damageList[ii - 1];
+                            auto       spell         = m_host->GetSpells()->m_damageList[ii - 1];
                             const auto spell_element = spell::GetSpell(spell)->getElement();
                             if (spell_element == chain_element)
                             {
@@ -544,7 +581,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     // Fallback to original, keeps existing behavior for selection
                     if (action.select == G_SELECT::SPECIFIC)
                     {
-                        auto spell_id = POwner->SpellContainer->GetAvailable(static_cast<xi::Spell>(action.select_arg));
+                        auto spell_id = m_host->GetSpells()->GetAvailable(static_cast<xi::Spell>(action.select_arg));
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -553,7 +590,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::HIGHEST)
                     {
-                        auto spell_id = POwner->SpellContainer->GetBestAvailable(static_cast<xi::SpellFamily>(action.select_arg));
+                        auto spell_id = m_host->GetSpells()->GetBestAvailable(static_cast<xi::SpellFamily>(action.select_arg));
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -562,8 +599,8 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::BEST_INDI)
                     {
-                        auto* PMaster  = static_cast<CCharEntity*>(POwner->PMaster);
-                        auto  spell_id = POwner->SpellContainer->GetBestIndiSpell(PMaster);
+                        auto* PMaster  = m_host->GetMaster();
+                        auto  spell_id = m_host->GetSpells()->GetBestIndiSpell(PMaster);
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -572,8 +609,8 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::ENTRUSTED)
                     {
-                        auto* PMaster  = static_cast<CCharEntity*>(POwner->PMaster);
-                        auto  spell_id = POwner->SpellContainer->GetBestEntrustedSpell(PMaster);
+                        auto* PMaster  = m_host->GetMaster();
+                        auto  spell_id = m_host->GetSpells()->GetBestEntrustedSpell(PMaster);
                         target         = PMaster;
                         if (spell_id.has_value())
                         {
@@ -584,7 +621,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     else if (action.select == G_SELECT::BEST_AGAINST_TARGET)
                     {
                         auto spell_to_cast = static_cast<xi::Spell>(action.select_arg);
-                        auto spell_id      = POwner->SpellContainer->GetBestAgainstTargetWeakness(target, spell_to_cast);
+                        auto spell_id      = m_host->GetSpells()->GetBestAgainstTargetWeakness(target, spell_to_cast);
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -593,7 +630,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::DEF_BAR_ELEMENT)
                     {
-                        auto maybeSpellId = POwner->SpellContainer->GetAvailable(xi::Spell::Barfire);
+                        auto maybeSpellId = m_host->GetSpells()->GetAvailable(xi::Spell::Barfire);
                         auto element      = POwner->GetLocalVar("[Gambit]CastElement");
 
                         if (element != 0)
@@ -631,7 +668,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::STORM_DAY)
                     {
-                        auto spell_id = POwner->SpellContainer->GetStormDay();
+                        auto spell_id = m_host->GetSpells()->GetStormDay();
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -640,7 +677,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::HELIX_DAY)
                     {
-                        auto spell_id = POwner->SpellContainer->GetHelixDay();
+                        auto spell_id = m_host->GetSpells()->GetHelixDay();
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -650,7 +687,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     else if (action.select == G_SELECT::EN_MOB_WEAKNESS)
                     {
                         CBattleEntity* battleTarget = POwner->GetBattleTarget();
-                        auto           spell_id     = POwner->SpellContainer->EnSpellAgainstTargetWeakness(battleTarget);
+                        auto           spell_id     = m_host->GetSpells()->EnSpellAgainstTargetWeakness(battleTarget);
                         if (spell_id.has_value())
                         {
                             controller->Cast(POwner->entityId(), spell_id.value());
@@ -659,7 +696,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::STORM_MOB_WEAKNESS)
                     {
-                        auto spell_id = POwner->SpellContainer->StormDayAgainstTargetWeakness(target);
+                        auto spell_id = m_host->GetSpells()->StormDayAgainstTargetWeakness(target);
                         if (spell_id.has_value())
                         {
                             controller->Cast(POwner->entityId(), spell_id.value());
@@ -668,7 +705,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::HELIX_MOB_WEAKNESS)
                     {
-                        auto spell_id = POwner->SpellContainer->HelixAgainstTargetWeakness(target);
+                        auto spell_id = m_host->GetSpells()->HelixAgainstTargetWeakness(target);
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -677,7 +714,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     }
                     else if (action.select == G_SELECT::RANDOM)
                     {
-                        auto spell_id = POwner->SpellContainer->GetSpell();
+                        auto spell_id = m_host->GetSpells()->GetSpell();
                         if (spell_id.has_value())
                         {
                             controller->Cast(target->entityId(), spell_id.value());
@@ -708,9 +745,9 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                             for (auto& chain_element : battleutils::GetSkillchainMagicElement(resonance_element))
                             {
                                 // NOTE: Iterating this list in reverse guarantees finding the best match
-                                for (size_t ii = POwner->SpellContainer->m_damageList.size(); ii > 0; --ii)
+                                for (size_t ii = m_host->GetSpells()->m_damageList.size(); ii > 0; --ii)
                                 {
-                                    auto       spell         = POwner->SpellContainer->m_damageList[ii - 1];
+                                    auto       spell         = m_host->GetSpells()->m_damageList[ii - 1];
                                     const auto spell_element = spell::GetSpell(spell)->getElement();
                                     if (spell_element == chain_element)
                                     {
@@ -933,9 +970,9 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
             }
             else if (action.reaction == G_REACTION::MS)
             {
-                if (action.select == G_SELECT::SPECIFIC)
+                if (action.select == G_SELECT::SPECIFIC && mobController != nullptr)
                 {
-                    controller->MobSkill(target->entityId(), static_cast<xi::MobSkill>(action.select_arg), std::nullopt);
+                    mobController->MobSkill(target->entityId(), static_cast<xi::MobSkill>(action.select_arg), std::nullopt);
                     executedAnyAction = true;
                 }
             }
@@ -949,7 +986,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     "sp40"
                 };
 
-                if (POwner->loc.zone == nullptr || !POwner->PMaster || POwner->PAI->PathFind->IsFollowingPath())
+                if (POwner->loc.zone == nullptr || !m_host->GetMaster() || POwner->PAI->PathFind->IsFollowingPath())
                 {
                     continue;
                 }
@@ -1009,7 +1046,6 @@ auto CGambitsContainer::CheckTrigger(const CBattleEntity* triggerTarget, const G
         return false;
     }
 
-    auto*             controller = static_cast<CTrustController*>(POwner->PAI->GetController());
     std::vector<bool> predicateResults;
 
     // Iterate and collect results from all predicates in the group
@@ -1198,12 +1234,12 @@ auto CGambitsContainer::CheckTrigger(const CBattleEntity* triggerTarget, const G
             }
             case G_CONDITION::HAS_TOP_ENMITY:
             {
-                predicateResults.push_back((controller->GetTopEnmity()) ? controller->GetTopEnmity()->targid == POwner->targid : false);
+                predicateResults.push_back((m_host->GetTopEnmity()) ? m_host->GetTopEnmity()->targid == POwner->targid : false);
                 continue;
             }
             case G_CONDITION::NOT_HAS_TOP_ENMITY:
             {
-                predicateResults.push_back((controller->GetTopEnmity()) ? controller->GetTopEnmity()->targid != POwner->targid : false);
+                predicateResults.push_back((m_host->GetTopEnmity()) ? m_host->GetTopEnmity()->targid != POwner->targid : false);
                 continue;
             }
             case G_CONDITION::SC_AVAILABLE:
@@ -1412,14 +1448,14 @@ auto CGambitsContainer::CheckTrigger(const CBattleEntity* triggerTarget, const G
             case G_CONDITION::VAL_URIEL_CHECK:
             {
                 bool  canUseUriel = false;
-                auto* PMaster     = dynamic_cast<CCharEntity*>(POwner->PMaster);
+                auto* PMaster     = m_host->GetMaster();
                 auto* PMob        = dynamic_cast<CMobEntity*>(PMaster->GetBattleTarget());
 
                 if (PMob != nullptr && PMob->PEnmityContainer != nullptr)
                 {
                     bool masterHasEnmity         = PMob->PEnmityContainer->HasID(PMaster->id);
                     bool valHasEnmity            = PMob->PEnmityContainer->HasID(POwner->id);
-                    bool valHasTopEnmity         = (controller->GetTopEnmity()) ? controller->GetTopEnmity()->targid == POwner->targid : false;
+                    bool valHasTopEnmity         = (m_host->GetTopEnmity()) ? m_host->GetTopEnmity()->targid == POwner->targid : false;
                     bool masterHasOffTargetAggro = false;
 
                     if (PMaster->PNotorietyContainer != nullptr && PMaster->PNotorietyContainer->hasEnmity())
@@ -1547,7 +1583,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
             {
                 bool result = false;
                 // clang-format off
-                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+                m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
                 {
                     if (tp_value <= 1000) // If the value provided by the script is missing or too low
                     {
@@ -1676,7 +1712,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
             }
             case G_SELECT::SPECIAL_AYAME:
             {
-                auto* PMaster                = static_cast<CCharEntity*>(POwner->PMaster);
+                auto* PMaster                = m_host->GetMaster();
                 auto* PMasterController      = static_cast<CPlayerController*>(PMaster->PAI->GetController());
                 auto* PMasterLastWeaponSkill = PMasterController->getLastWeaponSkill();
 
@@ -1788,7 +1824,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
 
     if (chosen_skill)
     {
-        auto* controller = static_cast<CTrustController*>(POwner->PAI->GetController());
+        auto* controller = POwner->PAI->GetController();
         if (chosen_skill->skill_type == G_REACTION::WS)
         {
             CWeaponSkill* PWeaponSkill = battleutils::GetWeaponSkill(chosen_skill->skill_id);
@@ -1808,7 +1844,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
             }
             controller->WeaponSkill(target->entityId(), PWeaponSkill->getID());
         }
-        else // Mobskill
+        else if (auto* mobController = dynamic_cast<CMobController*>(controller)) // Mobskill
         {
             if ((chosen_skill->valid_targets & xi::TargetType::Self) != xi::TargetType::None || (chosen_skill->valid_targets & xi::TargetType::PlayerParty) != xi::TargetType::None)
             {
@@ -1818,7 +1854,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
             {
                 target = POwner->GetBattleTarget();
             }
-            controller->MobSkill(target->entityId(), static_cast<xi::MobSkill>(chosen_skill->skill_id), std::nullopt);
+            mobController->MobSkill(target->entityId(), static_cast<xi::MobSkill>(chosen_skill->skill_id), std::nullopt);
         }
         return true;
     }
@@ -1830,7 +1866,7 @@ auto CGambitsContainer::PartyHasHealer() -> bool
 {
     bool hasHealer = false;
     // clang-format off
-        static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+        m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
         {
             auto jobType = PMember->GetMJob();
 
@@ -1848,7 +1884,7 @@ auto CGambitsContainer::PartyHasTank() -> bool
 {
     bool hasTank = false;
     // clang-format off
-        static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts([&](CBattleEntity* PMember)
+        m_host->GetMaster()->ForPartyWithTrusts([&](CBattleEntity* PMember)
         {
             auto jobType = PMember->GetMJob();
 

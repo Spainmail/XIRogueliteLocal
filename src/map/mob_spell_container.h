@@ -31,7 +31,7 @@
 class CMobSpellContainer
 {
 public:
-    CMobSpellContainer(CMobEntity* PMob);
+    CMobSpellContainer(CBattleEntity* POwner);
 
     // These methods return a random spell
     auto GetAggroSpell() -> Maybe<xi::Spell>;                                // -ga spell, dia, bio, paralyze, silence, blind
@@ -84,6 +84,9 @@ public:
     std::vector<xi::Spell> m_severeList;
 
 private:
-    CMobEntity* m_PMob;
-    bool        m_hasSpells{};
+    // 0 for characters
+    auto mobMod(xi::MobMod mod) const -> int16;
+
+    CBattleEntity* m_POwner;
+    bool           m_hasSpells{};
 };

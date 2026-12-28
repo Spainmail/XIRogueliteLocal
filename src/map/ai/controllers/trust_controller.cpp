@@ -69,7 +69,7 @@ constexpr int32 fastRecoveryDivisor  = 20;
 
 CTrustController::CTrustController(CCharEntity* PChar, CTrustEntity* PTrust)
 : CMobController(PTrust)
-, m_GambitsContainer(std::make_unique<gambits::CGambitsContainer>(PTrust))
+, m_GambitsContainer(std::make_unique<gambits::CGambitsContainer>(PTrust, this))
 , m_failedRepositionAttempts(0)
 , m_InTransit(false)
 , m_SpawnTime(timer::now())
@@ -613,64 +613,47 @@ auto CTrustController::Cast(const EntityId target, xi::Spell spellid) -> bool
 
     const auto castTarget = PSpell->getValidTarget() == xi::TargetType::Self ? EntityId(POwner) : target;
 
-    const auto PTarget      = castTarget.resolve<CBattleEntity>();
-    const auto PSpellFamily = PSpell->getSpellFamily();
-    bool       canCast      = true;
-
-    // clang-format off
-    static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts(
-        [&](const CBattleEntity* PMember)
-    {
-        if (PMember->objtype == TYPE_TRUST && PMember->PAI->IsCurrentState<CMagicState>())
-        {
-            const auto MState = static_cast<CMagicState*>(PMember->PAI->GetCurrentState());
-
-            if (MState)
-            {
-                const auto MSpell       = MState->GetSpell();
-                const auto MTarget      = MState->target().resolve();
-                const auto MSpellFamily = MSpell->getSpellFamily();
-                const auto MSpellID     = MSpell->getID();
-
-                if (PSpell->isBuff())
-                {
-                    if (PSpellFamily == MSpellFamily && spellid <= MSpellID)
-                    {
-                        canCast = false;
-                    }
-                }
-                if (PSpell->isCure())
-                {
-                    if (PTarget && PTarget == MTarget && PTarget->GetHPP() > 50)
-                    {
-                        canCast = false;
-                    }
-                }
-                if (PSpell->isDebuff())
-                {
-                    if (PSpellFamily == MSpellFamily && spellid <= MSpellID)
-                    {
-                        canCast = false;
-                    }
-                }
-                if (PSpell->isNa())
-                {
-                    if (PSpellFamily == MSpellFamily && spellid == MSpellID)
-                    {
-                        canCast = false;
-                    }
-                }
-            }
-        }
-    });
-    // clang-format on
-
-    if (!canCast)
+    if (gambits::IsSpellCovered(*this, spellid, castTarget.resolve<CBattleEntity>()))
     {
         return false;
     }
 
     return CMobController::Cast(castTarget, spellid);
+}
+
+auto CTrustController::GetGambits() const -> gambits::CGambitsContainer*
+{
+    return m_GambitsContainer.get();
+}
+
+auto CTrustController::GetMaster() const -> CCharEntity*
+{
+    return static_cast<CCharEntity*>(POwner->PMaster);
+}
+
+auto CTrustController::GetFallenMembers() const -> std::vector<CBattleEntity*>
+{
+    std::vector<CBattleEntity*> fallen;
+    if (POwner->GetBattleTarget() == nullptr)
+    {
+        return fallen;
+    }
+
+    const auto check = [&](CBattleEntity* PMember)
+    {
+        if (PMember->isDead())
+        {
+            fallen.emplace_back(PMember);
+        }
+    };
+    GetMaster()->ForParty(check);
+
+    return fallen;
+}
+
+auto CTrustController::GetSpells() const -> CMobSpellContainer*
+{
+    return static_cast<CTrustEntity*>(POwner)->SpellContainer;
 }
 
 auto CTrustController::GetTopEnmity() const -> CBattleEntity*

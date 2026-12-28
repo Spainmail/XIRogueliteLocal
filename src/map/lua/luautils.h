@@ -541,7 +541,6 @@ auto GetFurthestValidPosition(CLuaBaseEntity* fromTarget, float distance, float 
 
 void OnPlayerDeath(CCharEntity* PChar);
 void OnPlayerLevelUp(CCharEntity* PChar);
-void OnCompanionsFollow(CCharEntity* PChar); // The client is ready after zoning
 void OnPlayerLevelDown(CCharEntity* PChar);
 void OnPlayerMount(CCharEntity* PChar);
 void OnPlayerEmote(CCharEntity* PChar, xi::Emote emote);

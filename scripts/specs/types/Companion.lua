@@ -1,7 +1,7 @@
 ---@meta
 
 ---@class TCompanion
----@field id integer
+---@field id integer # Its character id
 ---@field name string
 ---@field race xi.race
 ---@field face integer
@@ -10,5 +10,5 @@
 ---@field mainLevel integer
 ---@field subLevel integer
 ---@field exp integer
----@field position integer # Order in the party, 0 if not called. Stays while it waits for a zone it can enter
+---@field position integer # Order in which they were called, 0 if not called
 ---@field gear table<xi.slot, xi.item>

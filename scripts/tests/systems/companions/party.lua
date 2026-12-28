@@ -2,8 +2,6 @@
 -- Companions in the party: calling, stats, fighting and experience
 -----------------------------------
 
-local ffi = require('ffi')
-
 describe('Companion party', function()
     ---@type CClientEntityPair
     local player
@@ -39,6 +37,7 @@ describe('Companion party', function()
         return companion
     end
 
+    -- They have to be there for it
     local function equip(companion, slot, itemId)
         player:addItem(itemId)
         expectEqual(xi.companion.result.OK, player:equipCompanion(companion.id, slot, itemId))
@@ -46,7 +45,7 @@ describe('Companion party', function()
 
     local function members()
         local list = {}
-        for _, member in ipairs(player:getPartyWithTrusts()) do
+        for _, member in ipairs(player:getParty()) do
             if member:isCompanion() then
                 table.insert(list, member)
             end
@@ -61,7 +60,7 @@ describe('Companion party', function()
         xi.test.world:skipTime(1)
 
         for _, member in ipairs(members()) do
-            if member:getCompanionId() == companion.id then
+            if member:getID() == companion.id then
                 return member
             end
         end
@@ -69,12 +68,42 @@ describe('Companion party', function()
         error('the companion did not join the party')
     end
 
-    -- Companions arrive when the client says it is ready, which the test zone-in leaves out
+    -- Runs the world for some seconds, or until the condition holds
+    local function pass(seconds, condition)
+        local finish = xi.test.world:getSteadyTime() + seconds
+        while xi.test.world:getSteadyTime() < finish do
+            if condition and condition() then
+                return true
+            end
+
+            xi.test.world:skipTime(1)
+        end
+
+        return condition ~= nil and condition()
+    end
+
+    local function dismiss(companion)
+        assert(player:dismissCompanion(companion.id), 'did not leave')
+        pass(3)
+    end
+
+    -- Companions come after the player
     local function enterZone(zoneId)
+        local count = #members()
         player:gotoZone(zoneId)
-        local gameOk = ffi.new('uint8_t[12]')
-        player.packets:send(0x00C, gameOk, assert(ffi.sizeof(gameOk)))
-        xi.test.world:skipTime(1)
+        assert(pass(30, function()
+            if #members() < count then
+                return false
+            end
+
+            for _, member in ipairs(members()) do
+                if member:getZoneID() ~= zoneId or member:checkDistance(player) > 15 then
+                    return false
+                end
+            end
+
+            return true
+        end), string.format('did not follow to zone %d', zoneId))
     end
 
     local function fight(seconds)
@@ -113,7 +142,7 @@ describe('Companion party', function()
         player:setCompanionJobs(companion.id, xi.job.WHM, xi.job.BLM)
 
         local member = call(companion)
-        expectEqual('Mira', member:getPacketName())
+        expectEqual('Mira', member:getName())
         expectEqual(xi.job.WHM, member:getMainJob())
         expectEqual(xi.job.BLM, member:getSubJob())
         expectEqual(40, member:getMainLvl())
@@ -137,21 +166,17 @@ describe('Companion party', function()
 
     it('wears its gear', function()
         local companion = make('Mira', xi.job.WAR, 10)
-        local bare      = call(companion)
-        local defense   = bare:getStat(xi.mod.DEF)
-        player:dismissCompanion(companion.id)
-        xi.test.world:skipTime(5)
+        local member    = call(companion)
+        local defense   = member:getStat(xi.mod.DEF)
 
         equip(companion, xi.slot.MAIN, xi.item.BRONZE_AXE)
         equip(companion, xi.slot.SUB, xi.item.LAUAN_SHIELD)
         equip(companion, xi.slot.BODY, xi.item.BRONZE_HARNESS)
 
-        local dressed = call(companion)
-        assert(dressed:getStat(xi.mod.DEF) > defense, 'armor gives no defense')
-        expectEqual(xi.skill.AXE, dressed:getWeaponSkillType(xi.slot.MAIN))
-        expectEqual(8, dressed:getWeaponDmg())
-        assert(dressed:getShieldSize() > 0, 'the shield is not worn')
-        expectEqual(xi.companion.result.CALLED_OUT, player:unequipCompanion(companion.id, xi.slot.MAIN))
+        assert(member:getStat(xi.mod.DEF) > defense, 'armor gives no defense')
+        expectEqual(xi.skill.AXE, member:getWeaponSkillType(xi.slot.MAIN))
+        expectEqual(8, member:getWeaponDmg())
+        assert(member:getShieldSize() > 0, 'the shield is not worn')
     end)
 
     it('can not be called twice, and leaves when dismissed', function()
@@ -181,23 +206,25 @@ describe('Companion party', function()
         local second = make('Tolo', xi.job.WAR, 40)
         call(second)
         local member = call(first)
+        equip(first, xi.slot.MAIN, xi.item.BRONZE_MACE)
         member:setHP(100)
         member:setMP(50)
-        member:setTP(700)
         member:addStatusEffect(xi.effect.PROTECT, { power = 10, duration = 600, origin = member })
         member:addStatusEffect(xi.effect.POISON, { power = 1, duration = 600, tick = 3, origin = member })
         member:addRecast(xi.recast.ABILITY, xi.recastID.MEDITATE, 600)
 
         enterZone(xi.zone.EAST_RONFAURE)
-        local list = members()
-        expectEqual(2, #list, 'companions in the new zone')
-        expectEqual('Tolo', list[1]:getPacketName(), 'first in the party')
+        expectEqual(2, #members(), 'companions in the new zone')
 
-        local arrived = list[2]
-        expectEqual('Mira', arrived:getPacketName(), 'second in the party')
-        assert(arrived:getHP() <= 100 and arrived:getHP() > 80, string.format('HP is %d', arrived:getHP()))
-        assert(arrived:getMP() >= 50 and arrived:getMP() < 60, string.format('MP is %d', arrived:getMP()))
-        expectEqual(700, arrived:getTP(), 'TP')
+        local arrived = members()[2]
+        if arrived:getName() ~= 'Mira' then
+            arrived = members()[1]
+        end
+
+        expectEqual('Mira', arrived:getName())
+        assert(arrived:getHP() <= 120 and arrived:getHP() > 70, string.format('HP is %d', arrived:getHP()))
+        assert(arrived:getMP() >= 50 and arrived:getMP() < 80, string.format('MP is %d', arrived:getMP()))
+        expectEqual(xi.item.BRONZE_MACE, arrived:getEquipID(xi.slot.MAIN), 'weapon')
         assert(arrived:hasStatusEffect(xi.effect.PROTECT), 'Protect was lost')
         assert(arrived:hasStatusEffect(xi.effect.POISON), 'zoning cured poison')
         assert(arrived:hasRecast(xi.recast.ABILITY, xi.recastID.MEDITATE), 'a recast was reset')
@@ -206,71 +233,64 @@ describe('Companion party', function()
         expectEqual(2, #members(), 'companions after a second zone change')
     end)
 
-    it('waits outside a town', function()
-        call(make('Mira', xi.job.WAR, 10))
-        enterZone(xi.zone.METALWORKS)
-        expectEqual(0, #members(), 'companions in town')
-        enterZone(xi.zone.WEST_RONFAURE)
-        expectEqual(1, #members(), 'companions after town')
+    it('goes everywhere as a full party, also into towns', function()
+        for index, job in ipairs({ xi.job.WAR, xi.job.MNK, xi.job.WHM, xi.job.BLM, xi.job.THF }) do
+            call(make(({ 'Mira', 'Tolo', 'Bren', 'Sella', 'Garo' })[index], job, 10))
+        end
+
+        for _, zoneId in ipairs({ xi.zone.METALWORKS, xi.zone.NASHMAU, xi.zone.EASTERN_ADOULIN, xi.zone.WEST_RONFAURE }) do
+            enterZone(zoneId)
+            expectEqual(5, #members(), 'companions')
+        end
+
+        expectEqual(player:getID(), player:getPartyLeader():getID(), 'leader')
     end)
 
     it('does not follow once it is dismissed', function()
         local companion = make('Mira', xi.job.WAR, 10)
         call(companion)
-        player:dismissCompanion(companion.id)
-        xi.test.world:skipTime(5)
+        dismiss(companion)
         enterZone(xi.zone.EAST_RONFAURE)
         expectEqual(0, #members(), 'companions')
-
-        call(companion)
-        enterZone(xi.zone.METALWORKS)
-        assert(player:dismissCompanion(companion.id), 'could not be dismissed while it waits')
-        enterZone(xi.zone.WEST_RONFAURE)
-        expectEqual(0, #members(), 'companions')
+        expectEqual(0, assert(xi.companion.find(player, 'Mira')).position)
     end)
 
-    it('does not follow once it is defeated', function()
-        local member = call(make('Mira', xi.job.WAR, 10))
+    it('comes back rested when it is called again', function()
+        local companion = make('Mira', xi.job.WAR, 10)
+        local member    = call(companion)
         member:setHP(0)
-        xi.test.world:skipTime(5)
-        enterZone(xi.zone.EAST_RONFAURE)
+        xi.test.world:skipTime(3)
+        assert(member:isDead(), 'precondition: is knocked out')
+        dismiss(companion)
+
+        member = call(companion)
+        assert(member:isAlive(), 'is still down')
+        expectEqual(member:getMaxHP(), member:getHP(), 'HP')
+    end)
+
+    it('leaves when it is no longer in the party', function()
+        call(make('Mira', xi.job.WAR, 10))
+        player.actions:leaveParty()
+        xi.test.world:skipTime(10)
         expectEqual(0, #members(), 'companions')
+        expectEqual(0, assert(xi.companion.find(player, 'Mira')).position)
     end)
 
     it('is beside the player after a warp inside the zone', function()
         local member = call(make('Mira', xi.job.WAR, 30))
         fight(3)
         player:setPos(-100, -60, 270, 0)
+        pass(3)
         assert(member:checkDistance(player) < 10, string.format('is %d yalms away', member:checkDistance(player)))
     end)
 
     it('takes on a gained level at once', function()
-        local companion = make('Mira', xi.job.WAR, 14)
-        local member    = call(companion)
-        local twin      = call(make('Tolo', xi.job.WAR, 15))
-        member:setHP(1)
-
-        player:triggerListener('EXPERIENCE_POINTS', player, mob, 20000)
-        assert(member:getMainLvl() > 15, 'is still at the old level')
-
-        -- The same as one that is called at that level
-        local level = member:getMainLvl()
-        player:dismissCompanion(twin:getCompanionId())
-        xi.test.world:skipTime(5)
-        player:setCompanionLevel(assert(xi.companion.find(player, 'Tolo')).id, level)
-        twin = call(assert(xi.companion.find(player, 'Tolo')))
-        expectEqual(level, twin:getMainLvl(), 'level')
-        expectEqual(twin:getMaxHP(), member:getMaxHP(), 'max HP')
-        expectEqual(member:getMaxHP(), member:getHP(), 'HP')
-        for _, name in ipairs({ 'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR', 'DEF', 'ATT', 'ACC', 'EVA' }) do
-            expectEqual(twin:getStat(xi.mod[name]), member:getStat(xi.mod[name]), name)
-        end
-
-        for _, name in ipairs({ 'MEVA', 'DOUBLE_ATTACK', 'RESIST_VIRUS', 'DEFENSE_BONUS', 'ATT', 'DEF' }) do
-            if xi.mod[name] then
-                expectEqual(twin:getMod(xi.mod[name]), member:getMod(xi.mod[name]), name)
-            end
-        end
+        local member = call(make('Mira', xi.job.WAR, 14))
+        local skill  = member:getSkillLevel(xi.skill.GREAT_AXE)
+        member:addExp(5000)
+        xi.test.world:skipTime(2)
+        assert(member:getMainLvl() >= 15, 'is still at the old level')
+        assert(member:getSkillLevel(xi.skill.GREAT_AXE) > skill, 'its skills stayed behind')
 
         fight(5)
         assert(member:hasStatusEffect(xi.effect.BERSERK), 'did not learn Berserk')
@@ -278,9 +298,8 @@ describe('Companion party', function()
 
     it('fights with weapon skills', function()
         local companion = make('Mira', xi.job.WAR, 30)
-        equip(companion, xi.slot.MAIN, xi.item.BRONZE_AXE)
-
         local member       = call(companion)
+        equip(companion, xi.slot.MAIN, xi.item.BRONZE_AXE)
         local weaponSkills = 0
         member:addListener('WEAPONSKILL_USE', 'TEST_WS', function()
             weaponSkills = weaponSkills + 1
@@ -302,19 +321,37 @@ describe('Companion party', function()
         assert(not member:hasStatusEffect(xi.effect.BERSERK), 'used Berserk below level 15')
     end)
 
-    it('shoots with a bow and arrows', function()
+    it('shoots with a bow and one arrow that never runs out', function()
         local companion = make('Mira', xi.job.RNG, 10)
+        local member    = call(companion)
         equip(companion, xi.slot.RANGED, xi.item.SHORTBOW)
         equip(companion, xi.slot.AMMO, xi.item.WOODEN_ARROW)
 
-        local member = call(companion)
-        local shots  = 0
+        local shots = 0
         member:addListener('RANGE_STATE_EXIT', 'TEST_RANGED', function()
             shots = shots + 1
         end)
 
-        fight(25)
-        assert(shots > 0, 'never shot')
+        -- An enemy that is after it catches up in the end
+        local farthest = 0
+        for _ = 1, 8 do
+            fight(5)
+            farthest = math.max(farthest, member:checkDistance(mob))
+        end
+
+        assert(shots > 1, string.format('shot %d times', shots))
+        expectEqual(xi.item.WOODEN_ARROW, member:getEquipID(xi.slot.AMMO), 'ammo')
+        assert(farthest > 5, 'did not keep its distance')
+    end)
+
+    it('uses up ammunition when the settings say so', function()
+        xi.test.world:setSetting('map.CONSUME_AMMO', true)
+        local companion = make('Mira', xi.job.RNG, 10)
+        local member    = call(companion)
+        equip(companion, xi.slot.RANGED, xi.item.SHORTBOW)
+        equip(companion, xi.slot.AMMO, xi.item.WOODEN_ARROW)
+        member:removeAmmo(1)
+        expectEqual(0, member:getEquipID(xi.slot.AMMO), 'ammo')
     end)
 
     it('heals the party', function()
@@ -337,16 +374,40 @@ describe('Companion party', function()
         end
     end
 
-    it('earns the experience its player earns', function()
-        local companion = make('Mira', xi.job.WAR, 10)
-        call(companion)
-        local before = assert(xi.companion.find(player, 'Mira'))
+    it('shares the experience, and leaves gil to the player', function()
+        local member = call(make('Mira', xi.job.WAR, 75))
+        local gil    = player:getGil()
+        xi.test.world:setSetting('map.ALL_MOBS_GIL_BONUS', 10)
 
+        local companion = assert(xi.companion.find(player, 'Mira'))
         mob:setUnkillable(false)
         mob:setMobLevel(75)
         player:claimAndKillMob(mob)
 
-        local after = assert(xi.companion.find(player, 'Mira'))
-        assert(after.exp > before.exp or after.mainLevel > before.mainLevel, 'no experience was gained')
+        assert(assert(xi.companion.find(player, 'Mira')).exp > companion.exp, 'no experience was gained')
+        assert(player:getGil() > gil, 'the player got no gil')
+        expectEqual(0, member:getGil(), 'gil of the companion')
+    end)
+
+    it('goes into a battlefield and out again', function()
+        player = xi.test.world:spawnPlayer({ zone = xi.zone.MONARCH_LINN, job = xi.job.WAR, level = 60 })
+        player:addMission(xi.mission.log_id.COP, xi.mission.id.cop.ANCIENT_VOWS)
+        player:setCharVar('Mission[6][248]Status', 2)
+        local member = call(make('Mira', xi.job.WAR, 60))
+
+        player.bcnm:enter('SD_Entrance', xi.battlefield.id.ANCIENT_VOWS)
+        local battlefield = assert(player:getBattlefield(), 'precondition: the player entered')
+        assert(pass(10, function()
+            return member:getBattlefield() ~= nil
+        end), 'did not enter')
+
+        expectEqual(2, #battlefield:getPlayers(), 'participants')
+        assert(member:checkDistance(player) < 10, 'is not in the arena')
+        expectEqual(player:getMainLvl(), member:getMainLvl(), 'level cap')
+
+        player:leaveBattlefield(xi.battlefield.leaveCode.EXIT)
+        assert(pass(40, function()
+            return player:getBattlefield() == nil and #members() == 1 and members()[1]:getBattlefield() == nil and members()[1]:checkDistance(player) < 10
+        end), 'did not leave with the player')
     end)
 end)

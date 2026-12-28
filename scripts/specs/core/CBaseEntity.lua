@@ -3503,17 +3503,7 @@ end
 
 ---@nodiscard
 ---@return boolean
-function CBaseEntity:usesPlayerCombatRules()
-end
-
----@nodiscard
----@return boolean
 function CBaseEntity:isCompanion()
-end
-
----@nodiscard
----@return integer
-function CBaseEntity:getCompanionId()
 end
 
 ---@nodiscard
@@ -3548,13 +3538,6 @@ function CBaseEntity:setCompanionLevel(companionId, level)
 end
 
 ---@param companionId integer
----@param exp integer
----@return integer oldLevel
----@return integer newLevel
-function CBaseEntity:addCompanionExp(companionId, exp)
-end
-
----@param companionId integer
 ---@param slot xi.slot
 ---@param itemId xi.item
 ---@return integer # One of xi.companion.result
@@ -3568,13 +3551,22 @@ function CBaseEntity:unequipCompanion(companionId, slot)
 end
 
 ---@param companionId integer
+---@return integer # One of xi.companion.result
+function CBaseEntity:stripCompanion(companionId)
+end
+
+---@param companionId integer
 ---@return CBaseEntity?
-function CBaseEntity:spawnCompanion(companionId)
+function CBaseEntity:callCompanion(companionId)
 end
 
 ---@param companionId integer
 ---@return boolean
 function CBaseEntity:dismissCompanion(companionId)
+end
+
+---@param combatDistance xi.trust.movementType | integer
+function CBaseEntity:setCompanionDistance(combatDistance)
 end
 
 ---@nodiscard

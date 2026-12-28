@@ -157,7 +157,7 @@ void GP_CLI_COMMAND_MAPRECT::process(MapSession* PSession, CCharEntity* PChar) c
     const auto startingZone = PChar->getZone();
     auto       startingPos  = PChar->loc.p;
 
-    PChar->ClearTrustsExceptCompanions();
+    PChar->ClearTrusts();
 
     // RectID is a uint32_t holding a 4-character zoneline tag (fourcc); reinterpret as exactly 4 bytes (no trailing NUL).
     const std::string_view rectView(reinterpret_cast<const char*>(&this->RectID), 4);

@@ -109,7 +109,7 @@ actions.new = function(player, words)
         return
     end
 
-    player:printToPlayer('Done. Give them gear with !companion equip, then !companion call.')
+    player:printToPlayer('Done. Use !companion call, then give them gear with !companion equip.')
 end
 
 actions.call = function(player, words, companion)
@@ -124,7 +124,7 @@ actions.call = function(player, words, companion)
 
     local calledOut = {}
     for _, member in ipairs(player:getPartyWithTrusts()) do
-        calledOut[member:getCompanionId()] = true
+        calledOut[member:getID()] = true
     end
 
     for _, candidate in ipairs(player:getCompanions()) do
@@ -194,18 +194,7 @@ end
 
 actions.unequip = function(player, words, companion)
     if words[3] == 'all' then
-        for slot in pairs(companion.gear) do
-            local result = player:unequipCompanion(companion.id, slot)
-            if
-                result ~= xi.companion.result.OK and
-                result ~= xi.companion.result.SLOT_EMPTY -- went with the main weapon
-            then
-                player:printToPlayer(xi.companion.resultText[result])
-                return
-            end
-        end
-
-        player:printToPlayer(string.format('%s gives everything back.', companion.name))
+        report(player, player:stripCompanion(companion.id), string.format('%s gives everything back.', companion.name))
         return
     end
 

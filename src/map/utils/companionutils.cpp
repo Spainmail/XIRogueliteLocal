@@ -27,32 +27,36 @@
 #include "common/utils.h"
 
 #include "ai/ai_container.h"
-#include "ai/controllers/trust_controller.h"
+#include "ai/controllers/companion_controller.h"
 #include "ai/helpers/gambits_container.h"
+#include "ai/helpers/pathfind.h"
 #include "battleutils.h"
 #include "charutils.h"
+#include "data/enums/title.h"
 #include "entities/char_entity.h"
-#include "entities/trust_entity.h"
-#include "grades.h"
 #include "item_container.h"
+#include "items.h"
 #include "items/item_weapon.h"
-#include "items/transactions/item_claim.h"
+#include "items/transactions/gear_handover.h"
 #include "itemutils.h"
 #include "lua/luautils.h"
-#include "mob_spell_list.h"
-#include "packets/entity_update.h"
+#include "map_session.h"
+#include "mob_spell_container.h"
+#include "packets/c2s/0x00a_login.h"
+#include "packets/c2s/0x100_myroom_job.h"
 #include "party.h"
-#include "recast_container.h"
 #include "spell.h"
 #include "status_effect_container.h"
-#include "trait.h"
-#include "trustutils.h"
 #include "weapon_skill.h"
+#include "zone.h"
+#include "zoneutils.h"
 
 #include <algorithm>
 #include <cctype>
+#include <memory>
 #include <optional>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace
 {
@@ -61,209 +65,56 @@ using companionutils::Companion;
 using companionutils::kGearSlots;
 using companionutils::Result;
 
-// Every trust captured on retail sends these
-constexpr uint8 kCompanionSpeed          = 62;
-constexpr uint8 kCompanionAnimationSpeed = 50;
+constexpr uint8  kMaxFace       = 15; // 8 faces with 2 hair colors each
+constexpr uint8  kMaxLevel      = 99;
+constexpr uint16 kFull          = 9999;   // HP and MP, cut to the maximum when the character loads
+constexpr uint16 kScrollOffset  = 0x1200; // scroll item id of spell 0
+constexpr float  kArrivalOffset = 2.0f;
 
-constexpr uint8 kMaxFace  = 15; // 8 faces with 2 hair colors each
-constexpr uint8 kMaxLevel = 99;
+// Long enough for a party change to reach everyone
+constexpr auto kLeavePartyAfter = 5s;
 
-constexpr uint8 kMagicEvasionRank = 12;    // Rank G, like players
-constexpr float kFollowDistance   = 20.0f; // A longer jump is a warp
+// Columns of char_jobs and char_exp, by job id
+constexpr auto kJobColumns = std::to_array<const char*>({
+    "",
+    "war",
+    "mnk",
+    "whm",
+    "blm",
+    "rdm",
+    "thf",
+    "pld",
+    "drk",
+    "bst",
+    "brd",
+    "rng",
+    "sam",
+    "nin",
+    "drg",
+    "smn",
+    "blu",
+    "cor",
+    "pup",
+    "dnc",
+    "sch",
+    "geo",
+    "run",
+});
 
-constexpr uint16 kScrollOffset = 0x1200; // scroll item id of spell 0
-constexpr uint8  kSkillModBase = 79;     // skill id to modifier id
-
-// Script name, which picks scripts/actions/spells/trust/companion.lua. Players see packetName.
-constexpr auto kScriptName = "companion";
-
-enum class RaceGroup : uint8
+struct CalledCompanion
 {
-    Hume     = 0,
-    Elvaan   = 1,
-    Tarutaru = 2,
-    Mithra   = 3,
-    Galka    = 4,
+    std::unique_ptr<MapSession> session;
+    timer::time_point           lastInParty{};
 };
 
-auto GetRaceGroup(const uint8 race) -> RaceGroup
-{
-    switch (static_cast<CharRace>(race))
-    {
-        case CharRace::ElvaanMale:
-        case CharRace::ElvaanFemale:
-            return RaceGroup::Elvaan;
-        case CharRace::TarutaruMale:
-        case CharRace::TarutaruFemale:
-            return RaceGroup::Tarutaru;
-        case CharRace::Mithra:
-            return RaceGroup::Mithra;
-        case CharRace::Galka:
-            return RaceGroup::Galka;
-        default:
-            return RaceGroup::Hume;
-    }
-}
+std::unordered_map<uint32, std::vector<CalledCompanion>> calledByMaster;
 
-auto IsPlayableJob(const xi::Job job) -> bool
+auto isPlayableJob(const xi::Job job) -> bool
 {
     return job > xi::Job::NONE && job <= xi::Job::RUN;
 }
 
-auto LevelCap(const CCharEntity* PMaster) -> uint8
-{
-    const auto serverCap = std::clamp<uint8>(settings::get<uint8>("main.MAX_LEVEL"), 1, kMaxLevel);
-
-    return std::clamp<uint8>(PMaster->jobs.genkai, 1, serverCap);
-}
-
-auto AsWeapon(const CItemEquipment* PItem) -> const CItemWeapon*
-{
-    return dynamic_cast<const CItemWeapon*>(PItem);
-}
-
-auto IsGrip(const CItemEquipment* PItem) -> bool
-{
-    const auto* PWeapon = AsWeapon(PItem);
-    return PWeapon != nullptr && PWeapon->getSkillType() == xi::SkillType::None;
-}
-
-auto IsOneHanded(const CItemWeapon* PWeapon) -> bool
-{
-    switch (PWeapon->getSkillType())
-    {
-        case xi::SkillType::Dagger:
-        case xi::SkillType::Sword:
-        case xi::SkillType::Axe:
-        case xi::SkillType::Katana:
-        case xi::SkillType::Club:
-            return true;
-        default:
-            return false;
-    }
-}
-
-// Traits the job gives at this level. The ones bought with merit points are left out, companions have none.
-auto GetNaturalTraits(const xi::Job job, const uint8 level) -> TraitList_t
-{
-    TraitList_t result;
-    if (job == xi::Job::NONE)
-    {
-        return result;
-    }
-
-    std::ranges::copy_if(*traits::GetTraits(job), std::back_inserter(result), [&](const CTrait* PTrait)
-                         {
-                             return PTrait->getMerit() == xi::Merit::None && PTrait->getLevel() > 0 && PTrait->getLevel() <= level;
-                         });
-    return result;
-}
-
-auto CanDualWield(const Companion& companion) -> bool
-{
-    const auto isDualWield = [](const CTrait* PTrait)
-    {
-        return PTrait->getID() == xi::Trait::DualWield;
-    };
-
-    return std::ranges::any_of(GetNaturalTraits(companion.mainJob, companion.mainLevel), isDualWield) ||
-           std::ranges::any_of(GetNaturalTraits(companion.subJob, companion.subLevel), isDualWield);
-}
-
-// Bow with arrows, gun with bullets and so on, as in charutils::EquipArmor
-auto AmmoFits(const CItemWeapon* PRanged, const CItemWeapon* PAmmo) -> bool
-{
-    if (PRanged->getSkillType() != PAmmo->getSkillType())
-    {
-        return false;
-    }
-
-    return PRanged->getSkillType() == xi::SkillType::Archery || PRanged->getSubSkillType() == PAmmo->getSubSkillType();
-}
-
-auto LoadGear(const uint32 companionId, const xi::Job job) -> std::array<std::unique_ptr<CItemEquipment>, kGearSlots>
-{
-    std::array<std::unique_ptr<CItemEquipment>, kGearSlots> gear{};
-
-    const auto rset = db::preparedStmt("SELECT slot, itemid, signature, extra FROM companion_equip WHERE companionid = ? AND job = ?", companionId, job);
-    FOR_DB_MULTIPLE_RESULTS(rset)
-    {
-        const auto slot  = rset->get<uint8>("slot");
-        auto       PItem = xi::items::spawn(rset->get<uint16>("itemid"));
-        if (slot >= kGearSlots || dynamic_cast<CItemEquipment*>(PItem.get()) == nullptr)
-        {
-            ShowWarningFmt("companionutils: companion {} has unusable gear in slot {}", companionId, slot);
-            continue;
-        }
-
-        auto PGear = std::unique_ptr<CItemEquipment>(static_cast<CItemEquipment*>(PItem.release()));
-
-        PGear->setQuantity(1);
-        db::extractFromBlob(rset, "extra", PGear->m_extra);
-        if (PGear->hasFlag(xi::ItemFlag::Inscribable))
-        {
-            PGear->setSignature(rset->get<std::string>("signature"));
-        }
-
-        if (!PGear->isSubType(ITEM_CHARGED))
-        {
-            for (uint8 augment = 0; augment < 4; ++augment)
-            {
-                if (PGear->getAugment(augment) != 0)
-                {
-                    PGear->ApplyAugment(augment);
-                }
-            }
-        }
-
-        gear[slot] = std::move(PGear);
-    }
-
-    return gear;
-}
-
-auto Load(const CCharEntity* PMaster, const uint32 companionId) -> std::optional<Companion>
-{
-    const auto rset = db::preparedStmt("SELECT c.id, c.name, c.race, c.face, c.mjob, c.sjob, "
-                                       "COALESCE(m.level, 1) AS mlvl, COALESCE(m.exp, 0) AS mexp, COALESCE(s.level, 0) AS slvl, COALESCE(p.position, 0) AS position "
-                                       "FROM companions AS c "
-                                       "LEFT JOIN companion_jobs AS m ON m.companionid = c.id AND m.job = c.mjob "
-                                       "LEFT JOIN companion_jobs AS s ON s.companionid = c.id AND s.job = c.sjob "
-                                       "LEFT JOIN companion_called AS p ON p.companionid = c.id "
-                                       "WHERE c.charid = ? AND c.id = ?",
-                                       PMaster->id,
-                                       companionId);
-    if (!rset || !rset->next())
-    {
-        return std::nullopt;
-    }
-
-    Companion companion;
-
-    companion.id        = rset->get<uint32>("id");
-    companion.name      = rset->get<std::string>("name");
-    companion.race      = rset->get<uint8>("race");
-    companion.face      = rset->get<uint8>("face");
-    companion.mainJob   = static_cast<xi::Job>(rset->get<uint8>("mjob"));
-    companion.subJob    = static_cast<xi::Job>(rset->get<uint8>("sjob"));
-    companion.mainLevel = std::clamp<uint8>(rset->get<uint8>("mlvl"), 1, kMaxLevel);
-    companion.subLevel  = std::min<uint8>(rset->get<uint8>("slvl"), std::max<uint8>(companion.mainLevel / 2, 1));
-    companion.exp       = rset->get<uint32>("mexp");
-    companion.position  = rset->get<uint8>("position");
-    companion.gear      = LoadGear(companion.id, companion.mainJob);
-
-    return companion;
-}
-
-void AddJob(const uint32 companionId, const xi::Job job)
-{
-    if (!db::preparedStmt("INSERT IGNORE INTO companion_jobs (companionid, job, level, exp) VALUES (?, ?, 1, 0)", companionId, job))
-    {
-        throw std::runtime_error("could not add the companion's job");
-    }
-}
-
-auto NameIsValid(const std::string& name) -> bool
+auto nameIsValid(const std::string& name) -> bool
 {
     const auto isLetter = [](const char letter)
     {
@@ -273,70 +124,295 @@ auto NameIsValid(const std::string& name) -> bool
     return name.size() >= 3 && name.size() <= 15 && std::ranges::all_of(name, isLetter);
 }
 
-// Slots that have to be emptied for the item to go on, or why it can't
-struct GearChange
+auto findCalled(const uint32 masterId, const uint32 companionId) -> CCharEntity*
 {
-    Result             result{ Result::Ok };
-    std::vector<uint8> displaced{};
-};
+    for (auto* PChar : companionutils::GetCalled(masterId))
+    {
+        if (PChar->id == companionId)
+        {
+            return PChar;
+        }
+    }
 
-auto CheckMainWeapon(const Companion& companion, const CItemEquipment* PItem, GearChange& change) -> Result
+    return nullptr;
+}
+
+// Also while it is still leaving, when its character is yet to be saved
+auto isLoggedIn(const uint32 masterId, const uint32 companionId) -> bool
 {
-    const auto* PWeapon = AsWeapon(PItem);
-    const auto* PSub    = companion.gear[SLOT_SUB].get();
-    if (PWeapon == nullptr)
+    const auto it = calledByMaster.find(masterId);
+    if (it == calledByMaster.end())
+    {
+        return false;
+    }
+
+    return std::ranges::any_of(it->second, [&](const CalledCompanion& called)
+                               {
+                                   return called.session->charID == companionId;
+                               });
+}
+
+// The database is behind for one that is logged in
+void readLive(Companion& companion, const CCharEntity* PChar)
+{
+    companion.mainJob   = PChar->GetMJob();
+    companion.subJob    = PChar->GetSJob();
+    companion.mainLevel = PChar->jobs.job[static_cast<uint8>(PChar->GetMJob())];
+    companion.subLevel  = PChar->GetSLevel();
+    companion.exp       = PChar->jobs.exp[static_cast<uint8>(PChar->GetMJob())];
+
+    for (uint8 slot = 0; slot < kGearSlots; ++slot)
+    {
+        const auto* PItem    = PChar->getEquip(static_cast<SLOTTYPE>(slot));
+        companion.gear[slot] = 0;
+        if (PItem != nullptr)
+        {
+            companion.gear[slot] = PItem->getID();
+        }
+    }
+}
+
+void readSaved(Companion& companion)
+{
+    const auto levels = db::preparedStmt("SELECT * FROM char_jobs WHERE charid = ?", companion.id);
+    FOR_DB_SINGLE_RESULT(levels)
+    {
+        companion.mainLevel = levels->get<uint8>(kJobColumns[static_cast<uint8>(companion.mainJob)]);
+        if (companion.subJob != xi::Job::NONE)
+        {
+            companion.subLevel = std::min<uint8>(levels->get<uint8>(kJobColumns[static_cast<uint8>(companion.subJob)]), std::max<uint8>(companion.mainLevel / 2, 1));
+        }
+    }
+
+    const auto exp = db::preparedStmt("SELECT * FROM char_exp WHERE charid = ?", companion.id);
+    FOR_DB_SINGLE_RESULT(exp)
+    {
+        companion.exp = exp->get<uint32>(kJobColumns[static_cast<uint8>(companion.mainJob)]);
+    }
+
+    const auto gear = db::preparedStmt("SELECT e.equipslotid, i.itemId FROM char_equip AS e "
+                                       "INNER JOIN char_inventory AS i ON i.charid = e.charid AND i.location = e.containerid AND i.slot = e.slotid "
+                                       "WHERE e.charid = ? AND e.equipslotid < ?",
+                                       companion.id,
+                                       kGearSlots);
+    FOR_DB_MULTIPLE_RESULTS(gear)
+    {
+        companion.gear[gear->get<uint8>("equipslotid")] = gear->get<uint16>("itemId");
+    }
+}
+
+auto find(const uint32 masterId, const uint32 companionId) -> std::optional<Companion>
+{
+    for (auto& companion : companionutils::LoadAll(masterId))
+    {
+        if (companion.id == companionId)
+        {
+            return companion;
+        }
+    }
+
+    return std::nullopt;
+}
+
+// The accounts of companions whose player was deleted
+void removeOrphans()
+{
+    std::vector<uint32> accounts;
+
+    const auto rset = db::preparedStmt("SELECT a.id FROM accounts AS a "
+                                       "LEFT JOIN chars AS c ON c.accid = a.id "
+                                       "LEFT JOIN char_companions AS p ON p.charid = c.charid "
+                                       "WHERE a.login LIKE 'CMP\\_%' AND p.charid IS NULL");
+    FOR_DB_MULTIPLE_RESULTS(rset)
+    {
+        accounts.emplace_back(rset->get<uint32>("id"));
+    }
+
+    for (const auto id : accounts)
+    {
+        db::preparedStmt("DELETE FROM accounts WHERE id = ?", id);
+    }
+}
+
+void insertCompanion(const CCharEntity* PMaster, const std::string& name, const uint8 race, const uint8 face, const xi::Job job)
+{
+    const auto nextId = [](const auto& rset) -> uint32
+    {
+        if (!rset || !rset->next())
+        {
+            throw std::runtime_error("could not find a free id");
+        }
+
+        return rset->template get<uint32>("id");
+    };
+
+    const auto accountId = nextId(db::preparedStmt("SELECT COALESCE(MAX(id), 0) + 1 AS id FROM accounts"));
+    const auto charId    = nextId(db::preparedStmt("SELECT COALESCE(MAX(charid), 0) + 1 AS id FROM chars"));
+
+    // The title and play time skip the first login. A trigger adds the rows of the other tables.
+    uint8 titles[sizeof(CCharEntity::m_TitleList)]{};
+    addBit(static_cast<uint16>(xi::Title::NewAdventurer), titles, sizeof(titles));
+
+    // Only one character per account can be logged in, so each has its own. No password matches '!'.
+    const bool saved =
+        db::preparedStmt("INSERT INTO accounts (id, login, password) VALUES (?, ?, '!')", accountId, fmt::format("CMP_{}", accountId)) &&
+        db::preparedStmt("INSERT INTO chars (charid, accid, charname, pos_zone, playtime, titles) VALUES (?, ?, ?, ?, 60, ?)", charId, accountId, name, PMaster->getZone(), titles) &&
+        db::preparedStmt("INSERT INTO char_look (charid, face, race, size) VALUES (?, ?, ?, 1)", charId, face, race) &&
+        db::preparedStmt("INSERT INTO char_stats (charid, mjob, mlvl, hp, mp) VALUES (?, ?, 1, ?, ?)", charId, job, kFull, kFull) &&
+        db::preparedStmt("REPLACE INTO char_flags (charid) VALUES (?)", charId) &&
+        db::preparedStmt("INSERT INTO char_companions (charid, ownerid) VALUES (?, ?)", charId, PMaster->id);
+    if (!saved)
+    {
+        throw std::runtime_error("could not save the companion");
+    }
+}
+
+void unlockJob(CCharEntity* PChar, const xi::Job job)
+{
+    const auto index = static_cast<uint8>(job);
+    if (job == xi::Job::NONE || PChar->jobs.job[index] > 0)
+    {
+        return;
+    }
+
+    PChar->jobs.unlocked |= 1 << index;
+    PChar->jobs.job[index] = 1;
+    charutils::SaveCharJob(PChar, job);
+}
+
+// Does what the client's zone-in packets make the server do
+auto logIn(CalledCompanion& called, CCharEntity* PMaster) -> CCharEntity*
+{
+    auto& session = *called.session;
+
+    session.PChar           = charutils::LoadChar(session.charID);
+    session.blowfish.status = BLOWFISH_PENDING_ZONE;
+    session.shuttingDown    = 0;
+
+    auto* PChar                  = session.PChar.get();
+    PChar->PSession              = &session;
+    PChar->loc.destination       = PMaster->getZone();
+    PChar->loc.p                 = PMaster->loc.p;
+    PChar->m_moghouseID          = 0;
+    PChar->jobs.genkai           = PMaster->jobs.genkai;
+    PChar->m_LearnedWeaponskills = PMaster->m_LearnedWeaponskills;
+    PChar->PAI->PathFind         = std::make_unique<CPathFind>(PChar);
+    PChar->PAI->SetController(std::make_unique<CCompanionController>(PChar, PMaster->id));
+
+    GP_CLI_COMMAND_LOGIN login{};
+    login.UniqueNo = PChar->id;
+    login.process(&session, PChar);
+
+    if (PChar->loc.zone == nullptr)
+    {
+        return nullptr;
+    }
+
+    session.hasSentGameOk = true;
+    session.gameOkTime    = timer::now();
+    called.lastInParty    = timer::now();
+
+    const auto position = calledByMaster[PMaster->id].size();
+
+    PChar->loc.p = nearPosition(PMaster->loc.p, kArrivalOffset * static_cast<float>(position), static_cast<float>(M_PI));
+    if (!PChar->PAI->PathFind->ValidPosition(PChar->loc.p))
+    {
+        PChar->loc.p = PMaster->loc.p;
+    }
+
+    PChar->loc.zone->onEntityMoved(PChar);
+    PChar->ReloadPartyInc();
+
+    return PChar;
+}
+
+auto startSession(CCharEntity* PMaster, const Companion& companion) -> CCharEntity*
+{
+    // Party rows hang off this one, so it stays until the companion leaves for good
+    const uint8 key[20]{};
+    db::preparedStmt("DELETE FROM accounts_sessions WHERE charid = ?", companion.id);
+    db::preparedStmt("INSERT INTO accounts_sessions (accid, charid, session_key, server_addr, server_port, client_addr, version_mismatch) "
+                     "VALUES (?, ?, ?, 0, 0, 0, 0)",
+                     companion.accountId,
+                     companion.id,
+                     key);
+
+    auto session       = std::make_unique<MapSession>();
+    session->scheduler = PMaster->PSession->scheduler;
+    session->charID    = companion.id;
+    session->accountID = companion.accountId;
+
+    auto& called = calledByMaster[PMaster->id].emplace_back(std::move(session));
+    auto* PChar  = logIn(called, PMaster);
+    if (PChar == nullptr)
+    {
+        db::preparedStmt("DELETE FROM accounts_sessions WHERE charid = ?", companion.id);
+        calledByMaster[PMaster->id].pop_back();
+        return nullptr;
+    }
+
+    if (PMaster->PParty == nullptr)
+    {
+        PMaster->PParty = new CParty(PMaster);
+    }
+
+    PMaster->PParty->AddMember(PChar);
+    PMaster->PParty->ReloadParty();
+
+    return PChar;
+}
+
+void leave(CCharEntity* PChar)
+{
+    db::preparedStmt("UPDATE char_companions SET position = 0 WHERE charid = ?", PChar->id);
+
+    // The zone logs it out on its next tick. Between zones, Tick does.
+    PChar->loc.destination     = ZONE_NO_DESTINATION;
+    PChar->status              = xi::Status::Shutdown;
+    PChar->requestedZoneChange = true;
+}
+
+auto findItem(const CCharEntity* PChar, const uint16 itemId) -> CItemEquipment*
+{
+    auto* PItem = PChar->getStorage(xi::Container::Inventory)->FindItem([&](CItem* PCandidate)
+                                                                        {
+                                                                            return PCandidate->getID() == itemId && !PCandidate->isBusy();
+                                                                        });
+
+    return dynamic_cast<CItemEquipment*>(PItem);
+}
+
+// charutils::EquipItem refuses without a reason, so this finds it first
+auto checkGear(CCharEntity* PChar, const CItemEquipment* PItem, const uint8 slot) -> Result
+{
+    const auto jobBit = 1U << (static_cast<uint8>(PChar->GetMJob()) - 1);
+    if ((PItem->getEquipSlotId() & (1 << slot)) == 0 ||
+        (PItem->getJobs() & jobBit) == 0 ||
+        PItem->getSuperiorLevel() > PChar->getMod(xi::Mod::SUPERIOR_LEVEL) ||
+        !PItem->isEquippableByRace(PChar->look.race))
     {
         return Result::CannotWear;
     }
 
-    if (PSub == nullptr)
+    if (PItem->getReqLvl() > PChar->GetMLevel())
+    {
+        return Result::LevelTooLow;
+    }
+
+    const auto* PWeapon = dynamic_cast<const CItemWeapon*>(PItem);
+    if (slot != SLOT_SUB || PWeapon == nullptr)
     {
         return Result::Ok;
     }
 
-    const bool subStays = [&]() -> bool
-    {
-        if (IsOneHanded(PWeapon))
-        {
-            return !IsGrip(PSub);
-        }
-
-        return IsGrip(PSub) && PWeapon->getSkillType() != xi::SkillType::HandToHand;
-    }();
-
-    if (!subStays)
-    {
-        change.displaced.emplace_back(SLOT_SUB);
-    }
-
-    return Result::Ok;
-}
-
-auto CheckSub(const Companion& companion, const CItemEquipment* PItem, GearChange& change) -> Result
-{
-    const auto* PMain = AsWeapon(companion.gear[SLOT_MAIN].get());
-
-    if (AsWeapon(PItem) == nullptr) // Shield
-    {
-        if (PMain != nullptr && !IsOneHanded(PMain))
-        {
-            change.displaced.emplace_back(SLOT_MAIN);
-        }
-
-        return Result::Ok;
-    }
-
-    if (PMain == nullptr || PMain->getSkillType() == xi::SkillType::HandToHand)
+    const auto* PMain  = dynamic_cast<CItemWeapon*>(PChar->getEquip(SLOT_MAIN));
+    const bool  isGrip = PWeapon->getSkillType() == xi::SkillType::None;
+    if (PMain == nullptr || PMain->isHandToHand() || PMain->isTwoHanded() != isGrip)
     {
         return Result::SlotConflict;
     }
 
-    if (IsOneHanded(PMain) == IsGrip(PItem))
-    {
-        return Result::SlotConflict;
-    }
-
-    if (!IsGrip(PItem) && !CanDualWield(companion))
+    if (!isGrip && !PChar->hasTrait(xi::Trait::DualWield))
     {
         return Result::NeedsDualWield;
     }
@@ -344,242 +420,57 @@ auto CheckSub(const Companion& companion, const CItemEquipment* PItem, GearChang
     return Result::Ok;
 }
 
-auto CheckGear(const Companion& companion, const CItemEquipment* PItem, const uint8 slot) -> GearChange
+// One item in a transaction of its own, so that a refusal leaves everything else alone
+auto handOver(CCharEntity* PGiver, const uint8 slot, CCharEntity* PReceiver) -> std::optional<uint8>
 {
-    GearChange change;
-
-    const auto jobBit = 1U << (static_cast<uint8>(companion.mainJob) - 1);
-    if (slot >= kGearSlots ||
-        (PItem->getEquipSlotId() & (1 << slot)) == 0 ||
-        (PItem->getJobs() & jobBit) == 0 ||
-        PItem->getSuperiorLevel() > 0 ||
-        !PItem->isEquippableByRace(companion.race))
+    const auto transaction = GearHandoverTransaction::start();
+    const auto newSlot     = transaction->move(PGiver, slot, PReceiver);
+    if (!newSlot || !transaction->commit())
     {
-        change.result = Result::CannotWear;
-        return change;
+        return std::nullopt;
     }
 
-    if (PItem->getReqLvl() > companion.mainLevel)
-    {
-        change.result = Result::LevelTooLow;
-        return change;
-    }
+    return newSlot;
+}
 
-    if (companion.gear[slot])
+// The inventory slots of everything it wears
+auto wornSlots(const CCharEntity* PChar) -> std::vector<uint8>
+{
+    std::vector<uint8> slots;
+    for (uint8 slot = 0; slot < kGearSlots; ++slot)
     {
-        change.displaced.emplace_back(slot);
-    }
-
-    switch (slot)
-    {
-        case SLOT_MAIN:
-            change.result = CheckMainWeapon(companion, PItem, change);
-            break;
-        case SLOT_SUB:
-            change.result = CheckSub(companion, PItem, change);
-            break;
-        case SLOT_RANGED:
+        if (const auto* PItem = PChar->getEquip(static_cast<SLOTTYPE>(slot)))
         {
-            const auto* PRanged = AsWeapon(PItem);
-            const auto* PAmmo   = AsWeapon(companion.gear[SLOT_AMMO].get());
-            if (PRanged != nullptr && PAmmo != nullptr && !AmmoFits(PRanged, PAmmo))
-            {
-                change.displaced.emplace_back(SLOT_AMMO);
-            }
-            break;
-        }
-        case SLOT_AMMO:
-        {
-            const auto* PRanged = AsWeapon(companion.gear[SLOT_RANGED].get());
-            const auto* PAmmo   = AsWeapon(PItem);
-            if (PRanged != nullptr && PAmmo != nullptr && !AmmoFits(PRanged, PAmmo))
-            {
-                change.displaced.emplace_back(SLOT_RANGED);
-            }
-            break;
-        }
-        default:
-            break;
-    }
-
-    // Pieces that cover other slots, such as cloaks, in both directions
-    for (uint8 other = 0; other < kGearSlots; ++other)
-    {
-        const auto* PWorn = companion.gear[other].get();
-        if (other == slot || PWorn == nullptr)
-        {
-            continue;
-        }
-
-        const bool covered = (PItem->getRemoveSlotId() & (1 << other)) != 0;
-        const bool covers  = (PWorn->getRemoveSlotId() & (1 << slot)) != 0;
-        if ((covered || covers) && std::ranges::find(change.displaced, other) == change.displaced.end())
-        {
-            change.displaced.emplace_back(other);
+            slots.emplace_back(PItem->getSlotID());
         }
     }
 
-    return change;
+    return slots;
 }
 
-// Inventory slot of a copy the player isn't using
-auto FindFreeItem(CCharEntity* PMaster, const uint16 itemId) -> CItemEquipment*
+// Hands over what the companion wore before and doesn't wear now
+auto returnTakenOff(CCharEntity* PChar, const std::vector<uint8>& wornBefore, CCharEntity* PMaster) -> bool
 {
-    auto* PInventory = PMaster->getStorage(xi::Container::Inventory);
-    for (uint8 slot = 1; slot <= PInventory->GetSize(); ++slot)
+    const auto wornNow = wornSlots(PChar);
+
+    bool allFit = true;
+    for (const auto slot : wornBefore)
     {
-        auto* PItem = PInventory->GetItem(slot);
-        if (PItem != nullptr && PItem->getID() == itemId && !PItem->isBusy())
+        if (!std::ranges::contains(wornNow, slot) && !handOver(PChar, slot, PMaster))
         {
-            return dynamic_cast<CItemEquipment*>(PItem);
+            allFit = false;
         }
     }
 
-    return nullptr;
+    return allFit;
 }
 
-// Moves the slots' items into the player's inventory within the open claim. The rows are left to the caller.
-auto ReturnGear(ItemClaimTransaction& claim, const Companion& companion, const std::vector<uint8>& slots) -> bool
+void capSkills(CCharEntity* PChar)
 {
-    return std::ranges::all_of(slots, [&](const uint8 slot)
-                               {
-                                   return claim.give(xi::Container::Inventory, xi::items::clone(*companion.gear[slot]), Silence::Yes).has_value();
-                               });
-}
-
-void DeleteGearRows(const Companion& companion, const std::vector<uint8>& slots)
-{
-    for (const auto slot : slots)
+    for (auto index = static_cast<uint8>(xi::SkillType::HandToHand); index <= static_cast<uint8>(xi::SkillType::Handbell); ++index)
     {
-        if (!db::preparedStmt("DELETE FROM companion_equip WHERE companionid = ? AND job = ? AND slot = ?", companion.id, companion.mainJob, slot))
-        {
-            throw std::runtime_error("could not take off companion gear");
-        }
-    }
-}
-
-auto FindCalled(const CCharEntity* PMaster, const uint32 companionId) -> CTrustEntity*
-{
-    const auto entry = std::ranges::find_if(PMaster->PTrusts, [&](const CTrustEntity* PTrust)
-                                            {
-                                                return PTrust->companionId() == companionId;
-                                            });
-    if (companionId == 0 || entry == PMaster->PTrusts.end())
-    {
-        return nullptr;
-    }
-
-    return *entry;
-}
-
-void ApplyLevels(const CCharEntity* PMaster, CTrustEntity* PTrust, const Companion& companion)
-{
-    const auto level = [&]() -> uint8
-    {
-        if (PMaster->m_LevelRestriction == 0)
-        {
-            return companion.mainLevel;
-        }
-
-        return std::min<uint8>(companion.mainLevel, static_cast<uint8>(PMaster->m_LevelRestriction));
-    }();
-
-    PTrust->SetMLevel(level);
-    PTrust->SetSLevel(companion.subLevel);
-}
-
-// Undoes what ApplyStats added. The rest of it is set anew every time.
-void RemoveStats(CTrustEntity* PTrust, const uint8 oldLevel)
-{
-    PTrust->delModifier(xi::Mod::MEVA, battleutils::GetMaxSkill(kMagicEvasionRank, oldLevel));
-
-    const auto traits = PTrust->TraitList;
-    for (auto* PTrait : traits)
-    {
-        PTrust->delTrait(PTrait);
-    }
-}
-
-// What SaveState wrote before the last zone change
-void LoadState(CTrustEntity* PTrust)
-{
-    const auto companionId = PTrust->companionId();
-
-    const auto effects = db::preparedStmt("SELECT effectid, icon, power, tick, "
-                                          "duration, subid, subpower, tier, "
-                                          "flags, timestamp, sourcetype, sourcetypeparam, originid "
-                                          "FROM companion_effects "
-                                          "WHERE companionid = ?",
-                                          companionId);
-    PTrust->StatusEffectContainer->AddPersistedEffects(effects);
-    PTrust->UpdateHealth();
-
-    const auto recasts = db::preparedStmt("SELECT id, time, recast FROM companion_recasts WHERE companionid = ?", companionId);
-    FOR_DB_MULTIPLE_RESULTS(recasts)
-    {
-        const auto readyAt   = timer::from_utc(earth_time::time_point(std::chrono::seconds(recasts->get<uint32>("time") + recasts->get<uint32>("recast"))));
-        const auto remaining = readyAt - timer::now();
-        if (remaining > 0s)
-        {
-            PTrust->PRecastContainer->Load(xi::RecastType::Ability, recasts->get<xi::Recast>("id"), remaining);
-        }
-    }
-
-    const auto called = db::preparedStmt("SELECT hp, mp, tp FROM companion_called WHERE companionid = ? AND hp > 0", companionId);
-    if (called && called->next())
-    {
-        PTrust->health.hp = std::min(called->get<int32>("hp"), PTrust->GetMaxHP());
-        PTrust->health.mp = std::min(called->get<int32>("mp"), PTrust->GetMaxMP());
-        PTrust->health.tp = called->get<uint16>("tp");
-        PTrust->updatemask |= UPDATE_HP;
-    }
-}
-
-void ApplyStats(CTrustEntity* PTrust, const Companion& companion)
-{
-    const auto raceGroup = static_cast<uint8>(GetRaceGroup(companion.race));
-    const auto mainLevel = PTrust->GetMLevel();
-    const auto subLevel  = PTrust->GetSLevel();
-    const auto mainJob   = companion.mainJob;
-    const auto subJob    = companion.subJob;
-
-    PTrust->health.maxhp = grade::GetBaseHP(raceGroup, grade::GetJobGrade(mainJob, 0), mainLevel, grade::GetJobGrade(subJob, 0), subLevel);
-    PTrust->health.maxmp = grade::GetBaseMP(raceGroup, grade::GetJobGrade(mainJob, 1), mainLevel, grade::GetJobGrade(subJob, 1), subLevel);
-
-    const auto baseStat = [&](const uint8 stat) -> uint16
-    {
-        return grade::GetBaseStat(grade::GetRaceGrades(raceGroup, stat), grade::GetJobGrade(mainJob, stat), mainLevel, grade::GetJobGrade(subJob, stat), subLevel);
-    };
-
-    PTrust->stats.STR = baseStat(2);
-    PTrust->stats.DEX = baseStat(3);
-    PTrust->stats.VIT = baseStat(4);
-    PTrust->stats.AGI = baseStat(5);
-    PTrust->stats.INT = baseStat(6);
-    PTrust->stats.MND = baseStat(7);
-    PTrust->stats.CHR = baseStat(8);
-
-    PTrust->addModifier(xi::Mod::MEVA, battleutils::GetMaxSkill(kMagicEvasionRank, mainLevel));
-
-    auto mainTraits = GetNaturalTraits(mainJob, mainLevel);
-    auto subTraits  = GetNaturalTraits(subJob, subLevel);
-    battleutils::AddTraits(PTrust, &mainTraits, mainLevel);
-    battleutils::AddTraits(PTrust, &subTraits, subLevel);
-}
-
-// Companions have every skill at its cap for the level. Gear has to be on already.
-void ApplySkills(CTrustEntity* PTrust)
-{
-    for (auto skill = static_cast<uint8>(xi::SkillType::HandToHand); skill <= static_cast<uint8>(xi::SkillType::Handbell); ++skill)
-    {
-        // The ids between Staff and Archery are unused or belong to automatons
-        if (skill > static_cast<uint8>(xi::SkillType::Staff) && skill < static_cast<uint8>(xi::SkillType::Archery))
-        {
-            continue;
-        }
-
-        const auto type    = static_cast<xi::SkillType>(skill);
-        const auto mainCap = battleutils::GetMaxSkill(type, PTrust->GetMJob(), PTrust->GetMLevel());
+        const auto skill   = static_cast<xi::SkillType>(index);
+        const auto mainCap = battleutils::GetMaxSkill(skill, PChar->GetMJob(), PChar->GetMLevel());
         const auto cap     = [&]() -> uint16
         {
             if (mainCap != 0)
@@ -587,167 +478,21 @@ void ApplySkills(CTrustEntity* PTrust)
                 return mainCap;
             }
 
-            return battleutils::GetMaxSkill(type, PTrust->GetSJob(), PTrust->GetSLevel());
+            return battleutils::GetMaxSkill(skill, PChar->GetSJob(), PChar->GetSLevel());
         }();
 
-        const auto bonus = PTrust->getMod(static_cast<xi::Mod>(skill + kSkillModBase));
-
-        PTrust->WorkingSkills.skill[skill] = static_cast<uint16>(std::max(cap + bonus, 0));
+        PChar->RealSkills.skill[index] = cap * 10; // In tenths
     }
+
+    charutils::BuildingCharSkillsTable(PChar);
+    charutils::BuildingCharWeaponSkills(PChar);
 }
 
-void SetWeapon(CTrustEntity* PTrust, const SLOTTYPE slot, std::unique_ptr<CItem> PItem)
+// Every spell its jobs and levels could have learned from a scroll. The gambits take the last fitting spell
+// as the best one, so the spells go in the order they are learned.
+void learnSpells(CCharEntity* PChar, CMobSpellContainer& spells)
 {
-    destroy(PTrust->m_Weapons[slot]);
-    PTrust->m_Weapons[slot] = static_cast<CItemEquipment*>(PItem.release());
-}
-
-void ApplyGear(CTrustEntity* PTrust, const Companion& companion)
-{
-    std::array<bool, kGearSlots> worn{};
-    for (uint8 slot = 0; slot < kGearSlots; ++slot)
-    {
-        worn[slot] = companion.gear[slot] != nullptr;
-    }
-
-    // The trait goes away with a sub job change or a level cap. The weapon stays in the bag until it is back.
-    const bool secondWeapon = worn[SLOT_SUB] && AsWeapon(companion.gear[SLOT_SUB].get()) != nullptr && !IsGrip(companion.gear[SLOT_SUB].get());
-    if (secondWeapon && PTrust->getMod(xi::Mod::DUAL_WIELD) == 0)
-    {
-        worn[SLOT_SUB] = false;
-    }
-
-    PTrust->m_dualWield = secondWeapon && worn[SLOT_SUB];
-
-    for (const auto slot : { SLOT_MAIN, SLOT_SUB, SLOT_RANGED, SLOT_AMMO })
-    {
-        auto PWeapon = [&]() -> std::unique_ptr<CItem>
-        {
-            if (!worn[slot])
-            {
-                return nullptr;
-            }
-
-            return xi::items::clone(*companion.gear[slot]);
-        }();
-
-        SetWeapon(PTrust, slot, std::move(PWeapon));
-    }
-
-    const bool knowsFists = battleutils::GetSkillRank(xi::SkillType::HandToHand, companion.mainJob) > 0 ||
-                            battleutils::GetSkillRank(xi::SkillType::HandToHand, companion.subJob) > 0;
-    if (!worn[SLOT_MAIN])
-    {
-        const auto* PFists = [&]() -> const CItemWeapon*
-        {
-            if (knowsFists && !worn[SLOT_SUB])
-            {
-                return xi::items::unarmedH2H();
-            }
-
-            return xi::items::unarmed();
-        }();
-
-        SetWeapon(PTrust, SLOT_MAIN, std::make_unique<CItemWeapon>(*PFists));
-    }
-
-    for (uint8 slot = 0; slot < kGearSlots; ++slot)
-    {
-        if (worn[slot])
-        {
-            PTrust->addEquipModifiers(companion.gear[slot].get());
-        }
-    }
-}
-
-// Same model numbers a player would send, with the slot in the top bits as entity packets want them
-void ApplyLook(CTrustEntity* PTrust, const Companion& companion)
-{
-    constexpr uint16 kFistsModel = 21; // charutils::CheckUnarmedWeapon
-
-    std::array<uint16, kGearSlots> models{};
-    for (uint8 slot = SLOT_HEAD; slot <= SLOT_FEET; ++slot)
-    {
-        if (companion.gear[slot])
-        {
-            models[slot] = companion.gear[slot]->getModelId();
-        }
-    }
-
-    // Cloaks and the like show in the slots they cover
-    for (uint8 slot = SLOT_HEAD; slot <= SLOT_FEET; ++slot)
-    {
-        const auto* PItem = companion.gear[slot].get();
-        if (PItem == nullptr)
-        {
-            continue;
-        }
-
-        const auto covered = PItem->getRemoveSlotId() | PItem->getRemoveSlotLookId();
-        for (uint8 other = SLOT_HEAD; other <= SLOT_FEET; ++other)
-        {
-            if ((covered & (1 << other)) != 0)
-            {
-                models[other] = PItem->getModelId();
-            }
-        }
-    }
-
-    const auto weaponModel = [&](const SLOTTYPE slot) -> uint16
-    {
-        const auto* PItem = PTrust->m_Weapons[slot];
-        if (PItem == nullptr || PItem->getID() == 0)
-        {
-            return 0;
-        }
-
-        return PItem->getModelId();
-    };
-
-    auto mainModel   = weaponModel(SLOT_MAIN);
-    auto subModel    = weaponModel(SLOT_SUB);
-    auto rangedModel = weaponModel(SLOT_RANGED);
-
-    if (const auto* PMain = AsWeapon(PTrust->m_Weapons[SLOT_MAIN]); PMain != nullptr && PMain->isHandToHand())
-    {
-        if (mainModel == 0)
-        {
-            mainModel = kFistsModel;
-        }
-
-        subModel = mainModel;
-    }
-
-    if (rangedModel == 0)
-    {
-        rangedModel = weaponModel(SLOT_AMMO);
-    }
-
-    look_t look;
-
-    look.size   = MODEL_EQUIPPED;
-    look.face   = companion.face;
-    look.race   = companion.race;
-    look.head   = models[SLOT_HEAD] + 0x1000;
-    look.body   = models[SLOT_BODY] + 0x2000;
-    look.hands  = models[SLOT_HANDS] + 0x3000;
-    look.legs   = models[SLOT_LEGS] + 0x4000;
-    look.feet   = models[SLOT_FEET] + 0x5000;
-    look.main   = mainModel + 0x6000;
-    look.sub    = subModel + 0x7000;
-    look.ranged = rangedModel + 0x8000;
-
-    PTrust->look = look;
-}
-
-// Every spell a player of these jobs and levels could have learned from a scroll. The gambits take the
-// last fitting spell as the best one, so the spells go in the order they are learned.
-void ApplySpells(CTrustEntity* PTrust)
-{
-    const auto mainJob = PTrust->GetMJob();
-    const auto subJob  = PTrust->GetSJob();
-
-    // These need Tabula Rasa or an addendum, which nothing checks for trusts
+    // These need Tabula Rasa or an addendum, which the gambits don't use
     constexpr auto kBook = xi::SpellRequirement::TabulaRasa | xi::SpellRequirement::AddendumBlack | xi::SpellRequirement::AddendumWhite;
 
     const auto levelNeeded = [&](CSpell* PSpell, const xi::Job job, const uint8 level) -> Maybe<uint8>
@@ -783,7 +528,7 @@ void ApplySpells(CTrustEntity* PTrust)
             continue;
         }
 
-        const auto asMain = levelNeeded(PSpell, mainJob, PTrust->GetMLevel());
+        const auto asMain = levelNeeded(PSpell, PChar->GetMJob(), PChar->GetMLevel());
         const auto asSub  = [&]() -> Maybe<uint8>
         {
             if ((PSpell->getRequirements() & xi::SpellRequirement::MainJobOnly) != xi::SpellRequirement::None)
@@ -791,7 +536,7 @@ void ApplySpells(CTrustEntity* PTrust)
                 return std::nullopt;
             }
 
-            return levelNeeded(PSpell, subJob, PTrust->GetSLevel());
+            return levelNeeded(PSpell, PChar->GetSJob(), PChar->GetSLevel());
         }();
 
         if (asMain || asSub)
@@ -802,59 +547,33 @@ void ApplySpells(CTrustEntity* PTrust)
 
     std::ranges::sort(known);
 
-    auto spells = std::make_unique<CMobSpellList>(std::nullopt);
+    spells.ClearSpells();
     for (const auto& [level, spellId] : known)
     {
-        spells->AddSpell(spellId, 1, kMaxLevel);
+        charutils::addSpell(PChar, static_cast<uint16>(spellId));
+        spells.AddSpell(spellId);
     }
-
-    PTrust->setCompanionSpells(std::move(spells));
 }
 
-// Same rules as battleutils::CanUseWeaponskill. Quested ones follow what the player has learned.
-auto CanUseWeaponSkill(CCharEntity* PMaster, CTrustEntity* PTrust, CWeaponSkill* PSkill) -> bool
-{
-    const bool jobFits = PSkill->getJob(PTrust->GetMJob()) > 0 || (PSkill->getJob(PTrust->GetSJob()) > 0 && !PSkill->mainOnly());
-    if (!jobFits)
-    {
-        return false;
-    }
-
-    const bool learned = PSkill->getUnlockId() == 0 || charutils::hasLearnedWeaponskill(PMaster, PSkill->getUnlockId());
-    if (PSkill->getSkillLevel() > 0)
-    {
-        return learned && PTrust->GetSkill(static_cast<xi::SkillType>(PSkill->getType())) >= PSkill->getSkillLevel();
-    }
-
-    return learned && (PSkill->getUnlockId() == 0 || PTrust->GetMLevel() >= 75);
-}
-
-void ApplyWeaponSkills(CCharEntity* PMaster, CTrustEntity* PTrust)
+void chooseWeaponSkills(CCharEntity* PChar, gambits::CGambitsContainer& gambitsContainer)
 {
     using namespace gambits;
 
-    auto* PController = dynamic_cast<CTrustController*>(PTrust->PAI->GetController());
-    if (PController == nullptr)
-    {
-        ShowWarning("companionutils: companion has no trust controller");
-        return;
-    }
-
-    PController->m_GambitsContainer->tp_skills.clear();
-    PController->m_GambitsContainer->tp_trigger = G_TP_TRIGGER::ASAP;
-    PController->m_GambitsContainer->tp_select  = G_SELECT::RANDOM;
+    gambitsContainer.tp_skills.clear();
+    gambitsContainer.tp_trigger = G_TP_TRIGGER::ASAP;
+    gambitsContainer.tp_select  = G_SELECT::RANDOM;
 
     // Rangers and corsairs stay at a distance, so they use what they shoot with
     const auto* PWeapon = [&]() -> const CItemWeapon*
     {
-        const auto* PRanged = AsWeapon(PTrust->m_Weapons[SLOT_RANGED]);
-        const bool  shoots  = PTrust->GetMJob() == xi::Job::RNG || PTrust->GetMJob() == xi::Job::COR;
+        const auto* PRanged = dynamic_cast<CItemWeapon*>(PChar->getEquip(SLOT_RANGED));
+        const bool  shoots  = PChar->GetMJob() == xi::Job::RNG || PChar->GetMJob() == xi::Job::COR;
         if (shoots && PRanged != nullptr && PRanged->getSkillType() != xi::SkillType::Throwing)
         {
             return PRanged;
         }
 
-        return AsWeapon(PTrust->m_Weapons[SLOT_MAIN]);
+        return dynamic_cast<CItemWeapon*>(PChar->m_Weapons[SLOT_MAIN]);
     }();
 
     if (PWeapon == nullptr || PWeapon->getSkillType() == xi::SkillType::None)
@@ -862,24 +581,14 @@ void ApplyWeaponSkills(CCharEntity* PMaster, CTrustEntity* PTrust)
         return;
     }
 
-    const auto granted = [&]() -> uint16
-    {
-        if (PWeapon->isUnlockable() && !PWeapon->isUnlocked())
-        {
-            return 0;
-        }
-
-        return PWeapon->getModifier(xi::Mod::ADDS_WEAPONSKILL);
-    }();
-
     for (auto* PSkill : battleutils::GetWeaponSkills(static_cast<uint8>(PWeapon->getSkillType())))
     {
-        if (PSkill->getID() != granted && !CanUseWeaponSkill(PMaster, PTrust, PSkill))
+        if (!charutils::hasWeaponSkill(PChar, PSkill->getID()) || !charutils::canUseWeaponSkill(PChar, PSkill->getID()))
         {
             continue;
         }
 
-        const auto target = [&]() -> xi::TargetType
+        const auto target = [&]
         {
             if (battleutils::isValidSelfTargetWeaponskill(PSkill->getID()))
             {
@@ -889,7 +598,7 @@ void ApplyWeaponSkills(CCharEntity* PMaster, CTrustEntity* PTrust)
             return xi::TargetType::Enemy;
         }();
 
-        PController->m_GambitsContainer->tp_skills.emplace_back(TrustSkill_t{
+        gambitsContainer.tp_skills.emplace_back(TrustSkill_t{
             G_REACTION::WS,
             PSkill->getID(),
             PSkill->getPrimarySkillchain(),
@@ -902,22 +611,39 @@ void ApplyWeaponSkills(CCharEntity* PMaster, CTrustEntity* PTrust)
 
 } // namespace
 
-auto companionutils::LoadAll(const CCharEntity* PMaster) -> std::vector<Companion>
+auto companionutils::LoadAll(const uint32 masterId) -> std::vector<Companion>
 {
-    std::vector<uint32> ids;
+    std::vector<Companion> companions;
 
-    const auto rset = db::preparedStmt("SELECT id FROM companions WHERE charid = ? ORDER BY id", PMaster->id);
+    const auto rset = db::preparedStmt("SELECT p.charid, p.position, c.accid, c.charname, l.race, l.face, s.mjob, s.sjob FROM char_companions AS p "
+                                       "INNER JOIN chars AS c ON c.charid = p.charid "
+                                       "INNER JOIN char_look AS l ON l.charid = p.charid "
+                                       "INNER JOIN char_stats AS s ON s.charid = p.charid "
+                                       "WHERE p.ownerid = ? ORDER BY p.charid",
+                                       masterId);
     FOR_DB_MULTIPLE_RESULTS(rset)
     {
-        ids.emplace_back(rset->get<uint32>("id"));
+        companions.emplace_back(Companion{
+            .id        = rset->get<uint32>("charid"),
+            .accountId = rset->get<uint32>("accid"),
+            .name      = rset->get<std::string>("charname"),
+            .race      = rset->get<uint8>("race"),
+            .face      = rset->get<uint8>("face"),
+            .mainJob   = static_cast<xi::Job>(rset->get<uint8>("mjob")),
+            .subJob    = static_cast<xi::Job>(rset->get<uint8>("sjob")),
+            .position  = rset->get<uint8>("position"),
+        });
     }
 
-    std::vector<Companion> companions;
-    for (const auto id : ids)
+    for (auto& companion : companions)
     {
-        if (auto companion = Load(PMaster, id))
+        if (const auto* PChar = findCalled(masterId, companion.id))
         {
-            companions.emplace_back(std::move(*companion));
+            readLive(companion, PChar);
+        }
+        else
+        {
+            readSaved(companion);
         }
     }
 
@@ -926,7 +652,7 @@ auto companionutils::LoadAll(const CCharEntity* PMaster) -> std::vector<Companio
 
 auto companionutils::Create(const CCharEntity* PMaster, const std::string& name, const uint8 race, const uint8 face, const xi::Job mainJob) -> Result
 {
-    if (!NameIsValid(name))
+    if (!nameIsValid(name))
     {
         return Result::InvalidName;
     }
@@ -936,12 +662,14 @@ auto companionutils::Create(const CCharEntity* PMaster, const std::string& name,
         return Result::InvalidLook;
     }
 
-    if (!IsPlayableJob(mainJob))
+    if (!isPlayableJob(mainJob))
     {
         return Result::InvalidJob;
     }
 
-    if (const auto rset = db::preparedStmt("SELECT id FROM companions WHERE charid = ? AND name = ?", PMaster->id, name); !rset || rset->rowsCount() > 0)
+    removeOrphans();
+
+    if (const auto rset = db::preparedStmt("SELECT charid FROM chars WHERE charname = ? LIMIT 1", name); !rset || rset->rowsCount() > 0)
     {
         return Result::NameTaken;
     }
@@ -949,19 +677,7 @@ auto companionutils::Create(const CCharEntity* PMaster, const std::string& name,
     const auto created = db::transaction(
         [&]
         {
-            const auto inserted = db::preparedStmt("INSERT INTO companions (charid, name, race, face, mjob) VALUES (?, ?, ?, ?, ?)",
-                                                   PMaster->id,
-                                                   name,
-                                                   race,
-                                                   face,
-                                                   mainJob);
-            const auto rset     = db::preparedStmt("SELECT id FROM companions WHERE charid = ? AND name = ?", PMaster->id, name);
-            if (!inserted || !rset || !rset->next())
-            {
-                throw std::runtime_error("could not save the companion");
-            }
-
-            AddJob(rset->get<uint32>("id"), mainJob);
+            insertCompanion(PMaster, name, race, face, mainJob);
         });
 
     if (!created)
@@ -969,39 +685,35 @@ auto companionutils::Create(const CCharEntity* PMaster, const std::string& name,
         return Result::Failed;
     }
 
+    const auto rset = db::preparedStmt("SELECT charid FROM chars WHERE charname = ? LIMIT 1", name);
+    FOR_DB_SINGLE_RESULT(rset)
+    {
+        unlockJob(charutils::LoadChar(rset->get<uint32>("charid")).get(), mainJob);
+    }
+
     return Result::Ok;
 }
 
 auto companionutils::Remove(const CCharEntity* PMaster, const uint32 companionId) -> Result
 {
-    if (!Load(PMaster, companionId))
+    const auto companion = find(PMaster->id, companionId);
+    if (!companion)
     {
         return Result::NotFound;
     }
 
-    if (IsCalledOut(PMaster, companionId))
+    if (isLoggedIn(PMaster->id, companionId))
     {
         return Result::CalledOut;
     }
 
-    // Gear of every job, not only the current one
-    if (const auto rset = db::preparedStmt("SELECT slot FROM companion_equip WHERE companionid = ? LIMIT 1", companionId); !rset || rset->rowsCount() > 0)
+    if (const auto rset = db::preparedStmt("SELECT itemId FROM char_inventory WHERE charid = ? AND itemId != ? LIMIT 1", companionId, static_cast<uint16>(ITEMID::GIL)); !rset || rset->rowsCount() > 0)
     {
         return Result::WearsGear;
     }
 
-    const auto removed = db::transaction(
-        [&]
-        {
-            Forget(companionId);
-            if (!db::preparedStmt("DELETE FROM companion_jobs WHERE companionid = ?", companionId) ||
-                !db::preparedStmt("DELETE FROM companions WHERE id = ?", companionId))
-            {
-                throw std::runtime_error("could not delete the companion");
-            }
-        });
-
-    if (!removed)
+    // Triggers remove the character and all of its rows
+    if (!db::preparedStmt("DELETE FROM accounts WHERE id = ?", companion->accountId))
     {
         return Result::Failed;
     }
@@ -1011,416 +723,402 @@ auto companionutils::Remove(const CCharEntity* PMaster, const uint32 companionId
 
 auto companionutils::SetJobs(const CCharEntity* PMaster, const uint32 companionId, const xi::Job mainJob, const xi::Job subJob) -> Result
 {
-    if (!IsPlayableJob(mainJob) || mainJob == subJob || (subJob != xi::Job::NONE && !IsPlayableJob(subJob)))
+    if (!isPlayableJob(mainJob) || mainJob == subJob || (subJob != xi::Job::NONE && !isPlayableJob(subJob)))
     {
         return Result::InvalidJob;
     }
 
-    if (!Load(PMaster, companionId))
+    if (!find(PMaster->id, companionId))
     {
         return Result::NotFound;
     }
 
-    if (IsCalledOut(PMaster, companionId))
+    if (isLoggedIn(PMaster->id, companionId))
     {
         return Result::CalledOut;
     }
 
-    const auto changed = db::transaction(
-        [&]
-        {
-            AddJob(companionId, mainJob);
-            if (subJob != xi::Job::NONE)
-            {
-                AddJob(companionId, subJob);
-            }
+    const auto PLoaded = charutils::LoadChar(companionId);
+    auto*      PChar   = PLoaded.get();
 
-            if (!db::preparedStmt("UPDATE companions SET mjob = ?, sjob = ? WHERE id = ?", mainJob, subJob, companionId))
-            {
-                throw std::runtime_error("could not change the companion's jobs");
-            }
-        });
+    unlockJob(PChar, mainJob);
+    unlockJob(PChar, subJob);
 
-    if (!changed)
-    {
-        return Result::Failed;
-    }
+    // The packet can't take a support job away
+    PChar->SetSJob(static_cast<uint8>(xi::Job::NONE));
+    PChar->SetSLevel(0);
+
+    // Keeps the gear of each main job, like the job change menu in a mog house
+    GP_CLI_COMMAND_MYROOM_JOB change{};
+    change.MainJobIndex    = static_cast<uint8>(mainJob);
+    change.SupportJobIndex = static_cast<uint8>(subJob);
+    change.process(nullptr, PChar);
+    charutils::SaveCharEquip(PChar);
 
     return Result::Ok;
 }
 
 auto companionutils::SetLevel(const CCharEntity* PMaster, const uint32 companionId, const uint8 level) -> Result
 {
-    const auto companion = Load(PMaster, companionId);
-    if (!companion)
+    if (!find(PMaster->id, companionId))
     {
         return Result::NotFound;
     }
 
-    if (IsCalledOut(PMaster, companionId))
+    if (isLoggedIn(PMaster->id, companionId))
     {
         return Result::CalledOut;
     }
 
-    if (!db::preparedStmt("UPDATE companion_jobs SET level = ?, exp = 0 WHERE companionid = ? AND job = ?",
-                          std::clamp<uint8>(level, 1, kMaxLevel),
-                          companionId,
-                          companion->mainJob))
-    {
-        return Result::Failed;
-    }
+    const auto PLoaded = charutils::LoadChar(companionId);
+    auto*      PChar   = PLoaded.get();
+    const auto job     = PChar->GetMJob();
+
+    PChar->jobs.job[static_cast<uint8>(job)] = std::clamp<uint8>(level, 1, kMaxLevel);
+    PChar->jobs.exp[static_cast<uint8>(job)] = 0;
+
+    charutils::RemoveAllEquipMods(PChar);
+    PChar->SetMLevel(PChar->jobs.job[static_cast<uint8>(job)]);
+    PChar->SetSLevel(PChar->jobs.job[static_cast<uint8>(PChar->GetSJob())]);
+    charutils::ApplyAllEquipMods(PChar);
+    charutils::CalculateStats(PChar);
+    charutils::CheckValidEquipment(PChar);
+
+    charutils::SaveCharJob(PChar, job);
+    charutils::SaveCharExp(PChar, job);
+    charutils::SaveCharStats(PChar);
 
     return Result::Ok;
 }
 
-auto companionutils::AddExp(const CCharEntity* PMaster, const uint32 companionId, const uint32 exp) -> ExpGain
-{
-    const auto companion = Load(PMaster, companionId);
-    if (!companion)
-    {
-        return {};
-    }
-
-    const auto cap   = LevelCap(PMaster);
-    auto       level = companion->mainLevel;
-    auto       total = companion->exp + exp;
-
-    while (level < cap && total >= charutils::GetExpNEXTLevel(level))
-    {
-        total -= charutils::GetExpNEXTLevel(level);
-        ++level;
-    }
-
-    // At the cap the bar fills up and stays one point short
-    if (level >= cap)
-    {
-        total = std::min(total, std::max<uint32>(charutils::GetExpNEXTLevel(level), 1) - 1);
-    }
-
-    if (!db::preparedStmt("UPDATE companion_jobs SET level = ?, exp = ? WHERE companionid = ? AND job = ?", level, total, companionId, companion->mainJob))
-    {
-        return { companion->mainLevel, companion->mainLevel };
-    }
-
-    return { companion->mainLevel, level };
-}
-
 auto companionutils::Equip(CCharEntity* PMaster, const uint32 companionId, const uint8 slot, const uint16 itemId) -> Result
 {
-    const auto companion = Load(PMaster, companionId);
-    if (!companion)
+    if (!find(PMaster->id, companionId))
     {
         return Result::NotFound;
     }
 
-    if (IsCalledOut(PMaster, companionId))
+    auto* PChar = findCalled(PMaster->id, companionId);
+    if (PChar == nullptr || PChar->loc.zone == nullptr)
     {
-        return Result::CalledOut;
+        return Result::NotCalled;
     }
 
-    const auto* PItem = FindFreeItem(PMaster, itemId);
+    if (slot >= kGearSlots)
+    {
+        return Result::CannotWear;
+    }
+
+    const auto* PCarried = findItem(PChar, itemId);
+    const auto* PItem    = PCarried;
+    if (PItem == nullptr)
+    {
+        PItem = findItem(PMaster, itemId);
+    }
+
     if (PItem == nullptr)
     {
         return Result::ItemMissing;
     }
 
-    const auto change = CheckGear(*companion, PItem, slot);
-    if (change.result != Result::Ok)
+    if (const auto result = checkGear(PChar, PItem, slot); result != Result::Ok)
     {
-        return change.result;
+        return result;
     }
 
-    // The claim puts the items back if it is dropped before the commit
-    const auto claim = ItemClaimTransaction::start(PMaster);
-    if (!claim)
+    const auto wornBefore = wornSlots(PChar);
+    const auto itemSlot   = [&]() -> std::optional<uint8>
     {
-        return Result::Failed;
-    }
+        if (PCarried != nullptr)
+        {
+            return PCarried->getSlotID();
+        }
 
-    const auto inventorySlot = PItem->getSlotID();
-    const auto signature     = PItem->getSignature();
-    auto       extra         = std::to_array(PItem->m_extra);
+        return handOver(PMaster, PItem->getSlotID(), PChar);
+    }();
 
-    if (!claim->take(xi::Container::Inventory, inventorySlot, 1))
-    {
-        return Result::ItemMissing;
-    }
-
-    if (!ReturnGear(*claim, *companion, change.displaced))
+    if (!itemSlot)
     {
         return Result::InventoryFull;
     }
 
-    const auto saved = db::transaction(
-        [&]
-        {
-            DeleteGearRows(*companion, change.displaced);
-            if (!db::preparedStmt("INSERT INTO companion_equip (companionid, job, slot, itemid, signature, extra) VALUES (?, ?, ?, ?, ?, ?)",
-                                  companionId,
-                                  companion->mainJob,
-                                  slot,
-                                  itemId,
-                                  signature,
-                                  extra))
-            {
-                throw std::runtime_error("could not save companion gear");
-            }
-        });
+    charutils::EquipItem(PChar, *itemSlot, slot, xi::Container::Inventory);
+    charutils::SaveCharEquip(PChar);
 
-    if (!saved || !claim->commit())
+    const auto* PWorn = PChar->getEquip(static_cast<SLOTTYPE>(slot));
+    if (PWorn == nullptr || PWorn->getSlotID() != *itemSlot)
     {
+        // In the middle of a shot or weapon skill, for example
+        handOver(PChar, *itemSlot, PMaster);
         return Result::Failed;
     }
+
+    // What doesn't fit stays in the companion's bag
+    std::ignore = returnTakenOff(PChar, wornBefore, PMaster);
 
     return Result::Ok;
 }
 
 auto companionutils::Unequip(CCharEntity* PMaster, const uint32 companionId, const uint8 slot) -> Result
 {
-    const auto companion = Load(PMaster, companionId);
-    if (!companion)
+    if (!find(PMaster->id, companionId))
     {
         return Result::NotFound;
     }
 
-    if (IsCalledOut(PMaster, companionId))
+    auto* PChar = findCalled(PMaster->id, companionId);
+    if (PChar == nullptr || PChar->loc.zone == nullptr)
     {
-        return Result::CalledOut;
+        return Result::NotCalled;
     }
 
-    if (slot >= kGearSlots || !companion->gear[slot])
+    if (slot >= kGearSlots || PChar->getEquip(static_cast<SLOTTYPE>(slot)) == nullptr)
     {
         return Result::SlotEmpty;
     }
 
-    const auto claim = ItemClaimTransaction::start(PMaster);
-    if (!claim)
-    {
-        return Result::Failed;
-    }
-
-    // A second weapon can't stay without the first
-    std::vector<uint8> slots{ slot };
-    if (slot == SLOT_MAIN && AsWeapon(companion->gear[SLOT_SUB].get()) != nullptr)
-    {
-        slots.emplace_back(SLOT_SUB);
-    }
-
-    if (!ReturnGear(*claim, *companion, slots))
+    if (PMaster->getStorage(xi::Container::Inventory)->GetFreeSlotsCount() == 0)
     {
         return Result::InventoryFull;
     }
 
-    const auto saved = db::transaction(
-        [&]
-        {
-            DeleteGearRows(*companion, slots);
-        });
+    const auto wornBefore = wornSlots(PChar);
+    charutils::EquipItem(PChar, 0, slot, xi::Container::Inventory);
+    charutils::SaveCharEquip(PChar);
 
-    if (!saved || !claim->commit())
+    if (!returnTakenOff(PChar, wornBefore, PMaster))
     {
-        return Result::Failed;
+        return Result::InventoryFull;
     }
 
     return Result::Ok;
 }
 
-auto companionutils::IsCalledOut(const CCharEntity* PMaster, const uint32 companionId) -> bool
+auto companionutils::Strip(CCharEntity* PMaster, const uint32 companionId) -> Result
 {
-    return std::ranges::any_of(PMaster->PTrusts, [&](const CTrustEntity* PTrust)
-                               {
-                                   return PTrust->companionId() == companionId;
-                               });
+    for (uint8 slot = 0; slot < kGearSlots; ++slot)
+    {
+        const auto result = Unequip(PMaster, companionId, slot);
+        if (result != Result::Ok && result != Result::SlotEmpty)
+        {
+            return result;
+        }
+    }
+
+    // Gear of its other jobs
+    auto*       PChar = findCalled(PMaster->id, companionId);
+    const auto* PBag  = PChar->getStorage(xi::Container::Inventory);
+    for (uint8 slot = 1; slot <= PBag->GetSize(); ++slot)
+    {
+        while (PBag->GetItem(slot) != nullptr)
+        {
+            if (!handOver(PChar, slot, PMaster))
+            {
+                return Result::InventoryFull;
+            }
+        }
+    }
+
+    return Result::Ok;
 }
 
-auto companionutils::Spawn(CCharEntity* PMaster, const uint32 companionId) -> CTrustEntity*
+auto companionutils::Call(CCharEntity* PMaster, const uint32 companionId) -> CCharEntity*
 {
-    const auto companion = Load(PMaster, companionId);
-    if (!companion || PMaster->loc.zone == nullptr || IsCalledOut(PMaster, companionId))
+    const auto companion = find(PMaster->id, companionId);
+    if (!companion || PMaster->loc.zone == nullptr)
     {
         return nullptr;
     }
 
-    auto* PTrust = new CTrustEntity(PMaster, 0, IsPassiveTrust::No);
-
-    PTrust->setCompanionId(companion->id);
-
-    const auto distance = CTrustController::SpawnDistance * static_cast<float>(PMaster->PTrusts.size() + 1);
-
-    PTrust->loc       = PMaster->loc;
-    PTrust->loc.p     = nearPosition(PMaster->loc.p, distance, static_cast<float>(M_PI));
-    PTrust->m_OwnerID = EntityId(PMaster);
-
-    PTrust->name           = kScriptName;
-    PTrust->packetName     = companion->name;
-    PTrust->isRenamed      = true;
-    PTrust->m_EcoSystem    = xi::Ecosystem::Humanoid;
-    PTrust->status         = xi::Status::Normal;
-    PTrust->baseSpeed      = kCompanionSpeed;
-    PTrust->animationSpeed = kCompanionAnimationSpeed;
-    PTrust->UpdateSpeed();
-
-    PTrust->SetMJob(static_cast<uint8>(companion->mainJob));
-    PTrust->SetSJob(static_cast<uint8>(companion->subJob));
-    ApplyLevels(PMaster, PTrust, *companion);
-
-    ApplyStats(PTrust, *companion);
-    ApplyGear(PTrust, *companion);
-    ApplySkills(PTrust);
-    ApplyLook(PTrust, *companion);
-    ApplySpells(PTrust);
-    ApplyWeaponSkills(PMaster, PTrust);
-
-    PTrust->UpdateHealth();
-    PTrust->health.hp = PTrust->GetMaxHP();
-    PTrust->health.mp = PTrust->GetMaxMP();
-
-    // No spell with this name exists, so nothing else loads the script
-    luautils::OnEntityLoad(PTrust);
-
-    trustutils::AddTrustToParty(PMaster, PTrust);
-
-    if (companion->position == 0)
+    if (isLoggedIn(PMaster->id, companionId))
     {
-        db::preparedStmt("INSERT INTO companion_called (companionid, position) "
-                         "SELECT ?, COALESCE(MAX(p.position), 0) + 1 FROM companions AS c INNER JOIN companion_called AS p ON p.companionid = c.id WHERE c.charid = ?",
-                         companionId,
-                         PMaster->id);
-    }
-    else
-    {
-        LoadState(PTrust);
+        return nullptr;
     }
 
-    return PTrust;
+    // Comes rested, and standing
+    db::preparedStmt("UPDATE char_stats SET hp = ?, mp = ?, death = 0, zoning = 0 WHERE charid = ?", kFull, kFull, companionId);
+    db::preparedStmt("DELETE FROM char_effects WHERE charid = ?", companionId);
+
+    auto* PChar = startSession(PMaster, *companion);
+    if (PChar != nullptr)
+    {
+        db::preparedStmt("UPDATE char_companions SET position = (SELECT COALESCE(MAX(o.position), 0) + 1 FROM char_companions AS o WHERE o.ownerid = ?) WHERE charid = ?", PMaster->id, companionId);
+    }
+
+    return PChar;
 }
 
-auto companionutils::Dismiss(CCharEntity* PMaster, const uint32 companionId) -> bool
+auto companionutils::Dismiss(const CCharEntity* PMaster, const uint32 companionId) -> bool
 {
-    if (auto* PTrust = FindCalled(PMaster, companionId))
-    {
-        PMaster->RemoveTrust(PTrust);
-        return true;
-    }
-
-    // It may be waiting for a zone that it can enter
-    const auto companion = Load(PMaster, companionId);
-    if (!companion || companion->position == 0)
+    auto* PChar = findCalled(PMaster->id, companionId);
+    if (PChar == nullptr)
     {
         return false;
     }
 
-    Forget(companionId);
+    leave(PChar);
     return true;
 }
 
-void companionutils::SaveState(CTrustEntity* PTrust)
+auto companionutils::IsCompanion(const CBaseEntity* PEntity) -> bool
 {
-    const auto companionId = PTrust->companionId();
-    const auto effects     = PTrust->StatusEffectContainer->BuildPersistRows(IsLogout::No);
-    const auto recasts     = *PTrust->PRecastContainer->GetRecastList(xi::RecastType::Ability);
-
-    db::transaction(
-        [&]
-        {
-            // Only updates, so that one that was dismissed or defeated meanwhile stays away
-            db::preparedStmt("UPDATE companion_called SET hp = ?, mp = ?, tp = ? WHERE companionid = ?",
-                             std::max<int32>(PTrust->health.hp, 1),
-                             PTrust->health.mp,
-                             PTrust->health.tp,
-                             companionId);
-
-            db::preparedStmt("DELETE FROM companion_effects WHERE companionid = ?", companionId);
-            db::executeBulk(
-                "INSERT INTO companion_effects (companionid, effectid, icon, power, tick, duration, subid, subpower, tier, flags, timestamp, sourcetype, sourcetypeparam, originid) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                effects,
-                [&](const PersistedEffect& row)
-                {
-                    return std::make_tuple(companionId, row.effectId, row.icon, row.power, row.tick, row.duration, row.subId, row.subPower, row.tier, row.flags, row.timestamp, row.sourceType, row.sourceTypeParam, row.originId);
-                });
-
-            db::preparedStmt("DELETE FROM companion_recasts WHERE companionid = ?", companionId);
-            for (const auto& recast : recasts)
-            {
-                db::preparedStmt("INSERT INTO companion_recasts (companionid, id, time, recast) VALUES (?, ?, ?, ?)",
-                                 companionId,
-                                 recast.ID,
-                                 earth_time::timestamp(timer::to_utc(recast.TimeStamp)),
-                                 static_cast<uint32>(timer::count_seconds(recast.RecastTime)));
-            }
-        });
+    return PEntity != nullptr && PEntity->objtype == TYPE_PC && PEntity->PAI != nullptr && dynamic_cast<CCompanionController*>(PEntity->PAI->GetController()) != nullptr;
 }
 
-void companionutils::Forget(const uint32 companionId)
+auto companionutils::GetCalled(const uint32 masterId) -> std::vector<CCharEntity*>
 {
-    db::preparedStmt("DELETE FROM companion_effects WHERE companionid = ?", companionId);
-    db::preparedStmt("DELETE FROM companion_recasts WHERE companionid = ?", companionId);
-    db::preparedStmt("DELETE FROM companion_called WHERE companionid = ?", companionId);
-}
+    std::vector<CCharEntity*> companions;
 
-void companionutils::ForgetAll(const CCharEntity* PMaster)
-{
-    for (const auto& companion : LoadAll(PMaster))
+    const auto it = calledByMaster.find(masterId);
+    if (it == calledByMaster.end())
     {
-        if (companion.position != 0)
+        return companions;
+    }
+
+    for (const auto& called : it->second)
+    {
+        auto* PChar = called.session->PChar.get();
+        if (PChar != nullptr && PChar->status != xi::Status::Shutdown && called.session->shuttingDown != 1)
         {
-            Forget(companion.id);
+            companions.emplace_back(PChar);
         }
     }
+
+    return companions;
 }
 
-void companionutils::Follow(const CCharEntity* PMaster)
+void companionutils::Prepare(CCharEntity* PChar, CCompanionController& controller)
 {
-    float distanceBehind = 0.0f;
-    for (auto* PTrust : PMaster->PTrusts)
+    capSkills(PChar);
+    learnSpells(PChar, *controller.GetSpells());
+
+    auto& gambitsContainer = *controller.GetGambits();
+    gambitsContainer.RemoveAllGambits();
+    chooseWeaponSkills(PChar, gambitsContainer);
+
+    luautils::callGlobal<void>("xi.companion.tactics.set", PChar);
+}
+
+void companionutils::Restore(const uint32 masterId)
+{
+    for (auto* PChar : GetCalled(masterId))
     {
-        distanceBehind += CTrustController::SpawnDistance;
-        if (!PTrust->isCompanion() || distance(PTrust->loc.p, PMaster->loc.p) <= kFollowDistance)
+        if (PChar->loc.zone == nullptr)
         {
             continue;
         }
 
-        if (PTrust->PAI->IsEngaged())
+        if (PChar->isDead())
         {
-            PTrust->PAI->Internal_Disengage();
+            PChar->m_hasRaise = 1;
+            PChar->Raise();
         }
 
-        PTrust->PAI->PathFind->WarpTo(nearPosition(PMaster->loc.p, distanceBehind, static_cast<float>(M_PI)));
+        PChar->health.hp = PChar->GetMaxHP();
+        PChar->health.mp = PChar->GetMaxMP();
+        PChar->updatemask |= UPDATE_HP;
     }
 }
 
-void companionutils::RefreshLevel(CCharEntity* PMaster, const uint32 companionId)
+void companionutils::Tick(CCharEntity* PMaster)
 {
-    auto*      PTrust    = FindCalled(PMaster, companionId);
-    const auto companion = Load(PMaster, companionId);
-    if (PTrust == nullptr || !companion)
+    const auto it = calledByMaster.find(PMaster->id);
+    if (it == calledByMaster.end() || PMaster->loc.zone == nullptr || !PMaster->PSession->hasLoadedZone())
     {
         return;
     }
 
-    const auto oldLevel = PTrust->GetMLevel();
-    ApplyLevels(PMaster, PTrust, *companion);
-    if (PTrust->GetMLevel() == oldLevel)
+    for (auto& called : it->second)
+    {
+        auto* PChar = called.session->PChar.get();
+        if (PChar->status == xi::Status::Shutdown || called.session->shuttingDown == 1)
+        {
+            continue;
+        }
+
+        if (PChar->loc.zone == nullptr)
+        {
+            logIn(called, PMaster);
+            continue;
+        }
+
+        const bool together = PMaster->PParty != nullptr && PChar->PParty == PMaster->PParty;
+        if (together || PChar->loc.zone != PMaster->loc.zone)
+        {
+            called.lastInParty = timer::now();
+        }
+        else if (timer::now() - called.lastInParty > kLeavePartyAfter)
+        {
+            // Left the party, or the player did
+            leave(PChar);
+        }
+    }
+
+    std::erase_if(it->second, [](const CalledCompanion& called)
+                  {
+                      const auto* PChar = called.session->PChar.get();
+                      const bool  gone  = PChar->loc.zone == nullptr && (called.session->shuttingDown == 1 || PChar->status == xi::Status::Shutdown);
+                      if (gone)
+                      {
+                          db::preparedStmt("DELETE FROM accounts_sessions WHERE charid = ?", called.session->charID);
+                      }
+
+                      return gone;
+                  });
+
+    if (it->second.empty())
+    {
+        calledByMaster.erase(it);
+    }
+}
+
+void companionutils::Rejoin(CCharEntity* PMaster)
+{
+    if (calledByMaster.contains(PMaster->id))
     {
         return;
     }
 
-    // Gear counts the same at every level, so it stays as it is
-    RemoveStats(PTrust, oldLevel);
-    ApplyStats(PTrust, *companion);
-    ApplySkills(PTrust);
-    ApplySpells(PTrust);
-    ApplyWeaponSkills(PMaster, PTrust);
+    auto companions = LoadAll(PMaster->id);
+    std::erase_if(companions, [](const Companion& companion)
+                  {
+                      return companion.position == 0;
+                  });
+    std::ranges::sort(companions, {}, &Companion::position);
 
-    // Like a player who levels up
-    PTrust->UpdateHealth();
-    PTrust->health.hp = PTrust->GetMaxHP();
-    PTrust->health.mp = PTrust->GetMaxMP();
-    PTrust->updatemask |= UPDATE_HP;
-
-    if (PMaster->PParty != nullptr)
+    for (const auto& companion : companions)
     {
-        PMaster->PParty->ReloadParty();
+        startSession(PMaster, companion);
+    }
+}
+
+void companionutils::LogOut(const uint32 masterId)
+{
+    const auto it = calledByMaster.find(masterId);
+    if (it == calledByMaster.end())
+    {
+        return;
+    }
+
+    for (const auto& called : it->second)
+    {
+        auto* PChar = called.session->PChar.get();
+        if (PChar->loc.zone != nullptr)
+        {
+            PChar->status = xi::Status::Shutdown;
+            charutils::removeCharFromZone(PChar);
+        }
+
+        db::preparedStmt("DELETE FROM accounts_sessions WHERE charid = ?", called.session->charID);
+    }
+
+    calledByMaster.erase(it);
+}
+
+void companionutils::LogOutAll()
+{
+    while (!calledByMaster.empty())
+    {
+        LogOut(calledByMaster.begin()->first);
     }
 }

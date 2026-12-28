@@ -71,13 +71,25 @@ Square Enix only updates the game for accounts that can log in to it.
 
 The server stops by itself when you close the game. The first start takes about half a minute.
 
+## Playing a run
+
+Type these in the game's chat. A run has five rooms for now.
+
+| Command | What it does |
+| --- | --- |
+| `!run start` | Starts a run with your party. Everyone's current job goes back to level 1 and stays there after the run |
+| `!run` | Tells you what to do in this room |
+| `!run next` | Goes on after a cleared room. The crystal that appears does the same |
+| `!run end` | Ends the run and keeps what you earned |
+
 ## Using the launcher
 
 - **PARTY:** make companions and pick who comes along. They join you by themselves when you enter the world. The party
   can only change while the game is closed. Once a companion has been in the world, only its job can change.
 - **UPGRADES:** spend merits on new jobs and general upgrades, and job points on each job's bonuses,
-  skills and abilities. Pick one or more rows, then press **Purchase**. For now nothing in the game pays points or uses the
-  upgrades. To try the page, press **Add test points** on the OPTIONS page.
+  skills and abilities. Pick one or more rows, then press **Purchase**. Runs pay for them.
+  Most upgrades for merits already work in a run, and those for job points do not yet. To try the page, press
+  **Add test points** on the OPTIONS page.
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
 - **OPTIONS:** screen size, window mode, backups of your characters, and restoring them. **Reset progress** removes all

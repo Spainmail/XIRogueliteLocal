@@ -3569,6 +3569,36 @@ end
 function CBaseEntity:setCompanionDistance(combatDistance)
 end
 
+---@param job xi.job
+---@param points integer
+---@return nil
+function CBaseEntity:addRogueliteJobPoints(job, points)
+end
+
+---@param merits integer
+---@return nil
+function CBaseEntity:addRogueliteMerits(merits)
+end
+
+---@nodiscard
+---@return integer? # nil if the account has never earned any
+function CBaseEntity:getRogueliteMerits()
+end
+
+---@nodiscard
+---@return table<string, integer> # Rank by upgrade id
+function CBaseEntity:getRogueliteUpgrades()
+end
+
+---@param upgrade string
+---@return boolean
+function CBaseEntity:useRogueliteUpgrade(upgrade)
+end
+
+---@return nil
+function CBaseEntity:returnToHomePoint()
+end
+
 ---@nodiscard
 ---@return integer?
 function CBaseEntity:getTrustMessagePage()

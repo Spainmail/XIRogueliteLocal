@@ -172,6 +172,7 @@
 #include "utils/mountutils.h"
 #include "utils/petutils.h"
 #include "utils/puppetutils.h"
+#include "utils/rogueliteutils.h"
 #include "utils/trustutils.h"
 #include "utils/zoneutils.h"
 #include "ximesh/ximesh.h"
@@ -16539,6 +16540,128 @@ void CLuaBaseEntity::setCompanionDistance(int16 combatDistance) const
 }
 
 /************************************************************************
+ *  Function: addRogueliteJobPoints()
+ *  Purpose : Pays job points that the launcher sells upgrades for
+ *  Example : player:addRogueliteJobPoints(xi.job.WAR, 20)
+ *  Notes   : Not FFXI's own job points, see docs/roguelite_upgrades.md
+ ************************************************************************/
+
+void CLuaBaseEntity::addRogueliteJobPoints(uint8 job, uint32 points) const
+{
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return;
+    }
+
+    rogueliteutils::AddJobPoints(PChar, static_cast<xi::Job>(job), points);
+}
+
+/************************************************************************
+ *  Function: addRogueliteMerits()
+ *  Purpose : Pays merits that the launcher sells upgrades for
+ *  Example : player:addRogueliteMerits(5)
+ *  Notes   : Not FFXI's own merits, see docs/roguelite_upgrades.md
+ ************************************************************************/
+
+void CLuaBaseEntity::addRogueliteMerits(uint32 merits) const
+{
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return;
+    }
+
+    rogueliteutils::AddMerits(PChar, merits);
+}
+
+/************************************************************************
+ *  Function: getRogueliteMerits()
+ *  Purpose : Returns the unspent merits, or nil if the account has never earned any
+ *  Example : player:getRogueliteMerits()
+ *  Notes   :
+ ************************************************************************/
+
+auto CLuaBaseEntity::getRogueliteMerits() const -> Maybe<uint32>
+{
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::nullopt;
+    }
+
+    return rogueliteutils::GetMerits(PChar);
+}
+
+/************************************************************************
+ *  Function: getRogueliteUpgrades()
+ *  Purpose : Returns the rank of each purchased merit upgrade by its id in data/roguelite/rules.json
+ *  Example : local rank = player:getRogueliteUpgrades().max_hp or 0
+ *  Notes   :
+ ************************************************************************/
+
+auto CLuaBaseEntity::getRogueliteUpgrades() const -> sol::table
+{
+    auto upgrades = lua.create_table();
+
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return upgrades;
+    }
+
+    for (const auto& [upgrade, rank] : rogueliteutils::GetUpgrades(PChar))
+    {
+        upgrades[upgrade] = rank;
+    }
+
+    return upgrades;
+}
+
+/************************************************************************
+ *  Function: useRogueliteUpgrade()
+ *  Purpose : Uses up an upgrade that lasts for one run
+ *  Example : if player:useRogueliteUpgrade("reraise") then
+ *  Notes   : Returns false if the account does not own it
+ ************************************************************************/
+
+auto CLuaBaseEntity::useRogueliteUpgrade(const std::string& upgrade) const -> bool
+{
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return false;
+    }
+
+    return rogueliteutils::UseUpgrade(PChar, upgrade);
+}
+
+/************************************************************************
+ *  Function: returnToHomePoint()
+ *  Purpose : Sends the player to the home point, and revives them if they are knocked out
+ *  Example : player:returnToHomePoint()
+ *  Notes   : Same as choosing it on the menu after a knockout
+ ************************************************************************/
+
+void CLuaBaseEntity::returnToHomePoint() const
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return;
+    }
+
+    PChar->setCharVar("expLost", 0);
+    PChar->requestedWarp = WarpRequest::HomePoint;
+}
+
+/************************************************************************
  *  Function: getTrustMessagePage()
  *  Purpose : Returns the page of client messages that holds this trust's lines
  *  Example : trust:getTrustMessagePage()
@@ -21642,6 +21765,14 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("callCompanion", CLuaBaseEntity::callCompanion);
     SOL_REGISTER("dismissCompanion", CLuaBaseEntity::dismissCompanion);
     SOL_REGISTER("setCompanionDistance", CLuaBaseEntity::setCompanionDistance);
+
+    // Roguelite runs
+    SOL_REGISTER("addRogueliteJobPoints", CLuaBaseEntity::addRogueliteJobPoints);
+    SOL_REGISTER("addRogueliteMerits", CLuaBaseEntity::addRogueliteMerits);
+    SOL_REGISTER("getRogueliteMerits", CLuaBaseEntity::getRogueliteMerits);
+    SOL_REGISTER("getRogueliteUpgrades", CLuaBaseEntity::getRogueliteUpgrades);
+    SOL_REGISTER("useRogueliteUpgrade", CLuaBaseEntity::useRogueliteUpgrade);
+    SOL_REGISTER("returnToHomePoint", CLuaBaseEntity::returnToHomePoint);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);
     SOL_REGISTER("trustPartyMessage", CLuaBaseEntity::trustPartyMessage);
     SOL_REGISTER("addGambit", CLuaBaseEntity::addGambit);

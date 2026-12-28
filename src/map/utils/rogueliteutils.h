@@ -1,0 +1,51 @@
+/*
+===========================================================================
+
+  Copyright (c) 2026 LandSandBoat Dev Teams
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see http://www.gnu.org/licenses/
+
+===========================================================================
+*/
+
+#pragma once
+
+#include "common/cbasetypes.h"
+#include "common/types/hash_map.h"
+#include "common/types/maybe.h"
+
+#include "data/enums/job.h"
+
+#include <string>
+
+class CCharEntity;
+
+// What an account keeps between roguelite runs. The launcher sells upgrades from the same tables while the
+// server runs, so amounts are only ever added to, never written back. See docs/roguelite_upgrades.md
+namespace rogueliteutils
+{
+
+void AddJobPoints(const CCharEntity* PChar, xi::Job job, uint32 points);
+void AddMerits(const CCharEntity* PChar, uint32 merits);
+
+// Nothing if the account has never earned any
+auto GetMerits(const CCharEntity* PChar) -> Maybe<uint32>;
+
+// Purchased merit upgrades by their id in data/roguelite/rules.json, with their rank
+auto GetUpgrades(const CCharEntity* PChar) -> HashMap<std::string, uint8>;
+
+// Uses up an upgrade that lasts for one run. Returns false if the account doesn't own it
+auto UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;
+
+} // namespace rogueliteutils

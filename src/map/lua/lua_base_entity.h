@@ -833,6 +833,13 @@ public:
     auto callCompanion(uint32 companionId) const -> CBaseEntity*;
     auto dismissCompanion(uint32 companionId) const -> bool;
     void setCompanionDistance(int16 combatDistance) const;
+
+    void addRogueliteJobPoints(uint8 job, uint32 points) const;
+    void addRogueliteMerits(uint32 merits) const;
+    auto getRogueliteMerits() const -> Maybe<uint32>;
+    auto getRogueliteUpgrades() const -> sol::table;
+    auto useRogueliteUpgrade(const std::string& upgrade) const -> bool;
+    void returnToHomePoint() const;
     auto getTrustMessagePage() -> std::optional<uint8>;
     void trustPartyMessage(uint32 message_id) const;
     auto addGambit(uint16 targ, const sol::table& predicates, const sol::table& reactions, const sol::object& retry) -> std::string;

@@ -113,6 +113,17 @@ WHERE NOT EXISTS (SELECT 1 FROM roguelite_party AS p WHERE p.charid = c.charid O
             Load();
         }
 
+        /// <summary>After a reset: who no longer fits stays home, and who has a locked job goes back to the first one.</summary>
+        public void Shrink()
+        {
+            if (!Supported) return;
+            Check();
+            var jobs = Jobs.Select(j => j.id).OrderBy(id => id).ToList();
+            foreach (var one in All.Where(c => !jobs.Contains(c.Job))) database.Query($"UPDATE roguelite_party SET job = {jobs[0]} WHERE id = {one.Id};");
+            foreach (var one in All.Where(c => c.Position > 0).Skip(Size - 1)) database.Query($"UPDATE roguelite_party SET position = 0 WHERE id = {one.Id};");
+            Load();
+        }
+
         public void Delete(Companion one)
         {
             Check();

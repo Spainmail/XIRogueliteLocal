@@ -141,6 +141,16 @@ namespace Roguelite
             Party = party;
         }
 
+        public void ResetProgress(Reporter to)
+        {
+            RequireStopped();
+            OpenProgress(to);
+            var file = Database.Backup("before-reset", to);
+            Progress.Reset();
+            Party.Shrink();
+            to.Say("All progress is back at the start. " + Path.GetFileName(file) + " in the backups folder has the world from before.");
+        }
+
         void RequireStopped() { if (Server.AnyRunning || Ashita.GameRunning) throw new PlayerException("Close the game and stop the server first."); }
 
         // ---- Microsoft's C++ runtimes ----

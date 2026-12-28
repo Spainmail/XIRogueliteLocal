@@ -80,7 +80,8 @@ The server stops by itself when you close the game. The first start takes about 
   upgrades. To try the page, press **Add test points** on the OPTIONS page.
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
-- **OPTIONS:** screen size, window mode, backups of your characters, and restoring them.
+- **OPTIONS:** screen size, window mode, backups of your characters, and restoring them. **Reset progress** removes all
+  merits, job points, unlocked jobs and upgrades, after making a backup.
 - **SETUP:** **Update server** and **Update Ashita**. Nothing updates by itself. The launcher backs up your characters
   before every server update.
 

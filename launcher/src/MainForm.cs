@@ -366,14 +366,14 @@ namespace Roguelite
             });
             var account = Look.Button("Show login", 0, 272, 150, (_, e) => MessageBox.Show(this, Config.Login == "" ? "The account is made during INSTALL." : "You never need to type these. The launcher logs you in.\n\nName: " + Config.Login + "\nPassword: " + Config.Password, App.Name));
             var give = Look.Button("Add test points", 328, 200, 150, (_, e) => Upgrade(to => { world.OpenProgress(to); world.Progress.Give(500, 5000); to.Say("Added 500 merits, and 5,000 job points for every job."); }));
-            var reset = Look.Button("Reset upgrades", 486, 200, 150, (_, e) =>
+            var reset = Look.Button("Reset progress", 486, 200, 150, (_, e) =>
             {
-                if (MessageBox.Show(this, "Remove every merit, job point, unlocked job and upgrade?\n\nThis cannot be undone. Your characters stay.", App.Name, MessageBoxButtons.YesNo) == DialogResult.Yes)
-                    Upgrade(to => { world.OpenProgress(to); world.Progress.Reset(); to.Say("Upgrades and currencies are back at the start."); });
+                if (MessageBox.Show(this, "Start over? This removes all merits and job points, and every job and upgrade you unlocked or purchased with them.\n\nYour characters and companions stay. Companions with a job that is locked again become Warriors, and those who no longer fit in the party stay at home.\n\nThe launcher makes a backup first.", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                    Do(world.ResetProgress);
             });
             panel.Controls.AddRange(new Control[]
             {
-                Look.Label("Upgrades, for testing", 328, 176, 300, 18, Look.Bright), give, reset,
+                Look.Label("Lasting progress", 328, 176, 300, 18, Look.Bright), give, reset,
                 Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move,
                 Look.Label("Characters and world", 0, 176, 300, 18, Look.Bright), backup, restore,
                 Look.Label("More", 0, 248, 300, 18, Look.Bright), account, Look.Button("Open folder", 158, 272, 150, (_, e) => Look.Open(world.Install.Root))

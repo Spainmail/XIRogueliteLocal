@@ -199,6 +199,13 @@ auto trustutils::SpawnTrust(CCharEntity* PMaster, uint32 TrustID) -> CTrustEntit
         return nullptr;
     }
 
+    AddTrustToParty(PMaster, PTrust);
+
+    return PTrust;
+}
+
+void trustutils::AddTrustToParty(CCharEntity* PMaster, CTrustEntity* PTrust)
+{
     if (PMaster->PParty == nullptr)
     {
         PMaster->PParty = new CParty(PMaster);
@@ -223,8 +230,6 @@ auto trustutils::SpawnTrust(CCharEntity* PMaster, uint32 TrustID) -> CTrustEntit
     PTrust->Spawn();
 
     PMaster->PParty->ReloadParty();
-
-    return PTrust;
 }
 
 namespace

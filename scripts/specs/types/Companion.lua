@@ -1,0 +1,13 @@
+---@meta
+
+---@class TCompanion
+---@field id integer
+---@field name string
+---@field race xi.race
+---@field face integer
+---@field mainJob xi.job
+---@field subJob xi.job
+---@field mainLevel integer
+---@field subLevel integer
+---@field exp integer
+---@field gear table<xi.slot, xi.item>

@@ -297,6 +297,12 @@ public:
 
     /* State callbacks */
     /* Auto attack */
+    // True for players and companions, whose attack, accuracy and defense come from skills and worn gear.
+    virtual auto usesPlayerCombatRules() const -> bool
+    {
+        return false;
+    }
+
     virtual auto OnAttack(CBattleEntity* PTarget, action_t& action) -> bool;
 
     virtual auto OnAttackError(CAttackState&) -> bool

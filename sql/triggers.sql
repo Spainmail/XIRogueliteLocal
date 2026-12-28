@@ -79,6 +79,9 @@ BEGIN
     DELETE FROM `char_style`                    WHERE `charid` = OLD.charid;
     DELETE FROM `char_unlocks`                  WHERE `charid` = OLD.charid;
     DELETE FROM `char_vars`                     WHERE `charid` = OLD.charid;
+    DELETE `companion_equip` FROM `companion_equip` INNER JOIN `companions` ON `companions`.`id` = `companion_equip`.`companionid` WHERE `companions`.`charid` = OLD.charid;
+    DELETE `companion_jobs`  FROM `companion_jobs`  INNER JOIN `companions` ON `companions`.`id` = `companion_jobs`.`companionid`  WHERE `companions`.`charid` = OLD.charid;
+    DELETE FROM `companions`                    WHERE `charid` = OLD.charid;
     DELETE FROM `auction_house`                 WHERE `seller` = OLD.charid;
     DELETE FROM `delivery_box`                  WHERE `charid` = OLD.charid;
     UPDATE `account_ip_record` SET `charid` = 0 WHERE `charid` = OLD.charid;

@@ -10,6 +10,16 @@ function CAbility:getID()
 end
 
 ---@nodiscard
+---@return xi.job
+function CAbility:getJob()
+end
+
+---@nodiscard
+---@return integer
+function CAbility:getLevel()
+end
+
+---@nodiscard
 ---@return integer
 function CAbility:getMsg()
 end

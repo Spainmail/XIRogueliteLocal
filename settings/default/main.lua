@@ -180,6 +180,13 @@ xi.settings.main =
     ENABLE_TRUST_ALTER_EGO_EXPO                  = 0, -- 0 = disabled, 1 = expo - HPP/MPP/Status Resistance, 2 = expo plus (not implemented)
     ENABLE_TRUST_ALTER_EGO_EXPO_ANNOUNCE         = 0, -- 0 = disabled, 1 = add announcement to player login
 
+    -- COMPANIONS (player-made party members, see scripts/globals/companion.lua)
+    ENABLE_COMPANIONS      = true,
+    COMPANION_ROSTER_LIMIT = 10,  -- How many each player can have
+    COMPANION_PARTY_LIMIT  = 5,   -- How many can be called at once. Trusts and players also take up party slots
+    COMPANION_SUPPORT_JOBS = false, -- Whether they can have a support job
+    COMPANION_EXP_RATE     = 1.0, -- Share of the player's experience that each called companion gets
+
     TRUST_ALTER_EGO_EXTRAVAGANZA_MESSAGE =
         '\n \n' .. -- The space between these newlines is intentional
         '\129\153\129\154 The Alter Ego Extravaganza Campaign is active! \129\154\129\153\n' ..

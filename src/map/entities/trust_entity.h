@@ -26,7 +26,10 @@
 
 #include <common/types/flag.h>
 
+#include <memory>
+
 class CCharEntity;
+class CMobSpellList;
 
 using IsPassiveTrust = xi::Flag<struct IsPassiveTrustTag>;
 
@@ -47,6 +50,12 @@ public:
 
     auto passiveTrust() -> IsPassiveTrust;
 
+    // Companions are player-made trusts, see utils/companionutils.h
+    auto isCompanion() const -> bool;
+    auto companionId() const -> uint32;
+    void setCompanionId(uint32 companionId);
+    void setCompanionSpells(std::unique_ptr<CMobSpellList> spellList);
+
     //
     // CMobEntity, CBattleEntity, etc.
     //
@@ -63,9 +72,13 @@ public:
     void OnWeaponSkillFinished(CWeaponSkillState& state, action_t& action) override;
 
     auto GetUntargetable() const -> bool override;
+    auto usesPlayerCombatRules() const -> bool override;
 
 private:
     uint32         trustID_{};
     bool           released_{};
     IsPassiveTrust passiveTrust_ = IsPassiveTrust::No;
+    uint32         companionId_{};
+
+    std::unique_ptr<CMobSpellList> companionSpells_; // Other trusts share a list owned by mobSpellList
 };

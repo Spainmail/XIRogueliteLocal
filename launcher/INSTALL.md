@@ -75,8 +75,6 @@ The server stops by itself when you close the game. The first start takes about 
 
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
-- **RATES:** experience, skill-ups, drops, gil and more. Your changes are kept in `rates.json` next to the launcher, and
-  apply the next time the world starts. You can also edit that file by hand.
 - **OPTIONS:** screen size, window mode, backups of your characters, and restoring them.
 - **SETUP:** **Update server** and **Update Ashita**. Nothing updates by itself. The launcher backs up your characters
   before every server update.

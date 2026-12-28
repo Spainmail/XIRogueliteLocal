@@ -56,11 +56,6 @@ namespace Roguelite
                     case "backup": world.Backup(to); break;
                     case "restore": world.Restore(Arg(1), to); break;
                     case "status": foreach (var step in world.Status()) Console.WriteLine($"{(step.Done ? "ok " : "-- ")} {step.Name}: {step.State}"); break;
-                    case "rate":
-                        var rate = Rate.All.First(r => r.Id == Arg(1));
-                        var wrong = rate.Check(Arg(2), out _);
-                        if (wrong != null) throw new PlayerException(wrong);
-                        world.Install.Rates.Set(rate.Id, Arg(2)); world.Install.Rates.Save(); break;
                     case "addon": Console.WriteLine(string.Join(",", File.Exists(Arg(1)) ? world.Ashita.InstallZip(Arg(1), to) : Ashita.Catalog.Any(e => e.id == Arg(1)) ? world.Ashita.InstallEntry(Ashita.Catalog.First(e => e.id == Arg(1)), to) : world.Ashita.InstallAddress(Arg(1), to))); break;
                     case "addons": foreach (var e in world.Ashita.List()) Console.WriteLine($"{(e.On ? "x" : " ")} {(e.Installed ? "" : "(not installed) ")}{e.Name} {e.Version} - {e.Description}"); break;
                     case "ashita-newest": world.Ashita.Download(to, true); break;
@@ -68,7 +63,7 @@ namespace Roguelite
                         try { world.StartWorld(to); Console.ReadLine(); } finally { world.StopWorld(to); }
                         break;
                     case "play": world.Play(to); break;
-                    default: Console.WriteLine("setup <game folder> <copy|existing> [server.zip] | update [server.zip] | backup | restore <file> | status | rate <file.KEY> <value> | addon <id, address or zip> | addons | ashita-newest | world | play"); return 2;
+                    default: Console.WriteLine("setup <game folder> <copy|existing> [server.zip] | update [server.zip] | backup | restore <file> | status | addon <id, address or zip> | addons | ashita-newest | world | play"); return 2;
                 }
                 return 0;
             }

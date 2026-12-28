@@ -85,11 +85,8 @@ namespace Roguelite
         {
             Root = Path.GetFullPath(root);
             Config = File.Exists(ConfigPath) ? Json.Read<Config>(File.ReadAllText(ConfigPath)) : new Config();
-            Rates = new RatesFile(Path.Combine(Root, "rates.json"));
         }
 
-        /// <summary>rates.json: the player's EXP rates and other server settings, apart from the launcher's own.</summary>
-        public readonly RatesFile Rates;
 
         public string At(params string[] parts)
         {

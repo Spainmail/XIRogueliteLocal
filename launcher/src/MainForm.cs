@@ -29,11 +29,10 @@ namespace Roguelite
         Button play; Label playText; Label playInfo;
         // SETUP
         TextBox gameFolder; RadioButton useCopy, useExisting; ComboBox serverFrom; Label steps, gameInfo; string serverZip = "";
-        // ADD-ONS, RATES
-        DataGridView addons, rates; TextBox filter; ComboBox preset; Label rateHelp;
+        // ADD-ONS
+        DataGridView addons; TextBox filter;
 
         Config Config => world.Install.Config;
-        RatesFile Rates => world.Install.Rates;
 
         public MainForm(World world)
         {
@@ -43,13 +42,13 @@ namespace Roguelite
             SuspendLayout();
             Controls.Add(banner); Controls.Add(status); Controls.Add(bar);
             var x = 12;
-            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("RATES", (Action<Panel>)BuildRates), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
+            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
             {
                 var panel = new Panel { Bounds = new Rectangle(12, 104, W - 24, H - 104 - 50), BackColor = Look.Back, Visible = false };
                 tab.Item2(panel);
                 var name = tab.Item1;
-                var button = Look.Button(name, x, 72, 104, (_, e) => Show(name));
-                x += 106;
+                var button = Look.Button(name, x, 72, 124, (_, e) => Show(name));
+                x += 128;
                 pages[name] = panel; tabs[name] = button;
                 Controls.Add(button); Controls.Add(panel);
             }
@@ -73,7 +72,6 @@ namespace Roguelite
             if (page == "PLAY") FreshPlay();
             else if (page == "SETUP") FreshSetup();
             else if (page == "ADD-ONS") FreshAddons();
-            else if (page == "RATES") FreshRates();
         }
 
         // ---- running things ----
@@ -159,9 +157,8 @@ namespace Roguelite
             play.Text = playing ? "STOP" : ready ? "PLAY" : "SET UP";
             play.Enabled = playing || work == null;
             playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? "" : "Not installed yet.";
-            var changed = Rates.Count;
             var modes = new Dictionary<int, string> { { 0, "full screen" }, { 1, "window" }, { 3, "borderless" } };
-            playInfo.Text = !ready ? "" : $"server      {world.Server.Version}\ngame        {(Config.UseCopy ? "separate copy" : "your installed game")}\nscreen      {Config.Width} x {Config.Height}, {(modes.TryGetValue(Config.WindowMode, out var mode) ? mode : "")}\nadd-ons     {Config.Addons.Count} on\nrates       {(changed == 0 ? "server defaults" : changed + " changed")}";
+            playInfo.Text = !ready ? "" : $"server      {world.Server.Version}\ngame        {(Config.UseCopy ? "separate copy" : "your installed game")}\nscreen      {Config.Width} x {Config.Height}, {(modes.TryGetValue(Config.WindowMode, out var mode) ? mode : "")}\nadd-ons     {Config.Addons.Count} on";
         }
 
         // ---- SETUP ----
@@ -319,79 +316,6 @@ namespace Roguelite
                 if (pick.ShowDialog(this) != DialogResult.OK || MessageBox.Show(this, Trust + "\n\nInstall " + Path.GetFileName(pick.FileName) + "?", App.Name, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
                 Do(to => to.Say("Installed and switched on: " + string.Join(", ", world.Ashita.InstallZip(pick.FileName, to))));
             }
-        }
-
-        // ---- RATES ----
-        void BuildRates(Panel panel)
-        {
-            preset = Look.Drop(64, 0, 180, Rate.Presets.ToArray());
-            var apply = Look.Button("Apply", 252, -1, 76, (_, e) => { if (preset.SelectedItem == null) return; Rate.Apply((string)preset.SelectedItem, Rates); Rates.Save(); FreshRates(); Say("Applied \"" + preset.SelectedItem + "\"."); });
-            var reset = Look.Button("Reset all", 540, -1, 96, (_, e) => { if (Rates.Count == 0 || MessageBox.Show(this, "Put every setting back to the server's default?", App.Name, MessageBoxButtons.YesNo) != DialogResult.Yes) return; Rates.Clear(); Rates.Save(); FreshRates(); });
-            preset.SelectedIndex = 0;
-            rates = Look.Grid(0, 30, 636, 278);
-            rates.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Setting", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true });
-            rates.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Value (click to change)", Width = 180 });
-            rates.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Default", Width = 90, ReadOnly = true });
-            foreach (DataGridViewColumn column in rates.Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
-            rates.EditMode = DataGridViewEditMode.EditOnKeystrokeOrF2;
-            rates.CellClick += (_, e) =>
-            {
-                if (e.RowIndex < 0 || e.ColumnIndex != 1 || !(rates.Rows[e.RowIndex].Tag is Rate rate)) return;
-                if (rate.kind == "switch" || rate.kind == "flag") SetRate(e.RowIndex, (string)rates[1, e.RowIndex].Value == "on" ? "off" : "on"); else rates.BeginEdit(true);
-            };
-            rates.CellEndEdit += (_, e) => SetRate(e.RowIndex, Convert.ToString(rates[1, e.RowIndex].Value));
-            rates.SelectionChanged += (_, e) => rateHelp.Text = (rates.CurrentRow?.Tag as Rate)?.help ?? "";
-            rateHelp = Look.Label("", 0, 312, 636, 18, Look.Text);
-            panel.Controls.AddRange(new Control[] { Look.Label("Preset", 0, 3, 62), preset, apply, reset, rates, rateHelp, Look.Label("Changes apply the next time the world starts.", 0, 330, 636, 16, Look.Dim) });
-        }
-
-        void FreshRates()
-        {
-            var server = world.Server.Installed;
-            var top = rates.FirstDisplayedScrollingRowIndex;
-            rates.Rows.Clear();
-            string group = null;
-            try { Rates.Load(); } catch (PlayerException e) { Say(e.Message); }     // picks up edits made by hand
-            foreach (var rate in Rate.All)
-            {
-                var normal = server ? rate.Default(world.Install.Server) : "";
-                if (normal == null) continue;                 // this server does not have it
-                if (rate.group != group)
-                {
-                    group = rate.group;
-                    var head = rates.Rows[rates.Rows.Add(group.ToUpperInvariant(), "", "")];
-                    head.ReadOnly = true; head.DefaultCellStyle.BackColor = Look.Panel; head.DefaultCellStyle.ForeColor = Look.Dim; head.DefaultCellStyle.SelectionBackColor = Look.Panel; head.DefaultCellStyle.SelectionForeColor = Look.Dim;
-                }
-                var row = rates.Rows[rates.Rows.Add(rate.label, "", normal)];
-                row.Tag = rate;
-                row.Cells[2].Style.ForeColor = Look.Dim;
-                ShowRate(row, rate, normal);
-            }
-            if (top > 0 && top < rates.Rows.Count) rates.FirstDisplayedScrollingRowIndex = top;
-        }
-
-        void ShowRate(DataGridViewRow row, Rate rate, string normal)
-        {
-            var value = Rates.Get(rate.Id);
-            var mine = value != null;
-            row.Cells[1].Value = mine ? value : normal;
-            row.Cells[1].Style.ForeColor = mine ? Look.Bright : Look.Text;
-        }
-
-        void SetRate(int index, string value)
-        {
-            if (!(rates.Rows[index].Tag is Rate rate)) return;
-            var normal = Convert.ToString(rates[2, index].Value);
-            var wrong = rate.Check(value, out var lua);
-            if (wrong != null && value.Trim() != "") Say(rate.label + ": " + wrong);
-            else if (value.Trim() == "") Rates.Set(rate.Id, null);      // empty: back to the default
-            else
-            {
-                var clean = rate.kind == "switch" || rate.kind == "flag" ? value : lua;
-                Rates.Set(rate.Id, clean == normal ? null : clean);
-            }
-            Rates.Save();
-            ShowRate(rates.Rows[index], rate, normal);
         }
 
         // ---- OPTIONS ----

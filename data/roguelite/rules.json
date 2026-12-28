@@ -81,27 +81,23 @@
     },
     {
       "name": "HP and MP",
-      "limit": 8,
-      "refund": true,
       "upgrades": [
         {
           "id": "max_hp",
           "name": "Max HP",
-          "text": "+10 max HP per rank, for every job. The first rank works from level 1, and one more every 5 levels.",
-          "prices": [20, 40, 60, 80, 100, 100, 100, 100]
+          "text": "+10 max HP per rank, for every job from level 1.",
+          "prices": [40, 80, 120, 160, 200, 200, 200, 200]
         },
         {
           "id": "max_mp",
           "name": "Max MP",
-          "text": "+10 max MP per rank, for every job. The first rank works from level 1, and one more every 5 levels.",
-          "prices": [20, 40, 60, 80, 100, 100, 100, 100]
+          "text": "+10 max MP per rank, for every job from level 1.",
+          "prices": [40, 80, 120, 160, 200, 200, 200, 200]
         }
       ]
     },
     {
       "name": "Attributes",
-      "limit": 5,
-      "refund": true,
       "upgrades": [
         {
           "id": "str",
@@ -149,8 +145,6 @@
     },
     {
       "name": "Critical hits and casting",
-      "limit": 8,
-      "refund": true,
       "upgrades": [
         {
           "id": "critical_hit_rate",
@@ -263,7 +257,6 @@
     },
     {
       "name": "Merit weapon skills",
-      "limit": 15,
       "upgrades": [
         {
           "id": "shijin_spiral",
@@ -348,6 +341,18 @@
           "name": "Last Stand",
           "text": "Marksmanship. The first rank teaches it at level 70 to every job that can use it. Further ranks make it stronger.",
           "prices": [100, 110, 120, 135, 150]
+        }
+      ]
+    },
+    {
+      "name": "Next run only",
+      "nextRun": true,
+      "upgrades": [
+        {
+          "id": "reraise",
+          "name": "Reraise",
+          "text": "Your character gets up once after being defeated.",
+          "prices": [50]
         }
       ]
     }

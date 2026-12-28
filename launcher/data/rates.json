@@ -47,5 +47,7 @@
   {"group": "Getting around", "file": "map", "key": "HEALING_TICK_DELAY", "label": "Seconds between resting ticks", "kind": "whole", "min": 1, "max": 60, "help": ""},
   {"group": "Getting around", "file": "main", "key": "SNEAK_INVIS_DURATION_MULTIPLIER", "label": "Sneak and Invisible duration", "kind": "number", "min": 0.1, "max": 20, "help": ""},
   {"group": "Getting around", "file": "main", "key": "EXPLORER_MOOGLE_LV", "label": "Explorer Moogle teleport level", "kind": "whole", "min": 0, "max": 99, "help": "0 turns these teleports off."},
-  {"group": "Getting around", "file": "main", "key": "HOMEPOINT_TELEPORT", "label": "Home point teleports", "kind": "flag", "min": 0, "max": 0, "help": ""}
+  {"group": "Getting around", "file": "main", "key": "HOMEPOINT_TELEPORT", "label": "Home point teleports", "kind": "flag", "min": 0, "max": 0, "help": ""},
+  {"group": "Companions", "file": "main", "key": "COMPANION_EXP_RATE", "label": "Companion EXP", "kind": "number", "min": 0, "max": 100, "help": "Their share of the experience points you get."},
+  {"group": "Companions", "file": "main", "key": "COMPANION_PARTY_LIMIT", "label": "Companions in the party", "kind": "whole", "min": 0, "max": 5, "help": "How many can be called at once."}
 ]

@@ -172,7 +172,17 @@ void CZoneInstance::DecreaseZoneCounter(CCharEntity* PChar)
 {
     TracyZoneScoped;
 
+    // Not PChar->PInstance, because someone on the way to another instance already has that one set
+    const auto holder    = std::ranges::find_if(m_InstanceList, [&](const auto& PCandidate)
+                                                {
+                                                 return std::ranges::contains(PCandidate->GetCharList() | std::views::values, PChar);
+                                                });
     CInstance* PInstance = PChar->PInstance;
+    if (holder != m_InstanceList.end())
+    {
+        PInstance = holder->get();
+    }
+
     if (PInstance)
     {
         PInstance->DecreaseZoneCounter(PChar);

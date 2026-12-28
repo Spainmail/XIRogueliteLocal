@@ -294,9 +294,12 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             Read();
         }
 
+        /// <summary>Clears everything the account has earned, also in tables that only the server uses. The companions stay.</summary>
         public void Reset()
         {
-            database.Query("START TRANSACTION; " + string.Concat(new[] { "merits", "jobs", "bonuses", "skills", "abilities", "upgrades" }.Select(t => $"DELETE FROM roguelite_{t} WHERE accid = {Me}; ")) + "COMMIT;");
+            var tables = database.Query("SELECT table_name FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name LIKE 'roguelite\\_%' AND column_name = 'accid' AND table_name <> 'roguelite_party';")
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            database.Query("START TRANSACTION; " + string.Concat(tables.Select(t => $"DELETE FROM `{t}` WHERE accid = {Me}; ")) + "COMMIT;");
             Read();
         }
 

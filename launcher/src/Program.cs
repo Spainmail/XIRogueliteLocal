@@ -62,9 +62,9 @@ namespace Roguelite
                     case "world":                              // runs until Enter is pressed
                         try { world.StartWorld(to); Console.ReadLine(); } finally { world.StopWorld(to); }
                         break;
-                    case "upgrades": case "give": case "unlock": case "buy": case "skill": case "ability": case "upgrade": case "reset-upgrades": case "party": Upgrades(world, args, to); break;
+                    case "upgrades": case "give": case "unlock": case "buy": case "skill": case "ability": case "upgrade": case "reset-progress": case "party": Upgrades(world, args, to); break;
                     case "play": world.Play(to); break;
-                    default: Console.WriteLine("setup <game folder> <copy|existing> [server.zip] | update [server.zip] | backup | restore <file> | status | addon <id, address or zip> | addons | ashita-newest | world | play | upgrades | give <merits> <job points> | unlock <job> | buy <job> <levels, like 1,2,9> [support] | skill <job> <name> | ability <job> <name> [support] | upgrade <id> | reset-upgrades | party [add <name> <race 1-8> <face 0-15> <job> | job <name> <job> | along <name> | home <name> | delete <name>]"); return 2;
+                    default: Console.WriteLine("setup <game folder> <copy|existing> [server.zip] | update [server.zip] | backup | restore <file> | status | addon <id, address or zip> | addons | ashita-newest | world | play | upgrades | give <merits> <job points> | unlock <job> | buy <job> <levels, like 1,2,9> [support] | skill <job> <name> | ability <job> <name> [support] | upgrade <id> | reset-progress | party [add <name> <race 1-8> <face 0-15> <job> | job <name> <job> | along <name> | home <name> | delete <name>]"); return 2;
                 }
                 return 0;
             }
@@ -86,7 +86,7 @@ namespace Roguelite
                     case "skill": mine.Buy(Find(args[1]), Find(args[1]).skills.First(s => s.name == args[2])); break;
                     case "ability": mine.Buy(Find(args[1]), Find(args[1]).abilities.First(a => a.name == args[2]), args.Contains("support")); break;
                     case "upgrade": mine.Buy(mine.Rules.MeritUpgrades.First(u => u.id == args[1])); break;
-                    case "reset-upgrades": mine.Reset(); break;
+                    case "reset-progress": world.ResetProgress(to); break;
                     case "party": Companions(world.Party, args.Skip(1).ToArray(), Find); return;
                 }
                 Console.WriteLine($"merits {mine.Merits}, next job {mine.NewJobPrice}, " + string.Join(", ", mine.Rules.MeritUpgrades.Where(u => mine.Rank(u) > 0).Select(u => u.id + " " + mine.Rank(u))));

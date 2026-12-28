@@ -14,6 +14,7 @@ namespace Roguelite
     {
         public static readonly Color Back = Color.FromArgb(12, 14, 18), Panel = Color.FromArgb(22, 26, 32), Line = Color.FromArgb(58, 74, 78),
             Text = Color.FromArgb(198, 214, 206), Dim = Color.FromArgb(128, 146, 142), Bright = Color.FromArgb(92, 240, 160), Warn = Color.FromArgb(255, 190, 90);
+        public const int Wide = 936;                          // of a page, between the window's margins
         static readonly string Face = new[] { "Consolas", "Lucida Console", "DejaVu Sans Mono" }.FirstOrDefault(HasFont) ?? FontFamily.GenericMonospace.Name;
         public static readonly Font Normal = new Font(Face, 9f), Big = new Font(Face, 18f, FontStyle.Bold), Bold = new Font(Face, 9f, FontStyle.Bold), Marks = new Font("Segoe UI Symbol", 9f);
 

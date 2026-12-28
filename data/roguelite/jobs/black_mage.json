@@ -52,6 +52,24 @@
       ]
     }
   ],
+  "traits": [
+    { "name": "Magic Attack Bonus", "level": 10 },
+    { "name": "Clear Mind", "level": 15 },
+    { "name": "Conserve MP", "level": 20 },
+    { "name": "Clear Mind II", "level": 30 },
+    { "name": "Magic Attack Bonus II", "level": 30 },
+    { "name": "Clear Mind III", "level": 45 },
+    { "name": "Magic Burst Bonus", "level": 45 },
+    { "name": "Elemental Celerity", "level": 50 },
+    { "name": "Magic Attack Bonus III", "level": 50 },
+    { "name": "Magic Burst Bonus II", "level": 58 },
+    { "name": "Clear Mind IV", "level": 60 },
+    { "name": "Elemental Celerity II", "level": 60 },
+    { "name": "Elemental Celerity III", "level": 70 },
+    { "name": "Magic Attack Bonus IV", "level": 70 },
+    { "name": "Magic Burst Bonus III", "level": 71 },
+    { "name": "Clear Mind V", "level": 75 }
+  ],
   "about": {
     "Subtle Sorcery": "Spells cause less enmity and land more easily. One-hour recast on its own timer.",
     "Mana Wall": "Takes damage from MP instead of HP.",

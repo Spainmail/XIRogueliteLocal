@@ -1,8 +1,9 @@
 name: Release
 
-# Pushing to the release branch builds the server and the launcher and puts them in a draft release, named after the
-# version in launcher/RogueliteLauncher.csproj. Only people with write access see a draft. Pressing "Publish release"
-# on it makes it public. A second push with the same version replaces the draft, but never a published release.
+# Pushing to the release branch builds the server and the launcher and puts them in a draft release, with a
+# version of its own: the first two numbers of the one in launcher/RogueliteLauncher.csproj, then the number of the run.
+# Only people with write access see a draft. Pressing "Publish release" on it makes it public. The newest three drafts
+# are kept. Published releases are never touched.
 # Starting it by hand builds the same files without a release. They are then under the run's artifacts.
 on:
   push:
@@ -38,10 +39,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' launcher/RogueliteLauncher.csproj)"
+          version="v$(sed -n 's:.*<Version>\([0-9]*\.[0-9]*\)\..*</Version>.*:\1:p' launcher/RogueliteLauncher.csproj).$GITHUB_RUN_NUMBER"
           echo "VERSION=$version" >> "$GITHUB_ENV"
           if [[ "$(gh release view "$version" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft || true)" == "false" ]]; then
-            echo "$version is already published. Raise the version in launcher/RogueliteLauncher.csproj."
+            echo "$version is already published. Push again to get a new number."
             exit 1
           fi
 
@@ -92,7 +93,7 @@ jobs:
           key: release-${{ github.run_id }}
 
       - name: Build launcher
-        run: dotnet build launcher -c Release -o launcher/dist/build
+        run: dotnet build launcher -c Release -o launcher/dist/build "-p:Version=${VERSION#v}"
 
       - name: Pack server
         env:
@@ -122,3 +123,6 @@ jobs:
           gh release create "$VERSION" launcher/dist/* -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
             --title "FFXI Roguelite $VERSION" \
             --notes "Download RogueliteLauncher.exe and follow INSTALL.md. The launcher downloads the server by itself."
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,createdAt \
+            --jq '[.[] | select(.isDraft)] | sort_by(.createdAt) | reverse | .[3:][].tagName' |
+            while read -r old; do gh release delete "$old" -R "$GITHUB_REPOSITORY" --yes; done

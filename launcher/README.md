@@ -29,7 +29,7 @@ Run it with only `--cli` to see every command. Set `ROGUELITE_ROOT` to use anoth
 
 ## Release
 
-Set the version in `RogueliteLauncher.csproj` and push to the `release` branch. The [Release workflow](../.github/workflows/release.yml) builds the server and the launcher,
+Push to the `release` branch. Every build gets its own version: the first two numbers in `RogueliteLauncher.csproj` and the number of the run. The [Release workflow](../.github/workflows/release.yml) builds the server and the launcher,
 packs them with [package_server.py](package_server.py), and puts them in a draft release that only people with write access
 can see. Press **Publish release** on it to make it public. Launchers download the newest published release's
 `roguelite-server-win64.zip` and check it against `roguelite-server-win64.zip.sha256`.

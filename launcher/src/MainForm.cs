@@ -180,7 +180,7 @@ namespace Roguelite
             play.Enabled = playing || work == null;
             playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? "" : "Not installed yet.";
             var modes = new Dictionary<int, string> { { 0, "full screen" }, { 1, "window" }, { 3, "borderless" } };
-            playInfo.Text = !ready ? "" : $"server      {world.Server.Version}\ngame        {(Config.UseCopy ? "separate copy" : "your installed game")}\nscreen      {Config.Width} x {Config.Height}, {(modes.TryGetValue(Config.WindowMode, out var mode) ? mode : "")}\nadd-ons     {Config.Addons.Count} on";
+            playInfo.Text = !ready ? "" : $"launcher    v{App.Version}\nserver      {world.Server.Version}\ngame        {(Config.UseCopy ? "separate copy" : "your installed game")}\nscreen      {Config.Width} x {Config.Height}, {(modes.TryGetValue(Config.WindowMode, out var mode) ? mode : "")}\nadd-ons     {Config.Addons.Count} on";
         }
 
         // ---- SETUP ----

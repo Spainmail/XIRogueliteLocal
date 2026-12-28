@@ -223,6 +223,19 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('keeps TP between rooms, but not from before the run', function()
+        player:setTP(2000)
+        start()
+        assert(player:getTP() == 0, string.format('%d TP in the first room', player:getTP()))
+
+        kill(getEnemies())
+        wait(20)
+        player:setTP(2000)
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(12)
+        assert(player:getTP() >= 1000, string.format('%d TP in the second room', player:getTP()))
+    end)
+
     it('starts with a chest when an early one was bought', function()
         assert(xi.roguelite.start(player, companions))
         assert(#getRun().chests == 0, 'a chest that nobody bought')

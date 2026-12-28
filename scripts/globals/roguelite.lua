@@ -687,7 +687,10 @@ local function prepareMember(member, run)
     if member:isAlive() and run.state == state.TRAVEL then
         member:setHP(member:getMaxHP())
         member:setMP(member:getMaxMP())
-        member:setTP(math.max(member:getTP(), math.min(maxTP, 1000 * (run.copies.flying_start or 0))))
+
+        -- TP is kept between rooms, but not from before the run
+        local keptTP = run.room > 1 and member:getTP() or 0
+        member:setTP(math.max(keptTP, math.min(maxTP, 1000 * (run.copies.flying_start or 0))))
     end
 end
 

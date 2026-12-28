@@ -597,6 +597,7 @@ void init(IPP mapIPP, bool isRunningInCI)
 void cleanup()
 {
     luaCache.clear();
+    customMenuContext.clear(); // A menu can still be open, and must not outlive Lua
 
     moduleutils::CleanupLuaModules();
 }

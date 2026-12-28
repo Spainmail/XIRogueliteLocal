@@ -19,7 +19,6 @@
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="data/components.json" LogicalName="components.json" />
     <EmbeddedResource Include="data/catalog.json" LogicalName="catalog.json" />
-    <EmbeddedResource Include="data/rates.json" LogicalName="rates.json" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />

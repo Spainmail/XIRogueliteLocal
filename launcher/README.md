@@ -16,8 +16,8 @@ dotnet build launcher -c Release -o launcher/dist/build
 ## Try it with a server you built yourself
 
 Build the server first, with its submodules checked out. Then, on the SETUP page, choose
-**A server I built myself** and pick the repository's folder. The launcher only adds `settings/zz_launcher.lua` and
-`settings/zz_rates.lua` there, which git ignores.
+**A server I built myself** and pick the repository's folder. The launcher only adds `settings/zz_launcher.lua`
+there, which git ignores.
 
 Everything also works without the window, for example:
 
@@ -39,13 +39,11 @@ can see. Press **Publish release** on it to make it public. Launchers download t
 | File | What it holds |
 | --- | --- |
 | `data/components.json` | Pinned versions and addresses of what the launcher downloads |
-| `data/rates.json` | The settings on the RATES page |
 | `data/catalog.json` | The add-ons on the ADD-ONS page |
 | `../tools/player_migrate.py` | Updates a player's database without git |
 
-A player's own settings are in `launcher.json` and `rates.json` next to the installed launcher. At each start the launcher
-turns `rates.json` into `settings/zz_rates.lua`, which the server reads after its defaults and after any `main.lua` or
-`map.lua`. An empty `rates.json` means the server's defaults.
+A player's own settings are in `launcher.json` next to the installed launcher. It has no EXP or drop rate settings on
+purpose, because growing faster is part of the game's progression. Set the project's own rates in `settings/default`.
 
 ## What this repository must not contain
 

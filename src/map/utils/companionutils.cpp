@@ -525,9 +525,10 @@ void LoadState(CTrustEntity* PTrust)
         }
     }
 
-    const auto called = db::preparedStmt("SELECT hp, mp, tp FROM companion_called WHERE companionid = ? AND hp > 0", companionId);
+    const auto called = db::preparedStmt("SELECT hp, mp, tp FROM companion_called WHERE companionid = ?", companionId);
     if (called && called->next())
     {
+        // The next tick lays it down if it was knocked out
         PTrust->health.hp = std::min(called->get<int32>("hp"), PTrust->GetMaxHP());
         PTrust->health.mp = std::min(called->get<int32>("mp"), PTrust->GetMaxMP());
         PTrust->health.tp = called->get<uint16>("tp");
@@ -1256,6 +1257,7 @@ auto companionutils::Spawn(CCharEntity* PMaster, const uint32 companionId) -> CT
     PTrust->isRenamed      = true;
     PTrust->m_EcoSystem    = xi::Ecosystem::Humanoid;
     PTrust->status         = xi::Status::Normal;
+    PTrust->m_Behavior     = xi::Behavior::Raisable;
     PTrust->baseSpeed      = kCompanionSpeed;
     PTrust->animationSpeed = kCompanionAnimationSpeed;
     PTrust->UpdateSpeed();
@@ -1282,9 +1284,11 @@ auto companionutils::Spawn(CCharEntity* PMaster, const uint32 companionId) -> CT
 
     if (companion->position == 0)
     {
-        db::preparedStmt("INSERT INTO companion_called (companionid, position) "
-                         "SELECT ?, COALESCE(MAX(p.position), 0) + 1 FROM companions AS c INNER JOIN companion_called AS p ON p.companionid = c.id WHERE c.charid = ?",
+        db::preparedStmt("INSERT INTO companion_called (companionid, position, hp, mp) "
+                         "SELECT ?, COALESCE(MAX(p.position), 0) + 1, ?, ? FROM companions AS c INNER JOIN companion_called AS p ON p.companionid = c.id WHERE c.charid = ?",
                          companionId,
+                         PTrust->health.hp,
+                         PTrust->health.mp,
                          PMaster->id);
     }
     else
@@ -1323,9 +1327,9 @@ void companionutils::SaveState(CTrustEntity* PTrust)
     db::transaction(
         [&]
         {
-            // Only updates, so that one that was dismissed or defeated meanwhile stays away
+            // Only updates, so that one that was dismissed meanwhile stays away
             db::preparedStmt("UPDATE companion_called SET hp = ?, mp = ?, tp = ? WHERE companionid = ?",
-                             std::max<int32>(PTrust->health.hp, 1),
+                             PTrust->health.hp,
                              PTrust->health.mp,
                              PTrust->health.tp,
                              companionId);
@@ -1415,8 +1419,12 @@ void companionutils::RefreshLevel(CCharEntity* PMaster, const uint32 companionId
 
     // Like a player who levels up
     PTrust->UpdateHealth();
-    PTrust->health.hp = PTrust->GetMaxHP();
-    PTrust->health.mp = PTrust->GetMaxMP();
+    if (PTrust->isAlive())
+    {
+        PTrust->health.hp = PTrust->GetMaxHP();
+        PTrust->health.mp = PTrust->GetMaxMP();
+    }
+
     PTrust->updatemask |= UPDATE_HP;
 
     if (PMaster->PParty != nullptr)

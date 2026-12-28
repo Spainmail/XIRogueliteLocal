@@ -178,7 +178,7 @@ xi.companion.whyNotCall = function(player)
     return nil
 end
 
--- Everyone called out by this player gets what the player gets
+-- Everyone called out by this player gets what the player gets, unless knocked out
 local function onExperience(player, mob, exp)
     local amount = math.floor(exp * xi.settings.main.COMPANION_EXP_RATE)
     if amount <= 0 then
@@ -189,6 +189,7 @@ local function onExperience(player, mob, exp)
         local master = member:getMaster()
         if
             member:isCompanion() and
+            member:isAlive() and
             master and
             master:getID() == player:getID()
         then

@@ -24,8 +24,23 @@ have no enmity bonus: a warrior gets an enemy's attention with Provoke, from lev
 
 Called companions follow the player to the next zone and keep their HP, MP, TP, status effects and
 ability recasts. Where they can't be called, such as in a town, they wait for a zone where they can.
-They stop following when they are dismissed or defeated, or when the player is defeated. After a warp
-inside a zone they appear next to the player. A gained level counts at once.
+They stop following when they are dismissed, or when the player returns to the home point. After a
+warp inside a zone they appear next to the player. A gained level counts at once.
+
+## Knockouts
+
+- When the player is knocked out, companions fight on. They finish the enemy, turn on others that attack
+  the party, and then wait beside the player.
+- A companion that is knocked out stays where it fell, also after a zone change, until someone raises it.
+  It earns nothing meanwhile.
+- White mages (level 25), red mages (38) and paladins (50) cast Raise on the player and on companions.
+  In a fight they first heal anyone below half HP, and they don't start while the enemy is on them.
+  After a fight they walk up to the fallen.
+- A battlefield counts as lost once the player and all companions are down.
+- Nobody earns experience from an enemy that dies while the player is down.
+
+`settings/default/map.lua` has the rules for the player: `DEATH_TIME_LIMIT` (minutes until the return to
+the home point), `RAISE_WEAKNESS` (also for companions) and `EXP_RETAIN`. They differ from retail.
 
 Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROSTER_LIMIT`,
 `COMPANION_PARTY_LIMIT`, `COMPANION_SUPPORT_JOBS` (off) and `COMPANION_EXP_RATE`.

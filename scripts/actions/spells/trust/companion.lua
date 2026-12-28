@@ -38,10 +38,13 @@ local function addSpell(mob, target, conditions, selector, spell, retryDelay)
     mob:addGambit(target, conditions, { ai.r.MA, selector, spell }, retryDelay)
 end
 
+-- Raises come between, once nobody left standing is in danger
 local function addCures(mob, emergencyPercent, normalPercent)
     addSpell(mob, ai.t.PARTY, { ai.c.HPP_LT, emergencyPercent }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
     addSpell(mob, ai.t.PARTY, { ai.c.STATUS, xi.effect.SLEEP_I }, ai.s.SPECIFIC, xi.magic.spell.CURE)
     addSpell(mob, ai.t.PARTY, { ai.c.STATUS, xi.effect.SLEEP_II }, ai.s.SPECIFIC, xi.magic.spell.CURE)
+    addSpell(mob, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+    addSpell(mob, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
     addSpell(mob, ai.t.PARTY, { ai.c.HPP_LT, normalPercent }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
 end
 
@@ -85,8 +88,6 @@ end
 profiles[xi.job.WHM] = function(mob)
     addAbility(mob, ai.t.PARTY, { ai.c.HPP_LT, 25 }, xi.jobAbility.DIVINE_SEAL)
     addCures(mob, 25, 75)
-
-    addSpell(mob, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
 
     addStance(mob, xi.jobAbility.AFFLATUS_SOLACE, xi.effect.AFFLATUS_SOLACE)
 
@@ -146,6 +147,7 @@ profiles[xi.job.PLD] = function(mob)
 
     addSpell(mob, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
     addSpell(mob, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+    addSpell(mob, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
     addSpell(mob, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PROTECT }, ai.s.HIGHEST, xi.magic.spellFamily.PROTECT)
 end
 

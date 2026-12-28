@@ -72,8 +72,14 @@ xi.settings.map =
     -- Capacity Point Settings
     CAPACITY_RATE = 1.0,
 
-    -- Percentage of experience normally lost to keep upon death. 0 means full loss, where 1 means no loss.
-    EXP_RETAIN = 0,
+    -- Percentage of experience normally lost to keep upon death. 0 means full loss, where 1 means no loss. 0 on retail.
+    EXP_RETAIN = 1,
+
+    -- Minutes a defeated player can wait for a raise before returning to the home point, 1 to 60. 60 on retail.
+    DEATH_TIME_LIMIT = 5,
+
+    -- Whether getting up from a raise leaves Weakness behind, as on retail
+    RAISE_WEAKNESS = false,
 
     -- Minimum level at which experience points can be lost
     EXP_LOSS_LEVEL = 31,

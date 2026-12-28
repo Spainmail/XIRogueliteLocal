@@ -41,6 +41,12 @@
 namespace gambits
 {
 
+enum class GambitScope : uint8
+{
+    All,
+    RaiseOnly, // Out of combat, where the others have no target
+};
+
 enum class G_TARGET : uint16
 {
     SELF                       = 0,
@@ -304,7 +310,7 @@ public:
     auto AddGambit(const Gambit_t& gambit) -> std::string;
     void RemoveGambit(const std::string& id);
     void RemoveAllGambits();
-    auto Tick(timer::time_point tick) -> Task<void>;
+    auto Tick(timer::time_point tick, GambitScope scope = GambitScope::All) -> Task<void>;
 
     // TODO: make private
     std::vector<TrustSkill_t> tp_skills;

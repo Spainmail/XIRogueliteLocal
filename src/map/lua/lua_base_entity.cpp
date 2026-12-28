@@ -12914,6 +12914,12 @@ auto CLuaBaseEntity::hasRaiseTractorMenu() -> bool
 
 void CLuaBaseEntity::sendRaise(uint8 raiseLevel)
 {
+    if (auto* PTrust = dynamic_cast<CTrustEntity*>(m_PBaseEntity); PTrust && PTrust->isCompanion())
+    {
+        PTrust->raiseCompanion(raiseLevel);
+        return;
+    }
+
     if (m_PBaseEntity->objtype != TYPE_PC)
     {
         ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());

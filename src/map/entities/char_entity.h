@@ -785,8 +785,10 @@ public:
     auto nextDeath() const -> const Maybe<DeathParams>&;
     void setNextDeath(Maybe<DeathParams> params);
 
-    static constexpr timer::duration death_duration         = 60min;
     static constexpr timer::duration death_update_frequency = 16s;
+
+    // How long a defeated player can wait for a raise
+    static auto deathDuration() -> timer::duration;
 
     void SetDeathTime(timer::time_point timestamp);
     auto GetTimeSinceDeath() const -> timer::duration;

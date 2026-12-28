@@ -23,6 +23,7 @@
 
 #include "common/macros.h"
 #include <memory>
+#include <vector>
 
 #include "mob_controller.h"
 
@@ -58,6 +59,9 @@ public:
     auto GetTopEnmity() const -> CBattleEntity*;
     auto GetPartyPosition() const -> uint8;
 
+    // Party members in range who need a raise and aren't getting one yet
+    auto GetFallenMembers(float range) const -> std::vector<CBattleEntity*>;
+
     std::unique_ptr<gambits::CGambitsContainer> m_GambitsContainer;
 
 protected:
@@ -66,6 +70,10 @@ protected:
 
 private:
     auto DoNonCombatTick(timer::time_point tick) -> Task<void>;
+    auto DoRaiseTick(timer::time_point tick) -> Task<bool>;
+    auto GetFollowTarget() const -> CBattleEntity*;
+    auto FindAttacker() const -> CBattleEntity*;
+    void UpdateFightsAlone();
     void Declump(const CCharEntity* PMaster, const CBattleEntity* PTarget) const;
     void PathOutToDistance(const CBattleEntity* PTarget, float amount);
 
@@ -78,4 +86,6 @@ private:
     timer::time_point m_LastHealTickTime;
 
     timer::time_point m_LastRangedAttackTime;
+
+    bool m_fightsAlone{ false }; // Companions, from the player's defeat until the player fights again or nothing attacks the party
 };

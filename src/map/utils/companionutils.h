@@ -107,7 +107,7 @@ auto Dismiss(CCharEntity* PMaster, uint32 companionId) -> bool;
 // A called companion follows the player between zones. Its state waits in the database meanwhile, and
 // Spawn puts it back.
 void SaveState(CTrustEntity* PTrust);
-void Forget(uint32 companionId); // Dismissed or defeated
+void Forget(uint32 companionId); // Dismissed
 void ForgetAll(const CCharEntity* PMaster);
 void Follow(const CCharEntity* PMaster); // After a warp inside the zone
 void RefreshLevel(CCharEntity* PMaster, uint32 companionId);

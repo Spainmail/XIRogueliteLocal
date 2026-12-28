@@ -1292,11 +1292,14 @@ end
 function Battlefield:handleWipe(battlefield, players)
     local wipeTime = battlefield:getWipeTime()
 
+    -- Companions fight on without their player, other trusts leave
+    local fighters = battlefield:getPlayersAndTrusts()
+
     -- If party has not yet wiped.
     if wipeTime == 0 then
-        -- Return if any players are still alive
-        for _, player in pairs(players) do
-            if player:isAlive() then
+        -- Return if anyone is still alive
+        for _, fighter in pairs(fighters) do
+            if fighter:isAlive() then
                 return
             end
         end
@@ -1308,9 +1311,9 @@ function Battlefield:handleWipe(battlefield, players)
         if battlefield:getTimeInside() - wipeTime > utils.minutes(3) then
             battlefield:setStatus(xi.battlefield.status.LOST)
         else
-            -- Cancel the wipe timer if any players are alive once again
-            for _, player in pairs(players) do
-                if player:isAlive() then
+            -- Cancel the wipe timer if anyone is alive once again
+            for _, fighter in pairs(fighters) do
+                if fighter:isAlive() then
                     battlefield:setWipeTime(0)
                     break
                 end

@@ -103,7 +103,7 @@ void CGambitsContainer::RemoveAllGambits()
     m_timerConditionLastTrigger.clear();
 }
 
-auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
+auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) -> Task<void>
 {
     TracyZoneScoped;
 
@@ -130,7 +130,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
     // Deal with TP skills before any gambits
     // TODO: Should this be its own special gambit?
-    if (POwner->health.tp >= 1000 && TryTrustSkill())
+    if (scope == GambitScope::All && POwner->health.tp >= 1000 && TryTrustSkill())
     {
         co_return;
     }
@@ -138,6 +138,11 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
     // Didn't WS/MS, go for other Gambits
     for (auto& gambit : gambits)
     {
+        if (scope == GambitScope::RaiseOnly && gambit.target_selector != G_TARGET::PARTY_DEAD)
+        {
+            continue;
+        }
+
         if (tick < gambit.last_used + std::chrono::seconds(gambit.retry_delay))
         {
             continue;
@@ -179,7 +184,18 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         }
         else if (targetType == G_TARGET::MASTER)
         {
-            potentialTargets.push_back(POwner->PMaster);
+            if (POwner->PMaster->isAlive())
+            {
+                potentialTargets.push_back(POwner->PMaster);
+            }
+        }
+        else if (targetType == G_TARGET::PARTY_DEAD && static_cast<CTrustEntity*>(POwner)->isCompanion())
+        {
+            // A raise takes too long to cast with an enemy on the caster
+            if (controller->GetTopEnmity() != POwner)
+            {
+                potentialTargets = controller->GetFallenMembers(CTrustController::CastingDistance);
+            }
         }
         else if (targetType == G_TARGET::PARTY_DEAD)
         {

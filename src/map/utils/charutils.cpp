@@ -111,6 +111,7 @@
 #include "blueutils.h"
 #include "char_points_queries.h"
 #include "charutils.h"
+#include "companionutils.h"
 #include "enums/item_lockflg.h"
 #include "items/transactions/player_trade.h"
 #include "items/transactions/synth.h"
@@ -6921,6 +6922,10 @@ auto HomePoint(CCharEntity* PChar, bool resetHPMP) -> bool
 
         PChar->SetDeathTime(timer::time_point::min());
 
+        // Companions stay behind when nobody raised the player
+        PChar->ClearTrusts();
+        companionutils::ForgetAll(PChar);
+
         PChar->health.hp = PChar->GetMaxHP();
         PChar->health.mp = PChar->GetMaxMP();
 
@@ -7665,7 +7670,7 @@ void loadDeathTimestamp(CCharEntity* PChar)
         if (PChar->health.hp == 0)
         {
             PChar->SetDeathTime(timer::time_point(timer::now() - secondsSinceDeath));
-            PChar->Die(CCharEntity::death_duration - secondsSinceDeath);
+            PChar->Die(CCharEntity::deathDuration() - secondsSinceDeath);
         }
     }
 }

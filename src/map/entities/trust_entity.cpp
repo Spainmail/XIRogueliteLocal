@@ -37,6 +37,8 @@
 #include "lua/luautils.h"
 #include "mob_spell_list.h"
 #include "packets/entity_set_name.h"
+#include "packets/s2c/0x028_battle2.h"
+#include "packets/s2c/0x029_battle_message.h"
 #include "packets/s2c/0x0df_group_attr.h"
 #include "recast_container.h"
 #include "status_effect_container.h"
@@ -169,6 +171,12 @@ void CTrustEntity::FadeOut()
 
 void CTrustEntity::Die()
 {
+    if (isCompanion())
+    {
+        dieAsCompanion();
+        return;
+    }
+
     luautils::OnMobDeath(this, nullptr);
     PEnmityContainer->Clear();
     PAI->ClearStateStack();
@@ -180,6 +188,87 @@ void CTrustEntity::Die()
     // starts a 15 s death timer. Trusts give no rewards, and the steps above replace the rest.
     // NOLINTNEXTLINE(bugprone-parent-virtual-call): Grandparent call, skips CMobEntity's impl on purpose.
     CBattleEntity::Die();
+}
+
+// Companions stay where they fall until someone raises them, like players
+void CTrustEntity::dieAsCompanion()
+{
+    if (auto* PLastAttacker = lastAttackerId_.resolve())
+    {
+        loc.zone->PushPacket(this, CHAR_INRANGE, std::make_unique<GP_SERV_COMMAND_BATTLE_MESSAGE>(PLastAttacker, this, 0, 0, xi::MsgBasic::PlayerDefeatedBy));
+    }
+    else
+    {
+        loc.zone->PushPacket(this, CHAR_INRANGE, std::make_unique<GP_SERV_COMMAND_BATTLE_MESSAGE>(this, this, 0, 0, xi::MsgBasic::FallToGround));
+    }
+
+    if (StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Weakness))
+    {
+        StatusEffectContainer->DelStatusEffectSilent(xi::StatusEffect::Weakness);
+        ++weaknessLevel_;
+    }
+    else
+    {
+        weaknessLevel_ = 1;
+    }
+
+    health.tp = 0;
+    PAI->ClearStateStack();
+    PAI->Internal_Die(0s); // No time limit, since companions are raisable
+    m_OwnerID.clean();
+
+    // NOLINTNEXTLINE(bugprone-parent-virtual-call): Grandparent call, skips CMobEntity's impl on purpose.
+    CBattleEntity::Die();
+}
+
+// Follows CCharEntity::OnRaise, without the menu
+void CTrustEntity::raiseCompanion(const uint8 raiseLevel)
+{
+    if (!isCompanion() || !isDead())
+    {
+        return;
+    }
+
+    struct RaiseEffect
+    {
+        ActionAnimation animation;
+        float           hpRatio;
+        timer::duration weaknessTime;
+    };
+
+    const auto effect = [&]() -> RaiseEffect
+    {
+        switch (raiseLevel)
+        {
+            case 2:
+                return { ActionAnimation::Raise2, 0.25f, 5min };
+            case 3:
+                return { ActionAnimation::Raise3, 0.5f, 5min };
+            case 4:
+                return { ActionAnimation::Arise, 1.0f, 3min };
+            default:
+                return { ActionAnimation::Raise, 0.1f, 5min };
+        }
+    }();
+
+    if (settings::get<bool>("map.RAISE_WEAKNESS"))
+    {
+        StatusEffectContainer->AddStatusEffect(xi::StatusEffect::Weakness, static_cast<uint16>(xi::StatusEffect::Weakness), weaknessLevel_, 0s, effect.weaknessTime);
+    }
+
+    action_t action{
+        .actorId    = id,
+        .actiontype = xi::ActionCategory::MagicFinish,
+    };
+
+    action.addTarget(id).addResult().animation = effect.animation;
+
+    addHP(std::max(static_cast<int32>(static_cast<float>(GetMaxHP()) * effect.hpRatio), 1));
+    PAI->Accept_Raise();
+    animation = xi::Animation::None;
+    updatemask |= UPDATE_HP;
+
+    loc.zone->PushPacket(this, CHAR_INRANGE, std::make_unique<GP_SERV_COMMAND_BATTLE2>(action));
 }
 
 void CTrustEntity::Spawn()
@@ -206,6 +295,11 @@ auto CTrustEntity::ValidTarget(CBattleEntity* PInitiator, xi::TargetType targetF
     if (passiveTrust_)
     {
         return false;
+    }
+
+    if (isCompanion() && isDead())
+    {
+        return (targetFlags & xi::TargetType::PlayerDead) != xi::TargetType::None && PInitiator->allegiance == allegiance;
     }
 
     if (PInitiator->objtype == TYPE_TRUST && PMaster == PInitiator->PMaster)

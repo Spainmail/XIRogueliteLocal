@@ -68,6 +68,22 @@
       ]
     }
   ],
+  "traits": [
+    { "name": "Magic Defense Bonus", "level": 10 },
+    { "name": "Clear Mind", "level": 20 },
+    { "name": "Tranquil Heart", "level": 21 },
+    { "name": "Auto Regen", "level": 25 },
+    { "name": "Magic Defense Bonus II", "level": 30 },
+    { "name": "Clear Mind II", "level": 35 },
+    { "name": "Clear Mind III", "level": 50 },
+    { "name": "Divine Benison", "level": 50 },
+    { "name": "Divine Veil", "level": 50 },
+    { "name": "Magic Defense Bonus III", "level": 50 },
+    { "name": "Divine Benison II", "level": 60 },
+    { "name": "Clear Mind IV", "level": 65 },
+    { "name": "Divine Benison III", "level": 70 },
+    { "name": "Magic Defense Bonus IV", "level": 70 }
+  ],
   "about": {
     "Divine Benison": "Speeds up the spells that remove status ailments and lowers the enmity they cause.",
     "Divine Veil": "Lets Divine Seal spread the spells that remove status ailments to the party.",

@@ -128,17 +128,21 @@ namespace Roguelite
         {
             if (!Server.Installed || !Config.DbReady) throw new PlayerException("Press INSTALL on the SETUP page first.");
             var rules = Rules.Load(Install.Server);
-            if (!Database.Running)
-            {
-                if (Config.DbUpdatePending) PrepareWorld(to); else Database.Start(to);
-                to.Say("Ready.");
-            }
+            OpenDatabase(to);
             var progress = new Progress(Database, rules);
             progress.Read();
             var party = new Party(Database, progress, () => Server.AnyRunning || Ashita.GameRunning);
             party.Read();
             Progress = progress;
             Party = party;
+        }
+
+        /// <summary>Playing ends with stopping the database, so everything that needs it asks here first.</summary>
+        public void OpenDatabase(Reporter to)
+        {
+            if (Database.Running) return;
+            if (Config.DbUpdatePending) PrepareWorld(to); else Database.Start(to);
+            to.Say("Ready.");
         }
 
         public void ResetProgress(Reporter to)

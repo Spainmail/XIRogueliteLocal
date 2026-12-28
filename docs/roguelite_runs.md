@@ -18,6 +18,9 @@ opens it at other times.
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Clearing a room gets everyone up, heals them and brings them to the level that the next room is made for.
+- Every cleared room adds 3% to the EXP from enemies until the run ends.
+- A cleared room leaves an upgrade chest and a crystal beside the player. Neither opens by itself.
+- Small areas give the map of their zone.
 - There is no gear in a run yet, so everyone gets a bonus in its place (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
@@ -29,10 +32,21 @@ Each enemy pays 1 job point, and each cleared room pays job points and merits. E
 gets the full amount. Rewards are saved at once and are kept when the run is lost. An account that never
 had merits is topped up to 10 at the end of its first run.
 
+## Upgrade chests
+
+A chest offers three different upgrades, up to five with merits, and the player picks one. It counts for the
+whole party until the run is over, and copies stack. `!run` lists what the party has. There is one chest for
+each cleared room, one more for finishing every side objective of an open area, and one before the first room
+with the early chest upgrade. Chests don't stay when the player leaves the room.
+
+Not built yet: the choice of gil in place of an upgrade, Haggler, and the legendary upgrades Second Wind,
+Endless Chain, Mana Echo, Close Ranks, Bloodlust, Volley and Free Casting.
+
 ## Purchased upgrades
 
 They are read when the run starts. These work: party size, max HP, max MP, the seven attributes,
-critical hit rate, enemy critical hit rate, spell interruption rate, EXP and the reraise for the next run.
+critical hit rate, enemy critical hit rate, spell interruption rate, EXP, chest options, and the reraise and
+early chest for the next run.
 The others, and everything bought for a job, do nothing yet. Next-run upgrades that do nothing yet are
 kept.
 
@@ -41,6 +55,7 @@ kept.
 | File | Holds |
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
+| `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite.lua` | The run |
 | `scripts/commands/run.lua` | The command |
 | `scripts/tests/systems/roguelite/run.lua` | Tests |

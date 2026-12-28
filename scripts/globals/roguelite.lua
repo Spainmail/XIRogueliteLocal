@@ -4,6 +4,7 @@
 -- See docs/roguelite_runs.md
 -----------------------------------
 require('scripts/globals/roguelite_rooms')
+require('scripts/globals/roguelite_chests')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -32,6 +33,10 @@ local maatGivesUp      = 20 -- HP in percent
 local offerMs          = 5000 -- After entering a zone, so that the game has loaded and the companions are there
 local arrivalTicks     = 4 -- Companions follow a little after the player
 local crystalLook      = 51 -- A home point
+local chestLook        = 965 -- A blue treasure casket
+local campDistance     = 4 -- Of the crystal and the chest from the player
+local renewalTicks     = 15
+local maxTP            = 3000
 local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
 
 -- Enemies are in the first group, or in one of the groups that are an objective
@@ -200,6 +205,7 @@ local function spawnEnemy(player, enemy)
 
     mob:setSpawn(place.x or x, place.y or y, place.z or z, math.randomInt(0, 255))
     mob:spawn() -- Resets everything that is set before
+    mob:removeListener('DEATH_SPAWN_CASKET') -- The mixins of some zones leave a treasure casket
     mob:setLocalVar(runVar, player:getID())
     mob:setLocalVar(groupVar, enemy.group)
     mob:setMobMod(xi.mobMod.NO_DROPS, 1)
@@ -371,12 +377,16 @@ local spawnRoom =
             end
         end
 
+        spots = utils.shuffle(spots)
+
         -- Two guards for the main objective, the others are on the way
         for i = 1, room.enemies do
             if i <= 2 then
                 spawnOrdinary(player, plan, plan.objective, 4, i * math.pi, group.OTHERS)
             else
-                spawnOrdinary(player, plan, table.remove(spots, math.randomInt(1, #spots)), 0, 0, group.OTHERS)
+                -- Once every spot has one, more join them
+                local round = math.floor((i - 3) / #spots)
+                spawnOrdinary(player, plan, spots[(i - 3) % #spots + 1], round * packDistance, math.randomFloat(0, 2 * math.pi), group.OTHERS)
             end
         end
     end,
@@ -570,6 +580,18 @@ xi.roguelite.printStatus = function(player)
     end
 
     player:printToPlayer(string.format('Room %d of %d. This run earned %d job points for each job and %d merits.', run.room, #run.plans, run.points, run.merits), xi.msg.channel.SYSTEM_3)
+
+    local owned = {}
+    for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
+        if run.copies[upgrade.id] then
+            table.insert(owned, string.format('%s x%d', upgrade.name, run.copies[upgrade.id]))
+        end
+    end
+
+    if #owned > 0 then
+        player:printToPlayer(string.format('Upgrades: %s.', table.concat(owned, ', ')), xi.msg.channel.SYSTEM_3)
+    end
+
     if run.state == state.TRAVEL then
         return
     end
@@ -605,26 +627,42 @@ xi.roguelite.openMenu = function(player)
 
     local options =
     {
-        { 'Continue to the next room', xi.roguelite.nextRoom },
         stay,
+        { 'Continue to the next room', xi.roguelite.nextRoom },
         { 'Bank everything and end the run', xi.roguelite.endRun },
     }
 
     if run.room >= #run.plans then
         options =
         {
-            { 'Finish the run', xi.roguelite.nextRoom },
             stay,
+            { 'Finish the run', xi.roguelite.nextRoom },
         }
     end
 
+    for _, chest in ipairs(run.chests) do
+        if chest.visit == run.visit and not chest.taken then
+            player:printToPlayer('There is still an upgrade chest here.', xi.msg.channel.SYSTEM_3)
+            break
+        end
+    end
+
+    -- Staying is first, so that nobody leaves by pressing a button too often
     player:customMenu({
         title   = string.format('Room %d of %d is cleared', run.room, #run.plans),
         options = options,
     })
 end
 
--- Purchased merit upgrades. A zone change makes everyone anew, so nothing has to be taken away again.
+local function applyChestUpgrade(member, upgrade, copies)
+    for mod, value in pairs(upgrade.mods or {}) do
+        member:addMod(mod, value * copies)
+    end
+
+    member:updateHealth()
+end
+
+-- Purchased merit upgrades, and those from chests. A zone change makes everyone anew, so nothing has to be taken away again.
 local function prepareMember(member, run)
     member:setLocalVar(preparedVar, 1)
 
@@ -639,12 +677,17 @@ local function prepareMember(member, run)
         end
     end
 
-    member:updateHealth()
+    member:addMod(xi.mod.EXP_BONUS, xi.roguelite.expPerRoom * (run.room - 1))
+
+    for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
+        applyChestUpgrade(member, upgrade, run.copies[upgrade.id] or 0)
+    end
 
     -- Nobody carries wounds into the next room, but coming back to the same one is not a rest
     if member:isAlive() and run.state == state.TRAVEL then
         member:setHP(member:getMaxHP())
         member:setMP(member:getMaxMP())
+        member:setTP(math.max(member:getTP(), math.min(maxTP, 1000 * (run.copies.flying_start or 0))))
     end
 end
 
@@ -656,19 +699,6 @@ local function arrive(player, run)
                 player:printToPlayer(string.format('%s could not come along. %s', companion.name, reason), xi.msg.channel.SYSTEM_3)
             end
         end
-    end
-end
-
-local function startRoom(player, run)
-    local plan = run.plans[run.room]
-
-    run.state = state.FIGHT
-    spawnRoom[plan.room.type](player, run, plan)
-    xi.roguelite.printStatus(player)
-
-    if run.room == 1 and run.reraise then
-        player:addStatusEffect(xi.effect.RERAISE, { power = 3, duration = 0, origin = player })
-        player:printToPlayer('You bought a reraise for this run.', xi.msg.channel.SYSTEM_3)
     end
 end
 
@@ -684,56 +714,214 @@ local function clearRoom(player, run)
     player:printToPlayer(string.format('Room %d of %d is cleared! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
 end
 
--- Offers to continue or to end the run
-local function placeCrystal(player)
-    local place = player:getInstance() or player:getZone()
-    local pos   = player:getPos()
+-----------------------------------
+-- After a room
+-----------------------------------
 
-    -- Next to the player where there is room
+-- Places around the player that can be walked to, so nothing ends up in a wall
+local function getSpots(player, amount)
+    local pos  = player:getPos()
+    local open = {}
     for i = 0, 7 do
-        local angle = i * math.pi / 4
-        local spot  = { x = pos.x + 4 * math.cos(angle), y = pos.y, z = pos.z + 4 * math.sin(angle) }
-        if player:getZone():isNavigablePoint(spot) then
-            pos.x = spot.x
-            pos.z = spot.z
-            break
+        local spot = GetFurthestValidPosition(player, campDistance, i * math.pi / 4)
+        if
+            spot and
+            math.abs(spot.y - pos.y) < 2 and
+            math.sqrt((spot.x - pos.x) ^ 2 + (spot.z - pos.z) ^ 2) > campDistance - 1
+        then
+            table.insert(open, spot)
         end
     end
 
-    local crystal = place:insertDynamicEntity({
-        objtype    = xi.objType.NPC,
-        name       = 'Run_Crystal',
-        packetName = 'Crystal',
-        look       = crystalLook,
-        x          = pos.x,
-        y          = pos.y,
-        z          = pos.z,
-        rotation   = pos.rot,
+    local spots = {}
+    for i = 1, amount do
+        table.insert(spots, open[math.floor((i - 1) * #open / amount) + 1] or pos)
+    end
 
-        onTrigger = function(playerArg, npc)
-            xi.roguelite.openMenu(playerArg)
-        end,
+    return spots
+end
+
+-- An NPC that is gone with the player, so that a later run doesn't find it
+local function placeNpc(player, npcInfo, spot)
+    local place = player:getInstance() or player:getZone()
+    local npc   = place:insertDynamicEntity({
+        objtype    = xi.objType.NPC,
+        name       = npcInfo.name,
+        packetName = npcInfo.packetName,
+        look       = npcInfo.look,
+        x          = spot.x,
+        y          = spot.y,
+        z          = spot.z,
+        rotation   = player:getPos().rot,
+        onTrigger  = npcInfo.onTrigger,
     })
 
-    if not crystal then
+    if not npc then
         return
     end
 
-    -- Gone with the player, so that a later run doesn't find it
     local playerId = player:getID()
     local zoneId   = player:getZoneID()
     local visit    = xi.roguelite.runs[playerId].visit
-    local function check(npc)
+    local function check(npcArg)
         local run   = xi.roguelite.runs[playerId]
         local owner = GetPlayerByID(playerId)
         if run and run.visit == visit and owner and owner:getZoneID() == zoneId then
-            npc:timer(5000, check)
+            npcArg:timer(5000, check)
         else
-            npc:setStatus(xi.status.DISAPPEAR)
+            npcArg:setStatus(xi.status.DISAPPEAR)
         end
     end
 
-    crystal:timer(5000, check)
+    npc:timer(5000, check)
+end
+
+local function rollRarity(odds)
+    local roll = math.randomInt(1, 100)
+    if roll <= odds.legendary then
+        return xi.roguelite.rarity.LEGENDARY
+    elseif roll <= odds.legendary + odds.rare then
+        return xi.roguelite.rarity.RARE
+    end
+
+    return xi.roguelite.rarity.COMMON
+end
+
+-- Different upgrades that the party has a use for
+local function rollChest(player, run, odds)
+    local hasMP = false
+    for _, member in ipairs(getMembers(player)) do
+        hasMP = hasMP or member:getMaxMP() > 0
+    end
+
+    local pools = { {}, {}, {} }
+    for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
+        if
+            (hasMP or not upgrade.needsMP) and
+            (run.copies[upgrade.id] or 0) < (upgrade.most or math.huge)
+        then
+            table.insert(pools[upgrade.rarity], upgrade)
+        end
+    end
+
+    local options = {}
+    local amount  = xi.roguelite.chestOptions + (run.upgrades.chest_options or 0) + (run.copies.treasure_sense or 0)
+    for _ = 1, math.min(amount, xi.roguelite.maxChestOptions) do
+        local pool = pools[rollRarity(odds)]
+        if #pool == 0 then
+            pool = pools[xi.roguelite.rarity.COMMON]
+        end
+
+        table.insert(options, table.remove(pool, math.randomInt(1, #pool)))
+    end
+
+    return options
+end
+
+-- The choice counts at once, and in every later room
+---@param player CBaseEntity
+---@param chest table
+---@param upgrade table
+---@return boolean success
+xi.roguelite.takeUpgrade = function(player, chest, upgrade)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or run.visit ~= chest.visit or chest.taken then
+        return false
+    end
+
+    chest.taken            = true
+    run.copies[upgrade.id] = (run.copies[upgrade.id] or 0) + 1
+
+    for _, member in ipairs(getMembers(player)) do
+        applyChestUpgrade(member, upgrade, 1)
+        if upgrade.id == 'encore' then
+            member:resetRecasts()
+        end
+    end
+
+    player:printToPlayer(string.format('Your party gains %s: %s.', upgrade.name, upgrade.text), xi.msg.channel.SYSTEM_3)
+
+    return true
+end
+
+---@param player CBaseEntity
+---@param chest table
+---@param npc CBaseEntity
+xi.roguelite.openChest = function(player, chest, npc)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or run.visit ~= chest.visit or chest.taken then
+        return
+    end
+
+    local options =
+    {
+        {
+            'Decide later',
+            function()
+            end,
+        },
+    }
+
+    for _, upgrade in ipairs(chest.options) do
+        player:printToPlayer(string.format('%s: %s.', upgrade.name, upgrade.text), xi.msg.channel.SYSTEM_3)
+        table.insert(options,
+        {
+            upgrade.name,
+            function(playerArg)
+                if xi.roguelite.takeUpgrade(playerArg, chest, upgrade) then
+                    npc:setStatus(xi.status.DISAPPEAR)
+                end
+            end,
+        })
+    end
+
+    player:customMenu({
+        title   = 'Choose one for the party',
+        options = options,
+    })
+end
+
+local function placeChest(player, run, odds, spot)
+    local chest =
+    {
+        visit   = run.visit,
+        taken   = false,
+        options = rollChest(player, run, odds),
+    }
+
+    table.insert(run.chests, chest)
+    placeNpc(player,
+    {
+        name       = 'Run_Chest',
+        packetName = 'Upgrade Chest',
+        look       = chestLook,
+        onTrigger  = function(playerArg, npc)
+            xi.roguelite.openChest(playerArg, chest, npc)
+        end,
+    }, spot)
+end
+
+local function startRoom(player, run)
+    local plan = run.plans[run.room]
+
+    run.state = state.FIGHT
+    spawnRoom[plan.room.type](player, run, plan)
+    xi.roguelite.printStatus(player)
+
+    if plan.area.map and not player:hasKeyItem(plan.area.map) then
+        player:addKeyItem(plan.area.map)
+    end
+
+    if run.room == 1 and run.earlyChest then
+        run.earlyChest = false
+        placeChest(player, run, xi.roguelite.chestOdds[xi.roguelite.roomType.SMALL], getSpots(player, 1)[1])
+        player:printToPlayer('The early chest that you bought is beside you.', xi.msg.channel.SYSTEM_3)
+    end
+
+    if run.room == 1 and run.reraise then
+        player:addStatusEffect(xi.effect.RERAISE, { power = 3, duration = 0, origin = player })
+        player:printToPlayer('You bought a reraise for this run.', xi.msg.channel.SYSTEM_3)
+    end
 end
 
 -- Everyone reaches the level that a cleared room gives, one level at a time because the server doesn't
@@ -776,10 +964,19 @@ local function payExp(player, run)
         member:setMP(member:getMaxMP())
     end
 
-    placeCrystal(player)
-    if not player:hasEnmity() then
-        xi.roguelite.openMenu(player)
-    end
+    -- Nothing opens by itself, because players are still pressing buttons from the fight
+    local spots = getSpots(player, 2)
+    placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
+    placeNpc(player,
+    {
+        name       = 'Run_Crystal',
+        packetName = 'Crystal',
+        look       = crystalLook,
+        onTrigger  = function(playerArg, npc)
+            xi.roguelite.openMenu(playerArg)
+        end,
+    }, spots[2])
+    player:printToPlayer('An upgrade chest and a crystal appear beside you. Touch the crystal when you are ready to leave.', xi.msg.channel.SYSTEM_3)
 end
 
 -- Whoever enters a passage out of the room is put back
@@ -822,6 +1019,39 @@ local function isDefeated(player, run)
     end
 
     return true
+end
+
+local function checkObjectives(player, run, left)
+    for id, objective in pairs(run.objectives) do
+        if not objective.done and not left[id] then
+            objective.done = true
+
+            if id == group.MAIN then
+                clearRoom(player, run)
+            else
+                payPoints(player, run, objective.points)
+                player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
+
+    -- One more chest for all side objectives, where the last one was finished
+    local sidesLeft = 0
+    local sides     = 0
+    for _, objective in pairs(run.objectives) do
+        if objective.points then
+            sides = sides + 1
+            if not objective.done then
+                sidesLeft = sidesLeft + 1
+            end
+        end
+    end
+
+    if sides > 0 and sidesLeft == 0 and run.sideChest ~= run.visit then
+        run.sideChest = run.visit
+        placeChest(player, run, xi.roguelite.sideChestOdds, getSpots(player, 1)[1])
+        player:printToPlayer('Every side objective is done. An upgrade chest appears beside you.', xi.msg.channel.SYSTEM_3)
+    end
 end
 
 local function tick(player, visit)
@@ -886,15 +1116,13 @@ local function tick(player, visit)
         DespawnMob(boss:getID(), player:getInstance())
     end
 
-    for id, objective in pairs(run.objectives) do
-        if not objective.done and not left[id] then
-            objective.done = true
+    checkObjectives(player, run, left)
 
-            if id == group.MAIN then
-                clearRoom(player, run)
-            else
-                payPoints(player, run, objective.points)
-                player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+    run.ticks = run.ticks + 1
+    if run.copies.renewal and run.ticks % renewalTicks == 0 then
+        for _, member in ipairs(getMembers(player)) do
+            if member:isAlive() then
+                member:addHP(math.ceil(member:getMaxHP() * run.copies.renewal / 100))
             end
         end
     end
@@ -955,6 +1183,10 @@ xi.roguelite.start = function(player, companions)
         objectives = {},
         upgrades   = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one
         reraise    = player:useRogueliteUpgrade('reraise'),
+        earlyChest = player:useRogueliteUpgrade('early_chest'),
+        copies     = {}, -- Of the upgrades from chests, by id
+        chests     = {},
+        ticks      = 0,
         firstRun   = player:getRogueliteMerits() == nil,
         points     = 0,
         merits     = 0,

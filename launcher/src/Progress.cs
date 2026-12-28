@@ -14,8 +14,7 @@ namespace Roguelite
         public class MeritGroup
         {
             public string name;
-            public int limit;                                 // ranks that all upgrades of the group share. 0: no limit
-            public bool refund;                               // ranks can be given back for their full price
+            public bool nextRun;                              // used up when a run starts, then sold again
             public List<MeritUpgrade> upgrades;
         }
         public int supportMaxLevel;
@@ -157,7 +156,6 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
         public bool Unlocked(Job job) => job.starter || unlocked.Contains(job.id);
         public bool Has(Job job, int level, bool support) => bought.Contains(Tuple.Create(job.id, level, support));
         public int Rank(Rules.MeritUpgrade upgrade) => ranks.TryGetValue(upgrade.id, out var rank) ? Math.Min(rank, upgrade.prices.Count) : 0;
-        public int Used(Rules.MeritGroup group) => group.upgrades.Sum(Rank);
         // never more than the data offers, in case a list got shorter in an update
         public int Steps(Job job, Job.Skill skill) => skills.TryGetValue(Tuple.Create(job.id, skill.name), out var steps) ? Math.Min(steps, skill.steps.Count) : 0;
         public int Steps(Job job, Job.Ability ability, bool support) => abilities.TryGetValue(Tuple.Create(job.id, ability.name, support), out var steps) ? Math.Min(steps, ability.steps.Count) : 0;
@@ -249,10 +247,8 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
         /// <summary>Why the next rank cannot be bought, apart from its price. Null: it can.</summary>
         public string Lock(Rules.MeritUpgrade upgrade)
         {
-            var group = Rules.GroupOf(upgrade);
-            if (Rank(upgrade) >= upgrade.prices.Count) return "This is at its highest rank.";
-            if (group.limit > 0 && Used(group) >= group.limit) return $"All {group.limit} ranks of \"{group.name}\" are used.";
-            return null;
+            if (Rank(upgrade) < upgrade.prices.Count) return null;
+            return Rules.GroupOf(upgrade).nextRun ? "Ready for your next run." : upgrade.prices.Count == 1 ? "Already bought." : "This is at its highest rank.";
         }
 
         public void Buy(Rules.MeritUpgrade upgrade)
@@ -262,16 +258,6 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             if (why != null) throw new PlayerException(why);
             var rank = Rank(upgrade);
             PayMerits(upgrade.prices[rank], $"INSERT INTO roguelite_upgrades (accid, `upgrade`, `rank`) SELECT {Me}, {Database.Text(upgrade.id)}, 1 FROM DUAL WHERE @paid = 1 ON DUPLICATE KEY UPDATE `rank` = {rank + 1};");
-            Read();
-        }
-
-        /// <summary>Gives the last rank back for what it cost.</summary>
-        public void Return(Rules.MeritUpgrade upgrade)
-        {
-            Read();
-            var rank = Rank(upgrade);
-            if (rank == 0 || !Rules.GroupOf(upgrade).refund) throw new PlayerException(upgrade.name + " has no rank that can be given back.");
-            database.Query($"START TRANSACTION; UPDATE roguelite_upgrades SET `rank` = {rank - 1} WHERE accid = {Me} AND `upgrade` = {Database.Text(upgrade.id)}; UPDATE roguelite_merits SET merits = merits + {upgrade.prices[rank - 1]} WHERE accid = {Me}; COMMIT;");
             Read();
         }
 

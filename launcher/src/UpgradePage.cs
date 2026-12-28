@@ -120,7 +120,7 @@ namespace Roguelite
         void FillMerits()
         {
             Columns(list, Tuple.Create("Upgrade", 0), Tuple.Create("Owned", 90), Tuple.Create("Price", 80));
-            Header("New jobs", "");
+            Header("New jobs");
             foreach (var one in Progress.Rules.Jobs.Where(j => !j.starter))
             {
                 var row = list.Rows[list.Rows.Add("  " + one.name)];
@@ -130,20 +130,19 @@ namespace Roguelite
             }
             foreach (var group in Progress.Rules.meritGroups)
             {
-                Header(group.name, group.limit > 0 ? $"{Progress.Used(group)} of {group.limit}" : "");
+                Header(group.name);
                 foreach (var one in group.upgrades)
                 {
                     int rank = Progress.Rank(one), most = one.prices.Count;
                     var row = list.Rows[list.Rows.Add("  " + one.name)];
                     row.Tag = one;
-                    Say(row.Cells[1], most == 1 ? rank == 1 ? "bought" : "-" : $"{rank} of {most}", rank > 0 ? Look.Bright : Look.Dim);
+                    Say(row.Cells[1], most == 1 ? rank == 0 ? "-" : group.nextRun ? "ready" : "bought" : $"{rank} of {most}", rank > 0 ? Look.Bright : Look.Dim);
                     if (Progress.Lock(one) == null) Price(row.Cells[2], one.prices[rank], Progress.Merits);
-                    else if (rank < most) Say(row.Cells[2], "full", Look.Dim);
                 }
             }
         }
 
-        void Header(string name, string used) => list.Rows[list.Rows.Add(name, used)].DefaultCellStyle.ForeColor = Look.Warn;
+        void Header(string name) => list.Rows[list.Rows.Add(name)].DefaultCellStyle.ForeColor = Look.Warn;
 
         static void Price(DataGridViewCell cell, int price, long have) => Say(cell, price.ToString("N0"), have >= price ? Look.Bright : Look.Dim);
 
@@ -220,7 +219,7 @@ namespace Roguelite
             if (Progress == null) return;
             var tag = list.CurrentRow?.Tag;
             buy.Visible = job != null ? view != View.Totals : tag != null;
-            buySupport.Visible = job == null ? tag is Rules.MeritUpgrade one && Progress.Rules.GroupOf(one).refund : (view == View.Bonuses || view == View.Abilities);
+            buySupport.Visible = job != null && (view == View.Bonuses || view == View.Abilities);
             if (job == null) DetailMerits(tag);
             else if (view == View.Bonuses) DetailBonuses();
             else if (view == View.Skills) DetailSkill((Job.Skill)tag);
@@ -238,11 +237,9 @@ namespace Roguelite
             else if (tag is Rules.MeritUpgrade upgrade)
             {
                 var rank = Progress.Rank(upgrade);
-                var group = Progress.Rules.GroupOf(upgrade);
                 var why = Progress.Lock(upgrade);
-                detail.Text = upgrade.text + "\n" + (why ?? (group.limit > 0 ? $"\"{group.name}\" shares {group.limit} ranks. {group.limit - Progress.Used(group)} left." : ""));
+                detail.Text = upgrade.text + "\n" + (why ?? (Progress.Rules.GroupOf(upgrade).nextRun ? "Lasts for one run. It is used up when the run starts, even if it does nothing." : ""));
                 Offer(buy, "Buy", why == null ? upgrade.prices[rank] : 0, Progress.Merits, () => Progress.Buy(upgrade));
-                if (group.refund) Offer(buySupport, "Give back", rank > 0 ? upgrade.prices[rank - 1] : 0, long.MaxValue, () => Progress.Return(upgrade));
             }
             else detail.Text = "";
         }
@@ -295,7 +292,7 @@ namespace Roguelite
             button.Enabled = price > 0 && have >= price;
             button.ForeColor = button.Enabled ? Look.Bright : Look.Text;
             button.FlatAppearance.BorderColor = button.Enabled ? Look.Bright : Look.Line;
-            button.Tag = (Action<Reporter>)(to => { sell(); to.Say((text.StartsWith("Give") ? "Given back. " : "Bought. ") + (from == null ? $"{Progress.Merits:N0} merits" : $"{Progress.Points(from):N0} {from.name} job points") + " left."); });
+            button.Tag = (Action<Reporter>)(to => { sell(); to.Say("Bought. " + (from == null ? $"{Progress.Merits:N0} merits" : $"{Progress.Points(from):N0} {from.name} job points") + " left."); });
         }
     }
 }

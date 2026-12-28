@@ -37,6 +37,16 @@ auto CLuaAbility::getID() -> xi::JobAbility
     return m_PLuaAbility->getID();
 }
 
+auto CLuaAbility::getJob() const -> uint8
+{
+    return static_cast<uint8>(m_PLuaAbility->getJob());
+}
+
+auto CLuaAbility::getLevel() const -> uint8
+{
+    return m_PLuaAbility->getLevel();
+}
+
 auto CLuaAbility::getMsg() -> xi::MsgBasic
 {
     return m_PLuaAbility->getMessage();
@@ -133,6 +143,8 @@ void CLuaAbility::Register()
 {
     SOL_USERTYPE("CAbility", CLuaAbility);
     SOL_REGISTER("getID", CLuaAbility::getID);
+    SOL_REGISTER("getJob", CLuaAbility::getJob);
+    SOL_REGISTER("getLevel", CLuaAbility::getLevel);
     SOL_REGISTER("getMsg", CLuaAbility::getMsg);
     SOL_REGISTER("getRecast", CLuaAbility::getRecast);
     SOL_REGISTER("getRecastID", CLuaAbility::getRecastID);

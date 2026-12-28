@@ -3502,6 +3502,82 @@ function CBaseEntity:getTrustID()
 end
 
 ---@nodiscard
+---@return boolean
+function CBaseEntity:usesPlayerCombatRules()
+end
+
+---@nodiscard
+---@return boolean
+function CBaseEntity:isCompanion()
+end
+
+---@nodiscard
+---@return integer
+function CBaseEntity:getCompanionId()
+end
+
+---@nodiscard
+---@return TCompanion[]
+function CBaseEntity:getCompanions()
+end
+
+---@param name string
+---@param race xi.race
+---@param face integer
+---@param mainJob xi.job
+---@return integer # One of xi.companion.result
+function CBaseEntity:createCompanion(name, race, face, mainJob)
+end
+
+---@param companionId integer
+---@return integer # One of xi.companion.result
+function CBaseEntity:deleteCompanion(companionId)
+end
+
+---@param companionId integer
+---@param mainJob xi.job
+---@param subJob xi.job
+---@return integer # One of xi.companion.result
+function CBaseEntity:setCompanionJobs(companionId, mainJob, subJob)
+end
+
+---@param companionId integer
+---@param level integer
+---@return integer # One of xi.companion.result
+function CBaseEntity:setCompanionLevel(companionId, level)
+end
+
+---@param companionId integer
+---@param exp integer
+---@return integer oldLevel
+---@return integer newLevel
+function CBaseEntity:addCompanionExp(companionId, exp)
+end
+
+---@param companionId integer
+---@param slot xi.slot
+---@param itemId xi.item
+---@return integer # One of xi.companion.result
+function CBaseEntity:equipCompanion(companionId, slot, itemId)
+end
+
+---@param companionId integer
+---@param slot xi.slot
+---@return integer # One of xi.companion.result
+function CBaseEntity:unequipCompanion(companionId, slot)
+end
+
+---@param companionId integer
+---@return CBaseEntity?
+function CBaseEntity:spawnCompanion(companionId)
+end
+
+---@param companionId integer
+---@return boolean
+function CBaseEntity:dismissCompanion(companionId)
+end
+
+---@nodiscard
 ---@return integer?
 function CBaseEntity:getTrustMessagePage()
 end

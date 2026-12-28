@@ -162,6 +162,7 @@
 #include "utils/battleutils.h"
 #include "utils/blueutils.h"
 #include "utils/charutils.h"
+#include "utils/companionutils.h"
 #include "utils/dboxutils.h"
 #include "utils/guildutils.h"
 #include "utils/instanceutils.h"
@@ -4425,6 +4426,16 @@ auto CLuaBaseEntity::getEquippedItem(uint8 slot) -> CItem*
         }
 
         return PChar->getEquip(static_cast<SLOTTYPE>(slot));
+    }
+
+    // Companions only keep their weapons at hand. An unarmed one holds a stand-in item with id 0.
+    if (const auto* PTrust = dynamic_cast<CTrustEntity*>(m_PBaseEntity); PTrust != nullptr && PTrust->isCompanion() && slot <= SLOT_AMMO)
+    {
+        auto* PItem = PTrust->m_Weapons[slot];
+        if (PItem != nullptr && PItem->getID() != 0)
+        {
+            return PItem;
+        }
     }
 
     return nullptr;
@@ -11257,6 +11268,19 @@ auto CLuaBaseEntity::getSkillRank(uint8 rankID) -> uint8
     {
         return PChar->RealSkills.rank[rankID];
     }
+
+    if (const auto* PTrust = dynamic_cast<CTrustEntity*>(m_PBaseEntity); PTrust != nullptr && PTrust->isCompanion())
+    {
+        const auto skill    = static_cast<xi::SkillType>(rankID);
+        const auto mainRank = battleutils::GetSkillRank(skill, PTrust->GetMJob());
+        if (mainRank != 0)
+        {
+            return mainRank;
+        }
+
+        return battleutils::GetSkillRank(skill, PTrust->GetSJob());
+    }
+
     return 0;
 }
 
@@ -13669,24 +13693,20 @@ auto CLuaBaseEntity::isUsingH2H() -> bool
 
 auto CLuaBaseEntity::getBaseWeaponDelay(uint16 slot) -> uint16
 {
-    if (m_PBaseEntity->objtype != TYPE_PC)
+    const auto* PBattleEntity = dynamic_cast<CBattleEntity*>(m_PBaseEntity);
+    if (PBattleEntity == nullptr || !PBattleEntity->usesPlayerCombatRules())
     {
         ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
         return 0;
     }
-    CCharEntity* PCharEntity = static_cast<CCharEntity*>(m_PBaseEntity);
 
-    if (PCharEntity)
+    const auto* PWeapon = dynamic_cast<CItemWeapon*>(getEquippedItem(static_cast<uint8>(slot)));
+    if (PWeapon == nullptr)
     {
-        CItemWeapon* PWeapon = dynamic_cast<CItemWeapon*>(PCharEntity->getEquip(static_cast<SLOTTYPE>(slot)));
-
-        if (PWeapon)
-        {
-            return PWeapon->getBaseDelay();
-        }
+        return 0;
     }
 
-    return 0;
+    return PWeapon->getBaseDelay();
 }
 
 /************************************************************************
@@ -15999,9 +16019,9 @@ auto CLuaBaseEntity::getWeaponSkillType(uint8 slotID) -> uint8
 
 auto CLuaBaseEntity::getWeaponSubSkillType(uint8 slotID) -> uint8
 {
-    auto* PChar = static_cast<CCharEntity*>(m_PBaseEntity);
+    auto* PBattle = dynamic_cast<CBattleEntity*>(m_PBaseEntity);
 
-    if (!PChar)
+    if (!PBattle)
     {
         ShowWarning("Invalid Entity (%s) calling function.", m_PBaseEntity->getName());
         return 0;
@@ -16009,8 +16029,15 @@ auto CLuaBaseEntity::getWeaponSubSkillType(uint8 slotID) -> uint8
 
     if (slotID <= 3)
     {
-        auto  slot    = static_cast<SLOTTYPE>(slotID);
-        auto* PWeapon = dynamic_cast<CItemWeapon*>(PChar->getEquip(slot));
+        auto* PWeapon = [&]() -> CItemWeapon*
+        {
+            if (auto* PChar = dynamic_cast<CCharEntity*>(PBattle))
+            {
+                return dynamic_cast<CItemWeapon*>(PChar->getEquip(static_cast<SLOTTYPE>(slotID)));
+            }
+
+            return dynamic_cast<CItemWeapon*>(PBattle->m_Weapons[slotID]);
+        }();
 
         if (PWeapon)
         {
@@ -16294,6 +16321,260 @@ auto CLuaBaseEntity::getTrustID() -> uint32
     }
 
     return static_cast<CTrustEntity*>(m_PBaseEntity)->trustID();
+}
+
+/************************************************************************
+ *  Function: usesPlayerCombatRules()
+ *  Purpose : Returns true if attack, accuracy, defense and blocking come from skills and worn gear
+ *  Example : if attacker:usesPlayerCombatRules() then
+ *  Notes   : Players and companions
+ ************************************************************************/
+
+auto CLuaBaseEntity::usesPlayerCombatRules() const -> bool
+{
+    const auto* PBattle = dynamic_cast<CBattleEntity*>(m_PBaseEntity);
+    return PBattle != nullptr && PBattle->usesPlayerCombatRules();
+}
+
+/************************************************************************
+ *  Function: isCompanion()
+ *  Purpose : Returns true if the entity is a player-made companion
+ *  Example : if member:isCompanion() then
+ *  Notes   : Companions are trusts too, see companionutils.h
+ ************************************************************************/
+
+auto CLuaBaseEntity::isCompanion() const -> bool
+{
+    const auto* PTrust = dynamic_cast<CTrustEntity*>(m_PBaseEntity);
+    return PTrust != nullptr && PTrust->isCompanion();
+}
+
+/************************************************************************
+ *  Function: getCompanionId()
+ *  Purpose : Returns the saved id of a called companion, or 0
+ *  Example : member:getCompanionId()
+ *  Notes   :
+ ************************************************************************/
+
+auto CLuaBaseEntity::getCompanionId() const -> uint32
+{
+    const auto* PTrust = dynamic_cast<CTrustEntity*>(m_PBaseEntity);
+    if (PTrust == nullptr)
+    {
+        return 0;
+    }
+
+    return PTrust->companionId();
+}
+
+/************************************************************************
+ *  Function: getCompanions()
+ *  Purpose : Returns the player's companions, oldest first
+ *  Example : for _, companion in ipairs(player:getCompanions()) do
+ *  Notes   : Fields are listed in scripts/specs/types/Companion.lua. gear maps slot ids to item ids
+ ************************************************************************/
+
+auto CLuaBaseEntity::getCompanions() const -> sol::table
+{
+    auto result = lua.create_table();
+
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return result;
+    }
+
+    for (const auto& companion : companionutils::LoadAll(static_cast<CCharEntity*>(m_PBaseEntity)))
+    {
+        auto gear = lua.create_table();
+        for (uint8 slot = 0; slot < companionutils::kGearSlots; ++slot)
+        {
+            if (companion.gear[slot])
+            {
+                gear[slot] = companion.gear[slot]->getID();
+            }
+        }
+
+        auto entry = lua.create_table();
+
+        entry["id"]        = companion.id;
+        entry["name"]      = companion.name;
+        entry["race"]      = companion.race;
+        entry["face"]      = companion.face;
+        entry["mainJob"]   = std::to_underlying(companion.mainJob);
+        entry["subJob"]    = std::to_underlying(companion.subJob);
+        entry["mainLevel"] = companion.mainLevel;
+        entry["subLevel"]  = companion.subLevel;
+        entry["exp"]       = companion.exp;
+        entry["gear"]      = gear;
+
+        result.add(entry);
+    }
+
+    return result;
+}
+
+/************************************************************************
+ *  Function: createCompanion()
+ *  Purpose : Saves a new companion at level 1
+ *  Example : player:createCompanion('Mira', xi.race.MITHRA, 3, xi.job.THF)
+ *  Notes   : Returns one of xi.companion.result
+ ************************************************************************/
+
+auto CLuaBaseEntity::createCompanion(const std::string& name, uint8 race, uint8 face, uint8 mainJob) const -> uint8
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::to_underlying(companionutils::Result::Failed);
+    }
+
+    return std::to_underlying(companionutils::Create(static_cast<CCharEntity*>(m_PBaseEntity), name, race, face, static_cast<xi::Job>(mainJob)));
+}
+
+/************************************************************************
+ *  Function: deleteCompanion()
+ *  Purpose : Deletes a companion that has no gear left
+ *  Example : player:deleteCompanion(companion.id)
+ *  Notes   : Returns one of xi.companion.result
+ ************************************************************************/
+
+auto CLuaBaseEntity::deleteCompanion(uint32 companionId) const -> uint8
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::to_underlying(companionutils::Result::Failed);
+    }
+
+    return std::to_underlying(companionutils::Remove(static_cast<CCharEntity*>(m_PBaseEntity), companionId));
+}
+
+/************************************************************************
+ *  Function: setCompanionJobs()
+ *  Purpose : Changes a companion's jobs. New ones start at level 1
+ *  Example : player:setCompanionJobs(companion.id, xi.job.WHM, xi.job.BLM)
+ *  Notes   : Returns one of xi.companion.result
+ ************************************************************************/
+
+auto CLuaBaseEntity::setCompanionJobs(uint32 companionId, uint8 mainJob, uint8 subJob) const -> uint8
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::to_underlying(companionutils::Result::Failed);
+    }
+
+    return std::to_underlying(companionutils::SetJobs(static_cast<CCharEntity*>(m_PBaseEntity), companionId, static_cast<xi::Job>(mainJob), static_cast<xi::Job>(subJob)));
+}
+
+/************************************************************************
+ *  Function: setCompanionLevel()
+ *  Purpose : Sets the level of a companion's main job
+ *  Example : player:setCompanionLevel(companion.id, 75)
+ *  Notes   : Returns one of xi.companion.result
+ ************************************************************************/
+
+auto CLuaBaseEntity::setCompanionLevel(uint32 companionId, uint8 level) const -> uint8
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::to_underlying(companionutils::Result::Failed);
+    }
+
+    return std::to_underlying(companionutils::SetLevel(static_cast<CCharEntity*>(m_PBaseEntity), companionId, level));
+}
+
+/************************************************************************
+ *  Function: addCompanionExp()
+ *  Purpose : Gives experience to a companion's main job
+ *  Example : local oldLevel, newLevel = player:addCompanionExp(companion.id, 200)
+ *  Notes   : A called companion fights at its new level from the next call on
+ ************************************************************************/
+
+auto CLuaBaseEntity::addCompanionExp(uint32 companionId, uint32 exp) const -> std::tuple<uint8, uint8>
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return {};
+    }
+
+    const auto gain = companionutils::AddExp(static_cast<CCharEntity*>(m_PBaseEntity), companionId, exp);
+    return { gain.oldLevel, gain.newLevel };
+}
+
+/************************************************************************
+ *  Function: equipCompanion()
+ *  Purpose : Moves an item from the player's inventory onto a companion
+ *  Example : player:equipCompanion(companion.id, xi.slot.MAIN, xi.item.ONION_SWORD)
+ *  Notes   : Returns one of xi.companion.result
+ ************************************************************************/
+
+auto CLuaBaseEntity::equipCompanion(uint32 companionId, uint8 slot, uint16 itemId) const -> uint8
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::to_underlying(companionutils::Result::Failed);
+    }
+
+    return std::to_underlying(companionutils::Equip(static_cast<CCharEntity*>(m_PBaseEntity), companionId, slot, itemId));
+}
+
+/************************************************************************
+ *  Function: unequipCompanion()
+ *  Purpose : Moves an item from a companion back to the player's inventory
+ *  Example : player:unequipCompanion(companion.id, xi.slot.MAIN)
+ *  Notes   : Returns one of xi.companion.result
+ ************************************************************************/
+
+auto CLuaBaseEntity::unequipCompanion(uint32 companionId, uint8 slot) const -> uint8
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return std::to_underlying(companionutils::Result::Failed);
+    }
+
+    return std::to_underlying(companionutils::Unequip(static_cast<CCharEntity*>(m_PBaseEntity), companionId, slot));
+}
+
+/************************************************************************
+ *  Function: spawnCompanion()
+ *  Purpose : Calls a companion into the player's party
+ *  Example : local companion = player:spawnCompanion(id)
+ *  Notes   : Checks nothing about the party or zone, xi.companion.call does
+ ************************************************************************/
+
+auto CLuaBaseEntity::spawnCompanion(uint32 companionId) const -> CBaseEntity*
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return nullptr;
+    }
+
+    return companionutils::Spawn(static_cast<CCharEntity*>(m_PBaseEntity), companionId);
+}
+
+/************************************************************************
+ *  Function: dismissCompanion()
+ *  Purpose : Sends a called companion away
+ *  Example : player:dismissCompanion(companion.id)
+ *  Notes   : Returns false if it wasn't called
+ ************************************************************************/
+
+auto CLuaBaseEntity::dismissCompanion(uint32 companionId) const -> bool
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return false;
+    }
+
+    return companionutils::Dismiss(static_cast<CCharEntity*>(m_PBaseEntity), companionId);
 }
 
 /************************************************************************
@@ -21393,6 +21674,19 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("spawnTrust", CLuaBaseEntity::spawnTrust);
     SOL_REGISTER("clearTrusts", CLuaBaseEntity::clearTrusts);
     SOL_REGISTER("getTrustID", CLuaBaseEntity::getTrustID);
+    SOL_REGISTER("usesPlayerCombatRules", CLuaBaseEntity::usesPlayerCombatRules);
+    SOL_REGISTER("isCompanion", CLuaBaseEntity::isCompanion);
+    SOL_REGISTER("getCompanionId", CLuaBaseEntity::getCompanionId);
+    SOL_REGISTER("getCompanions", CLuaBaseEntity::getCompanions);
+    SOL_REGISTER("createCompanion", CLuaBaseEntity::createCompanion);
+    SOL_REGISTER("deleteCompanion", CLuaBaseEntity::deleteCompanion);
+    SOL_REGISTER("setCompanionJobs", CLuaBaseEntity::setCompanionJobs);
+    SOL_REGISTER("setCompanionLevel", CLuaBaseEntity::setCompanionLevel);
+    SOL_REGISTER("addCompanionExp", CLuaBaseEntity::addCompanionExp);
+    SOL_REGISTER("equipCompanion", CLuaBaseEntity::equipCompanion);
+    SOL_REGISTER("unequipCompanion", CLuaBaseEntity::unequipCompanion);
+    SOL_REGISTER("spawnCompanion", CLuaBaseEntity::spawnCompanion);
+    SOL_REGISTER("dismissCompanion", CLuaBaseEntity::dismissCompanion);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);
     SOL_REGISTER("trustPartyMessage", CLuaBaseEntity::trustPartyMessage);
     SOL_REGISTER("addGambit", CLuaBaseEntity::addGambit);

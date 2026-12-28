@@ -720,7 +720,7 @@ auto CBattleEntity::GetMainWeaponDmg() -> uint16
 
     if (auto* weapon = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_MAIN]))
     {
-        if ((weapon->getReqLvl() > GetMLevel()) && dynamic_cast<const CCharEntity*>(this) != nullptr)
+        if ((weapon->getReqLvl() > GetMLevel()) && usesPlayerCombatRules())
         {
             // TODO: Determine the difference between augments and latents w.r.t. equipment scaling.
             // MAIN_DMG_RATING already has equipment scaling applied elsewhere.
@@ -781,7 +781,7 @@ auto CBattleEntity::GetSubWeaponDmg() -> uint16
 
     if (auto* weapon = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_SUB]))
     {
-        if ((weapon->getReqLvl() > GetMLevel()) && dynamic_cast<const CCharEntity*>(this) != nullptr)
+        if ((weapon->getReqLvl() > GetMLevel()) && usesPlayerCombatRules())
         {
             uint16 dmg = weapon->getDamage();
             dmg *= GetMLevel() * 3;
@@ -887,7 +887,7 @@ auto CBattleEntity::GetRangedWeaponDmg() -> uint16
 
     if (auto* weapon = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_RANGED]))
     {
-        if ((weapon->getReqLvl() > GetMLevel()) && dynamic_cast<const CCharEntity*>(this) != nullptr)
+        if ((weapon->getReqLvl() > GetMLevel()) && usesPlayerCombatRules())
         {
             uint16 scaleddmg = weapon->getDamage();
             scaleddmg *= GetMLevel() * 3;
@@ -902,7 +902,7 @@ auto CBattleEntity::GetRangedWeaponDmg() -> uint16
     }
     if (auto* ammo = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_AMMO]))
     {
-        if ((ammo->getReqLvl() > GetMLevel()) && dynamic_cast<const CCharEntity*>(this) != nullptr)
+        if ((ammo->getReqLvl() > GetMLevel()) && usesPlayerCombatRules())
         {
             uint16 scaleddmg = ammo->getDamage();
             scaleddmg *= GetMLevel() * 3;
@@ -929,7 +929,7 @@ auto CBattleEntity::GetMainWeaponRank() -> uint16
         wDamage -= weapon->getModifier(xi::Mod::DMG_RATING);    // Company sword, Maneater, etc don't boost weapon rank
         // apply the H2H formula adjustment only to players
         // as mobs use H2H for dual wield and thus further research is needed
-        if (dynamic_cast<const CCharEntity*>(this) != nullptr && weapon->getSkillType() == xi::SkillType::HandToHand)
+        if (usesPlayerCombatRules() && weapon->getSkillType() == xi::SkillType::HandToHand)
         {
             wDamage += 3;
         }
@@ -1182,7 +1182,7 @@ auto CBattleEntity::ATT(SLOTTYPE slot) -> uint16
     const auto* PMonipulator = monstrosity::AsMonipulator(this);
 
     // https://www.bg-wiki.com/ffxi/Strength
-    if (dynamic_cast<const CCharEntity*>(this) == nullptr)
+    if (!usesPlayerCombatRules())
     {
         strMultiplier = 0.5;
     }
@@ -1223,7 +1223,7 @@ auto CBattleEntity::ATT(SLOTTYPE slot) -> uint16
     {
         ATT += monstrosity::GetCombatSkill(PMonipulator);
     }
-    else if (dynamic_cast<const CCharEntity*>(this) != nullptr)
+    else if (usesPlayerCombatRules())
     {
         if (weapon)
         {
@@ -1273,7 +1273,7 @@ auto CBattleEntity::RATT(uint16 bonusAtt) -> uint16
     uint16 skillLevel    = 0;
     double strMultiplier = 0.5;
 
-    if (dynamic_cast<const CCharEntity*>(this) != nullptr)
+    if (usesPlayerCombatRules())
     {
         strMultiplier = settings::get<float>("main.RANGED_STR_ATTACK_MULTIPLIER");
         auto* weapon  = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_RANGED]);
@@ -1368,7 +1368,7 @@ auto CBattleEntity::RACC(uint16 bonusAcc) -> uint16
 
     int32 RACC = 0;
 
-    if (dynamic_cast<const CCharEntity*>(this) != nullptr)
+    if (usesPlayerCombatRules())
     {
         auto* weapon = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_RANGED]);
 
@@ -1478,7 +1478,7 @@ auto CBattleEntity::ACC(uint8 attackNumber, uint16 offsetAccuracy) -> uint16
 
     int32 ACC = 0;
 
-    if (dynamic_cast<const CCharEntity*>(this) != nullptr)
+    if (usesPlayerCombatRules())
     {
         float         dexMultiplier = 0.5f;
         xi::SkillType skill         = xi::SkillType::None;
@@ -1662,7 +1662,7 @@ auto CBattleEntity::DEF() -> uint16
     // https://www.bg-wiki.com/ffxi/Defense
     // TODO: era setting? Was this always like this?
     // mobs & pets have this pre-calculated elsewhere (mobutils/petutils) and stored in m_modStat[Mod::DEF]
-    if (dynamic_cast<const CCharEntity*>(this) != nullptr)
+    if (usesPlayerCombatRules())
     {
         if (level < 51)
         {
@@ -3170,6 +3170,7 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
     auto* PChar   = dynamic_cast<CCharEntity*>(this);
     bool  isChar  = PChar != nullptr;
     bool  isTrust = objtype == TYPE_TRUST;
+    bool  hasGear = usesPlayerCombatRules();
 
     if (battleutils::IsParalyzed(this))
     {
@@ -3194,11 +3195,19 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
     bool  rangedThrowing = false;
     uint8 slot           = SLOT_RANGED;
 
-    // Only characters have ammo
-    if (isChar)
+    // Only characters and companions have ammo. Companions never run out of it.
+    if (hasGear)
     {
-        PItem = static_cast<CItemWeapon*>(PChar->getEquip(SLOT_RANGED));
-        PAmmo = static_cast<CItemWeapon*>(PChar->getEquip(SLOT_AMMO));
+        if (isChar)
+        {
+            PItem = static_cast<CItemWeapon*>(PChar->getEquip(SLOT_RANGED));
+            PAmmo = static_cast<CItemWeapon*>(PChar->getEquip(SLOT_AMMO));
+        }
+        else
+        {
+            PItem = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_RANGED]);
+            PAmmo = dynamic_cast<CItemWeapon*>(m_Weapons[SLOT_AMMO]);
+        }
 
         ammoThrowing   = PAmmo ? PAmmo->isThrowing() : false;
         rangedThrowing = PItem ? PItem->isThrowing() : false;
@@ -3225,7 +3234,7 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
     bool  anticipated  = false;
 
     // Player Barrage check. Mobs and trusts have barrage.
-    if ((isChar && !ammoThrowing && !rangedThrowing && isBarrage) || (!isChar && isBarrage))
+    if (isBarrage && !ammoThrowing && !rangedThrowing)
     {
         hitCount += battleutils::getBarrageShotCount(this);
     }
@@ -3367,7 +3376,7 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
     if (hitOccured)
     {
         // TODO: Check if mobs and trusts have penalties and messages
-        if (isChar && actionResult.messageID != xi::MsgBasic::RangedAttackCrit)
+        if (hasGear && actionResult.messageID != xi::MsgBasic::RangedAttackCrit)
         {
             auto rangedPenaltyFunction = lua["xi"]["combat"]["ranged"]["attackDistancePenalty"];
             auto distancePenaltyResult = rangedPenaltyFunction(this, PTarget);
@@ -3432,7 +3441,7 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
             actionResult.messageID = xi::MsgBasic::RangedAttackAbsorbs;
         }
 
-        if (isChar)
+        if (hasGear)
         {
             // add additional effects
             // this should go AFTER damage taken

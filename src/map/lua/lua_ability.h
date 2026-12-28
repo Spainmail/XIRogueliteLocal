@@ -56,6 +56,8 @@ public:
     friend auto operator<<(std::ostream& out, const CLuaAbility& ability) -> std::ostream&;
 
     auto getID() -> xi::JobAbility;
+    auto getJob() const -> uint8;
+    auto getLevel() const -> uint8;
     auto getMsg() -> xi::MsgBasic;
     auto getRecast() -> uint16;
     auto getRecastID() const -> xi::Recast;

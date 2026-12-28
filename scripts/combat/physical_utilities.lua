@@ -134,8 +134,7 @@ xi.combat.physical.calculateAttackDamage = function(actor, target, slot, physica
     if isH2H then
         local naturalH2hDamage = math.floor(actor:getSkillLevel(xi.skill.HAND_TO_HAND) * 0.11) + 3
 
-        -- TODO: Check if Trusts get penalized on their H2H calculations
-        if not actor:isPC() then
+        if not actor:usesPlayerCombatRules() then
             local mobH2HPenalty = 1
             local regionID      = actor:getCurrentRegion()
             local fSTR          = xi.combat.physical.calculateMeleeStatFactor(actor, target)
@@ -798,7 +797,7 @@ xi.combat.physical.calculateMeleePDIF = function(actor, target, weaponType, wsAt
 
     -- Only players suffer from negative level difference.
     if
-        not actor:isPC() and
+        not actor:usesPlayerCombatRules() and
         levelDifFactor < 0
     then
         levelDifFactor = 0
@@ -806,7 +805,7 @@ xi.combat.physical.calculateMeleePDIF = function(actor, target, weaponType, wsAt
 
     -- Players do not get positive level correction, only monsters
     if
-        actor:isPC() and
+        actor:usesPlayerCombatRules() and
         levelDifFactor > 0
     then
         levelDifFactor = 0
@@ -822,7 +821,7 @@ xi.combat.physical.calculateMeleePDIF = function(actor, target, weaponType, wsAt
     local damageLimitPercent = 1 + actor:getMod(xi.mod.DAMAGE_LIMITP) / 100
     local pDifFinalCap       = 0
 
-    if actor:isPC() then
+    if actor:usesPlayerCombatRules() then
         pDifFinalCap = (xi.combat.physical.pDifWeaponCapTable[weaponType] + damageLimitPlus) * damageLimitPercent + (isCritical and 1 or 0) + levelDifFactor
 
         local sRatio = getSpikeRatio(true, wRatio)
@@ -967,7 +966,10 @@ xi.combat.physical.calculateRangedPDIF = function(actor, target, weaponType, wsA
     local levelDifFactor = 0
 
     -- Mod-based bypass for ranged level correction
-    if actor:isPC() and actor:getMod(xi.mod.RA_IGNORE_LVL_DIFF) > 0 then
+    if
+        actor:usesPlayerCombatRules() and
+        actor:getMod(xi.mod.RA_IGNORE_LVL_DIFF) > 0
+    then
         applyLevelCorrection = false
     end
 
@@ -983,7 +985,7 @@ xi.combat.physical.calculateRangedPDIF = function(actor, target, weaponType, wsA
 
     -- Only players suffer from negative level difference.
     if
-        not actor:isPC() and
+        not actor:usesPlayerCombatRules() and
         levelDifFactor < 0
     then
         levelDifFactor = 0
@@ -991,7 +993,7 @@ xi.combat.physical.calculateRangedPDIF = function(actor, target, weaponType, wsA
 
     -- Players do not get positive level correction, only monsters
     if
-        actor:isPC() and
+        actor:usesPlayerCombatRules() and
         levelDifFactor > 0
     then
         levelDifFactor = 0
@@ -1010,7 +1012,7 @@ xi.combat.physical.calculateRangedPDIF = function(actor, target, weaponType, wsA
     local damageLimitPercent = 1 + actor:getMod(xi.mod.DAMAGE_LIMITP) / 100
     local pDifFinalCap       = 0
 
-    if actor:isPC() then
+    if actor:usesPlayerCombatRules() then
         pDifFinalCap = (xi.combat.physical.pDifWeaponCapTable[weaponType] + damageLimitPlus) * damageLimitPercent + levelDifFactor -- Added damage limit bonuses
     else
         -- 4.0 is guessed. there is some indication that mob pdif can go to 8.0 in ilvl content
@@ -1252,7 +1254,7 @@ xi.combat.physical.canParry = function(defender, attacker)
         defender:isEngaged() and
         not defender:hasPreventActionEffect(true) -- Not stunned, slept, etc, but can parry when charmed
     then
-        if defender:isPC() then
+        if defender:usesPlayerCombatRules() then
             if defender:getSkillRank(xi.skill.PARRY) == 0 then
                 return false
             end
@@ -1277,13 +1279,13 @@ xi.combat.physical.calculateParryRate = function(defender, attacker)
     local attackerSkill = 0
     local defenderSkill = 0
 
-    if defender:isPC() then
+    if defender:usesPlayerCombatRules() then
         defenderSkill = defender:getSkillLevel(xi.skill.PARRY) + defender:getMod(xi.mod.PARRY) + defender:getILvlParry()
     else
         defenderSkill = xi.data.skillLevel.getSkillCap(defender:getMainLvl(), xi.skillRank.A_PLUS)
     end
 
-    if attacker:isPC() then
+    if attacker:usesPlayerCombatRules() then
         attackerSkill = attacker:getSkillLevel(attacker:getWeaponSkillType(xi.slot.MAIN)) + attacker:getILvlSkill()
     else
         attackerSkill = xi.data.skillLevel.getSkillCap(attacker:getMainLvl(), xi.skillRank.A_PLUS)
@@ -1328,7 +1330,10 @@ xi.combat.physical.canGuard = function(defender, attacker)
         defender:isFacing(attacker) and
         defender:isEngaged()
     then
-        if defender:isPC() and defender:getSkillRank(xi.skill.GUARD) > 0 then
+        if
+            defender:usesPlayerCombatRules() and
+            defender:getSkillRank(xi.skill.GUARD) > 0
+        then
             local mainWeapon = defender:getEquippedItem(xi.slot.MAIN)
             canGuard = (not mainWeapon) or mainWeapon:getSkillType() == xi.skill.HAND_TO_HAND
         elseif
@@ -1348,13 +1353,13 @@ xi.combat.physical.calculateGuardRate = function(defender, attacker)
     local attackerSkill = 0
     local defenderSkill = 0
 
-    if defender:isPC() then
+    if defender:usesPlayerCombatRules() then
         defenderSkill = defender:getSkillLevel(xi.skill.GUARD) + defender:getMod(xi.mod.GUARD) + defender:getILvlParry() -- getILvlParry also gets guard (h2h cannot have parry on the weapon)
     else
         defenderSkill = xi.data.skillLevel.getSkillCap(defender:getMainLvl(), xi.skillRank.A_PLUS)
     end
 
-    if attacker:isPC() then
+    if attacker:usesPlayerCombatRules() then
         attackerSkill = attacker:getSkillLevel(attacker:getWeaponSkillType(xi.slot.MAIN)) + attacker:getILvlSkill()
     else
         attackerSkill = xi.data.skillLevel.getSkillCap(attacker:getMainLvl(), xi.skillRank.A_PLUS)
@@ -1385,7 +1390,10 @@ xi.combat.physical.canBlock = function(defender, attacker)
         defender:isFacing(attacker) and
         not defender:hasPreventActionEffect(true)
     then
-        if defender:isPC() and defender:getSkillRank(xi.skill.SHIELD) > 0 then
+        if
+            defender:usesPlayerCombatRules() and
+            defender:getSkillRank(xi.skill.SHIELD) > 0
+        then
             local shield = defender:getEquippedItem(xi.slot.SUB)
             if shield then
                 canBlock = shield:isShield()
@@ -1418,7 +1426,7 @@ xi.combat.physical.calculateBlockRate = function(defender, attacker)
     local attackSkill = attacker:getSkillLevel(attackerSkillType)
     local blockSkill = defender:getSkillLevel(xi.skill.SHIELD)
 
-    if defender:isPC() then
+    if defender:usesPlayerCombatRules() then
         local shield = defender:getEquippedItem(xi.slot.SUB)
         -- already checked in canBlock but check again here to make sure
         if shield and shield:isShield() then
@@ -1450,7 +1458,7 @@ xi.combat.physical.calculateBlockRate = function(defender, attacker)
         end
     end
 
-    if defender:isPC() then
+    if defender:usesPlayerCombatRules() then
         -- get blockrate from table and use default value of 0
         blockRate = shieldSizeToBlockRateTable[shieldSize] or 0
     end
@@ -1487,7 +1495,7 @@ xi.combat.physical.getDamageReductionForBlock = function(defender, attacker, dam
         -- shield def bonus is a flat raw damage reduction that occurs before absorb
         damage = math.max(0, damage - defender:getMod(xi.mod.SHIELD_DEF_BONUS))
 
-        if defender:isPC() then
+        if defender:usesPlayerCombatRules() then
             local shield = defender:getEquippedItem(xi.slot.SUB)
             local absorb = utils.clamp(100 - shield:getShieldAbsorptionRate(), 0, 100)
             damage = math.floor(damage * (absorb / 100))

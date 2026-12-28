@@ -33,12 +33,15 @@
 #include "data/enums/msg_basic.h"
 #include "enmity_container.h"
 #include "entities/char_entity.h"
+#include "items/item_equipment.h"
 #include "lua/luautils.h"
+#include "mob_spell_list.h"
 #include "packets/entity_set_name.h"
 #include "packets/s2c/0x0df_group_attr.h"
 #include "recast_container.h"
 #include "status_effect_container.h"
 #include "utils/battleutils.h"
+#include "utils/mobutils.h"
 #include "zone.h"
 
 namespace
@@ -77,8 +80,40 @@ auto CTrustEntity::trustID() const -> uint32
     return trustID_;
 }
 
+auto CTrustEntity::isCompanion() const -> bool
+{
+    return companionId_ != 0;
+}
+
+auto CTrustEntity::companionId() const -> uint32
+{
+    return companionId_;
+}
+
+void CTrustEntity::setCompanionId(const uint32 companionId)
+{
+    companionId_ = companionId;
+}
+
+void CTrustEntity::setCompanionSpells(std::unique_ptr<CMobSpellList> spellList)
+{
+    companionSpells_ = std::move(spellList);
+    mobutils::SetSpellList(this, companionSpells_.get());
+}
+
+auto CTrustEntity::usesPlayerCombatRules() const -> bool
+{
+    return isCompanion();
+}
+
 auto CTrustEntity::shieldSize() -> int8
 {
+    if (isCompanion())
+    {
+        const auto* PShield = m_Weapons[SLOT_SUB];
+        return PShield != nullptr && PShield->IsShield() ? static_cast<int8>(PShield->getShieldSize()) : 0;
+    }
+
     const auto shieldSizeMod = static_cast<int8>(getMobMod(xi::MobMod::TrustShieldSize));
     return shieldSizeMod > 0 ? shieldSizeMod : kTrustDefaultShieldSize;
 }

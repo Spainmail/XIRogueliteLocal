@@ -140,7 +140,7 @@ namespace Roguelite
             public bool Plugin, On, Installed, Needed;
             public Entry Catalog;
         }
-        public class Entry { public string id, name, author, license, description, homepage, version, url, sha256; }
+        public class Entry { public string id, name, author, license, description, homepage, version, url, sha256; public bool plugin; }
 
         static List<Entry> catalog;
         public static List<Entry> Catalog => catalog ?? (catalog = Json.Read<List<Entry>>(App.Resource("catalog.json")));
@@ -176,9 +176,9 @@ namespace Roguelite
                 }
             foreach (var entry in Catalog)
             {
-                var have = found.FirstOrDefault(e => !e.Plugin && e.Name == entry.id);
-                if (have != null) have.Catalog = entry;
-                else found.Add(new Extension { Name = entry.id, Author = entry.author, Description = entry.description, Version = entry.version, Catalog = entry });
+                var have = found.FirstOrDefault(e => e.Plugin == entry.plugin && e.Name == entry.id);
+                if (have != null) { have.Catalog = entry; if (entry.plugin) have.Description = entry.description; }
+                else found.Add(new Extension { Name = entry.id, Author = entry.author, Description = entry.description, Version = entry.version, Plugin = entry.plugin, Catalog = entry });
             }
             return found.OrderByDescending(e => e.On).ThenByDescending(e => e.Installed).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
         }

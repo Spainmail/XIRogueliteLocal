@@ -158,7 +158,10 @@ namespace
 {
 
 // Number of rows in the exp table
-constexpr int32                                      ExpTableRowCount = 60;
+constexpr int32 ExpTableRowCount = 60;
+
+// Holds the TP between two zones
+constexpr auto                                       kZoningTPVar = "[Zoning]TP";
 std::array<std::array<uint16, 20>, ExpTableRowCount> g_ExpTable;
 
 std::vector<std::pair<uint16, EMobDifficulty>> ExpToDifficultyTable = {};
@@ -933,6 +936,13 @@ auto LoadChar(const uint32 charId) -> std::unique_ptr<CCharEntity>
     }();
 
     PChar->UpdateHealth();
+
+    // Equipping weapons takes the TP away, so it comes back after them
+    if (const auto keptTP = PChar->getCharVar(kZoningTPVar); keptTP > 0)
+    {
+        PChar->health.tp = static_cast<int16>(keptTP);
+        PChar->setCharVar(kZoningTPVar, 0);
+    }
 
     PChar->status = xi::Status::Disappear;
 
@@ -7634,6 +7644,11 @@ void removeCharFromZone(CCharEntity* PChar)
     }
     else
     {
+        if (settings::get<bool>("map.KEEP_TP_THROUGH_ZONING") && PChar->health.hp > 0)
+        {
+            PChar->setCharVar(kZoningTPVar, PChar->health.tp);
+        }
+
         PChar->PSession->shuttingDown = 2;
         db::preparedStmt("UPDATE char_stats SET zoning = 1 WHERE charid = ?", PChar->id);
     }

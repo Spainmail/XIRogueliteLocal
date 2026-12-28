@@ -49,6 +49,7 @@ public:
     virtual auto baseSpeed() const -> uint8     = 0; // GetSpeed()
     virtual auto updateSpeed(bool run) -> uint8 = 0; // UpdateSpeed(run)
     virtual auto isMobEntity() const -> bool    = 0; // is this a CMobEntity?
+    virtual auto isCharEntity() const -> bool   = 0; // is this a CCharEntity?
     virtual auto isRoaming() const -> bool      = 0; // PAI->IsRoaming()
     virtual auto inWater() const -> bool        = 0;
 

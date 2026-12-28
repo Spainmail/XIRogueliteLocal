@@ -20,7 +20,7 @@ Companions can take any job their player has unlocked. A new character has the s
 have no enmity bonus: a warrior gets an enemy's attention with Provoke, from level 5.
 
 Called companions follow the player into every zone, towns too, a few seconds later. They keep their HP,
-MP, status effects and ability recasts. One that was dismissed or left the party comes back in the next
+MP, TP, status effects and ability recasts. One that was dismissed or left the party comes back in the next
 zone. After a warp inside a zone they appear next to the player. A gained level counts at once. They always
 have the highest skills and every scroll spell of their jobs and level.
 
@@ -65,7 +65,7 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 
 `settings/default/map.lua` has the rules for the player: `DEATH_TIME_LIMIT` (minutes until the return to
 the home point), `RAISE_WEAKNESS` (also for companions) and `EXP_RETAIN`. `CONSUME_AMMO` decides whether shots and throws
-use up ammunition, for everyone. They differ from retail.
+use up ammunition, and `KEEP_TP_THROUGH_ZONING` whether TP lasts through a zone change, for everyone. They differ from retail.
 
 Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROSTER_LIMIT`,
 `COMPANION_PARTY_LIMIT` and `COMPANION_SUPPORT_JOBS` (off).
@@ -87,7 +87,6 @@ Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROS
 ## Known limits
 
 - No pets, blue magic, scholar addendum spells or merit abilities.
-- TP is lost on a zone change, as it is for the player.
 
 ## Credits
 

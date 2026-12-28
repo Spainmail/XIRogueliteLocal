@@ -21,6 +21,7 @@
 
 #include "companion_controller.h"
 
+#include "common/settings.h"
 #include "common/utils.h"
 
 #include "ai/ai_container.h"
@@ -48,10 +49,12 @@
 namespace
 {
 
-constexpr float kFollowRange  = 3.0f;
-constexpr float kCastingRange = 15.0f;
-constexpr float kWarpRange    = 30.0f;
-constexpr float kSpacing      = 1.5f; // Between two companions in a fight
+constexpr float kFollowRange   = 3.0f;
+constexpr float kCatchUpRange  = 5.0f;
+constexpr float kCatchUpFactor = 1.3f;
+constexpr float kCastingRange  = 15.0f;
+constexpr float kWarpRange     = 30.0f;
+constexpr float kSpacing       = 1.5f; // Between two companions in a fight
 
 // xi.trust.movementType. Anything above 0 is a distance.
 constexpr int16 kStandStill       = -1;
@@ -238,6 +241,7 @@ auto CCompanionController::combatTick(const timer::time_point tick) -> Task<void
         co_return;
     }
 
+    POwner->baseSpeed = settings::get<uint8>("map.BASE_SPEED");
     positionForCombat(PTarget, tick);
     co_await m_gambits->Tick(tick);
 }
@@ -273,15 +277,32 @@ auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
     }
 
     const auto* PFollowTarget = followTarget();
-    if (distance(POwner->loc.p, PFollowTarget->loc.p) > kFollowRange)
+    if (const auto apart = distance(POwner->loc.p, PFollowTarget->loc.p); apart > kFollowRange)
     {
         standUp();
+        matchSpeed(apart);
         moveInRange(PFollowTarget, kFollowRange - 0.5f, tick);
         co_return;
     }
 
     POwner->PAI->PathFind->Clear();
     restTick(tick);
+}
+
+// Runs like the player, also with a movement bonus, and a little faster when it fell behind
+void CCompanionController::matchSpeed(const float apart) const
+{
+    const auto speed = std::max(settings::get<uint8>("map.BASE_SPEED"), GetMaster()->GetSpeed());
+
+    POwner->baseSpeed = [&]() -> uint8
+    {
+        if (apart > kCatchUpRange)
+        {
+            return static_cast<uint8>(std::min(speed * kCatchUpFactor, 255.0f));
+        }
+
+        return speed;
+    }();
 }
 
 // After a fight, or with nothing near. Goes up to the fallen if needed.

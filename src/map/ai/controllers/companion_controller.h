@@ -77,6 +77,7 @@ private:
     auto idleTick(timer::time_point tick) -> Task<void>;
     auto raiseTick(timer::time_point tick) -> Task<bool>;
     void restTick(timer::time_point tick);
+    void matchSpeed(float apart) const;
     void standUp() const;
 
     auto wantsToEngage() const -> bool;

@@ -113,6 +113,11 @@ public:
         return 40;
     }
 
+    auto isCharEntity() const -> bool override
+    {
+        return false;
+    }
+
     auto isMobEntity() const -> bool override
     {
         return true;

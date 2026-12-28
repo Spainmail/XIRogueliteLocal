@@ -55,6 +55,13 @@ auto CPlayerController::Tick(timer::time_point /*tick*/) -> Task<void>
         companionutils::EnterZone(PChar);
     }
 
+    // The client can miss a party list sent while it finishes loading, and would show members in the last zone
+    if (!m_hasSettledIn && PChar->PSession->canZoneOut())
+    {
+        m_hasSettledIn = true;
+        PChar->ReloadPartyInc();
+    }
+
     companionutils::Tick(PChar);
     co_return;
 }

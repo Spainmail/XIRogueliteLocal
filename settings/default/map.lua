@@ -81,6 +81,9 @@ xi.settings.map =
     -- Whether getting up from a raise leaves Weakness behind, as on retail
     RAISE_WEAKNESS = false,
 
+    -- Whether players and companions keep their TP when they change zones. Retail takes it away.
+    KEEP_TP_THROUGH_ZONING = true,
+
     -- Whether shots and throws use up ammunition, as on retail
     CONSUME_AMMO = false,
 

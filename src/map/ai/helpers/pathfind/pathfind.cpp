@@ -51,6 +51,9 @@ constexpr int kRecoveryPointAttempts = 8;
 // entity speed to yalms per second
 constexpr float kYalmsPerSecondPerSpeed = 1.0f / 17.0f;
 
+// A game client moves a player 5 yalms per second at the normal speed of 50, and companions keep up with it
+constexpr float kCharYalmsPerSecondPerSpeed = 1.0f / 10.0f;
+
 } // namespace
 
 CPathFind::CPathFind(CBaseEntity* PTarget)
@@ -410,7 +413,17 @@ auto CPathFind::StepBudget() const -> float
         return static_cast<float>(baseSpeed);
     }();
 
-    return speed * kYalmsPerSecondPerSpeed * std::chrono::duration<float>(kLogicUpdateInterval).count();
+    const float yalmsPerSecond = [&]() -> float
+    {
+        if (owner_->isCharEntity())
+        {
+            return speed * kCharYalmsPerSecondPerSpeed;
+        }
+
+        return speed * kYalmsPerSecondPerSpeed;
+    }();
+
+    return yalmsPerSecond * std::chrono::duration<float>(kLogicUpdateInterval).count();
 }
 
 auto CPathFind::StepToInternal(const position_t& pos, bool run, float stopShort) -> void

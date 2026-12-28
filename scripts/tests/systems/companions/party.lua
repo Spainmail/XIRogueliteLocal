@@ -2,6 +2,8 @@
 -- Companions in the party: calling, stats, fighting and experience
 -----------------------------------
 
+local zoning = require('scripts.tests.helpers.zoning')
+
 describe('Companion party', function()
     ---@type CClientEntityPair
     local player
@@ -209,6 +211,8 @@ describe('Companion party', function()
         equip(first, xi.slot.MAIN, xi.item.BRONZE_MACE)
         member:setHP(100)
         member:setMP(50)
+        member:setTP(700)
+        player:setTP(900)
         member:addStatusEffect(xi.effect.PROTECT, { power = 10, duration = 600, origin = member })
         member:addStatusEffect(xi.effect.POISON, { power = 1, duration = 600, tick = 3, origin = member })
         member:addRecast(xi.recast.ABILITY, xi.recastID.MEDITATE, 600)
@@ -224,6 +228,8 @@ describe('Companion party', function()
         expectEqual('Mira', arrived:getName())
         assert(arrived:getHP() <= 120 and arrived:getHP() > 70, string.format('HP is %d', arrived:getHP()))
         assert(arrived:getMP() >= 50 and arrived:getMP() < 80, string.format('MP is %d', arrived:getMP()))
+        expectEqual(700, arrived:getTP(), 'TP')
+        expectEqual(900, player:getTP(), 'TP of the player')
         expectEqual(xi.item.BRONZE_MACE, arrived:getEquipID(xi.slot.MAIN), 'weapon')
         assert(arrived:hasStatusEffect(xi.effect.PROTECT), 'Protect was lost')
         assert(arrived:hasStatusEffect(xi.effect.POISON), 'zoning cured poison')
@@ -285,6 +291,55 @@ describe('Companion party', function()
         player:setPos(-100, -60, 270, 0)
         pass(3)
         assert(member:checkDistance(player) < 10, string.format('is %d yalms away', member:checkDistance(player)))
+    end)
+
+    it('runs as fast as the player', function()
+        local member = call(make('Mira', xi.job.WAR, 30))
+        local start  = player:getPos()
+        local last   = member:getPos()
+        local ran    = 0
+        for step = 1, 40 do
+            -- A client moves 5 yalms per second, and the server runs every 0.4 seconds
+            player:setPos(start.x + step * 2, start.y, start.z, 0)
+            xi.test.world:tick()
+
+            local pos = member:getPos()
+            ran  = ran + math.sqrt((pos.x - last.x) ^ 2 + (pos.z - last.z) ^ 2)
+            last = pos
+        end
+
+        -- It may have to run around things that the player was put through
+        assert(ran > 68, string.format('ran %.1f of 80 yalms', ran))
+    end)
+
+    it('is in the party list again once the client has settled in', function()
+        call(make('Mira', xi.job.WAR, 30))
+        player.network:drain()
+        zoning.zoneOut(player, xi.zone.EAST_RONFAURE)
+        player.network:zoneIn()
+
+        -- It arrives before the client has settled in
+        for _ = 1, 4 do
+            xi.test.world:tick()
+        end
+
+        player.network:drain()
+        expectEqual(1, #members(), 'companions')
+        player.network:clearReceived()
+
+        for _ = 1, 4 do
+            xi.test.world:skipTime(1)
+            player.network:drain()
+        end
+
+        local lists = 0
+        for _, packet in ipairs(player.network:received()) do
+            if packet.type == 0x0DD and packet.accepted then
+                lists = lists + 1
+            end
+        end
+
+        assert(lists >= 2, string.format('%d members listed', lists))
     end)
 
     it('takes on a gained level at once', function()

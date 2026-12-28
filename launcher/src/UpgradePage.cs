@@ -13,13 +13,15 @@ namespace Roguelite
 
         readonly World world;
         readonly Action<Action<Reporter>> run;                // does the work in the background, then calls Fresh
-        readonly DataGridView jobs = Look.Grid(0, 0, 150, 342), list = Look.Grid(160, 54, 476, 196);
-        readonly Label title = Look.Label("", 160, 0, 476, 18, Look.Bright), detail = Look.Label("", 160, 256, 476, 50, Look.Dim);
+        readonly DataGridView jobs = Look.Grid(0, 0, 150, 450), list = Look.Grid(160, 54, 476, 304);
+        readonly Label title = Look.Label("", 160, 0, 476, 18, Look.Bright), detail = Look.Label("", 160, 364, 476, 50, Look.Dim);
         readonly Dictionary<View, Button> views = new Dictionary<View, Button>();
         readonly Button buy, buySupport;
         View view = View.Bonuses;
         Job job;                                              // null: the merits page
         bool filling;
+        static readonly object Gap = new object();            // marks the empty row under Merits
+        static readonly Font Marks = new Font("Segoe UI Symbol", 9f);
 
         Progress Progress => world.Progress;
 
@@ -27,9 +29,9 @@ namespace Roguelite
         {
             this.world = world; this.run = run;
             list.RowTemplate.Height = 19;                      // 75 rows are a lot to scroll
-            Columns(jobs, Tuple.Create("", 0), Tuple.Create("", 62));
+            Columns(jobs, Tuple.Create("", 0), Tuple.Create("", 54));
             jobs.ColumnHeadersVisible = false;
-            jobs.SelectionChanged += (_, e) => { if (filling || jobs.CurrentRow == null) return; job = jobs.CurrentRow.Tag as Job; FreshList(true); };
+            jobs.SelectionChanged += (_, e) => PickJob();
             list.SelectionChanged += (_, e) => { if (!filling) FreshDetail(); };
             var x = 160;
             foreach (var one in new[] { Tuple.Create(View.Bonuses, "Level bonuses"), Tuple.Create(View.Skills, "Skill ranks"), Tuple.Create(View.Abilities, "Early abilities"), Tuple.Create(View.Totals, "Totals") })
@@ -39,8 +41,8 @@ namespace Roguelite
                 views[one.Item1] = button;
                 panel.Controls.Add(button);
             }
-            buy = Look.Button("", 160, 312, 234, (_, e) => run((Action<Reporter>)buy.Tag), 30);
-            buySupport = Look.Button("", 402, 312, 234, (_, e) => run((Action<Reporter>)buySupport.Tag), 30);
+            buy = Look.Button("", 160, 420, 234, (_, e) => run((Action<Reporter>)buy.Tag), 30);
+            buySupport = Look.Button("", 402, 420, 234, (_, e) => run((Action<Reporter>)buySupport.Tag), 30);
             panel.Controls.AddRange(new Control[] { jobs, title, list, detail, buy, buySupport });
         }
 
@@ -55,26 +57,45 @@ namespace Roguelite
             }
         }
 
+        void PickJob()
+        {
+            if (filling || jobs.CurrentRow == null) return;
+            if (jobs.CurrentRow.Tag == Gap)                    // step over it, but not while the grid is still moving
+            {
+                var next = job == null ? 2 : 0;
+                jobs.BeginInvoke((Action)(() => { if (jobs.CurrentRow?.Tag == Gap) jobs.CurrentCell = jobs.Rows[next].Cells[0]; }));
+                return;
+            }
+            job = jobs.CurrentRow.Tag as Job;
+            FreshList(true);
+        }
+
         static void Say(DataGridViewCell cell, string text, Color color) { cell.Value = text; cell.Style.ForeColor = color; }
+
+        static void Tick(DataGridViewCell cell) { Say(cell, "\u2713", Look.Bright); cell.Style.Font = Marks; }
 
         // ---- drawing ----
         public void Fresh()
         {
             foreach (var control in new Control[] { jobs, list, detail, buy, buySupport }.Concat(views.Values)) control.Visible = Progress != null;
             if (Progress == null) { title.Text = world.Ready ? "Opening your upgrades..." : "Install the game first, on the SETUP page."; return; }
-            if (job != null) job = Progress.Rules.Jobs.FirstOrDefault(j => j.id == job.id);
+            if (job != null) job = Progress.Rules.AllJobs.FirstOrDefault(j => j.id == job.id);
             filling = true;
             jobs.Rows.Clear();
             var merits = jobs.Rows[jobs.Rows.Add("Merits", "")];
             merits.Cells[1].Value = Progress.Merits.ToString("N0");
             if (job == null) jobs.CurrentCell = merits.Cells[0];
-            foreach (var one in Progress.Rules.Jobs)
+            var gap = jobs.Rows[jobs.Rows.Add("", "")];
+            gap.Tag = Gap;
+            gap.DefaultCellStyle.SelectionBackColor = Look.Back;
+            foreach (var one in Progress.Rules.AllJobs)
             {
-                var row = jobs.Rows[jobs.Rows.Add(one.name, Progress.Unlocked(one) ? Progress.Points(one).ToString("N0") : "locked")];
+                var row = jobs.Rows[jobs.Rows.Add(one.name, !one.Playable ? "not yet" : Progress.Unlocked(one) ? Progress.Points(one).ToString("N0") : "locked")];
                 row.Tag = one;
                 if (!Progress.Unlocked(one)) row.DefaultCellStyle.ForeColor = Look.Dim;
                 if (job == one) jobs.CurrentCell = row.Cells[0];
             }
+            foreach (DataGridViewRow row in jobs.Rows) row.Height = row.Tag == Gap ? 10 : Math.Max(row == merits ? 20 : 19, Look.Normal.Height + 2);
             filling = false;
             FreshList(false);
         }
@@ -86,18 +107,20 @@ namespace Roguelite
             var chosen = list.SelectedRows.Cast<DataGridViewRow>().Select(r => r.Index).ToList();
             foreach (var pair in views)
             {
-                pair.Value.Visible = job != null;
+                pair.Value.Visible = job != null && job.Playable;
                 pair.Value.ForeColor = pair.Key == view ? Look.Bright : Look.Dim;
                 pair.Value.FlatAppearance.BorderColor = pair.Key == view ? Look.Bright : Look.Line;
             }
-            title.Text = job == null ? $"{Progress.Merits:N0} merits" : $"{job.name}, {Progress.Points(job):N0} job points" + (Progress.Unlocked(job) ? "" : " (locked)");
+            list.Visible = job == null || job.Playable;
+            title.Text = job == null ? $"{Progress.Merits:N0} merits" : !job.Playable ? job.name + " cannot be unlocked yet." : $"{job.name}, {Progress.Points(job):N0} job points" + (Progress.Unlocked(job) ? "" : " (locked)");
             filling = true;
             list.SuspendLayout();
             list.Rows.Clear();
             list.MultiSelect = job != null && view == View.Bonuses;
             var y = job == null ? 24 : 54;
-            list.SetBounds(0, y, 0, 250 - y, BoundsSpecified.Y | BoundsSpecified.Height);
+            list.SetBounds(0, y, 0, 358 - y, BoundsSpecified.Y | BoundsSpecified.Height);
             if (job == null) FillMerits();
+            else if (!job.Playable) { }
             else if (view == View.Bonuses) FillBonuses();
             else if (view == View.Skills) FillSkills();
             else if (view == View.Abilities) FillAbilities();
@@ -125,7 +148,7 @@ namespace Roguelite
             {
                 var row = list.Rows[list.Rows.Add("  " + one.name)];
                 row.Tag = one;
-                if (Progress.Unlocked(one)) Say(row.Cells[1], "unlocked", Look.Bright);
+                if (Progress.Unlocked(one)) Tick(row.Cells[1]);
                 else { Say(row.Cells[1], "-", Look.Dim); Price(row.Cells[2], Progress.NewJobPrice, Progress.Merits); }
             }
             foreach (var group in Progress.Rules.meritGroups)
@@ -136,7 +159,8 @@ namespace Roguelite
                     int rank = Progress.Rank(one), most = one.prices.Count;
                     var row = list.Rows[list.Rows.Add("  " + one.name)];
                     row.Tag = one;
-                    Say(row.Cells[1], most == 1 ? rank == 0 ? "-" : group.nextRun ? "ready" : "bought" : $"{rank} of {most}", rank > 0 ? Look.Bright : Look.Dim);
+                    if (most == 1 && rank == 1 && !group.nextRun) Tick(row.Cells[1]);
+                    else Say(row.Cells[1], most == 1 ? rank == 0 ? "-" : "ready" : $"{rank} of {most}", rank > 0 ? Look.Bright : Look.Dim);
                     if (Progress.Lock(one) == null) Price(row.Cells[2], one.prices[rank], Progress.Merits);
                 }
             }
@@ -163,7 +187,7 @@ namespace Roguelite
 
         void FillPrice(DataGridViewCell cell, Bonus bonus, bool support)
         {
-            if (Progress.Has(job, bonus.level, support)) Say(cell, "bought", Look.Bright);
+            if (Progress.Has(job, bonus.level, support)) Tick(cell);
             else if (support && !bonus.support) Say(cell, "-", Look.Dim);
             else if (Progress.Lock(job, bonus, support) != null) Say(cell, "locked", Look.Dim);
             else Price(cell, Progress.Rules.Price(bonus), Progress.Points(job));
@@ -202,7 +226,7 @@ namespace Roguelite
 
         void FillTotals()
         {
-            Columns(list, Tuple.Create("Bonus", 0), Tuple.Create("Bought", 80), Tuple.Create("Full list", 80), Tuple.Create("Support", 80));
+            Columns(list, Tuple.Create("Bonus", 0), Tuple.Create("Purchased", 80), Tuple.Create("Full list", 80), Tuple.Create("Support", 80));
             foreach (var total in Progress.Totals(job))
             {
                 var row = list.Rows[list.Rows.Add(total.Name, total.Bought, total.All, total.Support)];
@@ -217,6 +241,12 @@ namespace Roguelite
         void FreshDetail()
         {
             if (Progress == null) return;
+            if (job != null && !job.Playable)
+            {
+                buy.Visible = buySupport.Visible = false;
+                detail.Text = "";
+                return;
+            }
             var tag = list.CurrentRow?.Tag;
             buy.Visible = job != null ? view != View.Totals : tag != null;
             buySupport.Visible = job != null && (view == View.Bonuses || view == View.Abilities);
@@ -225,14 +255,17 @@ namespace Roguelite
             else if (view == View.Skills) DetailSkill((Job.Skill)tag);
             else if (view == View.Abilities) DetailAbility((Job.Ability)tag);
             else detail.Text = "What every bonus adds up to for a level 75 " + job.name + ".\nThe Support column is for a level 37 support job.";
+            if (job != null && !Progress.Unlocked(job)) { buySupport.Visible = false; buy.Visible = true; OfferJob(job); }
         }
+
+        void OfferJob(Job one) => Offer(buy, "Unlock " + one.name, Progress.Unlocked(one) ? 0 : Progress.NewJobPrice, null, () => Progress.Unlock(one));
 
         void DetailMerits(object tag)
         {
             if (tag is Job one)
             {
                 detail.Text = Progress.Unlocked(one) ? one.name + " is unlocked for you and your companions." : $"You and your companions can play {one.name}. Each new job costs {Progress.Rules.newJob.step} merits more than the last.";
-                Offer(buy, "Unlock " + one.name, Progress.Unlocked(one) ? 0 : Progress.NewJobPrice, Progress.Merits, () => Progress.Unlock(one));
+                OfferJob(one);
             }
             else if (tag is Rules.MeritUpgrade upgrade)
             {
@@ -240,7 +273,8 @@ namespace Roguelite
                 var why = Progress.Lock(upgrade);
                 var note = upgrade.prices.Count > 1 ? null : why ?? (Progress.Rules.GroupOf(upgrade).nextRun ? "Lasts for one run. It is used up when the run starts, even if it does nothing." : null);
                 detail.Text = upgrade.Describe(rank) + (note == null ? "" : "\n" + note);
-                Offer(buy, "Buy", why == null ? upgrade.prices[rank] : 0, Progress.Merits, () => Progress.Buy(upgrade));
+                var opens = upgrade.effect == null && !Progress.Rules.GroupOf(upgrade).nextRun && (rank == 0 || upgrade.prices.Count == 1);
+                Offer(buy, opens ? "Unlock" : "Purchase", why == null ? upgrade.prices[rank] : 0, null, () => Progress.Buy(upgrade));
             }
             else detail.Text = "";
         }
@@ -251,19 +285,25 @@ namespace Roguelite
             var next = steps < skill.steps.Count && Progress.Unlocked(job) ? skill.steps[steps] : null;
             var from = job;
             detail.Text = $"Raises the limit of {skill.name} while {job.name} is the main job.\nCurrent rank: {skill.After(steps)}\n" + (steps < skill.steps.Count ? "Next rank: " + skill.steps[steps].rank : "This is the highest rank.");
-            Offer(buy, next == null ? "Buy" : "Buy rank " + next.rank, next?.price ?? 0, Progress.Points(job), () => Progress.Buy(from, skill));
+            Offer(buy, next == null ? "Purchase" : "Purchase rank " + next.rank, next?.price ?? 0, from, () => Progress.Buy(from, skill));
         }
 
         void DetailAbility(Job.Ability ability)
         {
             var from = job;
             string why = Progress.Lock(job, ability, false), supportWhy = Progress.Lock(job, ability, true);
-            detail.Text = why == null ? $"{job.name} learns {ability.name} at level {ability.level} for free, and sooner with these steps." + (supportWhy == null ? "" : "\nSupport job: " + supportWhy) : why;
+            detail.Text = ability.steps.Count == 0 || !Progress.Unlocked(job) ? why : $"{job.name} learns {ability.name} at level {ability.level} for free.\nMain job: {Levels(ability, false)}\nSupport job: {Levels(ability, true)}";
             foreach (var support in new[] { false, true })
             {
                 var next = (support ? supportWhy : why) == null ? ability.steps[Progress.Steps(job, ability, support)] : null;
-                Offer(support ? buySupport : buy, (next == null ? "Buy" : "Buy level " + next.level) + (support ? " for support" : ""), next?.price ?? 0, Progress.Points(job), () => Progress.Buy(from, ability, support));
+                Offer(support ? buySupport : buy, "Purchase" + (support ? " for support" : ""), next?.price ?? 0, from, () => Progress.Buy(from, ability, support));
             }
+        }
+
+        string Levels(Job.Ability ability, bool support)
+        {
+            var steps = Progress.Steps(job, ability, support);
+            return $"level {ability.After(steps)}, " + (steps < ability.steps.Count ? $"next level {ability.steps[steps].level}" : "as early as it can be");
         }
 
         void DetailBonuses()
@@ -276,24 +316,24 @@ namespace Roguelite
                 var one = chosen[0];
                 var about = job.about.Where(a => one.Text.StartsWith(a.Key)).Select(a => a.Value).FirstOrDefault();
                 string why = Progress.Lock(job, one, false), supportWhy = Progress.Lock(job, one, true);
-                if (why == "Already bought.") why = supportWhy == null || supportWhy == "Already bought." ? null : "Support job: " + supportWhy;
+                if (why == "Already purchased.") why = supportWhy == null || supportWhy == "Already purchased." ? null : "Support job: " + supportWhy;
                 var sums = Progress.Totals(job).Where(t => one.effects.Any(e => e.name == t.Name) || one.rank == t.Name).Select(t => $"{t.Name}: {(t.Bought == "-" ? "nothing" : t.Bought)} so far, {t.All} in all.");
                 detail.Text = string.Join("\n", new[] { about, why, string.Join(" ", sums) }.Where(t => !string.IsNullOrEmpty(t)));
             }
-            else detail.Text = chosen.Count == 0 ? "Pick a bonus. Hold Shift or Ctrl to pick several." : $"{chosen.Count} bonuses chosen. {main.Count} can be bought for the main job and {support.Count} for the support job.";
-            Offer(buy, main.Count > 1 ? $"Buy {main.Count}" : "Buy", main.Sum(Progress.Rules.Price), Progress.Points(job), () => Progress.Buy(from, chosen, false));
-            Offer(buySupport, support.Count > 1 ? $"Buy {support.Count} for support" : "Buy for support", support.Sum(Progress.Rules.Price), Progress.Points(job), () => Progress.Buy(from, chosen, true));
+            else detail.Text = chosen.Count == 0 ? "Pick a bonus. Hold Shift or Ctrl to pick several." : $"{chosen.Count} bonuses chosen. {main.Count} can be purchased for the main job and {support.Count} for the support job.";
+            Offer(buy, main.Count > 1 ? $"Purchase {main.Count}" : "Purchase", main.Sum(Progress.Rules.Price), from, () => Progress.Buy(from, chosen, false));
+            Offer(buySupport, support.Count > 1 ? $"Purchase {support.Count} for support" : "Purchase for support", support.Sum(Progress.Rules.Price), from, () => Progress.Buy(from, chosen, true));
         }
 
-        /// <summary>What a button sells. A price of 0 means there is nothing to buy.</summary>
-        void Offer(Button button, string text, int price, long have, Action sell)
+        /// <summary>What a button sells. A price of 0 means there is nothing to sell. Without a job it takes merits.</summary>
+        void Offer(Button button, string text, int price, Job from, Action sell)
         {
-            var from = job;
-            button.Text = price == 0 ? text : $"{text} ({price:N0})";
+            var have = from == null ? Progress.Merits : Progress.Points(from);
+            button.Text = price == 0 ? text : $"{text} ({price:N0}{(from == null && job != null ? " merits" : "")})";
             button.Enabled = price > 0 && have >= price;
             button.ForeColor = button.Enabled ? Look.Bright : Look.Text;
             button.FlatAppearance.BorderColor = button.Enabled ? Look.Bright : Look.Line;
-            button.Tag = (Action<Reporter>)(to => { sell(); to.Say("Bought. " + (from == null ? $"{Progress.Merits:N0} merits" : $"{Progress.Points(from):N0} {from.name} job points") + " left."); });
+            button.Tag = (Action<Reporter>)(to => { sell(); to.Say((text.StartsWith("Unlock") ? "Unlocked. " : "Purchased. ") + (from == null ? $"{Progress.Merits:N0} merits" : $"{Progress.Points(from):N0} {from.name} job points") + " left."); });
         }
     }
 }

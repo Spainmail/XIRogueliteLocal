@@ -36,7 +36,14 @@ namespace Roguelite
         public List<PriceStep> bonusPrices;
         public NewJobPrice newJob;
         public List<MeritGroup> meritGroups;
-        [System.Web.Script.Serialization.ScriptIgnore] public List<Job> Jobs;
+        [System.Web.Script.Serialization.ScriptIgnore] public List<Job> Jobs;    // the jobs that can be played
+        [System.Web.Script.Serialization.ScriptIgnore] public List<Job> AllJobs; // and the ones that have no file yet
+
+        static readonly string[] JobNames =                   // in the order of the game's job ids, from 1
+        {
+            "Warrior", "Monk", "White Mage", "Black Mage", "Red Mage", "Thief", "Paladin", "Dark Knight", "Beastmaster", "Bard", "Ranger",
+            "Samurai", "Ninja", "Dragoon", "Summoner", "Blue Mage", "Corsair", "Puppetmaster", "Dancer", "Scholar", "Geomancer", "Rune Fencer"
+        };
 
         [System.Web.Script.Serialization.ScriptIgnore] public IEnumerable<MeritUpgrade> MeritUpgrades => meritGroups.SelectMany(g => g.upgrades);
         public MeritGroup GroupOf(MeritUpgrade upgrade) => meritGroups.First(g => g.upgrades.Contains(upgrade));
@@ -49,6 +56,7 @@ namespace Roguelite
             var rules = Read<Rules>(Path.Combine(folder, "rules.json"));
             rules.Jobs = Directory.GetFiles(Path.Combine(folder, "jobs"), "*.json").Select(Read<Job>).OrderBy(j => j.id).ToList();
             foreach (var job in rules.Jobs) job.Check();
+            rules.AllJobs = JobNames.Select((name, i) => rules.Jobs.FirstOrDefault(j => j.id == i + 1) ?? new Job { id = i + 1, name = name }).ToList();
             return rules;
         }
 
@@ -86,6 +94,8 @@ namespace Roguelite
             public List<Step> steps;
             public int After(int steps) => steps == 0 ? level : this.steps[steps - 1].level;
         }
+
+        public bool Playable => bonuses != null;              // false: its lists are not made yet
 
         public Bonus At(int level) => bonuses.FirstOrDefault(b => b.level == level);
 
@@ -182,8 +192,8 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             if (!Unlocked(job)) return "Unlock " + job.name + " with merits first.";
             if (support && bonus.level > Rules.supportMaxLevel) return $"Only levels 1 to {Rules.supportMaxLevel} can work on a support job.";
             if (support && !bonus.support) return "Does nothing on a support job, because support jobs do not get this ability.";
-            if (Has(job, bonus.level, support)) return "Already bought.";
-            if (support && !Has(job, bonus.level, false)) return "Buy it for the main job first.";
+            if (Has(job, bonus.level, support)) return "Already purchased.";
+            if (support && !Has(job, bonus.level, false)) return "Purchase it for the main job first.";
             if (bonus.needs != 0 && !Has(job, bonus.needs, support) && (with == null || !with.Contains(bonus.needs)))
                 return $"Needs {job.At(bonus.needs).Name.Split(':')[0]} (level {bonus.needs}){(support ? " for the support job" : "")}.";
             return null;
@@ -237,7 +247,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             if (!Unlocked(job)) return "Unlock " + job.name + " with merits first.";
             if (ability.steps.Count == 0) return ability.name + " is there from level 1.";
             if (steps >= ability.steps.Count) return "Already as early as it can be.";
-            if (support && steps >= Steps(job, ability, false)) return "Buy it for the main job first.";
+            if (support && steps >= Steps(job, ability, false)) return "Purchase it for the main job first.";
             return null;
         }
 
@@ -263,7 +273,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
         public string Lock(Rules.MeritUpgrade upgrade)
         {
             if (Rank(upgrade) < upgrade.prices.Count) return null;
-            return Rules.GroupOf(upgrade).nextRun ? "Ready for your next run." : upgrade.prices.Count == 1 ? "Already bought." : "This is at its highest rank.";
+            return Rules.GroupOf(upgrade).nextRun ? "Ready for your next run." : upgrade.prices.Count == 1 ? "Already purchased." : "This is at its highest rank.";
         }
 
         public void Buy(Rules.MeritUpgrade upgrade)

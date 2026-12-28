@@ -20,6 +20,7 @@ describe('Ranged Attack Free Phase Delay', function()
     end
 
     before_each(function()
+        xi.test.world:setSetting('map.CONSUME_AMMO', true)
         player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.THF, level = 99 })
         target = player.entities:moveTo('Wild_Rabbit')
         target:respawn()

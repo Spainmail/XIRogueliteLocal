@@ -1434,7 +1434,7 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
 
     auto checkWeaponAdditionalEffect = [&]() -> bool
     {
-        if (PAttacker->usesPlayerCombatRules())
+        if (dynamic_cast<const CCharEntity*>(PAttacker) != nullptr)
         {
             bool hasGlobalAdditionalEffect     = battleutils::GetScaledItemModifier(PAttacker, weapon, xi::Mod::ITEM_ADDEFFECT_TYPE) > 0;     // additional_effect.lua
             bool hasItemScriptAdditionalEffect = battleutils::GetScaledItemModifier(PAttacker, weapon, xi::Mod::ITEM_ADDEFFECT_SCRIPTED) > 0; // scripts/items/{}.lua
@@ -1469,7 +1469,7 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
     bool checkedPriorityWeaponAddEffect = false;
 
     // TODO: grip priority too?
-    if (PAttacker->usesPlayerCombatRules() && battleutils::GetScaledItemModifier(PAttacker, weapon, xi::Mod::ITEM_ADDEFFECT_PRIORITY) > 0)
+    if (dynamic_cast<const CCharEntity*>(PAttacker) != nullptr && battleutils::GetScaledItemModifier(PAttacker, weapon, xi::Mod::ITEM_ADDEFFECT_PRIORITY) > 0)
     {
         if (checkWeaponAdditionalEffect())
         {
@@ -6052,6 +6052,12 @@ auto CalculateWeaponSkillTP(CBattleEntity* PEntity, CWeaponSkill* PWeaponSkill, 
 auto RemoveAmmo(CCharEntity* PChar, int quantity) -> bool
 {
     CItemWeapon* PItem = static_cast<CItemWeapon*>(PChar->getEquip(SLOT_AMMO));
+
+    // Pet food, automaton oil and the like have no skill, and are always used up
+    if (PItem && PItem->getSkillType() != xi::SkillType::None && !settings::get<bool>("map.CONSUME_AMMO"))
+    {
+        return false;
+    }
 
     if (PItem)
     {

@@ -81,6 +81,9 @@ xi.settings.map =
     -- Whether getting up from a raise leaves Weakness behind, as on retail
     RAISE_WEAKNESS = false,
 
+    -- Whether shots and throws use up ammunition, as on retail
+    CONSUME_AMMO = false,
+
     -- Minimum level at which experience points can be lost
     EXP_LOSS_LEVEL = 31,
 

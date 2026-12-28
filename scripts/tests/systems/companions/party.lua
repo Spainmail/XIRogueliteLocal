@@ -2,6 +2,8 @@
 -- Companions in the party: calling, stats, fighting and experience
 -----------------------------------
 
+local ffi = require('ffi')
+
 describe('Companion party', function()
     ---@type CClientEntityPair
     local player
@@ -65,6 +67,14 @@ describe('Companion party', function()
         end
 
         error('the companion did not join the party')
+    end
+
+    -- Companions arrive when the client says it is ready, which the test zone-in leaves out
+    local function enterZone(zoneId)
+        player:gotoZone(zoneId)
+        local gameOk = ffi.new('uint8_t[12]')
+        player.packets:send(0x00C, gameOk, assert(ffi.sizeof(gameOk)))
+        xi.test.world:skipTime(1)
     end
 
     local function fight(seconds)
@@ -166,12 +176,104 @@ describe('Companion party', function()
         assert(not xi.companion.call(player, make(names[6], xi.job.WAR, 10)), 'a seventh member joined')
     end)
 
-    it('survives the player zoning, and can be called again', function()
+    it('follows the player to the next zone as it was', function()
+        local first  = make('Mira', xi.job.WHM, 40)
+        local second = make('Tolo', xi.job.WAR, 40)
+        call(second)
+        local member = call(first)
+        member:setHP(100)
+        member:setMP(50)
+        member:setTP(700)
+        member:addStatusEffect(xi.effect.PROTECT, { power = 10, duration = 600, origin = member })
+        member:addStatusEffect(xi.effect.POISON, { power = 1, duration = 600, tick = 3, origin = member })
+        member:addRecast(xi.recast.ABILITY, xi.recastID.MEDITATE, 600)
+
+        enterZone(xi.zone.EAST_RONFAURE)
+        local list = members()
+        expectEqual(2, #list, 'companions in the new zone')
+        expectEqual('Tolo', list[1]:getPacketName(), 'first in the party')
+
+        local arrived = list[2]
+        expectEqual('Mira', arrived:getPacketName(), 'second in the party')
+        assert(arrived:getHP() <= 100 and arrived:getHP() > 80, string.format('HP is %d', arrived:getHP()))
+        assert(arrived:getMP() >= 50 and arrived:getMP() < 60, string.format('MP is %d', arrived:getMP()))
+        expectEqual(700, arrived:getTP(), 'TP')
+        assert(arrived:hasStatusEffect(xi.effect.PROTECT), 'Protect was lost')
+        assert(arrived:hasStatusEffect(xi.effect.POISON), 'zoning cured poison')
+        assert(arrived:hasRecast(xi.recast.ABILITY, xi.recastID.MEDITATE), 'a recast was reset')
+
+        enterZone(xi.zone.WEST_RONFAURE)
+        expectEqual(2, #members(), 'companions after a second zone change')
+    end)
+
+    it('waits outside a town', function()
+        call(make('Mira', xi.job.WAR, 10))
+        enterZone(xi.zone.METALWORKS)
+        expectEqual(0, #members(), 'companions in town')
+        enterZone(xi.zone.WEST_RONFAURE)
+        expectEqual(1, #members(), 'companions after town')
+    end)
+
+    it('does not follow once it is dismissed', function()
         local companion = make('Mira', xi.job.WAR, 10)
         call(companion)
-        player:gotoZone(xi.zone.EAST_RONFAURE)
-        expectEqual(0, #members())
-        call(assert(xi.companion.find(player, 'Mira')))
+        player:dismissCompanion(companion.id)
+        xi.test.world:skipTime(5)
+        enterZone(xi.zone.EAST_RONFAURE)
+        expectEqual(0, #members(), 'companions')
+
+        call(companion)
+        enterZone(xi.zone.METALWORKS)
+        assert(player:dismissCompanion(companion.id), 'could not be dismissed while it waits')
+        enterZone(xi.zone.WEST_RONFAURE)
+        expectEqual(0, #members(), 'companions')
+    end)
+
+    it('does not follow once it is defeated', function()
+        local member = call(make('Mira', xi.job.WAR, 10))
+        member:setHP(0)
+        xi.test.world:skipTime(5)
+        enterZone(xi.zone.EAST_RONFAURE)
+        expectEqual(0, #members(), 'companions')
+    end)
+
+    it('is beside the player after a warp inside the zone', function()
+        local member = call(make('Mira', xi.job.WAR, 30))
+        fight(3)
+        player:setPos(-100, -60, 270, 0)
+        assert(member:checkDistance(player) < 10, string.format('is %d yalms away', member:checkDistance(player)))
+    end)
+
+    it('takes on a gained level at once', function()
+        local companion = make('Mira', xi.job.WAR, 14)
+        local member    = call(companion)
+        local twin      = call(make('Tolo', xi.job.WAR, 15))
+        member:setHP(1)
+
+        player:triggerListener('EXPERIENCE_POINTS', player, mob, 20000)
+        assert(member:getMainLvl() > 15, 'is still at the old level')
+
+        -- The same as one that is called at that level
+        local level = member:getMainLvl()
+        player:dismissCompanion(twin:getCompanionId())
+        xi.test.world:skipTime(5)
+        player:setCompanionLevel(assert(xi.companion.find(player, 'Tolo')).id, level)
+        twin = call(assert(xi.companion.find(player, 'Tolo')))
+        expectEqual(level, twin:getMainLvl(), 'level')
+        expectEqual(twin:getMaxHP(), member:getMaxHP(), 'max HP')
+        expectEqual(member:getMaxHP(), member:getHP(), 'HP')
+        for _, name in ipairs({ 'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR', 'DEF', 'ATT', 'ACC', 'EVA' }) do
+            expectEqual(twin:getStat(xi.mod[name]), member:getStat(xi.mod[name]), name)
+        end
+
+        for _, name in ipairs({ 'MEVA', 'DOUBLE_ATTACK', 'RESIST_VIRUS', 'DEFENSE_BONUS', 'ATT', 'DEF' }) do
+            if xi.mod[name] then
+                expectEqual(twin:getMod(xi.mod[name]), member:getMod(xi.mod[name]), name)
+            end
+        end
+
+        fight(5)
+        assert(member:hasStatusEffect(xi.effect.BERSERK), 'did not learn Berserk')
     end)
 
     it('fights with weapon skills', function()

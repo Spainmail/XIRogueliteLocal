@@ -77,6 +77,7 @@ struct Companion
     uint8       mainLevel{ 1 };
     uint8       subLevel{ 0 };
     uint32      exp{ 0 };
+    uint8       position{ 0 }; // order in the party, 0 if not called
 
     std::array<std::unique_ptr<CItemEquipment>, kGearSlots> gear{};
 };
@@ -102,5 +103,13 @@ auto Unequip(CCharEntity* PMaster, uint32 companionId, uint8 slot) -> Result;
 auto IsCalledOut(const CCharEntity* PMaster, uint32 companionId) -> bool;
 auto Spawn(CCharEntity* PMaster, uint32 companionId) -> CTrustEntity*;
 auto Dismiss(CCharEntity* PMaster, uint32 companionId) -> bool;
+
+// A called companion follows the player between zones. Its state waits in the database meanwhile, and
+// Spawn puts it back.
+void SaveState(CTrustEntity* PTrust);
+void Forget(uint32 companionId); // Dismissed or defeated
+void ForgetAll(const CCharEntity* PMaster);
+void Follow(const CCharEntity* PMaster); // After a warp inside the zone
+void RefreshLevel(CCharEntity* PMaster, uint32 companionId);
 
 } // namespace companionutils

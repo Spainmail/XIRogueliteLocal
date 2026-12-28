@@ -5916,6 +5916,13 @@ void OnPlayerLevelUp(CCharEntity* PChar)
     callGlobal<void>("xi.player.onPlayerLevelUp", PChar);
 }
 
+void OnCompanionsFollow(CCharEntity* PChar)
+{
+    TracyZoneScoped;
+
+    callGlobal<void>("xi.companion.onZoneIn", PChar);
+}
+
 void OnPlayerLevelDown(CCharEntity* PChar)
 {
     TracyZoneScoped;

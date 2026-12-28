@@ -1,16 +1,21 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the server and the launcher and puts them in a draft release.
-# Only people with write access see a draft. Pressing "Publish release" on it makes it public.
-# Starting it by hand builds the same files without publishing. They are then under the run's artifacts.
+# Pushing to the release branch builds the server and the launcher and puts them in a draft release, named after the
+# version in launcher/RogueliteLauncher.csproj. Only people with write access see a draft. Pressing "Publish release"
+# on it makes it public. A second push with the same version replaces the draft, but never a published release.
+# Starting it by hand builds the same files without a release. They are then under the run's artifacts.
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - release
   workflow_dispatch:
 
 permissions:
   contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   Release:
@@ -18,14 +23,23 @@ jobs:
     defaults:
       run:
         shell: bash
-    env:
-      VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'test' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
           fetch-depth: 1
           submodules: true
+
+      - name: Read version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' launcher/RogueliteLauncher.csproj)"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ "$(gh release view "$version" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft || true)" == "false" ]]; then
+            echo "$version is already published. Raise the version in launcher/RogueliteLauncher.csproj."
+            exit 1
+          fi
 
       - name: Setup MSVC
         uses: TheMrMilchmann/setup-msvc-dev@v4
@@ -66,7 +80,13 @@ jobs:
           retention-days: 7
 
       - name: Create draft release
-        if: ${{ github.ref_type == 'tag' }}
+        if: ${{ github.event_name == 'push' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$VERSION" launcher/dist/* --draft -R "$GITHUB_REPOSITORY" --title "FFXI Roguelite $VERSION" --notes "Download RogueliteLauncher.exe and follow INSTALL.md. The launcher downloads the server by itself."
+        run: |
+          if [[ "$(gh release view "$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft || true)" == "true" ]]; then
+            gh release delete "$VERSION" -R "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$VERSION" launcher/dist/* -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "FFXI Roguelite $VERSION" \
+            --notes "Download RogueliteLauncher.exe and follow INSTALL.md. The launcher downloads the server by itself."

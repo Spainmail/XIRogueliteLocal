@@ -23,6 +23,10 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      SCCACHE_DIR: ${{ format('{0}/.sccache', github.workspace) }}
+      SCCACHE_CACHE_SIZE: 1500M
+      CPM_SOURCE_CACHE: ${{ format('{0}/.cpm-cache', github.workspace) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -54,10 +58,37 @@ jobs:
       - name: Install Python codegen deps
         run: python -m pip install jinja2 jsonschema ruamel.yaml
 
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.10
+
+      # A build from nothing takes about an hour. With the last build's results it only compiles what changed.
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .sccache
+            .cpm-cache
+          key: release-${{ github.run_id }}
+          restore-keys: release-
+
       - name: Build server
         run: |
-          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DPCH_ENABLE=OFF -DCACHE_OPTION=sccache
           cmake --build build --target enum_codegen xi_connect xi_map xi_profile xi_search xi_world
+
+      - name: Stop sccache
+        if: ${{ !cancelled() }}
+        run: sccache --stop-server || true
+
+      # Saved after a failed build too, so that the next try does not start over
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .sccache
+            .cpm-cache
+          key: release-${{ github.run_id }}
 
       - name: Build launcher
         run: dotnet build launcher -c Release -o launcher/dist/build

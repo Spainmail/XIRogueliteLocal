@@ -308,6 +308,11 @@ void GP_CLI_COMMAND_MAPRECT::process(MapSession* PSession, CCharEntity* PChar) c
                 denyZone(PChar);
                 return;
             }
+            else if (PChar->GetLocalVar("RogueliteRoom") != 0) // The exits are closed during a run, see xi.roguelite
+            {
+                denyZone(PChar);
+                return;
+            }
             else if (PChar->m_PMonstrosity != nullptr) // Not allowed to use zonelines while MON
             {
                 denyZone(PChar);

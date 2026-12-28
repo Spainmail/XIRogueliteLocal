@@ -1,0 +1,1050 @@
+-----------------------------------
+-- Roguelite runs
+-- A run is a fixed row of rooms for one player and their companions. The rooms are in roguelite_rooms.lua.
+-- See docs/roguelite_runs.md
+-----------------------------------
+require('scripts/globals/roguelite_rooms')
+-----------------------------------
+xi = xi or {}
+xi.roguelite = xi.roguelite or {}
+
+-- Runs in progress by player id. A server restart ends them, and roomVar still tells which players had one.
+---@type table<integer, table>
+xi.roguelite.runs = xi.roguelite.runs or {}
+
+local roomVar     = '[Run]Room'     -- Character variable: the room, 0 without a run
+local closedVar   = 'RogueliteRoom' -- Keeps the zone lines closed. The server reads it in 0x05e_maprect.cpp
+local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belongs to
+local groupVar    = 'RogueliteGroup'
+local preparedVar = 'RoguelitePrepared'
+
+local basePartySize    = 3 -- With the player
+local firstRunMerits   = 10
+local tickMs           = 1000
+local sideObjectives   = 3
+local packDistance     = 12 -- Of a pack from its spot, so that two at the same spot are fought one after the other
+local roamDistance     = 4
+local maatGivesUp      = 20 -- HP in percent
+local arrivalTicks     = 4 -- Companions follow a little after the player
+local crystalLook      = 51 -- A home point
+local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
+
+-- Enemies are in the first group, or in one of the groups that are an objective
+local group =
+{
+    OTHERS    = 0,
+    MAIN      = 1,
+    SIDE      = 2, -- The first of sideObjectives in a row
+}
+
+local state =
+{
+    TRAVEL  = 1,
+    FIGHT   = 2,
+    CLEARED = 3,
+}
+
+-- From data/experience.yaml
+local expToNextLevel =
+{
+    500, 750, 1000, 1250, 1500, 1750, 2000, 2200, 2400, 2600,
+    2800, 3000, 3200, 3400, 3600, 3800, 4000, 4200, 4400, 4600,
+}
+
+local compass = { 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' }
+
+-- The party members in this room, with the player
+local function getMembers(player)
+    local members = {}
+    for _, member in ipairs(player:getPartyWithTrusts()) do
+        if
+            member:getID() == player:getID() or
+            (member:isCompanion() and member:getZoneID() == player:getZoneID())
+        then
+            table.insert(members, member)
+        end
+    end
+
+    return members
+end
+
+-- Everyone who takes part earns points for their job, also while knocked out
+local function payPoints(player, run, points)
+    local jobs = { [player:getMainJob()] = true }
+    for _, companion in ipairs(player:getCompanions()) do
+        if run.companions[companion.id] then
+            jobs[companion.mainJob] = true
+        end
+    end
+
+    for job in pairs(jobs) do
+        player:addRogueliteJobPoints(job, points)
+    end
+
+    run.points = run.points + points
+end
+
+-- There is no gear or shop for spells in a run yet, so everyone knows what their level allows
+local function learn(player)
+    player:capAllSkills()
+
+    local job = player:getMainJob()
+    for spellId = 1, lastLearnedSpell do
+        local spell = GetSpell(spellId)
+        if
+            spell and
+            spell:getLevel(job) <= player:getMainLvl() and
+            not player:hasSpell(spellId)
+        then
+            player:addSpell(spellId, { silentLog = true, saveToDB = true, sendUpdate = true })
+        end
+    end
+end
+
+-----------------------------------
+-- Planning
+-----------------------------------
+
+-- Decides everything random about where the run goes, so that it can be told in advance
+local function planRooms()
+    local types      = xi.roguelite.roomType
+    local smallAreas = { unpack(xi.roguelite.areas[types.SMALL]) }
+    local plans      = {}
+
+    for _, room in ipairs(xi.roguelite.rooms) do
+        local areas = xi.roguelite.areas[room.type]
+        local plan  = { room = room }
+
+        if room.type == types.SMALL then
+            plan.area  = table.remove(smallAreas, math.randomInt(1, #smallAreas))
+            plan.start = plan.area.start
+        elseif room.type == types.OPEN then
+            plan.area = areas[math.randomInt(1, #areas)]
+
+            local entrances = { unpack(plan.area.entrances) }
+            plan.start     = table.remove(entrances, math.randomInt(1, #entrances)).start
+            plan.objective = table.remove(entrances, math.randomInt(1, #entrances)).objective
+        else
+            plan.area  = areas[math.randomInt(1, #areas)]
+            plan.start = plan.area.start
+            plan.boss  = math.randomInt(0, #xi.roguelite.avatars) -- 0 is Maat
+        end
+
+        table.insert(plans, plan)
+    end
+
+    return plans
+end
+
+-----------------------------------
+-- Enemies
+-----------------------------------
+
+-- Passages out of a room have no door
+local function isInPassage(area, pos, margin)
+    for _, passage in ipairs(area.blocked or {}) do
+        if math.sqrt((pos.x - passage[1]) ^ 2 + (pos.z - passage[2]) ^ 2) <= passage[3] + margin then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- The names in mobs.yaml with a suffix, such as Wight_war, are shown without it
+local function getDisplayName(template)
+    local name = string.gsub(template, '_LTP.*$', '')
+    name       = string.gsub(name, '_%l+$', '')
+    name       = string.gsub(name, '_', ' ')
+
+    return name
+end
+
+local function spawnEnemy(player, enemy)
+    local room    = player:getInstance() or player:getZone()
+    local x, y, z = unpack(enemy.spot)
+
+    local mob = room:insertDynamicEntity({
+        objtype              = xi.objType.MOB,
+        name                 = string.format('Run_%s', enemy.template),
+        packetName           = enemy.name or getDisplayName(enemy.template),
+        template             = enemy.template,
+        templateZone         = enemy.zone,
+        x                    = x,
+        y                    = y,
+        z                    = z,
+        rotation             = math.randomInt(0, 255),
+        minLevel             = enemy.levels[1],
+        maxLevel             = enemy.levels[2],
+        releaseIdOnDisappear = true,
+        mixins               = enemy.mixins,
+        onMobEngage          = enemy.onMobEngage,
+        onAdditionalEffect   = enemy.onAdditionalEffect,
+    })
+
+    if not mob then
+        printf('[roguelite] Could not make %s', enemy.template)
+        return
+    end
+
+    -- Only as far as it can walk from the spot
+    local place = enemy.distance and GetFurthestValidPosition(mob, enemy.distance, enemy.angle) or enemy.spot
+    if enemy.area and place.x and isInPassage(enemy.area, place, roamDistance) then
+        place = enemy.spot
+    end
+
+    mob:setSpawn(place.x or x, place.y or y, place.z or z, math.randomInt(0, 255))
+    mob:spawn() -- Resets everything that is set before
+    mob:setLocalVar(runVar, player:getID())
+    mob:setLocalVar(groupVar, enemy.group)
+    mob:setMobMod(xi.mobMod.NO_DROPS, 1)
+    mob:setMobMod(xi.mobMod.GIL_MAX, -1)
+    mob:setMobMod(xi.mobMod.NO_DESPAWN, 1)
+    mob:setMobMod(xi.mobMod.NO_LINK, 1)
+    mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
+
+    -- Worms stay above ground, or else nobody can find the last one
+    if bit.band(mob:getRoamFlags(), xi.roamFlag.WORM) ~= 0 then
+        mob:setMobMod(xi.mobMod.NO_MOVE, 1)
+    end
+
+    local playerId = player:getID()
+    mob:addListener('DEATH', 'ROGUELITE_DEATH', function()
+        local run   = xi.roguelite.runs[playerId]
+        local owner = GetPlayerByID(playerId)
+        if run and owner then
+            payPoints(owner, run, xi.roguelite.pointsPerKill)
+        end
+    end)
+
+    return mob
+end
+
+-- An ordinary enemy of the zone, some steps away from a spot
+local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup)
+    local area  = plan.area
+    local names = area.easy
+
+    if
+        plan.room.hard and
+        math.randomInt(1, #area.easy + #area.hard) > #area.easy
+    then
+        names = area.hard
+    end
+
+    return spawnEnemy(player,
+    {
+        area     = area,
+        zone     = area.zone,
+        template = names[math.randomInt(1, #names)],
+        spot     = spot,
+        distance = distance,
+        angle    = angle,
+        levels   = plan.room.levels,
+        group    = enemyGroup,
+    })
+end
+
+-- Like in the Trial Size quests, but not as hard on a party without mages
+local function spawnAvatar(player, enemy, avatar)
+    enemy.zone     = avatar.zone
+    enemy.template = avatar.template
+    enemy.name     = avatar.name
+    enemy.mixins   = { require('scripts/mixins/job_special') }
+
+    enemy.onMobEngage = function(mob)
+        mob:setTP(3000)
+    end
+
+    enemy.onAdditionalEffect = function(mob, target, damage)
+        local params =
+        {
+            chance         = 100,
+            attackType     = xi.attackType.MAGICAL,
+            magicalElement = avatar.element,
+            basePower      = math.floor(damage / 2),
+            actorStat      = xi.mod.INT,
+        }
+
+        return xi.combat.action.executeAddEffectDamage(mob, target, params)
+    end
+
+    local mob = spawnEnemy(player, enemy)
+    if not mob then
+        return
+    end
+
+    xi.mix.jobSpecial.config(mob, { specials = { { id = avatar.bigAttack, hpp = math.randomInt(40, 55) } } })
+    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+    mob:setMobMod(xi.mobMod.MAGIC_RANGE, 40)
+    mob:setMobMod(xi.mobMod.ADD_EFFECT, 1)
+    mob:setMod(avatar.absorb, 100)
+    mob:setMod(xi.mod.UDMGPHYS, -2500)
+    mob:setMod(xi.mod.UDMGRANGE, -2500)
+    mob:setMod(xi.mod.MATT, -50) -- The big attack is made for level 20
+
+    for _, immunity in ipairs({ xi.immunity.BLIND, xi.immunity.SLOW, xi.immunity.PARALYZE, xi.immunity.GRAVITY, xi.immunity.BIND, xi.immunity.SILENCE, xi.immunity.LIGHT_SLEEP, xi.immunity.DARK_SLEEP, xi.immunity.TERROR }) do
+        mob:addImmunity(immunity)
+    end
+
+    return mob
+end
+
+local function spawnMaat(player, enemy)
+    local maat = xi.roguelite.maats[player:getMainJob()]
+    if not maat then
+        local others = {}
+        for _, other in pairs(xi.roguelite.maats) do
+            table.insert(others, other)
+        end
+
+        maat = others[math.randomInt(1, #others)]
+    end
+
+    enemy.zone     = maat.zone
+    enemy.template = maat.template
+    enemy.name     = 'Maat'
+
+    local mob = spawnEnemy(player, enemy)
+    if mob then
+        mob:setUnkillable(true)
+    end
+
+    return mob
+end
+
+local spawnRoom =
+{
+    [xi.roguelite.roomType.SMALL] = function(player, run, plan)
+        local room  = plan.room
+        local spots = plan.area.spots
+        local turn  = math.randomFloat(0, 2 * math.pi)
+
+        for i = 0, room.enemies - 1 do
+            local pack  = math.floor(i / room.packSize)
+            local round = math.floor(pack / #spots)
+            local angle = turn + round * math.pi + (i % room.packSize) * 0.3 -- The next round stands across from the first
+            local mob   = spawnOrdinary(player, plan, spots[pack % #spots + 1], packDistance, angle, group.MAIN)
+
+            if mob and room.calm then
+                mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
+            end
+        end
+
+        run.objectives[group.MAIN] = { text = 'Defeat every enemy' }
+    end,
+
+    [xi.roguelite.roomType.OPEN] = function(player, run, plan)
+        local room      = plan.room
+        local area      = plan.area
+        local spots     = { unpack(area.spots) }
+        local notorious = { unpack(xi.roguelite.notorious) }
+
+        for i = 0, sideObjectives do
+            local enemy  = table.remove(notorious, math.randomInt(1, #notorious))
+            local isMain = i == 0
+            local id     = isMain and group.MAIN or group.SIDE + i - 1
+
+            local mob = spawnEnemy(player,
+            {
+                zone     = enemy.zone,
+                template = enemy.template,
+                spot     = isMain and plan.objective or table.remove(spots, math.randomInt(1, #spots)),
+                levels   = isMain and { room.mainLevel, room.mainLevel } or room.sideLevels,
+                group    = id,
+            })
+
+            if mob then
+                run.objectives[id] =
+                {
+                    text   = string.format('Defeat %s', getDisplayName(enemy.template)),
+                    points = not isMain and room.optional or nil,
+                }
+
+                mob:setMaxHP(isMain and room.mainHP or room.sideHP)
+                mob:setHP(mob:getMaxHP())
+            end
+        end
+
+        -- Two guards for the main objective, the others are on the way
+        for i = 1, room.enemies do
+            if i <= 2 then
+                spawnOrdinary(player, plan, plan.objective, 4, i * math.pi, group.OTHERS)
+            else
+                spawnOrdinary(player, plan, table.remove(spots, math.randomInt(1, #spots)), 0, 0, group.OTHERS)
+            end
+        end
+    end,
+
+    [xi.roguelite.roomType.MINI_BOSS] = function(player, run, plan)
+        local room   = plan.room
+        local enemy  = { spot = plan.area.spots[1], levels = room.levels, group = group.MAIN }
+        local hp     = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
+        local avatar = xi.roguelite.avatars[plan.boss]
+        local mob
+
+        if avatar then
+            mob = spawnAvatar(player, enemy, avatar)
+        else
+            run.maat = true
+            mob      = spawnMaat(player, enemy)
+            hp       = hp / (1 - maatGivesUp / 100)
+        end
+
+        if not mob then
+            return
+        end
+
+        mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
+        mob:setMaxHP(math.floor(hp))
+        mob:setHP(mob:getMaxHP())
+        run.objectives[group.MAIN] = { text = string.format('Defeat %s', enemy.name) }
+    end,
+}
+
+-- Returns the enemies of each group that are left, and removes the zone's own ones
+local function sweep(player)
+    local place    = player:getInstance() or player:getZone()
+    local playerId = player:getID()
+    local left     = {}
+
+    for _, mob in pairs(place:getMobs()) do
+        if mob:isSpawned() and mob:isAlive() then
+            local owner = mob:getLocalVar(runVar)
+            if owner == playerId then
+                local mobGroup = mob:getLocalVar(groupVar)
+                left[mobGroup] = left[mobGroup] or {}
+                table.insert(left[mobGroup], mob)
+            elseif owner == 0 then
+                DespawnMob(mob:getID(), player:getInstance())
+            end
+        end
+    end
+
+    return left
+end
+
+-----------------------------------
+-- Moving between rooms
+-----------------------------------
+
+local function goToRoom(player, run)
+    local plan = run.plans[run.room]
+
+    if plan.area.instance then
+        -- The server answers with onInstanceCreatedCallback
+        player:createInstance(plan.area.zone, plan.area.instance)
+        return
+    end
+
+    local x, y, z, rotation = unpack(plan.start)
+    player:setPos(x, y, z, rotation, plan.area.zone)
+end
+
+-- Shared by the instance scripts of the rooms
+xi.roguelite.onInstanceCreatedCallback = function(player, instance)
+    local run = xi.roguelite.runs[player:getID()]
+    if not instance or not run then
+        return
+    end
+
+    player:setInstance(instance)
+    player:setPos(0, 0, 0, 0, instance:getZone():getID())
+end
+
+local function finishRun(player, run)
+    xi.roguelite.runs[player:getID()] = nil
+    player:setCharVar(roomVar, 0)
+    player:setLocalVar(closedVar, 0)
+
+    if run and run.firstRun then
+        local missing = firstRunMerits - (player:getRogueliteMerits() or 0)
+        if missing > 0 then
+            player:addRogueliteMerits(missing)
+            run.merits = run.merits + missing
+        end
+    end
+
+    if run then
+        player:printToPlayer(string.format('This run earned %d job points for each job in your party, and %d merits.', run.points, run.merits), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer('Spend them on the UPGRADES page of the launcher.', xi.msg.channel.SYSTEM_3)
+    end
+end
+
+local function loseRun(player, run)
+    player:printToPlayer(string.format('Your party was defeated in room %d of %d. The run is over.', run.room, #run.plans), xi.msg.channel.SYSTEM_3)
+    finishRun(player, run)
+end
+
+-- Leaves the run, and goes back to where it started
+---@param player CBaseEntity
+xi.roguelite.endRun = function(player)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run then
+        return
+    end
+
+    finishRun(player, run)
+
+    if player:isDead() then
+        player:returnToHomePoint()
+        return
+    end
+
+    local back = run.back
+    player:setPos(back.x, back.y, back.z, back.rot, back.zone)
+end
+
+---@param player CBaseEntity
+---@return boolean success
+xi.roguelite.nextRoom = function(player)
+    local run = xi.roguelite.runs[player:getID()]
+    if
+        not run or
+        run.state ~= state.CLEARED or
+        run.expOwed or
+        player:isDead()
+    then
+        return false
+    end
+
+    if run.room >= #run.plans then
+        xi.roguelite.endRun(player)
+        return true
+    end
+
+    run.room       = run.room + 1
+    run.state      = state.TRAVEL
+    run.objectives = {}
+    run.maat       = false
+    run.visit      = run.visit + 1 -- Ends the ticks of this room
+    player:setCharVar(roomVar, run.room)
+    goToRoom(player, run)
+
+    return true
+end
+
+-----------------------------------
+-- In a room
+-----------------------------------
+
+-- Tells how to get to the nearest enemy of an objective
+local function describe(player, objective, enemies)
+    if objective.done then
+        return string.format('%s: done.', objective.text)
+    end
+
+    local from = player:getPos()
+    local nearest, distance
+    for _, mob in ipairs(enemies or {}) do
+        local mobDistance = player:checkDistance(mob)
+        if not distance or mobDistance < distance then
+            nearest  = mob:getPos()
+            distance = mobDistance
+        end
+    end
+
+    if not nearest then
+        return string.format('%s.', objective.text)
+    end
+
+    -- x grows to the east and z to the north
+    local angle = math.atan2(nearest.x - from.x, nearest.z - from.z)
+    local point = compass[math.floor(angle / (math.pi / 4) + 0.5) % 8 + 1]
+
+    return string.format('%s: %d left, the nearest is %d yalms to the %s.', objective.text, #enemies, distance, point)
+end
+
+---@param player CBaseEntity
+xi.roguelite.printStatus = function(player)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run then
+        player:printToPlayer('You are not in a run. Start one with !run start')
+        return
+    end
+
+    player:printToPlayer(string.format('Room %d of %d. This run earned %d job points for each job and %d merits.', run.room, #run.plans, run.points, run.merits), xi.msg.channel.SYSTEM_3)
+    if run.state == state.TRAVEL then
+        return
+    end
+
+    local left = sweep(player)
+    for id = group.MAIN, group.SIDE + sideObjectives - 1 do
+        local objective = run.objectives[id]
+        if objective and objective.points then
+            player:printToPlayer(string.format('Side objective (%d job points): %s', objective.points, describe(player, objective, left[id])), xi.msg.channel.SYSTEM_3)
+        elseif objective then
+            player:printToPlayer(describe(player, objective, left[id]), xi.msg.channel.SYSTEM_3)
+        end
+    end
+
+    if run.state == state.CLEARED then
+        player:printToPlayer('This room is cleared. Touch the crystal, or type !run next to go on.', xi.msg.channel.SYSTEM_3)
+    end
+end
+
+---@param player CBaseEntity
+xi.roguelite.openMenu = function(player)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or run.state ~= state.CLEARED then
+        return
+    end
+
+    local stay =
+    {
+        'Stay a while',
+        function()
+        end,
+    }
+
+    local options =
+    {
+        { 'Continue to the next room', xi.roguelite.nextRoom },
+        stay,
+        { 'Bank everything and end the run', xi.roguelite.endRun },
+    }
+
+    if run.room >= #run.plans then
+        options =
+        {
+            { 'Finish the run', xi.roguelite.nextRoom },
+            stay,
+        }
+    end
+
+    player:customMenu({
+        title   = string.format('Room %d of %d is cleared', run.room, #run.plans),
+        options = options,
+    })
+end
+
+-- Purchased merit upgrades. A zone change makes everyone anew, so nothing has to be taken away again.
+local function prepareMember(member, run)
+    member:setLocalVar(preparedVar, 1)
+
+    for mod, value in pairs(xi.roguelite.gearMods) do
+        member:addMod(mod, value)
+    end
+
+    for upgrade, rank in pairs(run.upgrades) do
+        local bonus = xi.roguelite.upgradeMods[upgrade]
+        if bonus then
+            member:addMod(bonus[1], bonus[2] * rank)
+        end
+    end
+
+    member:updateHealth()
+
+    -- Nobody carries wounds into the next room, but coming back to the same one is not a rest
+    if member:isAlive() and run.state == state.TRAVEL then
+        member:setHP(member:getMaxHP())
+        member:setMP(member:getMaxMP())
+    end
+end
+
+local function arrive(player, run)
+    for _, companion in ipairs(player:getCompanions()) do
+        if run.companions[companion.id] and companion.position == 0 then
+            local success, reason = xi.companion.call(player, companion)
+            if not success then
+                player:printToPlayer(string.format('%s could not come along. %s', companion.name, reason), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
+end
+
+local function startRoom(player, run)
+    local plan = run.plans[run.room]
+
+    run.state = state.FIGHT
+    spawnRoom[plan.room.type](player, run, plan)
+    xi.roguelite.printStatus(player)
+
+    if run.room == 1 and run.reraise then
+        player:addStatusEffect(xi.effect.RERAISE, { power = 3, duration = 0, origin = player })
+        player:printToPlayer('You bought a reraise for this run.', xi.msg.channel.SYSTEM_3)
+    end
+end
+
+local function clearRoom(player, run)
+    local room = run.plans[run.room].room
+
+    run.state   = state.CLEARED
+    run.expOwed = true
+    run.merits  = run.merits + room.merits
+    player:addRogueliteMerits(room.merits)
+    payPoints(player, run, room.points)
+
+    player:printToPlayer(string.format('Room %d of %d is cleared! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
+end
+
+-- Offers to continue or to end the run
+local function placeCrystal(player)
+    local place = player:getInstance() or player:getZone()
+    local pos   = player:getPos()
+
+    -- Next to the player where there is room
+    for i = 0, 7 do
+        local angle = i * math.pi / 4
+        local spot  = { x = pos.x + 4 * math.cos(angle), y = pos.y, z = pos.z + 4 * math.sin(angle) }
+        if player:getZone():isNavigablePoint(spot) then
+            pos.x = spot.x
+            pos.z = spot.z
+            break
+        end
+    end
+
+    local crystal = place:insertDynamicEntity({
+        objtype    = xi.objType.NPC,
+        name       = 'Run_Crystal',
+        packetName = 'Crystal',
+        look       = crystalLook,
+        x          = pos.x,
+        y          = pos.y,
+        z          = pos.z,
+        rotation   = pos.rot,
+
+        onTrigger = function(playerArg, npc)
+            xi.roguelite.openMenu(playerArg)
+        end,
+    })
+
+    if not crystal then
+        return
+    end
+
+    -- Gone with the player, so that a later run doesn't find it
+    local playerId = player:getID()
+    local zoneId   = player:getZoneID()
+    local visit    = xi.roguelite.runs[playerId].visit
+    local function check(npc)
+        local run   = xi.roguelite.runs[playerId]
+        local owner = GetPlayerByID(playerId)
+        if run and run.visit == visit and owner and owner:getZoneID() == zoneId then
+            npc:timer(5000, check)
+        else
+            npc:setStatus(xi.status.DISAPPEAR)
+        end
+    end
+
+    crystal:timer(5000, check)
+end
+
+-- Everyone reaches the level that a cleared room gives, one level at a time because the server doesn't
+-- give more at once
+local function payExp(player, run)
+    -- Clearing a room gets everyone up again. The player has to accept.
+    local waiting = false
+    for _, member in ipairs(getMembers(player)) do
+        if member:isDead() then
+            waiting = true
+
+            -- Getting up takes two seconds, and another raise would start it over
+            if member:getHP() <= 0 then
+                member:sendRaise(3)
+            end
+        end
+    end
+
+    if waiting then
+        return
+    end
+
+    local target = run.plans[run.room].room.levelAfter
+    run.expOwed  = false
+    for _, member in ipairs(getMembers(player)) do
+        local level = member:getMainLvl()
+        if level < target then
+            run.expOwed = true
+            member:addExp(expToNextLevel[level])
+        end
+    end
+
+    if run.expOwed then
+        return
+    end
+
+    for _, member in ipairs(getMembers(player)) do
+        member:delStatusEffect(xi.effect.WEAKNESS)
+        member:setHP(member:getMaxHP())
+        member:setMP(member:getMaxMP())
+    end
+
+    placeCrystal(player)
+    if not player:hasEnmity() then
+        xi.roguelite.openMenu(player)
+    end
+end
+
+-- Whoever enters a passage out of the room is put back
+local function checkBlocked(player, run, left)
+    local area = run.plans[run.room].area
+    if not area.blocked then
+        return
+    end
+
+    -- Nobody could reach an enemy in there
+    for _, enemies in pairs(left) do
+        for _, mob in ipairs(enemies) do
+            if not mob:isEngaged() and isInPassage(area, mob:getPos(), 0) then
+                local spawn = mob:getSpawnPos()
+                mob:setPos(spawn.x, spawn.y, spawn.z, spawn.rot)
+            end
+        end
+    end
+
+    local pos = player:getPos()
+    if isInPassage(area, pos, 0) then
+        local inside = run.inside
+        player:setPos(inside.x, inside.y, inside.z, inside.rot)
+        player:printToPlayer('The way out is closed during a run.', xi.msg.channel.SYSTEM_3)
+        return
+    end
+
+    run.inside = pos
+end
+
+local function isDefeated(player, run)
+    if run.canReraise then
+        return false
+    end
+
+    for _, member in ipairs(getMembers(player)) do
+        if member:isAlive() then
+            return false
+        end
+    end
+
+    return true
+end
+
+local function tick(player, visit)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or run.visit ~= visit then
+        return
+    end
+
+    player:timer(tickMs, function(playerArg)
+        tick(playerArg, visit)
+    end)
+
+    -- Someone who is changing zones counts as dead
+    if player:isDead() and player:getHP() > 0 then
+        return
+    end
+
+    run.down = player:isDead()
+    if not run.down then
+        run.canReraise = player:hasStatusEffect(xi.effect.RERAISE)
+    end
+
+    if run.arriving > 0 then
+        run.arriving = run.arriving - 1
+        if run.arriving == arrivalTicks - 2 then
+            arrive(player, run)
+        end
+    end
+
+    local left = sweep(player)
+
+    -- The server calls everyone in the launcher's party in each zone, also those who didn't start the run
+    for _, companion in ipairs(player:getCompanions()) do
+        if companion.position > 0 and not run.companions[companion.id] then
+            player:dismissCompanion(companion.id)
+        end
+    end
+
+    for _, member in ipairs(getMembers(player)) do
+        if member:getLocalVar(preparedVar) == 0 then
+            prepareMember(member, run)
+        end
+    end
+
+    if run.arriving > 0 then
+        return
+    end
+
+    if run.state == state.TRAVEL then
+        startRoom(player, run)
+        return
+    end
+
+    checkBlocked(player, run, left)
+
+    -- Maat can't be defeated, he stops the fight
+    local boss = left[group.MAIN] and left[group.MAIN][1]
+    if boss and run.maat and boss:getHPP() <= maatGivesUp then
+        left[group.MAIN] = nil
+        payPoints(player, run, xi.roguelite.pointsPerKill)
+        player:printToPlayer('Maat : That\'s enough! You\'ve grown strong.', xi.msg.channel.SYSTEM_3)
+        DespawnMob(boss:getID(), player:getInstance())
+    end
+
+    for id, objective in pairs(run.objectives) do
+        if not objective.done and not left[id] then
+            objective.done = true
+
+            if id == group.MAIN then
+                clearRoom(player, run)
+            else
+                payPoints(player, run, objective.points)
+                player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
+
+    if run.expOwed then
+        payExp(player, run)
+    elseif isDefeated(player, run) then
+        loseRun(player, run)
+        player:returnToHomePoint()
+    end
+end
+
+-----------------------------------
+-- Hooks
+-----------------------------------
+
+-- How many companions can come along
+---@param player CBaseEntity
+---@return integer
+xi.roguelite.companionLimit = function(player)
+    return basePartySize - 1 + (player:getRogueliteUpgrades().party_size or 0)
+end
+
+---@param player CBaseEntity
+---@param companions TCompanion[]
+---@return boolean success
+---@return string? reason
+xi.roguelite.start = function(player, companions)
+    if xi.roguelite.runs[player:getID()] then
+        return false, 'You are already in a run.'
+    end
+
+    if player:isDead() or player:hasEnmity() or player:isInEvent() then
+        return false, 'You can not start a run right now.'
+    end
+
+    if player:getInstance() or player:getBattlefield() then
+        return false, 'You can not start a run here.'
+    end
+
+    for _, member in ipairs(player:getParty()) do
+        if member:getID() ~= player:getID() and not member:isCompanion() then
+            return false, 'You can only start a run without other players.'
+        end
+    end
+
+    if #companions > xi.roguelite.companionLimit(player) then
+        return false, string.format('You can take %d companions.', xi.roguelite.companionLimit(player))
+    end
+
+    local pos = player:getPos()
+    local run =
+    {
+        room       = 1,
+        state      = state.TRAVEL,
+        plans      = planRooms(),
+        companions = {},
+        objectives = {},
+        upgrades   = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one
+        reraise    = player:useRogueliteUpgrade('reraise'),
+        firstRun   = player:getRogueliteMerits() == nil,
+        points     = 0,
+        merits     = 0,
+        expOwed    = false,
+        visit      = 0,
+        arriving   = 0,
+        down       = false,
+        canReraise = false,
+        back       = { x = pos.x, y = pos.y, z = pos.z, rot = pos.rot, zone = player:getZoneID() },
+    }
+
+    for _, companion in ipairs(companions) do
+        run.companions[companion.id] = true
+    end
+
+    for _, companion in ipairs(player:getCompanions()) do
+        if companion.position > 0 then
+            player:dismissCompanion(companion.id)
+        end
+    end
+
+    xi.roguelite.runs[player:getID()] = run
+    player:setCharVar(roomVar, run.room)
+    player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
+
+    -- Levels can only be set once they are gone
+    player:timer(3000, function(playerArg)
+        for companionId in pairs(run.companions) do
+            playerArg:setCompanionLevel(companionId, 1)
+        end
+
+        playerArg:setLevel(1)
+        playerArg:delExp(expToNextLevel[1] - 1) -- setLevel fills the bar
+        playerArg:setCharVar('expLost', 0)
+        learn(playerArg)
+        goToRoom(playerArg, run)
+    end)
+
+    return true
+end
+
+---@param player CBaseEntity
+---@param zoning boolean
+xi.roguelite.onGameIn = function(player, zoning)
+    local room = player:getCharVar(roomVar)
+    if room == 0 then
+        return
+    end
+
+    local run = xi.roguelite.runs[player:getID()]
+    if not zoning or not run then
+        player:timer(5000, function(playerArg)
+            playerArg:printToPlayer('Your run ended because you left the game.', xi.msg.channel.SYSTEM_3)
+            finishRun(playerArg, run)
+            playerArg:returnToHomePoint()
+        end)
+
+        return
+    end
+
+    local plan = run.plans[run.room]
+    if player:getZoneID() ~= plan.area.zone then
+        -- Down for too long, and sent home by the server
+        if run.down then
+            loseRun(player, run)
+            return
+        end
+
+        -- A private zone is gone once nobody is in it, and comes back with new enemies
+        if plan.area.instance and run.state == state.FIGHT then
+            run.state      = state.TRAVEL
+            run.objectives = {}
+        end
+
+        player:timer(3000, function(playerArg)
+            playerArg:printToPlayer('You can not leave a room during a run. Give up with !run end', xi.msg.channel.SYSTEM_3)
+            goToRoom(playerArg, run)
+        end)
+
+        return
+    end
+
+    run.visit    = run.visit + 1
+    run.arriving = arrivalTicks
+    run.inside   = player:getPos()
+    player:setLocalVar(closedVar, run.room)
+
+    local visit = run.visit
+    player:timer(tickMs, function(playerArg)
+        tick(playerArg, visit)
+    end)
+end
+
+---@param player CBaseEntity
+xi.roguelite.onLevelUp = function(player)
+    if xi.roguelite.runs[player:getID()] then
+        learn(player)
+    end
+end

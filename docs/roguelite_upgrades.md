@@ -3,8 +3,8 @@
 Merits and job points here borrow only FFXI's names. They have nothing to do with FFXI's own merit and
 job point systems, or with the tables of those systems.
 
-The launcher shows and sells the upgrades on its UPGRADES page. Nothing in the game reads them or pays
-currency yet.
+The launcher shows and sells the upgrades on its UPGRADES page. Runs pay the currency and read some of the
+merit upgrades, see [roguelite_runs.md](roguelite_runs.md). Nothing reads the job upgrades yet.
 
 ## Data
 

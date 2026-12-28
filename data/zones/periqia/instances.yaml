@@ -56,3 +56,23 @@ instances:
       - _jk7
       - _jkh
       - _jki
+
+  # A small room of a roguelite run, see scripts/globals/roguelite.lua
+  roguelite_room:
+    entrance:   caedarva_mire
+    time_limit: 255
+    start:      [-350.000, -15.245, 380.000]
+    npcs:
+      - _1k2
+      - _1k3
+      - _1k4
+      - _1k6
+      - _1k7
+      - _1k9
+      - _1kd
+      - _1kt
+      - _1kv
+      - _1kx
+      - _1kz
+      - _jk1
+      - _jk3

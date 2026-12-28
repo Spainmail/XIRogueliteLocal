@@ -49,6 +49,8 @@ Everything belongs to an account, so all characters and companions share it. Upd
 | `roguelite_upgrades` | `accid`, `upgrade` (the id in `rules.json`), `rank` |
 | `roguelite_party` | One row per companion: `accid`, `name`, `race`, `face`, `job`, `position` (0 stays home), `charid` (0 until the server has made the character) |
 
+- The launcher's **Reset progress** empties every `roguelite_*` table with an `accid` column for the account, except
+  `roguelite_party`. A new table for lasting progress only needs that name and column.
 - A missing row means nothing owned. Jobs with `"starter": true` are unlocked without a row.
 - A bonus or ability bought for the support job has two rows, one with `support` 0 and one with 1.
 

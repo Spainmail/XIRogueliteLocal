@@ -253,11 +253,24 @@ namespace Roguelite
                 var first = reader.ReadLine() ?? "";
                 if (!first.Contains("MariaDB dump") && !first.Contains("sandbox mode")) throw new PlayerException(Path.GetFileName(file) + " is not a backup made by this launcher.");
             }
+            if (!End(file).Contains("-- Dump completed")) throw new PlayerException(Path.GetFileName(file) + " is not complete, so nothing was changed.");
             Backup("before-restore", to);
             to.Say("Restoring " + Path.GetFileName(file) + "...");
-            Import(new[] { file }, to);
             Config.DbUpdatePending = true;                    // the backup may be from an older server version
             install.Save();
+            // tables that a newer server added are not in the backup, and would keep rows of the world that is replaced
+            Query($"DROP DATABASE {Name}; CREATE DATABASE {Name} CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;", false, false);
+            Import(new[] { file }, to);
+        }
+
+        static string End(string file)
+        {
+            using (var stream = File.OpenRead(file))
+            using (var reader = new StreamReader(stream))
+            {
+                stream.Seek(-Math.Min(200, stream.Length), SeekOrigin.End);
+                return reader.ReadToEnd();
+            }
         }
 
         public static string ReadShared(string path)

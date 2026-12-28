@@ -14,6 +14,7 @@ namespace Roguelite
         public readonly Server Server;
         public readonly Ashita Ashita;
         public Progress Progress { get; private set; }        // null until the UPGRADES page is opened
+        public Party Party { get; private set; }
 
         public World(Install install)
         {
@@ -134,7 +135,10 @@ namespace Roguelite
             }
             var progress = new Progress(Database, rules);
             progress.Read();
+            var party = new Party(Database, progress, () => Server.AnyRunning || Ashita.GameRunning);
+            party.Read();
             Progress = progress;
+            Party = party;
         }
 
         void RequireStopped() { if (Server.AnyRunning || Ashita.GameRunning) throw new PlayerException("Close the game and stop the server first."); }

@@ -52,6 +52,13 @@ Everything belongs to an account, so all characters and companions share it. Upd
 - A missing row means nothing owned. Jobs with `"starter": true` are unlocked without a row.
 - A bonus or ability bought for the support job has two rows, one with `support` 0 and one with 1.
 
+## Party
+
+The launcher's PARTY page writes `roguelite_party`, only while the world is stopped. The party holds the
+player and 2 companions, and 1 more for each rank of `party_size`. The server makes the missing characters
+and calls everyone with a `position` when the player logs in. Rows stay, so the launcher can show and change
+them. The launcher adds companions that were made in the game, and deletes a companion's character with its row.
+
 ## Paying rewards
 
 The launcher can sell something at the same moment, so always add to the stored amount. Never write

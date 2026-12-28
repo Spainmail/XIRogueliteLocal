@@ -2,8 +2,11 @@ name: Release
 
 # Pushing a tag such as v0.1.0 builds the server and the launcher and publishes them as a GitHub release.
 # Starting it by hand builds the same files without publishing. They are then under the run's artifacts.
+# Pushing to the launcher branch only checks that everything still builds and packs.
 on:
   push:
+    branches:
+      - launcher
     tags:
       - 'v*'
   workflow_dispatch:
@@ -57,6 +60,7 @@ jobs:
           rm -r launcher/dist/build
 
       - name: Upload artifact
+        if: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
         uses: actions/upload-artifact@v7
         with:
           name: roguelite-${{ env.VERSION }}

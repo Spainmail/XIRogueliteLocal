@@ -100,6 +100,22 @@
       ]
     }
   ],
+  "traits": [
+    { "name": "Gilfinder", "level": 5 },
+    { "name": "Evasion Bonus", "level": 10 },
+    { "name": "Treasure Hunter", "level": 15 },
+    { "name": "Resist Gravity", "level": 20 },
+    { "name": "Evasion Bonus II", "level": 30 },
+    { "name": "Resist Gravity II", "level": 40 },
+    { "name": "Treasure Hunter II", "level": 45 },
+    { "name": "Damage Limit Plus", "level": 50 },
+    { "name": "Evasion Bonus III", "level": 50 },
+    { "name": "Triple Attack", "level": 55 },
+    { "name": "Assassin", "level": 60 },
+    { "name": "Resist Gravity III", "level": 66 },
+    { "name": "Evasion Bonus IV", "level": 70 },
+    { "name": "Resist Gravity IV", "level": 75 }
+  ],
   "about": {
     "Assassin": "Lets Trick Attack pass on the extra damage and enmity of weapon skills.",
     "Bully": "Weakens a monster for 30 seconds.",

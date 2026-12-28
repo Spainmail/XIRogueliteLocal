@@ -13,8 +13,8 @@ namespace Roguelite
 
         readonly World world;
         readonly Action<Action<Reporter>> run;                // does the work in the background, then calls Fresh
-        readonly DataGridView jobs = Look.Grid(0, 0, 150, 450), list = Look.Grid(160, 54, 476, 304);
-        readonly Label title = Look.Label("", 160, 0, 476, 18, Look.Bright), detail = Look.Label("", 160, 364, 476, 50, Look.Dim);
+        readonly DataGridView jobs = Look.Grid(0, 0, 180, 450), list = Look.Grid(190, 54, 746, 304);
+        readonly Label title = Look.Label("", 190, 0, 746, 18, Look.Bright), detail = Look.Label("", 190, 364, 746, 50, Look.Dim);
         readonly Dictionary<View, Button> views = new Dictionary<View, Button>();
         readonly Button buy, buySupport;
         View view = View.Bonuses;
@@ -32,16 +32,16 @@ namespace Roguelite
             jobs.ColumnHeadersVisible = false;
             jobs.SelectionChanged += (_, e) => PickJob();
             list.SelectionChanged += (_, e) => { if (!filling) FreshDetail(); };
-            var x = 160;
+            var x = 190;
             foreach (var one in new[] { Tuple.Create(View.Bonuses, "Level bonuses"), Tuple.Create(View.Skills, "Skill ranks"), Tuple.Create(View.Abilities, "Early abilities"), Tuple.Create(View.Totals, "Totals") })
             {
-                var button = Look.Button(one.Item2, x, 22, 116, (_, e) => { view = one.Item1; FreshList(true); });
-                x += 120;
+                var button = Look.Button(one.Item2, x, 22, 182, (_, e) => { view = one.Item1; FreshList(true); });
+                x += 188;
                 views[one.Item1] = button;
                 panel.Controls.Add(button);
             }
-            buy = Look.Button("", 160, 420, 234, (_, e) => run((Action<Reporter>)buy.Tag), 30);
-            buySupport = Look.Button("", 402, 420, 234, (_, e) => run((Action<Reporter>)buySupport.Tag), 30);
+            buy = Look.Button("", 190, 420, 369, (_, e) => run((Action<Reporter>)buy.Tag), 30);
+            buySupport = Look.Button("", 567, 420, 369, (_, e) => run((Action<Reporter>)buySupport.Tag), 30);
             panel.Controls.AddRange(new Control[] { jobs, title, list, detail, buy, buySupport });
         }
 
@@ -172,8 +172,16 @@ namespace Roguelite
         void FillBonuses()
         {
             Columns(list, Tuple.Create("Lv", 32), Tuple.Create("Bonus", 0), Tuple.Create("Main", 62), Tuple.Create("Support", 66));
+            // what comes without buying anything stands between the bonuses, at the level where it comes
+            var free = job.abilities.Select(a => new Free { Level = a.After(Progress.Steps(job, a, false)), Name = a.name, Kind = "ability" }).Concat(job.traits.Select(t => new Free { Level = t.level, Name = t.name, Kind = "trait" })).OrderBy(f => f.Level).ToList();
             foreach (var bonus in job.bonuses)
             {
+                foreach (var one in free.Where(f => f.Level == bonus.level))
+                {
+                    var gift = list.Rows[list.Rows.Add(one.Level.ToString(), $"{one.Name} ({one.Kind})", "free")];
+                    gift.Tag = one;
+                    gift.DefaultCellStyle.ForeColor = Look.Warn;
+                }
                 var row = list.Rows[list.Rows.Add(bonus.level.ToString(), bonus.Text)];
                 row.Tag = bonus;
                 row.Cells[1].ToolTipText = bonus.Text;
@@ -183,6 +191,8 @@ namespace Roguelite
                 else row.Cells[1].Style.ForeColor = Look.Bright;
             }
         }
+
+        class Free { public int Level; public string Name, Kind; }
 
         void FillPrice(DataGridViewCell cell, Bonus bonus, bool support)
         {
@@ -309,6 +319,12 @@ namespace Roguelite
         {
             var from = job;
             var chosen = Chosen;
+            if (chosen.Count == 0 && list.CurrentRow?.Tag is Free free)
+            {
+                detail.Text = $"{job.name} gets the {free.Kind} {free.Name} at level {free.Level} for free. It needs no job points.";
+                buy.Visible = buySupport.Visible = false;
+                return;
+            }
             List<Bonus> main = Progress.Buyable(job, chosen, false), support = Progress.Buyable(job, chosen, true);
             if (chosen.Count == 1)
             {

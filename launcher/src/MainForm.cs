@@ -12,7 +12,7 @@ namespace Roguelite
 {
     class MainForm : Form
     {
-        const int W = 660, H = 608;
+        const int W = Look.Wide + 24, H = 608;
         readonly World world;
         readonly Banner banner = new Banner { Bounds = new Rectangle(0, 0, W, 64) };
         readonly Bar bar = new Bar { Bounds = new Rectangle(12, H - 22, W - 24, 12) };
@@ -49,8 +49,8 @@ namespace Roguelite
                 var panel = new Panel { Bounds = new Rectangle(12, 104, W - 24, H - 104 - 50), BackColor = Look.Back, Visible = false };
                 tab.Item2(panel);
                 var name = tab.Item1;
-                var button = Look.Button(name, x, 72, 84, (_, e) => Show(name));
-                x += 92;
+                var button = Look.Button(name, x, 72, 126, (_, e) => Show(name));
+                x += 135;
                 pages[name] = panel; tabs[name] = button;
                 Controls.Add(button); Controls.Add(panel);
             }
@@ -119,7 +119,7 @@ namespace Roguelite
         /// <summary>Reads or purchases upgrades. While the world runs this happens beside it, because PLAY is still busy then.</summary>
         async void Upgrade(Action<Reporter> job)
         {
-            if (work == null) { Do(job); return; }
+            if (work == null) { Do(to => { world.OpenDatabase(to); job(to); }); return; }
             if (upgrading) return;
             if (!playing || !world.Server.AnyRunning) { Say("Wait until this is finished."); return; }
             upgrading = true;
@@ -157,10 +157,10 @@ namespace Roguelite
         // ---- PLAY ----
         void BuildPlay(Panel panel)
         {
-            play = Look.Button("PLAY", 188, 60, 260, (_, e) => PressPlay(), 64);
+            play = Look.Button("PLAY", (Look.Wide - 260) / 2, 60, 260, (_, e) => PressPlay(), 64);
             play.Font = Look.Big; play.ForeColor = Look.Bright; play.FlatAppearance.BorderColor = Look.Bright;
             playText = Look.Label("", 0, 142, W - 24, 20); playText.TextAlign = ContentAlignment.MiddleCenter;
-            playInfo = Look.Label("", 150, 200, 420, 110, Look.Dim);
+            playInfo = Look.Label("", 290, 200, 640, 110, Look.Dim);
             panel.Controls.AddRange(new Control[] { play, playText, playInfo });
         }
 
@@ -170,7 +170,7 @@ namespace Roguelite
             if (work != null) return;
             if (!world.Ready) { Show("SETUP"); return; }
             playing = true;
-            Do(world.Play);
+            Do(world.Play, () => { if (page == "UPGRADES" || page == "PARTY") Show(page); });   // the run may have paid something
         }
 
         void FreshPlay()
@@ -186,25 +186,25 @@ namespace Roguelite
         // ---- SETUP ----
         void BuildSetup(Panel panel)
         {
-            gameFolder = Look.Box(0, 22, 470);
-            gameInfo = Look.Label("", 0, 48, 636, 18, Look.Dim);
-            useCopy = Look.Radio("Make a separate copy of the game (recommended: your own install is never touched)", 0, 72, 636, Config.UseCopy);
-            useExisting = Look.Radio("Use my installed game as it is (saves disk space)", 0, 94, 636, !Config.UseCopy);
+            gameFolder = Look.Box(0, 22, 770);
+            gameInfo = Look.Label("", 0, 48, Look.Wide, 18, Look.Dim);
+            useCopy = Look.Radio("Make a separate copy of the game (recommended: your own install is never touched)", 0, 72, Look.Wide, Config.UseCopy);
+            useExisting = Look.Radio("Use my installed game as it is (saves disk space)", 0, 94, Look.Wide, !Config.UseCopy);
             serverFrom = Look.Drop(110, 126, 360, "Download the latest server", "Server package from this PC (.zip)...", "A server I built myself (folder)...");
             serverFrom.SelectedIndex = string.IsNullOrEmpty(Config.OwnServerDir) ? 0 : 2;
             serverFrom.SelectionChangeCommitted += (_, e) => PickServer();
-            steps = Look.Label("", 0, 166, 420, 112);
-            var go = Look.Button("INSTALL", 480, 166, 156, (_, e) => PressInstall(), 44);
+            steps = Look.Label("", 0, 166, 760, 112);
+            var go = Look.Button("INSTALL", 780, 166, 156, (_, e) => PressInstall(), 44);
             go.ForeColor = Look.Bright; go.FlatAppearance.BorderColor = Look.Bright;
-            var stop = Look.Button("Stop", 480, 214, 156, (_, e) => { if (!playing) work?.Cancel(); });
+            var stop = Look.Button("Stop", 780, 214, 156, (_, e) => { if (!playing) work?.Cancel(); });
             gameFolder.Text = Config.SourceFfxi != "" ? Config.SourceFfxi : Game.Find()?.Ffxi ?? "";
             gameFolder.TextChanged += (_, e) => GameInfo();
-            var browse = Look.Button("Browse", 478, 20, 76, (_, e) => { using (var pick = new FolderBrowserDialog { Description = "Pick your FINAL FANTASY XI folder", SelectedPath = Directory.Exists(gameFolder.Text) ? gameFolder.Text : "" }) if (pick.ShowDialog(this) == DialogResult.OK) gameFolder.Text = pick.SelectedPath; });
-            var find = Look.Button("Find", 560, 20, 76, (_, e) => { var found = Game.Find(); if (found != null) gameFolder.Text = found.Ffxi; else MessageBox.Show(this, "FINAL FANTASY XI was not found on this PC. If it is not installed yet, see part 1 of INSTALL.md. Otherwise use Browse.", App.Name); });
+            var browse = Look.Button("Browse", 778, 20, 76, (_, e) => { using (var pick = new FolderBrowserDialog { Description = "Pick your FINAL FANTASY XI folder", SelectedPath = Directory.Exists(gameFolder.Text) ? gameFolder.Text : "" }) if (pick.ShowDialog(this) == DialogResult.OK) gameFolder.Text = pick.SelectedPath; });
+            var find = Look.Button("Find", 860, 20, 76, (_, e) => { var found = Game.Find(); if (found != null) gameFolder.Text = found.Ffxi; else MessageBox.Show(this, "FINAL FANTASY XI was not found on this PC. If it is not installed yet, see part 1 of INSTALL.md. Otherwise use Browse.", App.Name); });
             var update = Look.Button("Update server", 0, 300, 150, (_, e) => UpdateServer());
             var ashita = Look.Button("Update Ashita", 158, 300, 150, (_, e) => Do(to => { if (Ashita.GameRunning) throw new PlayerException("Close the game first."); world.Ashita.Download(to, true); to.Say("Ashita is up to date."); }));
             panel.Controls.AddRange(new Control[] { Look.Label("Your updated FINAL FANTASY XI folder", 0, 0, 500, 18, Look.Bright), gameFolder, browse, find, gameInfo, useCopy, useExisting, Look.Label("Game server", 0, 130, 100), serverFrom, steps, go, stop, update, ashita,
-                Look.Label("PLAY uses what is installed. Nothing updates by itself.", 0, 330, 636, 16, Look.Dim) });
+                Look.Label("PLAY uses what is installed. Nothing updates by itself.", 0, 330, Look.Wide, 16, Look.Dim) });
             lockable.AddRange(new Control[] { gameFolder, browse, find, useCopy, useExisting, serverFrom, go, update, ashita });
         }
 
@@ -260,7 +260,7 @@ namespace Roguelite
         void FreshSetup()
         {
             GameInfo();
-            steps.Text = string.Join("\n", world.Status().Select(s => (s.Done ? "[x] " : "[ ] ") + s.Name.PadRight(22) + (s.State.Length > 32 ? s.State.Substring(0, 31) + "~" : s.State)));
+            steps.Text = string.Join("\n", world.Status().Select(s => (s.Done ? "[x] " : "[ ] ") + s.Name.PadRight(22) + (s.State.Length > 80 ? s.State.Substring(0, 79) + "~" : s.State)));
         }
 
         // ---- ADD-ONS ----
@@ -268,10 +268,10 @@ namespace Roguelite
         {
             filter = Look.Box(50, 0, 180);
             filter.TextChanged += (_, e) => FreshAddons();
-            addons = Look.Grid(0, 30, 636, 392);
+            addons = Look.Grid(0, 30, Look.Wide, 392);
             addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "On", Width = 40, ReadOnly = true });
             addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Name", Width = 130, ReadOnly = true });
-            addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "What it does", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true });
+            addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "What it does", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, ReadOnly = true, DefaultCellStyle = new DataGridViewCellStyle { WrapMode = DataGridViewTriState.True } });
             addons.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "", Width = 84, ReadOnly = true });
             foreach (DataGridViewColumn column in addons.Columns) column.SortMode = DataGridViewColumnSortMode.NotSortable;
             addons.CellClick += (_, e) => { if (e.RowIndex >= 0 && (e.ColumnIndex == 0 || e.ColumnIndex == 3)) PressAddon(e.RowIndex, e.ColumnIndex); };
@@ -294,6 +294,8 @@ namespace Roguelite
                 if (filter.Text != "" && (one.Name + " " + one.Description).IndexOf(filter.Text, StringComparison.OrdinalIgnoreCase) < 0) continue;
                 var row = addons.Rows[addons.Rows.Add(one.Installed ? one.On ? "[x]" : "[ ]" : "", (one.Catalog?.name ?? one.Name) + (one.Plugin ? " *" : ""), one.Description, !one.Installed ? "INSTALL" : one.Needed ? "" : "remove")];
                 row.Tag = one;
+                var lines = TextRenderer.MeasureText(one.Description, Look.Normal, new Size(addons.Columns[2].Width - 10, 0), TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height;
+                row.Height = Math.Max(row.Height, lines + 6);
                 row.Cells[2].ToolTipText = one.Description + (one.Author == "" ? "" : "\nby " + one.Author) + (one.Version == "" ? "" : "\nversion " + one.Version) + (one.Catalog == null ? "" : "\n" + one.Catalog.license + ", " + one.Catalog.homepage) + (one.Plugin ? "\n* plugin" : "");
                 if (!one.Installed) { row.DefaultCellStyle.ForeColor = Look.Dim; row.Cells[3].Style.ForeColor = Look.Bright; } else if (one.On) row.Cells[0].Style.ForeColor = Look.Bright;
             }
@@ -384,7 +386,7 @@ namespace Roguelite
         // ---- LOG ----
         void BuildLog(Panel panel)
         {
-            log.Bounds = new Rectangle(0, 0, 636, 420);
+            log.Bounds = new Rectangle(0, 0, Look.Wide, 420);
             panel.Controls.AddRange(new Control[] { log, Look.Button("Copy", 0, 428, 100, (_, e) => { if (log.TextLength > 0) Clipboard.SetText(log.Text); }), Look.Button("Open logs folder", 108, 428, 160, (_, e) => { Directory.CreateDirectory(world.Install.Logs); Look.Open(world.Install.Logs); }) });
         }
     }

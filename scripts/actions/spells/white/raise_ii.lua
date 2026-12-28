@@ -18,7 +18,6 @@ spellObject.onMagicCastingCheck = function(caster, target, spell)
     -- Non-PC targets must be explicitly raisable (behavior bit)
     if
         not target:isPC() and
-        not target:isCompanion() and
         bit.band(target:getBehavior(), xi.behavior.RAISABLE) == 0
     then
         return xi.msg.basic.MAGIC_CANNOT_BE_CAST
@@ -28,7 +27,7 @@ spellObject.onMagicCastingCheck = function(caster, target, spell)
 end
 
 spellObject.onSpellCast = function(caster, target, spell)
-    if target:isPC() or target:isCompanion() then
+    if target:isPC() then
         target:sendRaise(2)
     end
 

@@ -29,14 +29,10 @@
 #include "entities/char_entity.h"
 #include "entities/trust_entity.h"
 #include "items/item_weapon.h"
-#include "mob_spell_container.h"
-#include "notoriety_container.h"
-#include "party.h"
 #include "player_controller.h"
 #include "recast_container.h"
 #include "utils/charutils.h"
 
-#include <algorithm>
 #include <tuple>
 
 namespace
@@ -73,7 +69,7 @@ constexpr int32 fastRecoveryDivisor  = 20;
 
 CTrustController::CTrustController(CCharEntity* PChar, CTrustEntity* PTrust)
 : CMobController(PTrust)
-, m_GambitsContainer(std::make_unique<gambits::CGambitsContainer>(PTrust))
+, m_GambitsContainer(std::make_unique<gambits::CGambitsContainer>(PTrust, this))
 , m_failedRepositionAttempts(0)
 , m_InTransit(false)
 , m_SpawnTime(timer::now())
@@ -123,11 +119,6 @@ auto CTrustController::Tick(timer::time_point tick) -> Task<void>
         co_return;
     }
 
-    if (PTrust->isCompanion())
-    {
-        UpdateFightsAlone();
-    }
-
     const bool nonCombatFollowTrust = PTrust->getMobMod(xi::MobMod::TrustDistance) == TRUST_MOVEMENT_TYPE::NON_COMBAT;
 
     if (PTrust->PMaster->PAI->IsEngaged() && nonCombatFollowTrust)
@@ -159,7 +150,7 @@ auto CTrustController::DoCombatTick(timer::time_point tick) -> Task<void>
     // Out of combat recovery starts over from the slow phase after every fight
     m_CombatEndTime = m_Tick;
 
-    if (!PMaster->PAI->IsEngaged() && (!m_fightsAlone || FindAttacker() == nullptr))
+    if (!PMaster->PAI->IsEngaged())
     {
         PTrust->PAI->Internal_Disengage();
     }
@@ -366,29 +357,6 @@ auto CTrustController::DoRoamTick(timer::time_point tick) -> Task<void>
 {
     TracyZoneScoped;
 
-    if (static_cast<CTrustEntity*>(POwner)->isCompanion())
-    {
-        // Walking would interrupt the raise
-        if (POwner->PAI->IsCurrentState<CMagicState>())
-        {
-            co_return;
-        }
-
-        if (m_fightsAlone)
-        {
-            if (const auto* PAttacker = FindAttacker())
-            {
-                POwner->PAI->Internal_Engage(PAttacker->entityId());
-                co_return;
-            }
-        }
-
-        if (co_await DoRaiseTick(tick))
-        {
-            co_return;
-        }
-    }
-
     auto*      PMaster              = static_cast<CCharEntity*>(POwner->PMaster);
     const auto masterLastAttackTime = static_cast<CPlayerController*>(PMaster->PAI->GetController())->getLastAttackTime();
     const bool masterMeleeSwing     = masterLastAttackTime > timer::now() - 1s;
@@ -420,7 +388,7 @@ auto CTrustController::DoRoamTick(timer::time_point tick) -> Task<void>
     }
 
     const uint8          currentPartyPos = GetPartyPosition();
-    const CBattleEntity* PFollowTarget   = GetFollowTarget();
+    const CBattleEntity* PFollowTarget   = (GetPartyPosition() > 0) ? static_cast<CBattleEntity*>(PMaster->PTrusts.at(currentPartyPos - 1)) : POwner->PMaster;
     const float          currentDistance = distance(POwner->loc.p, PFollowTarget->loc.p);
 
     // Formation following thresholds (in yalms)
@@ -645,64 +613,47 @@ auto CTrustController::Cast(const EntityId target, xi::Spell spellid) -> bool
 
     const auto castTarget = PSpell->getValidTarget() == xi::TargetType::Self ? EntityId(POwner) : target;
 
-    const auto PTarget      = castTarget.resolve<CBattleEntity>();
-    const auto PSpellFamily = PSpell->getSpellFamily();
-    bool       canCast      = true;
-
-    // clang-format off
-    static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts(
-        [&](const CBattleEntity* PMember)
-    {
-        if (PMember->objtype == TYPE_TRUST && PMember->PAI->IsCurrentState<CMagicState>())
-        {
-            const auto MState = static_cast<CMagicState*>(PMember->PAI->GetCurrentState());
-
-            if (MState)
-            {
-                const auto MSpell       = MState->GetSpell();
-                const auto MTarget      = MState->target().resolve();
-                const auto MSpellFamily = MSpell->getSpellFamily();
-                const auto MSpellID     = MSpell->getID();
-
-                if (PSpell->isBuff())
-                {
-                    if (PSpellFamily == MSpellFamily && spellid <= MSpellID)
-                    {
-                        canCast = false;
-                    }
-                }
-                if (PSpell->isCure())
-                {
-                    if (PTarget && PTarget == MTarget && PTarget->GetHPP() > 50)
-                    {
-                        canCast = false;
-                    }
-                }
-                if (PSpell->isDebuff())
-                {
-                    if (PSpellFamily == MSpellFamily && spellid <= MSpellID)
-                    {
-                        canCast = false;
-                    }
-                }
-                if (PSpell->isNa())
-                {
-                    if (PSpellFamily == MSpellFamily && spellid == MSpellID)
-                    {
-                        canCast = false;
-                    }
-                }
-            }
-        }
-    });
-    // clang-format on
-
-    if (!canCast)
+    if (gambits::IsSpellCovered(*this, spellid, castTarget.resolve<CBattleEntity>()))
     {
         return false;
     }
 
     return CMobController::Cast(castTarget, spellid);
+}
+
+auto CTrustController::GetGambits() const -> gambits::CGambitsContainer*
+{
+    return m_GambitsContainer.get();
+}
+
+auto CTrustController::GetMaster() const -> CCharEntity*
+{
+    return static_cast<CCharEntity*>(POwner->PMaster);
+}
+
+auto CTrustController::GetFallenMembers() const -> std::vector<CBattleEntity*>
+{
+    std::vector<CBattleEntity*> fallen;
+    if (POwner->GetBattleTarget() == nullptr)
+    {
+        return fallen;
+    }
+
+    const auto check = [&](CBattleEntity* PMember)
+    {
+        if (PMember->isDead())
+        {
+            fallen.emplace_back(PMember);
+        }
+    };
+    GetMaster()->ForParty(check);
+
+    return fallen;
+}
+
+auto CTrustController::GetSpells() const -> CMobSpellContainer*
+{
+    return static_cast<CTrustEntity*>(POwner)->SpellContainer;
 }
 
 auto CTrustController::GetTopEnmity() const -> CBattleEntity*
@@ -714,166 +665,7 @@ auto CTrustController::GetTopEnmity() const -> CBattleEntity*
     {
         return PMob->PEnmityContainer->GetHighestEnmity();
     }
-
-    if (const auto* PMob = dynamic_cast<CMobEntity*>(POwner->GetBattleTarget()); PMob && m_fightsAlone)
-    {
-        return PMob->PEnmityContainer->GetHighestEnmity();
-    }
-
     return PEntity;
-}
-
-auto CTrustController::GetFallenMembers(const float range) const -> std::vector<CBattleEntity*>
-{
-    TracyZoneScoped;
-
-    std::vector<CBattleEntity*> fallen;
-    std::vector<CBattleEntity*> beingRaised;
-
-    const auto check = [&](CBattleEntity* PMember)
-    {
-        if (PMember->PAI->IsCurrentState<CMagicState>())
-        {
-            const auto* PState = static_cast<CMagicState*>(PMember->PAI->GetCurrentState());
-            if (PState->GetSpell()->getSpellFamily() == xi::SpellFamily::Raise)
-            {
-                beingRaised.emplace_back(PState->target().resolve<CBattleEntity>());
-            }
-        }
-
-        if (PMember->isAlive() || PMember->loc.zone != POwner->loc.zone || distance(POwner->loc.p, PMember->loc.p) > range)
-        {
-            return;
-        }
-
-        // The player has a raise or tractor to answer first
-        if (const auto* PChar = dynamic_cast<CCharEntity*>(PMember); PChar && (PChar->m_hasRaise || PChar->m_hasTractor))
-        {
-            return;
-        }
-
-        if (const auto* PTrust = dynamic_cast<CTrustEntity*>(PMember); PTrust && !PTrust->isCompanion())
-        {
-            return;
-        }
-
-        fallen.emplace_back(PMember);
-    };
-    static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts(check);
-
-    std::erase_if(fallen, [&](CBattleEntity* PMember)
-                  {
-                      return std::ranges::contains(beingRaised, PMember);
-                  });
-
-    return fallen;
-}
-
-// After a fight, or with nothing near. Goes up to the fallen if needed.
-auto CTrustController::DoRaiseTick(const timer::time_point tick) -> Task<bool>
-{
-    TracyZoneScoped;
-
-    auto* PTrust = static_cast<CTrustEntity*>(POwner);
-    if (!PTrust->SpellContainer->GetBestAvailable(xi::SpellFamily::Raise))
-    {
-        co_return false;
-    }
-
-    // Stays with the player instead when the player goes far away
-    auto fallen = GetFallenMembers(WarpDistance);
-    std::erase_if(fallen, [&](const CBattleEntity* PMember)
-                  {
-                      return distance(POwner->PMaster->loc.p, PMember->loc.p) > WarpDistance;
-                  });
-    if (fallen.empty())
-    {
-        co_return false;
-    }
-
-    const auto* PNearest = *std::ranges::min_element(fallen, {}, [&](const CBattleEntity* PMember)
-                                                     {
-                                                         return distance(POwner->loc.p, PMember->loc.p);
-                                                     });
-    if (distance(POwner->loc.p, PNearest->loc.p) > CastingDistance)
-    {
-        if (POwner->PAI->PathFind->PathTo(PNearest->loc.p, PATHFLAG_RUN))
-        {
-            POwner->PAI->PathFind->FollowPath(m_Tick);
-        }
-        else
-        {
-            POwner->PAI->PathFind->StepTo(PNearest->loc.p, true);
-        }
-
-        co_return true;
-    }
-
-    POwner->PAI->PathFind->Clear();
-    co_await m_GambitsContainer->Tick(tick, gambits::GambitScope::RaiseOnly);
-    co_return true;
-}
-
-// The one in front in the party. A companion that is down doesn't lead anyone.
-auto CTrustController::GetFollowTarget() const -> CBattleEntity*
-{
-    auto* PMaster = static_cast<CCharEntity*>(POwner->PMaster);
-    for (auto position = GetPartyPosition(); position > 0; --position)
-    {
-        if (auto* PTrust = PMaster->PTrusts.at(position - 1); PTrust->isAlive())
-        {
-            return PTrust;
-        }
-    }
-
-    return PMaster;
-}
-
-// The nearest enemy that fights anyone in the party
-auto CTrustController::FindAttacker() const -> CBattleEntity*
-{
-    TracyZoneScoped;
-
-    auto*          PMaster  = static_cast<CCharEntity*>(POwner->PMaster);
-    CBattleEntity* PNearest = nullptr;
-
-    const auto check = [&](const CBattleEntity* PMember)
-    {
-        // Also drops enemies that are gone
-        if (!PMember->PNotorietyContainer->hasEnmity())
-        {
-            return;
-        }
-
-        for (auto* PEnemy : *PMember->PNotorietyContainer)
-        {
-            const auto enemyDistance = distance(POwner->loc.p, PEnemy->loc.p);
-            if (PEnemy->isDead() || !PEnemy->PAI->IsEngaged() || PEnemy->loc.zone != POwner->loc.zone || enemyDistance > WarpDistance || !PMaster->IsMobOwner(PEnemy))
-            {
-                continue;
-            }
-
-            if (PNearest == nullptr || enemyDistance < distance(POwner->loc.p, PNearest->loc.p))
-            {
-                PNearest = PEnemy;
-            }
-        }
-    };
-    PMaster->ForPartyWithTrusts(check);
-
-    return PNearest;
-}
-
-void CTrustController::UpdateFightsAlone()
-{
-    if (POwner->PMaster->isDead())
-    {
-        m_fightsAlone = true;
-    }
-    else if (m_fightsAlone && (POwner->PMaster->PAI->IsEngaged() || FindAttacker() == nullptr))
-    {
-        m_fightsAlone = false;
-    }
 }
 
 auto CTrustController::GetPartyPosition() const -> uint8

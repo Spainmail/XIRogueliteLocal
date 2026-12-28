@@ -1,11 +1,9 @@
 -----------------------------------
 -- Companions
--- Party members a player makes, levels and dresses. They fight through the trust system.
+-- Party members a player makes, levels and dresses. They are characters the server plays.
 -- Core part: src/map/utils/companionutils.h
--- How they fight: scripts/actions/spells/trust/companion.lua
+-- How they fight: scripts/globals/companion_tactics.lua
 -- Player commands: scripts/commands/companion.lua
------------------------------------
-require('scripts/globals/trust')
 -----------------------------------
 xi = xi or {}
 xi.companion = xi.companion or {}
@@ -37,25 +35,27 @@ xi.companion.result =
     INVENTORY_FULL   = 13,
     SLOT_EMPTY       = 14,
     FAILED           = 15,
+    NOT_CALLED       = 16,
 }
 
 xi.companion.resultText =
 {
     [xi.companion.result.NOT_FOUND       ] = 'You have no one by that name.',
     [xi.companion.result.INVALID_NAME    ] = 'Names are 3 to 15 letters, without spaces.',
-    [xi.companion.result.NAME_TAKEN      ] = 'You already have someone with that name.',
+    [xi.companion.result.NAME_TAKEN      ] = 'Someone already has that name.',
     [xi.companion.result.INVALID_LOOK    ] = 'There is no such race or face. Faces go from 0 to 15.',
     [xi.companion.result.INVALID_JOB     ] = 'That is not a job, or the main and support jobs are the same.',
     [xi.companion.result.CALLED_OUT      ] = 'Dismiss them first.',
-    [xi.companion.result.WEARS_GEAR      ] = 'They still hold gear. Take it back on every job first.',
+    [xi.companion.result.WEARS_GEAR      ] = 'They still hold items. Call them and use !companion unequip (name) all first.',
     [xi.companion.result.ITEM_MISSING    ] = 'That item is not in your inventory, or you are using it.',
     [xi.companion.result.CANNOT_WEAR     ] = 'Their job or race can not wear that there.',
     [xi.companion.result.LEVEL_TOO_LOW   ] = 'Their level is too low for that.',
     [xi.companion.result.NEEDS_DUAL_WIELD] = 'They need Dual Wield for a second weapon.',
     [xi.companion.result.SLOT_CONFLICT   ] = 'That does not go with their main weapon.',
-    [xi.companion.result.INVENTORY_FULL  ] = 'You can not take back what comes off. Make room, or put away your own copy of a rare item.',
+    [xi.companion.result.INVENTORY_FULL  ] = 'There is no room for that, or the one who gets it already has that rare item.',
     [xi.companion.result.SLOT_EMPTY      ] = 'There is nothing in that slot.',
-    [xi.companion.result.FAILED          ] = 'That could not be saved. Nothing has changed.',
+    [xi.companion.result.FAILED          ] = 'That did not work. Try again in a moment.',
+    [xi.companion.result.NOT_CALLED      ] = 'Call them first.',
 }
 
 local maxPartySize  = 6
@@ -121,7 +121,6 @@ xi.companion.changeJobs = function(player, companion, mainJob, subJob)
     return result == xi.companion.result.OK, xi.companion.resultText[result]
 end
 
--- The rules for calling a trust, without the permit and Rhapsody key items
 ---@param player CBaseEntity
 ---@return string? reason # nil if one more can be called
 xi.companion.whyNotCall = function(player)
@@ -133,26 +132,31 @@ xi.companion.whyNotCall = function(player)
         return 'You can not call them in an alliance.'
     end
 
-    if not player:canUseMisc(xi.zoneMisc.TRUST) then
-        return 'You can not call them in this area.'
-    end
-
     local leader = player:getPartyLeader()
     if leader and leader:getID() ~= player:getID() then
         return 'Only the party leader can call them.'
     end
 
-    if player:isSeekingParty() then
-        return 'You can not call them while seeking a party.'
+    if player:inMogHouse() then
+        return 'You can not call them in a mog house.'
     end
 
-    if player:hasEnmity() then
-        return 'You can not call them while an enemy is after you.'
+    if player:isDead() or player:hasEnmity() then
+        return 'You can not call them in a fight.'
     end
 
-    local partySize  = 0
-    local calledOut  = 0
+    -- They count as participants, and may only join before it starts
+    if player:getBattlefield() then
+        return 'You can not call them in this battle.'
+    end
+
+    local partySize = 0
+    local calledOut = 0
     for _, member in ipairs(player:getPartyWithTrusts()) do
+        if member:isTrust() then
+            return 'Dismiss your alter egos first.'
+        end
+
         partySize = partySize + 1
 
         if member:isCompanion() then
@@ -167,41 +171,7 @@ xi.companion.whyNotCall = function(player)
         return 'Your party is full.'
     end
 
-    local battlefield = xi.battlefield.contents[player:getBattlefieldID()]
-    if
-        (battlefield and not battlefield.allowTrusts) or
-        not xi.trust.checkBattlefieldTrustCount(player)
-    then
-        return 'You can not call them in this battle.'
-    end
-
     return nil
-end
-
--- Everyone called out by this player gets what the player gets, unless knocked out
-local function onExperience(player, mob, exp)
-    local amount = math.floor(exp * xi.settings.main.COMPANION_EXP_RATE)
-    if amount <= 0 then
-        return
-    end
-
-    for _, member in ipairs(player:getPartyWithTrusts()) do
-        local master = member:getMaster()
-        if
-            member:isCompanion() and
-            member:isAlive() and
-            master and
-            master:getID() == player:getID()
-        then
-            local oldLevel, newLevel = player:addCompanionExp(member:getCompanionId(), amount)
-            if newLevel > oldLevel then
-                -- The new level can bring new abilities and spells
-                member:removeAllGambits()
-                xi.actions.spells.trust.companion.onMobSpawn(member)
-                player:printToPlayer(string.format('%s reaches level %d!', member:getPacketName(), newLevel), xi.msg.channel.SYSTEM_3)
-            end
-        end
-    end
 end
 
 ---@param player CBaseEntity
@@ -214,31 +184,9 @@ xi.companion.call = function(player, companion)
         return false, reason
     end
 
-    if not player:spawnCompanion(companion.id) then
-        return false, string.format('%s is already here.', companion.name)
+    if not player:callCompanion(companion.id) then
+        return false, string.format('%s is already here, or still leaving.', companion.name)
     end
-
-    player:removeListener('COMPANION_EXP')
-    player:addListener('EXPERIENCE_POINTS', 'COMPANION_EXP', onExperience)
 
     return true
-end
-
--- Called companions come along to the next zone. Where they can't be called, they wait for one where they can.
----@param player CBaseEntity
-xi.companion.onZoneIn = function(player)
-    local called = {}
-    for _, companion in ipairs(player:getCompanions()) do
-        if companion.position > 0 then
-            table.insert(called, companion)
-        end
-    end
-
-    table.sort(called, function(a, b)
-        return a.position < b.position
-    end)
-
-    for _, companion in ipairs(called) do
-        xi.companion.call(player, companion)
-    end
 end

@@ -4492,6 +4492,12 @@ void DistributeGil(CCharEntity* PChar, CMobEntity* PMob)
         // clang-format off
             PChar->ForAlliance([PMob, &members](CBattleEntity* PPartyMember)
             {
+                // Companions leave their share to the players
+                if (companionutils::IsCompanion(PPartyMember))
+                {
+                    return;
+                }
+
                 if (PPartyMember->getZone() == PMob->getZone() && isWithinDistance(PPartyMember->loc.p, PMob->loc.p, 100.0f)) // TODO: verify range
                 {
                     members.emplace_back(static_cast<CCharEntity*>(PPartyMember));
@@ -6922,12 +6928,9 @@ auto HomePoint(CCharEntity* PChar, bool resetHPMP) -> bool
 
         PChar->SetDeathTime(timer::time_point::min());
 
-        // Companions stay behind when nobody raised the player
-        PChar->ClearTrusts();
-        companionutils::ForgetAll(PChar);
-
         PChar->health.hp = PChar->GetMaxHP();
         PChar->health.mp = PChar->GetMaxMP();
+        companionutils::Restore(PChar->id);
 
         // Homepointing increases beastmen influence.
         const xi::Region deathRegion = PChar->loc.zone->GetRegionID();
@@ -7670,7 +7673,7 @@ void loadDeathTimestamp(CCharEntity* PChar)
         if (PChar->health.hp == 0)
         {
             PChar->SetDeathTime(timer::time_point(timer::now() - secondsSinceDeath));
-            PChar->Die(CCharEntity::deathDuration() - secondsSinceDeath);
+            PChar->Die(PChar->deathDuration() - secondsSinceDeath);
         }
     }
 }

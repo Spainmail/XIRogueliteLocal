@@ -760,7 +760,6 @@ public:
     void ReloadPartyDec();
     auto ReloadParty() const -> bool;
     void ClearTrusts();
-    void ClearTrustsExceptCompanions();
     void RemoveTrust(CTrustEntity*);
 
     auto persist() const -> CharPersist;
@@ -787,8 +786,8 @@ public:
 
     static constexpr timer::duration death_update_frequency = 16s;
 
-    // How long a defeated player can wait for a raise
-    static auto deathDuration() -> timer::duration;
+    // How long a defeated character can wait for a raise
+    auto deathDuration() const -> timer::duration;
 
     void SetDeathTime(timer::time_point timestamp);
     auto GetTimeSinceDeath() const -> timer::duration;
@@ -818,12 +817,6 @@ public:
     /* State callbacks */
     auto CanAttack(CBattleEntity* PTarget, std::unique_ptr<CBasicPacket>& errMsg) -> bool override;
     auto OnAttack(CBattleEntity* PTarget, action_t& action) -> bool override;
-
-    auto usesPlayerCombatRules() const -> bool override
-    {
-        return true;
-    }
-
     auto OnAttackError(CAttackState&) -> bool override;
     auto IsValidTarget(uint16 targid, xi::TargetType validTargetFlags, std::unique_ptr<CBasicPacket>& errMsg) -> CBattleEntity* override;
     auto IsValidTarget(EntityId target, xi::TargetType validTargetFlags, std::unique_ptr<CBasicPacket>& errMsg) -> CBattleEntity* override;

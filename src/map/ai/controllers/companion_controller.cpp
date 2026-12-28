@@ -21,32 +21,59 @@
 
 #include "companion_controller.h"
 
+#include "common/utils.h"
+
 #include "ai/ai_container.h"
+#include "ai/helpers/gambits_container.h"
 #include "ai/helpers/pathfind.h"
+#include "ai/states/magic_state.h"
+#include "ai/states/range_state.h"
 #include "battlefield.h"
+#include "enmity_container.h"
 #include "entities/char_entity.h"
 #include "entities/mob_entity.h"
+#include "items/item_weapon.h"
 #include "map_session.h"
+#include "mob_spell_container.h"
+#include "notoriety_container.h"
+#include "party.h"
+#include "status_effect_container.h"
 #include "utils/charutils.h"
+#include "utils/companionutils.h"
 #include "utils/zoneutils.h"
 #include "zone.h"
+
+#include <algorithm>
 
 namespace
 {
 
-constexpr float  kFollowRange      = 3.0f;
-constexpr float  kWarpRange        = 30.0f;
-constexpr float  kAssistRange      = 30.0f;
-constexpr uint16 kWeaponSkillTP    = 1000;
-constexpr uint16 kWeaponSkillCount = 256;
+constexpr float kFollowRange  = 3.0f;
+constexpr float kCastingRange = 15.0f;
+constexpr float kWarpRange    = 30.0f;
+constexpr float kSpacing      = 1.5f; // Between two companions in a fight
+
+// xi.trust.movementType. Anything above 0 is a distance.
+constexpr int16 kStandStill       = -1;
+constexpr int16 kMelee            = 0;
+constexpr float kStandStillRange  = 9.0f; // Where it goes from out of casting range
+constexpr float kRangeTolerance   = 2.5f;
+constexpr uint8 kMaxRetreats      = 3; // An enemy that is after it follows anyway
+constexpr auto  kRepositionPeriod = 3s;
+
+constexpr auto kRestAfter = 5s; // Without a step from the player
 
 } // namespace
 
 CCompanionController::CCompanionController(CCharEntity* PChar, const uint32 masterId)
 : CPlayerController(PChar)
 , m_masterId(masterId)
+, m_gambits(std::make_unique<gambits::CGambitsContainer>(PChar, this))
+, m_spells(std::make_unique<CMobSpellContainer>(PChar))
 {
 }
+
+CCompanionController::~CCompanionController() = default;
 
 auto CCompanionController::Tick(const timer::time_point tick) -> Task<void>
 {
@@ -71,7 +98,7 @@ auto CCompanionController::Tick(const timer::time_point tick) -> Task<void>
     }
 
     // The player is not in any zone while the client loads the next one
-    auto* PMaster = zoneutils::GetChar(m_masterId);
+    const auto* PMaster = GetMaster();
     if (PMaster == nullptr || !PMaster->PSession->hasLoadedZone())
     {
         co_return;
@@ -79,48 +106,63 @@ auto CCompanionController::Tick(const timer::time_point tick) -> Task<void>
 
     if (PMaster->loc.zone != PChar->loc.zone)
     {
-        followToZone(PMaster);
+        followToZone();
         co_return;
     }
 
-    syncBattlefield(PMaster);
+    if (PMaster->loc.p.x != m_masterPosition.x || PMaster->loc.p.z != m_masterPosition.z)
+    {
+        m_masterPosition = PMaster->loc.p;
+        m_masterMoved    = tick;
+    }
+
+    syncBattlefield();
 
     if (PChar->isDead())
     {
-        if (PChar->m_hasRaise)
-        {
-            PChar->Raise();
-        }
-
+        answerRaise();
         co_return;
     }
 
-    if (auto* PTarget = findTarget(PMaster))
-    {
-        if (!PChar->PAI->IsEngaged())
-        {
-            Engage(PTarget->entityId());
-        }
-        else if (PChar->battleTarget() != PTarget->entityId())
-        {
-            ChangeTarget(PTarget->entityId());
-        }
-
-        moveInRange(PTarget, PChar->GetMeleeRange(PTarget) - 0.5f, tick);
-        fight(PTarget);
-        co_return;
-    }
+    updateBuild();
+    updateFightsAlone();
 
     if (PChar->PAI->IsEngaged())
     {
-        Disengage();
+        co_await combatTick(tick);
     }
-
-    moveInRange(PMaster, kFollowRange, tick);
+    else
+    {
+        co_await idleTick(tick);
+    }
 }
 
-void CCompanionController::syncBattlefield(CCharEntity* PMaster) const
+void CCompanionController::updateBuild()
 {
+    auto* PChar = static_cast<CCharEntity*>(POwner);
+
+    const Build build{
+        .mainJob   = PChar->GetMJob(),
+        .subJob    = PChar->GetSJob(),
+        .mainLevel = PChar->GetMLevel(),
+        .subLevel  = PChar->GetSLevel(),
+        .PMain     = PChar->getEquip(SLOT_MAIN),
+        .PRanged   = PChar->getEquip(SLOT_RANGED),
+        .PAmmo     = PChar->getEquip(SLOT_AMMO),
+    };
+
+    if (build == m_build)
+    {
+        return;
+    }
+
+    m_build = build;
+    companionutils::Prepare(PChar, *this);
+}
+
+void CCompanionController::syncBattlefield() const
+{
+    auto* PMaster      = GetMaster();
     auto* PBattlefield = PMaster->PBattlefield;
     if (POwner->PBattlefield != nullptr && POwner->PBattlefield != PBattlefield)
     {
@@ -139,59 +181,396 @@ void CCompanionController::syncBattlefield(CCharEntity* PMaster) const
     }
 }
 
-void CCompanionController::followToZone(const CCharEntity* PMaster) const
+void CCompanionController::followToZone() const
 {
     auto* PChar = static_cast<CCharEntity*>(POwner);
 
-    PChar->loc.destination     = PMaster->getZone();
+    PChar->loc.destination     = GetMaster()->getZone();
     PChar->loc.boundary        = 0;
     PChar->m_moghouseID        = 0;
     PChar->status              = xi::Status::Disappear;
     PChar->requestedZoneChange = true;
 }
 
-auto CCompanionController::findTarget(const CCharEntity* PMaster) const -> CBattleEntity*
-{
-    if (PMaster->isAlive() && PMaster->PAI->IsEngaged())
-    {
-        return PMaster->GetBattleTarget();
-    }
-
-    // Whatever attacks the party, so that a fight goes on after the player falls
-    CBattleEntity* PFound = nullptr;
-    POwner->loc.zone->ForEachMob(
-        [&](CMobEntity* PMob)
-        {
-            if (PFound != nullptr || !PMob->isAlive() || !PMob->PAI->IsEngaged() || !isWithinDistance(PMob->loc.p, POwner->loc.p, kAssistRange))
-            {
-                return;
-            }
-
-            const auto* PVictim = PMob->GetBattleTarget();
-            if (PVictim != nullptr && PVictim->PParty != nullptr && PVictim->PParty == POwner->PParty)
-            {
-                PFound = PMob;
-            }
-        });
-
-    return PFound;
-}
-
-void CCompanionController::fight(CBattleEntity* PTarget)
+void CCompanionController::answerRaise() const
 {
     auto* PChar = static_cast<CCharEntity*>(POwner);
-    if (PChar->health.tp < kWeaponSkillTP || !PChar->PAI->IsEngaged() || !PChar->PAI->CanChangeState())
+    if (PChar->m_hasRaise)
+    {
+        PChar->Raise();
+    }
+    else if (PChar->m_hasTractor)
+    {
+        PChar->m_hasTractor = 0;
+        PChar->loc.p        = PChar->m_StartActionPos;
+        PChar->updatemask |= UPDATE_POS;
+        PChar->loc.zone->onEntityMoved(PChar);
+    }
+}
+
+auto CCompanionController::combatTick(const timer::time_point tick) -> Task<void>
+{
+    const auto* PMaster       = GetMaster();
+    const bool  masterEngaged = PMaster->PAI->IsEngaged();
+
+    if (!masterEngaged && (!m_fightsAlone || findAttacker() == nullptr))
+    {
+        Disengage();
+        co_return;
+    }
+
+    // A warp took the player away from the fight
+    if (const auto* PEnemy = POwner->GetBattleTarget(); PEnemy != nullptr && PMaster->isAlive() && distance(PMaster->loc.p, PEnemy->loc.p) > kWarpRange)
+    {
+        Disengage();
+        co_return;
+    }
+
+    // Follows to another target once the player has hit it
+    if (const auto* PMob = dynamic_cast<CMobEntity*>(PMaster->GetBattleTarget()); masterEngaged && PMob && POwner->battleTarget() != PMaster->battleTarget() && PMob->PEnmityContainer->HasID(PMaster->id))
+    {
+        ChangeTarget(PMaster->battleTarget());
+    }
+
+    const auto* PTarget = POwner->GetBattleTarget();
+    if (PTarget == nullptr || POwner->PAI->IsCurrentState<CMagicState>() || POwner->PAI->IsCurrentState<CRangeState>())
+    {
+        co_return;
+    }
+
+    positionForCombat(PTarget, tick);
+    co_await m_gambits->Tick(tick);
+}
+
+auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
+{
+    // Walking would interrupt a raise
+    if (POwner->PAI->IsCurrentState<CMagicState>())
+    {
+        co_return;
+    }
+
+    if (wantsToEngage())
+    {
+        standUp();
+        Engage(GetMaster()->battleTarget());
+        co_return;
+    }
+
+    if (m_fightsAlone)
+    {
+        if (const auto* PAttacker = findAttacker())
+        {
+            standUp();
+            Engage(PAttacker->entityId());
+            co_return;
+        }
+    }
+
+    if (co_await raiseTick(tick))
+    {
+        co_return;
+    }
+
+    const auto* PFollowTarget = followTarget();
+    if (distance(POwner->loc.p, PFollowTarget->loc.p) > kFollowRange)
+    {
+        standUp();
+        moveInRange(PFollowTarget, kFollowRange - 0.5f, tick);
+        co_return;
+    }
+
+    POwner->PAI->PathFind->Clear();
+    restTick(tick);
+}
+
+// After a fight, or with nothing near. Goes up to the fallen if needed.
+auto CCompanionController::raiseTick(const timer::time_point tick) -> Task<bool>
+{
+    if (!m_spells->GetBestAvailable(xi::SpellFamily::Raise))
+    {
+        co_return false;
+    }
+
+    // Stays with the player instead when the player goes far away
+    const auto* PMaster = GetMaster();
+    auto        fallen  = findFallen(kWarpRange);
+    std::erase_if(fallen, [&](const CBattleEntity* PMember)
+                  {
+                      return distance(PMaster->loc.p, PMember->loc.p) > kWarpRange;
+                  });
+    if (fallen.empty())
+    {
+        co_return false;
+    }
+
+    const auto* PNearest = *std::ranges::min_element(fallen, {}, [&](const CBattleEntity* PMember)
+                                                     {
+                                                         return distance(POwner->loc.p, PMember->loc.p);
+                                                     });
+
+    standUp();
+    if (distance(POwner->loc.p, PNearest->loc.p) > kCastingRange)
+    {
+        moveInRange(PNearest, kCastingRange - 1.0f, tick);
+        co_return true;
+    }
+
+    POwner->PAI->PathFind->Clear();
+    co_await m_gambits->Tick(tick, gambits::GambitScope::RaiseOnly);
+    co_return true;
+}
+
+// Kneels down like a player who uses /heal
+void CCompanionController::restTick(const timer::time_point tick)
+{
+    const bool resting = POwner->animation == xi::Animation::Healing;
+    const bool rested  = POwner->health.hp >= POwner->GetMaxHP() && POwner->health.mp >= POwner->GetMaxMP();
+    if (rested || findAttacker() != nullptr)
+    {
+        standUp();
+        return;
+    }
+
+    if (resting || !POwner->CanRest() || POwner->StatusEffectContainer->HasPreventActionEffect() || tick - m_masterMoved < kRestAfter)
     {
         return;
     }
 
-    for (uint16 id = 1; id < kWeaponSkillCount; ++id)
+    const auto tickDelay = std::chrono::seconds(settings::get<uint8>("map.HEALING_TICK_DELAY"));
+    POwner->StatusEffectContainer->AddStatusEffect(xi::StatusEffect::Healing, 0, 0, tickDelay, 0s);
+}
+
+void CCompanionController::standUp() const
+{
+    if (POwner->animation == xi::Animation::Healing)
     {
-        if (charutils::hasWeaponSkill(PChar, id) && charutils::canUseWeaponSkill(PChar, id))
+        POwner->StatusEffectContainer->DelStatusEffectSilent(xi::StatusEffect::Healing);
+    }
+}
+
+// Trusts follow the same rule and setting
+auto CCompanionController::wantsToEngage() const -> bool
+{
+    auto* PMaster = GetMaster();
+    if (!PMaster->isAlive() || !PMaster->PAI->IsEngaged() || PMaster->GetBattleTarget() == nullptr || distance(PMaster->loc.p, PMaster->GetBattleTarget()->loc.p) > kWarpRange)
+    {
+        return false;
+    }
+
+    if (charutils::GetCharVar(PMaster, "TrustEngageType") == 1)
+    {
+        return true;
+    }
+
+    const auto lastSwing = static_cast<CPlayerController*>(PMaster->PAI->GetController())->getLastAttackTime();
+    return lastSwing > timer::now() - 1s;
+}
+
+void CCompanionController::updateFightsAlone()
+{
+    const auto* PMaster = GetMaster();
+    if (PMaster->isDead())
+    {
+        m_fightsAlone = true;
+    }
+    else if (m_fightsAlone && (PMaster->PAI->IsEngaged() || findAttacker() == nullptr))
+    {
+        m_fightsAlone = false;
+    }
+}
+
+// The nearest enemy that fights anyone in the party
+auto CCompanionController::findAttacker() const -> CBattleEntity*
+{
+    TracyZoneScoped;
+
+    auto*          PChar    = static_cast<CCharEntity*>(POwner);
+    CBattleEntity* PNearest = nullptr;
+
+    const auto check = [&](const CBattleEntity* PMember)
+    {
+        // Also drops enemies that are gone
+        if (!PMember->PNotorietyContainer->hasEnmity())
         {
-            WeaponSkill(PTarget->entityId(), id);
             return;
         }
+
+        for (auto* PEnemy : *PMember->PNotorietyContainer)
+        {
+            const auto enemyDistance = distance(POwner->loc.p, PEnemy->loc.p);
+            if (PEnemy->isDead() || !PEnemy->PAI->IsEngaged() || PEnemy->loc.zone != POwner->loc.zone || enemyDistance > kWarpRange || !PChar->IsMobOwner(PEnemy))
+            {
+                continue;
+            }
+
+            if (PNearest == nullptr || enemyDistance < distance(POwner->loc.p, PNearest->loc.p))
+            {
+                PNearest = PEnemy;
+            }
+        }
+    };
+    PChar->ForPartyWithTrusts(check);
+
+    return PNearest;
+}
+
+// Party members in range who need a raise and aren't getting one yet
+auto CCompanionController::findFallen(const float range) const -> std::vector<CBattleEntity*>
+{
+    TracyZoneScoped;
+
+    std::vector<CBattleEntity*> fallen;
+    std::vector<CBattleEntity*> beingRaised;
+
+    const auto check = [&](CBattleEntity* PMember)
+    {
+        if (PMember->PAI->IsCurrentState<CMagicState>())
+        {
+            const auto* PState = static_cast<CMagicState*>(PMember->PAI->GetCurrentState());
+            if (PState->GetSpell()->getSpellFamily() == xi::SpellFamily::Raise)
+            {
+                beingRaised.emplace_back(PState->target().resolve<CBattleEntity>());
+            }
+        }
+
+        if (PMember->isAlive() || PMember->loc.zone != POwner->loc.zone || distance(POwner->loc.p, PMember->loc.p) > range)
+        {
+            return;
+        }
+
+        // The player has a raise or tractor to answer first
+        const auto* PChar = static_cast<CCharEntity*>(PMember);
+        if (!PChar->m_hasRaise && !PChar->m_hasTractor)
+        {
+            fallen.emplace_back(PMember);
+        }
+    };
+    POwner->ForParty(check);
+
+    std::erase_if(fallen, [&](CBattleEntity* PMember)
+                  {
+                      return std::ranges::contains(beingRaised, PMember);
+                  });
+
+    return fallen;
+}
+
+// The one in front in the party. A companion that is down doesn't lead anyone.
+auto CCompanionController::followTarget() const -> CBattleEntity*
+{
+    const auto companions = companionutils::GetCalled(m_masterId);
+    for (auto position = GetPartyPosition(); position > 0; --position)
+    {
+        if (auto* PChar = companions.at(position - 1); PChar->isAlive() && PChar->loc.zone == POwner->loc.zone)
+        {
+            return PChar;
+        }
+    }
+
+    return GetMaster();
+}
+
+void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const timer::time_point tick)
+{
+    auto* PathFind = POwner->PAI->PathFind.get();
+    if (!POwner->PAI->CanFollowPath() || POwner->GetSpeed() == 0)
+    {
+        return;
+    }
+
+    if (m_combatDistance == kMelee)
+    {
+        moveInRange(PTarget, POwner->GetMeleeRange(PTarget) - 0.5f, tick);
+    }
+    else if (m_combatDistance == kStandStill)
+    {
+        const auto* PMaster  = GetMaster();
+        const bool  tooFar   = distance(POwner->loc.p, PTarget->loc.p) > kCastingRange;
+        const bool  leftOver = PMaster->isAlive() && distance(POwner->loc.p, PMaster->loc.p) > kCastingRange;
+        if (tooFar || leftOver)
+        {
+            moveInRange(PTarget, kStandStillRange, tick);
+        }
+    }
+    else
+    {
+        keepRange(PTarget, tick);
+    }
+
+    if (PathFind->IsFollowingPath())
+    {
+        PathFind->FollowPath(tick);
+        return;
+    }
+
+    PathFind->LookAt(PTarget->loc.p);
+    spreadOut(PTarget);
+}
+
+void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::time_point tick)
+{
+    const auto wanted = static_cast<float>(m_combatDistance);
+    const auto apart  = distance(POwner->loc.p, PTarget->loc.p);
+    if (apart > wanted + kRangeTolerance)
+    {
+        moveInRange(PTarget, wanted, tick);
+        return;
+    }
+
+    if (GetTopEnmity() != POwner)
+    {
+        m_failedRetreats = 0;
+    }
+
+    if (apart >= wanted - kRangeTolerance || m_failedRetreats >= kMaxRetreats || tick - m_lastReposition < kRepositionPeriod)
+    {
+        return;
+    }
+
+    m_lastReposition = tick;
+    ++m_failedRetreats;
+
+    position_t away = PTarget->loc.p;
+    away.rotation   = worldAngle(PTarget->loc.p, POwner->loc.p);
+
+    const auto spot = nearPosition(away, wanted, 0.0f);
+    if (POwner->PAI->PathFind->ValidPosition(spot) && POwner->CanSeeTarget(spot))
+    {
+        POwner->PAI->PathFind->PathTo(spot, PATHFLAG_RUN);
+    }
+}
+
+// Around the enemy, so that they don't stand inside each other
+void CCompanionController::spreadOut(const CBattleEntity* PTarget) const
+{
+    const auto companions = companionutils::GetCalled(m_masterId);
+    const auto position   = GetPartyPosition();
+    for (uint8 other = 0; other < position && other < companions.size(); ++other)
+    {
+        const auto* POther = companions[other];
+        if (POther->loc.zone != POwner->loc.zone || distance(POther->loc.p, POwner->loc.p) >= kSpacing)
+        {
+            continue;
+        }
+
+        const auto side = [&]
+        {
+            if (position % 2 == 0)
+            {
+                return -kSpacing;
+            }
+
+            return kSpacing;
+        }();
+
+        const auto spot = sidestepPosition(POwner->loc.p, PTarget->loc.p, side);
+        if (POwner->PAI->PathFind->ValidPosition(spot))
+        {
+            POwner->PAI->PathFind->PathTo(spot, PATHFLAG_RUN);
+        }
+
+        return;
     }
 }
 
@@ -199,15 +578,7 @@ void CCompanionController::moveInRange(const CBattleEntity* PTarget, const float
 {
     auto*      PathFind = POwner->PAI->PathFind.get();
     const auto apart    = distance(POwner->loc.p, PTarget->loc.p);
-
-    if (apart <= range)
-    {
-        PathFind->Clear();
-        PathFind->LookAt(PTarget->loc.p);
-        return;
-    }
-
-    if (!POwner->PAI->CanFollowPath())
+    if (apart <= range || !POwner->PAI->CanFollowPath())
     {
         return;
     }
@@ -220,4 +591,125 @@ void CCompanionController::moveInRange(const CBattleEntity* PTarget, const float
     {
         PathFind->FollowPath(tick);
     }
+    else
+    {
+        PathFind->StepTo(PTarget->loc.p, true);
+    }
+}
+
+auto CCompanionController::Cast(const EntityId target, const xi::Spell spellid) -> bool
+{
+    auto*      PSpell     = spell::GetSpell(spellid);
+    const auto castTarget = [&]
+    {
+        if (PSpell->getValidTarget() == xi::TargetType::Self)
+        {
+            return EntityId(POwner);
+        }
+
+        return target;
+    }();
+
+    const auto* PTarget = castTarget.resolve<CBattleEntity>();
+    if (PTarget == nullptr || gambits::IsSpellCovered(*this, spellid, PTarget))
+    {
+        return false;
+    }
+
+    POwner->PAI->PathFind->Clear();
+    POwner->PAI->PathFind->LookAt(PTarget->loc.p);
+
+    return CPlayerController::Cast(castTarget, spellid);
+}
+
+auto CCompanionController::Ability(const EntityId target, const uint16 abilityid) -> bool
+{
+    if (const auto* PTarget = target.resolve<CBattleEntity>())
+    {
+        POwner->PAI->PathFind->LookAt(PTarget->loc.p);
+    }
+
+    return CPlayerController::Ability(target, abilityid);
+}
+
+auto CCompanionController::RangedAttack(const EntityId target) -> bool
+{
+    const auto* PWeapon = dynamic_cast<CItemWeapon*>(POwner->m_Weapons[SLOT_RANGED]);
+    const auto* PTarget = target.resolve<CBattleEntity>();
+    if (PTarget == nullptr || POwner->PAI->PathFind->IsFollowingPath())
+    {
+        return false;
+    }
+
+    const auto delay = [&]() -> timer::duration
+    {
+        if (PWeapon != nullptr)
+        {
+            return std::chrono::milliseconds(PWeapon->getDelay());
+        }
+
+        return 10s;
+    }();
+
+    if (timer::now() - m_lastRangedAttack <= delay)
+    {
+        return false;
+    }
+
+    POwner->PAI->PathFind->LookAt(PTarget->loc.p);
+    if (!CPlayerController::RangedAttack(target))
+    {
+        return false;
+    }
+
+    m_lastRangedAttack = timer::now();
+    return true;
+}
+
+auto CCompanionController::GetGambits() const -> gambits::CGambitsContainer*
+{
+    return m_gambits.get();
+}
+
+auto CCompanionController::GetMaster() const -> CCharEntity*
+{
+    return zoneutils::GetChar(m_masterId);
+}
+
+auto CCompanionController::GetPartyPosition() const -> uint8
+{
+    const auto companions = companionutils::GetCalled(m_masterId);
+    return static_cast<uint8>(std::ranges::find(companions, POwner) - companions.begin());
+}
+
+auto CCompanionController::GetTopEnmity() const -> CBattleEntity*
+{
+    const auto* PMob = dynamic_cast<CMobEntity*>(POwner->GetBattleTarget());
+    if (PMob == nullptr)
+    {
+        return nullptr;
+    }
+
+    return PMob->PEnmityContainer->GetHighestEnmity();
+}
+
+auto CCompanionController::GetFallenMembers() const -> std::vector<CBattleEntity*>
+{
+    // A raise takes too long to cast with an enemy on the caster
+    if (GetTopEnmity() == POwner)
+    {
+        return {};
+    }
+
+    return findFallen(kCastingRange);
+}
+
+auto CCompanionController::GetSpells() const -> CMobSpellContainer*
+{
+    return m_spells.get();
+}
+
+void CCompanionController::SetCombatDistance(const int16 combatDistance)
+{
+    m_combatDistance = combatDistance;
 }

@@ -37,13 +37,6 @@
  *                                                                       *
  ************************************************************************/
 
-namespace db
-{
-
-class ResultSet;
-
-} // namespace db
-
 class CBattleEntity;
 
 enum class EffectNotice : uint8
@@ -114,9 +107,8 @@ public:
     void TickEffects(timer::time_point tick);
     void TickRegen(timer::time_point tick);
 
-    void LoadStatusEffects();                                             // We load the character effects
-    void DropEffectsForTransition(IsLogout logout);                       // Remove the effects that don't survive a zone change or logout
-    void AddPersistedEffects(const std::unique_ptr<db::ResultSet>& rset); // Rows with the columns of char_effects
+    void LoadStatusEffects();                       // We load the character effects
+    void DropEffectsForTransition(IsLogout logout); // Remove the effects that don't survive a zone change or logout
     auto BuildPersistRows(IsLogout logout) -> std::vector<PersistedEffect>;
 
     auto GetEffectsCount(xi::StatusEffect ID) -> uint8;               // We get the number of effects with the specified ID

@@ -24,7 +24,6 @@
 #include "data/enums/zone_misc.h"
 #include "entities/char_entity.h"
 #include "gmcall_container.h"
-#include "lua/luautils.h"
 #include "monstrosity.h"
 #include "packets/c2s/validation.h"
 #include "packets/char_status.h"
@@ -47,6 +46,7 @@
 #include "treasure_pool.h"
 #include "utils/blacklistutils.h"
 #include "utils/charutils.h"
+#include "utils/companionutils.h"
 #include "utils/petutils.h"
 #include "zone.h"
 
@@ -130,5 +130,5 @@ void GP_CLI_COMMAND_GAMEOK::process(MapSession* PSession, CCharEntity* PChar) co
         PChar->resetPetZoningInfo();
     }
 
-    luautils::OnCompanionsFollow(PChar);
+    companionutils::Rejoin(PChar);
 }

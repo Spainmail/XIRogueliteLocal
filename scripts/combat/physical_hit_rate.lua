@@ -51,7 +51,7 @@ end
 xi.combat.physicalHitRate.getPhysicalHitRateCap = function(attacker, slot)
     if attacker:isPet() then
         return 0.99
-    elseif attacker:usesPlayerCombatRules() then
+    elseif attacker:isPC() then
         if attacker:isUsingH2H() then -- Kicks aren't explicitly listed as 99%, TODO: needs verification
             return 0.99
         elseif attacker:isWeaponTwoHanded() or slot >= xi.attackAnimation.LEFT_ATTACK then -- 1h offhand, ranged
@@ -157,17 +157,11 @@ local function accuracyAndEvasionToHitRate(attacker, target, acc, eva)
         end
 
         -- Accuracy Bonus, doesn't apply to PCs
-        if
-            not attacker:usesPlayerCombatRules() and
-            attacker:getMainLvl() > target:getMainLvl()
-        then
+        if not attacker:isPC() and attacker:getMainLvl() > target:getMainLvl() then
             acc = acc + dlvl * 4
 
         -- Accuracy Penalty, only applies to PCs -- TODO: does this apply to player pets?
-        elseif
-            attacker:usesPlayerCombatRules() and
-            attacker:getMainLvl() < target:getMainLvl()
-        then
+        elseif attacker:isPC() and attacker:getMainLvl() < target:getMainLvl() then
             acc = acc + dlvl * 4
         end
     end

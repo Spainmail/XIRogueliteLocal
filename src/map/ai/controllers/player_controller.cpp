@@ -33,7 +33,7 @@
 #include "status_effect_container.h"
 #include "utils/battleutils.h"
 #include "utils/charutils.h"
-#include "utils/companioncharutils.h"
+#include "utils/companionutils.h"
 #include "weapon_skill.h"
 
 CPlayerController::CPlayerController(CCharEntity* character)
@@ -45,7 +45,7 @@ CPlayerController::~CPlayerController() = default;
 
 auto CPlayerController::Tick(timer::time_point /*tick*/) -> Task<void>
 {
-    companioncharutils::Tick(static_cast<CCharEntity*>(POwner));
+    companionutils::Tick(static_cast<CCharEntity*>(POwner));
     co_return;
 }
 

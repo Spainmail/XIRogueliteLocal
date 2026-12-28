@@ -23,8 +23,8 @@
 
 #include "common/macros.h"
 #include <memory>
-#include <vector>
 
+#include "ai/helpers/gambits_host.h"
 #include "mob_controller.h"
 
 class CCharEntity;
@@ -37,7 +37,7 @@ class CGambitsContainer;
 
 }
 
-class CTrustController : public CMobController
+class CTrustController : public CMobController, public gambits::IGambitsHost
 {
 public:
     CTrustController(CCharEntity*, CTrustEntity*);
@@ -56,11 +56,12 @@ public:
     static constexpr float CastingDistance = { 15.0f };
     static constexpr float WarpDistance    = { 30.0f };
 
-    auto GetTopEnmity() const -> CBattleEntity*;
-    auto GetPartyPosition() const -> uint8;
-
-    // Party members in range who need a raise and aren't getting one yet
-    auto GetFallenMembers(float range) const -> std::vector<CBattleEntity*>;
+    auto GetGambits() const -> gambits::CGambitsContainer* override;
+    auto GetMaster() const -> CCharEntity* override;
+    auto GetPartyPosition() const -> uint8 override;
+    auto GetTopEnmity() const -> CBattleEntity* override;
+    auto GetFallenMembers() const -> std::vector<CBattleEntity*> override;
+    auto GetSpells() const -> CMobSpellContainer* override;
 
     std::unique_ptr<gambits::CGambitsContainer> m_GambitsContainer;
 
@@ -70,10 +71,6 @@ protected:
 
 private:
     auto DoNonCombatTick(timer::time_point tick) -> Task<void>;
-    auto DoRaiseTick(timer::time_point tick) -> Task<bool>;
-    auto GetFollowTarget() const -> CBattleEntity*;
-    auto FindAttacker() const -> CBattleEntity*;
-    void UpdateFightsAlone();
     void Declump(const CCharEntity* PMaster, const CBattleEntity* PTarget) const;
     void PathOutToDistance(const CBattleEntity* PTarget, float amount);
 
@@ -86,6 +83,4 @@ private:
     timer::time_point m_LastHealTickTime;
 
     timer::time_point m_LastRangedAttackTime;
-
-    bool m_fightsAlone{ false }; // Companions, from the player's defeat until the player fights again or nothing attacks the party
 };

@@ -185,7 +185,6 @@ xi.settings.main =
     COMPANION_ROSTER_LIMIT = 10,  -- How many each player can have
     COMPANION_PARTY_LIMIT  = 5,   -- How many can be called at once. Trusts and players also take up party slots
     COMPANION_SUPPORT_JOBS = false, -- Whether they can have a support job
-    COMPANION_EXP_RATE     = 1.0, -- Share of the player's experience that each called companion gets
 
     TRUST_ALTER_EGO_EXTRAVAGANZA_MESSAGE =
         '\n \n' .. -- The space between these newlines is intentional

@@ -28,7 +28,7 @@
 #include "entities/char_entity.h"
 
 #include "utils/charutils.h"
-#include "utils/companioncharutils.h"
+#include "utils/companionutils.h"
 #include "utils/petutils.h"
 #include "zone.h"
 
@@ -263,7 +263,7 @@ void MapSessionContainer::cleanupSessions(IPP mapIPP)
 
                     PChar->status = xi::Status::Shutdown;
 
-                    companioncharutils::DismissAll(PChar->id);
+                    companionutils::LogOut(PChar->id);
                     charutils::removeCharFromZone(PChar);
 
                     map_session_data->PChar.reset();
@@ -325,7 +325,7 @@ void MapSessionContainer::shutdown()
 {
     TracyZoneScoped;
 
-    companioncharutils::Shutdown();
+    companionutils::LogOutAll();
 
     while (!sessions_.empty())
     {
@@ -367,7 +367,7 @@ void MapSessionContainer::destroySession(MapSession* map_session_data)
 
     if (map_session_data->shuttingDown != 2)
     {
-        companioncharutils::DismissAll(map_session_data->charID);
+        companionutils::LogOut(map_session_data->charID);
     }
 
     // clear accounts_sessions if character is logging out (not when zoning)

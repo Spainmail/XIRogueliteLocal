@@ -30,6 +30,7 @@
 #include "items/transactions/item_claim.h"
 #include "treasure_pool.h"
 #include "utils/charutils.h"
+#include "utils/companionutils.h"
 #include "utils/itemutils.h"
 
 static constexpr timer::duration treasure_checktime = 3s;
@@ -527,6 +528,11 @@ void CTreasurePool::checkTreasureItem(timer::time_point tick, uint8 SlotID)
             std::vector<CCharEntity*> candidates;
             for (auto& member : m_Members)
             {
+                if (companionutils::IsCompanion(member))
+                {
+                    continue;
+                }
+
                 if (charutils::HasItem(member, m_PoolItems[SlotID].ID) && xi::items::lookup(m_PoolItems[SlotID].ID)->hasFlag(xi::ItemFlag::Rare))
                 {
                     continue;

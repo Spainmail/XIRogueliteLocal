@@ -1,8 +1,8 @@
 # Companions
 
-Companions are party members that a player makes, levels and dresses. They keep a level and
-experience for every job and a set of gear for every main job, and they fight through the trust
-system. "Companion" is a working name.
+Companions are party members that a player makes, levels and dresses. Each one is a character like the
+player's own, with its own inventory, that the server logs in and plays. They keep a level and experience
+for every job and a set of gear for every main job. "Companion" is a working name.
 
 ## Commands
 
@@ -14,18 +14,27 @@ system. "Companion" is a working name.
 | `!companion dismiss (name or all)` | Sends them away |
 | `!companion job (name) (main)` | Changes the job, while dismissed |
 | `!companion gear (name)` | Shows jobs and gear |
-| `!companion equip (name) (slot) (item)` | Gives an item from the player's inventory, while dismissed |
-| `!companion unequip (name) (slot or all)` | Takes it back, while dismissed |
+| `!companion equip (name) (slot) (item)` | Gives an item from the player's inventory, or puts on one it carries, while called |
+| `!companion unequip (name) (slot or all)` | Takes it back, while called. `all` also returns the gear of its other jobs |
 | `!companion delete (name)` | Removes them for good. They can't hold gear |
 | `!companion level (name) (level)` | GM only |
 
 Companions can take any job their player has unlocked. A new character has the six starter jobs. They
 have no enmity bonus: a warrior gets an enemy's attention with Provoke, from level 5.
 
-Called companions follow the player to the next zone and keep their HP, MP, TP, status effects and
-ability recasts. Where they can't be called, such as in a town, they wait for a zone where they can.
-They stop following when they are dismissed, or when the player returns to the home point. After a
-warp inside a zone they appear next to the player. A gained level counts at once.
+Called companions follow the player into every zone, towns too, a few seconds later. They keep their HP,
+MP, status effects and ability recasts, and come back by themselves when the player logs in again. They
+stop following when they are dismissed or leave the party. After a warp inside a zone they appear next to
+the player. A gained level counts at once. They always have the highest skills and every scroll spell of
+their jobs and level.
+
+They take part in the game as players do:
+
+- They count toward the player limit of a battlefield.
+- They earn experience like any party member, but gil and unclaimed loot go to the player.
+- `isCompanion()` tells them apart in Lua. `isPC()` is true and `isTrust()` is false for them. A script that
+  pays everyone in the party should skip them.
+- They are a new entity after each zone change, so scripts shouldn't keep a reference to one.
 
 ## Knockouts
 
@@ -37,31 +46,37 @@ warp inside a zone they appear next to the player. A gained level counts at once
   In a fight they first heal anyone below half HP, and they don't start while the enemy is on them.
   After a fight they walk up to the fallen.
 - A battlefield counts as lost once the player and all companions are down.
+- They take a raise at once, and stand up with full HP when the player returns to the home point.
 - Nobody earns experience from an enemy that dies while the player is down.
 
 `settings/default/map.lua` has the rules for the player: `DEATH_TIME_LIMIT` (minutes until the return to
-the home point), `RAISE_WEAKNESS` (also for companions) and `EXP_RETAIN`. They differ from retail.
+the home point), `RAISE_WEAKNESS` (also for companions) and `EXP_RETAIN`. `CONSUME_AMMO` decides whether shots and throws
+use up ammunition, for everyone. They differ from retail.
 
 Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROSTER_LIMIT`,
-`COMPANION_PARTY_LIMIT`, `COMPANION_SUPPORT_JOBS` (off) and `COMPANION_EXP_RATE`.
+`COMPANION_PARTY_LIMIT` and `COMPANION_SUPPORT_JOBS` (off).
 
 ## Where things are
 
-- `src/map/utils/companionutils.*`: saving, gear moves, stats and spawning
-- `scripts/globals/companion.lua`: names, messages, call rules and experience
-- `scripts/actions/spells/trust/companion.lua`: how each job fights
+- `src/map/utils/companionutils.*`: making, saving, logging in and out, gear, skills and spells
+- `src/map/ai/controllers/companion_controller.*`: following, fighting, raising and resting
+- `src/map/ai/helpers/gambits_container.*`: the rules for abilities and spells, shared with trusts
+- `scripts/globals/companion.lua`: names, messages and call rules
+- `scripts/globals/companion_tactics.lua`: how each job fights
 - `scripts/commands/companion.lua`: the command
-- `sql/companion*.sql`: the tables. `python tools/dbtool.py update full` adds them to an existing database
+- `sql/char_companions.sql`: which characters are companions, and whose. The rest is in the `char_*` tables,
+  under an account of its own that nobody can log in to
+- `tools/migrations/093_companion_characters.py`: converts the companions of older versions.
+  `python tools/dbtool.py update full` runs it
 - `scripts/tests/systems/companions/`: the tests
 
 ## Known limits
 
 - No pets, blue magic, scholar addendum spells or merit abilities.
-- Latent effects, gear set bonuses and scripts that run on equip don't apply.
-- Ammunition isn't used up.
+- TP is lost on a zone change, as it is for the player.
 
 ## Credits
 
 The feature follows the squad system of XI: Forever Offline (XIFO), a GPL v3 fork of LandSandBoat.
-The entity update layout for renamed characters in `src/map/packets/entity_update.cpp` comes from
-it. The rest was written for this project.
+Making them real characters that the server logs in is its idea too. The code was written for this
+project.

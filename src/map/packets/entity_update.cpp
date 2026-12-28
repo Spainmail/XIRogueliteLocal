@@ -566,16 +566,8 @@ void CEntityUpdatePacket::updateWith(CBaseEntity* PEntity, ENTITYUPDATE type, ui
         }
     }
 
-    // Slightly bigger packet to encompass both name and equipped model, and only for dynamic entities.
-    // The plain renamed layout below writes the name over the look, so this one is needed whenever the packet carries
-    // the look: on spawn, on a later look update, and after either was merged into this packet.
-    // Reported and worked out by XI: Forever Offline (GPL v3).
-    const bool  renamedEquipped = PEntity->isRenamed && PEntity->look.size == MODEL_EQUIPPED && PEntity->targid >= 0x700;
-    const uint8 merged          = ref<uint8>(0x0A);
-    const bool  despawning      = type == ENTITY_DESPAWN || (merged & UPDATE_DESPAWN) != 0;
-    const bool  carriesLook     = type == ENTITY_SPAWN || (!despawning && ((updatemask | merged) & UPDATE_LOOK) != 0);
-
-    if (renamedEquipped && carriesLook)
+    // Slightly bigger packet to encompass both name and model on first spawn, and only for dynamic entities.
+    if (type == ENTITY_SPAWN && PEntity->isRenamed && PEntity->look.size == MODEL_EQUIPPED && PEntity->targid >= 0x700)
     {
         this->setSize(0x56);
 

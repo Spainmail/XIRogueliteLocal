@@ -29,9 +29,20 @@
 #include "status_effect_container.h"
 #include "utils/battleutils.h"
 
-CMobSpellContainer::CMobSpellContainer(CMobEntity* PMob)
-: m_PMob(PMob)
+CMobSpellContainer::CMobSpellContainer(CBattleEntity* POwner)
+: m_POwner(POwner)
 {
+}
+
+auto CMobSpellContainer::mobMod(const xi::MobMod mod) const -> int16
+{
+    const auto* PMob = dynamic_cast<CMobEntity*>(m_POwner);
+    if (PMob == nullptr)
+    {
+        return 0;
+    }
+
+    return PMob->getMobMod(mod);
 }
 
 void CMobSpellContainer::ClearSpells()
@@ -129,15 +140,15 @@ void CMobSpellContainer::RemoveSpell(xi::Spell spellId)
 auto CMobSpellContainer::GetAvailable(xi::Spell spellId) -> Maybe<xi::Spell>
 {
     auto* spell    = spell::GetSpell(spellId);
-    bool  enoughMP = spell->getMPCost() <= m_PMob->health.mp ||
+    bool  enoughMP = spell->getMPCost() <= m_POwner->health.mp ||
                      spell->getSkillType() == xi::SkillType::Ninjutsu ||
                      spell->getSkillType() == xi::SkillType::Singing ||
                      spell->getSkillType() == xi::SkillType::WindInstrument ||
                      spell->getSkillType() == xi::SkillType::StringInstrument ||
                      spell->getSkillType() == xi::SkillType::Geomancy ||
-                     m_PMob->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Manafont);
+                     m_POwner->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Manafont);
 
-    bool isNotInRecast = !m_PMob->PRecastContainer->Has(xi::RecastType::Magic, static_cast<xi::Recast>(spellId));
+    bool isNotInRecast = !m_POwner->PRecastContainer->Has(xi::RecastType::Magic, static_cast<xi::Recast>(spellId));
 
     if (!isNotInRecast || !enoughMP)
     {
@@ -157,13 +168,13 @@ auto CMobSpellContainer::GetBestAvailable(xi::SpellFamily family) -> Maybe<xi::S
         {
             auto*      spell         = spell::GetSpell(id);
             const bool sameFamily    = family == xi::SpellFamily::None || spell->getSpellFamily() == family;
-            bool       enoughMP      = spell->getMPCost() <= m_PMob->health.mp ||
+            bool       enoughMP      = spell->getMPCost() <= m_POwner->health.mp ||
                                        spell->getSkillType() == xi::SkillType::Ninjutsu ||
                                        spell->getSkillType() == xi::SkillType::Singing ||
                                        spell->getSkillType() == xi::SkillType::WindInstrument ||
                                        spell->getSkillType() == xi::SkillType::StringInstrument ||
                                        spell->getSkillType() == xi::SkillType::Geomancy;
-            bool       isNotInRecast = !m_PMob->PRecastContainer->Has(xi::RecastType::Magic, static_cast<xi::Recast>(id));
+            bool       isNotInRecast = !m_POwner->PRecastContainer->Has(xi::RecastType::Magic, static_cast<xi::Recast>(id));
             if (sameFamily && enoughMP && isNotInRecast)
             {
                 matches.emplace_back(id);
@@ -753,7 +764,7 @@ auto CMobSpellContainer::HasMPSpells() const -> bool
 auto CMobSpellContainer::GetAggroSpell() -> Maybe<xi::Spell>
 {
     // high chance to return ga spell
-    if (HasGaSpells() && xirand::GetRandomNumber(100) < m_PMob->getMobMod(xi::MobMod::GaChance))
+    if (HasGaSpells() && xirand::GetRandomNumber(100) < mobMod(xi::MobMod::GaChance))
     {
         return GetGaSpell();
     }
@@ -765,14 +776,14 @@ auto CMobSpellContainer::GetAggroSpell() -> Maybe<xi::Spell>
 auto CMobSpellContainer::GetSpell() -> Maybe<xi::Spell>
 {
     // prioritize curing if health low enough
-    if (HasHealSpells() && m_PMob->GetHPP() <= m_PMob->getMobMod(xi::MobMod::HpHealChance) &&
-        xirand::GetRandomNumber(100) < m_PMob->getMobMod(xi::MobMod::HealChance))
+    if (HasHealSpells() && m_POwner->GetHPP() <= mobMod(xi::MobMod::HpHealChance) &&
+        xirand::GetRandomNumber(100) < mobMod(xi::MobMod::HealChance))
     {
         return GetHealSpell();
     }
 
     // almost always use na if I can
-    if (HasNaSpells() && xirand::GetRandomNumber(100) < m_PMob->getMobMod(xi::MobMod::NaChance))
+    if (HasNaSpells() && xirand::GetRandomNumber(100) < mobMod(xi::MobMod::NaChance))
     {
         // will return -1 if no proper na spell exists
         auto naSpell = GetNaSpell();
@@ -783,18 +794,18 @@ auto CMobSpellContainer::GetSpell() -> Maybe<xi::Spell>
     }
 
     // try something really destructive
-    if (HasSevereSpells() && xirand::GetRandomNumber(100) < m_PMob->getMobMod(xi::MobMod::SevereSpellChance))
+    if (HasSevereSpells() && xirand::GetRandomNumber(100) < mobMod(xi::MobMod::SevereSpellChance))
     {
         return GetSevereSpell();
     }
 
     // try ga spell
-    if (HasGaSpells() && xirand::GetRandomNumber(100) < m_PMob->getMobMod(xi::MobMod::GaChance))
+    if (HasGaSpells() && xirand::GetRandomNumber(100) < mobMod(xi::MobMod::GaChance))
     {
         return GetGaSpell();
     }
 
-    if (HasBuffSpells() && xirand::GetRandomNumber(100) < m_PMob->getMobMod(xi::MobMod::BuffChance))
+    if (HasBuffSpells() && xirand::GetRandomNumber(100) < mobMod(xi::MobMod::BuffChance))
     {
         if (const auto maybeBuffSpell = GetBuffSpell(); maybeBuffSpell.has_value())
         {
@@ -919,7 +930,7 @@ auto CMobSpellContainer::GetBuffSpellsFor(CBattleEntity* PTarget) -> std::vector
             continue;
         }
 
-        if (PTarget != m_PMob && !PTarget->ValidTarget(m_PMob, PSpell->getValidTarget()))
+        if (PTarget != m_POwner && !PTarget->ValidTarget(m_POwner, PSpell->getValidTarget()))
         {
             continue;
         }
@@ -941,7 +952,7 @@ auto CMobSpellContainer::GetBuffSpell() -> Maybe<xi::Spell>
     for (const auto spellId : m_buffList)
     {
         const auto statusEffect = spell::GetSpell(spellId)->statusEffect();
-        if (!statusEffect.has_value() || !m_PMob->StatusEffectContainer->HasStatusEffect(statusEffect.value()))
+        if (!statusEffect.has_value() || !m_POwner->StatusEffectContainer->HasStatusEffect(statusEffect.value()))
         {
             missingBuffs.emplace_back(spellId);
         }
@@ -983,31 +994,31 @@ auto CMobSpellContainer::GetNaSpell() -> Maybe<xi::Spell>
     }
 
     // paralyna
-    if (HasNaSpell(xi::Spell::Paralyna) && m_PMob->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Paralysis))
+    if (HasNaSpell(xi::Spell::Paralyna) && m_POwner->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Paralysis))
     {
         return xi::Spell::Paralyna;
     }
 
     // cursna
-    if (HasNaSpell(xi::Spell::Cursna) && m_PMob->StatusEffectContainer->HasStatusEffect({ xi::StatusEffect::CurseI, xi::StatusEffect::CurseIi }))
+    if (HasNaSpell(xi::Spell::Cursna) && m_POwner->StatusEffectContainer->HasStatusEffect({ xi::StatusEffect::CurseI, xi::StatusEffect::CurseIi }))
     {
         return xi::Spell::Cursna;
     }
 
     // erase
-    if (HasNaSpell(xi::Spell::Erase) && m_PMob->StatusEffectContainer->HasStatusEffectByFlag(xi::StatusEffectFlag::Erasable))
+    if (HasNaSpell(xi::Spell::Erase) && m_POwner->StatusEffectContainer->HasStatusEffectByFlag(xi::StatusEffectFlag::Erasable))
     {
         return xi::Spell::Erase;
     }
 
     // blindna
-    if (HasNaSpell(xi::Spell::Blindna) && m_PMob->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Blindness))
+    if (HasNaSpell(xi::Spell::Blindna) && m_POwner->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Blindness))
     {
         return xi::Spell::Blindna;
     }
 
     // poisona
-    if (HasNaSpell(xi::Spell::Poisona) && m_PMob->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Poison))
+    if (HasNaSpell(xi::Spell::Poisona) && m_POwner->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Poison))
     {
         return xi::Spell::Poisona;
     }

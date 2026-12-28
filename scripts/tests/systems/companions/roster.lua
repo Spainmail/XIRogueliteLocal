@@ -1,5 +1,5 @@
 -----------------------------------
--- Companions while they are away: making them, their jobs and their gear
+-- Companions as the player keeps them: making them, their jobs and their gear
 -----------------------------------
 
 describe('Companion roster', function()
@@ -18,6 +18,22 @@ describe('Companion roster', function()
         assert(success, reason)
 
         return assert(xi.companion.find(player, name))
+    end
+
+    local function call(companion)
+        local member = assert(player:callCompanion(companion.id), 'did not come')
+        xi.test.world:skipTime(1)
+
+        return member
+    end
+
+    local function dismiss(companion)
+        assert(player:dismissCompanion(companion.id), 'did not leave')
+        expectEqual(result.CALLED_OUT, player:deleteCompanion(companion.id), 'deleting one that is still leaving')
+
+        for _ = 1, 3 do
+            xi.test.world:skipTime(1)
+        end
     end
 
     local function reload(companion)
@@ -78,16 +94,9 @@ describe('Companion roster', function()
         expectEqual(result.INVALID_JOB, player:setCompanionJobs(companion.id, xi.job.WAR, xi.job.WAR))
     end)
 
-    it('levels up from experience', function()
-        local companion          = make('Mira')
-        local oldLevel, newLevel = player:addCompanionExp(companion.id, 600)
-        expectEqual(1, oldLevel)
-        expectEqual(2, newLevel)
-        expectEqual(100, reload(companion).exp)
-    end)
-
     it('moves gear from the player and back', function()
         local companion = make('Mira')
+        call(companion)
         player:addItem(xi.item.BRONZE_AXE)
         player:addItem(xi.item.BRONZE_SWORD)
 
@@ -107,6 +116,7 @@ describe('Companion roster', function()
 
     it('refuses gear they can not wear', function()
         local companion = make('Mira')
+        call(companion)
         expectEqual(result.ITEM_MISSING, player:equipCompanion(companion.id, xi.slot.MAIN, xi.item.BRONZE_AXE))
 
         player:addItem(xi.item.BRONZE_AXE)
@@ -125,6 +135,7 @@ describe('Companion roster', function()
 
     it('does not take gear the player is wearing', function()
         local companion = make('Mira')
+        call(companion)
         player:addItem(xi.item.BRONZE_AXE)
         player:equipItem(xi.item.BRONZE_AXE, xi.inv.INVENTORY, xi.slot.MAIN)
 
@@ -133,6 +144,7 @@ describe('Companion roster', function()
 
     it('keeps gear when the inventory is full', function()
         local companion = make('Mira')
+        call(companion)
         player:addItem(xi.item.BRONZE_AXE)
         expectEqual(result.OK, player:equipCompanion(companion.id, xi.slot.MAIN, xi.item.BRONZE_AXE))
 
@@ -144,13 +156,64 @@ describe('Companion roster', function()
         expectEqual(xi.item.BRONZE_AXE, reload(companion).gear[xi.slot.MAIN])
     end)
 
-    it('is only deleted without gear', function()
+    it('puts gear on only when it is there', function()
         local companion = make('Mira')
         player:addItem(xi.item.BRONZE_AXE)
+        expectEqual(result.NOT_CALLED, player:equipCompanion(companion.id, xi.slot.MAIN, xi.item.BRONZE_AXE))
+        assert(player:hasItem(xi.item.BRONZE_AXE), 'the axe is gone')
+    end)
+
+    it('keeps gear for each job and gives all of it back', function()
+        local companion = make('Mira')
+        call(companion)
+        player:addItem(xi.item.BRONZE_AXE)
+        player:addItem(xi.item.BRONZE_HARNESS)
+        expectEqual(result.OK, player:equipCompanion(companion.id, xi.slot.MAIN, xi.item.BRONZE_AXE))
+        dismiss(companion)
+
+        expectEqual(result.OK, player:setCompanionJobs(companion.id, xi.job.THF, xi.job.NONE))
+        expectEqual(nil, reload(companion).gear[xi.slot.MAIN])
+        expectEqual(result.OK, player:setCompanionJobs(companion.id, xi.job.WAR, xi.job.NONE))
+        expectEqual(xi.item.BRONZE_AXE, reload(companion).gear[xi.slot.MAIN])
+
+        expectEqual(result.OK, player:setCompanionJobs(companion.id, xi.job.THF, xi.job.NONE))
+        call(companion)
+        expectEqual(result.OK, player:stripCompanion(companion.id))
+        assert(player:hasItem(xi.item.BRONZE_AXE), 'the axe of the other job was not returned')
+    end)
+
+    it('keeps the stats and augments of what it is given', function()
+        local companion = make('Mira')
+        local member    = call(companion)
+        local before    = member:getMod(xi.mod.STR)
+
+        local strengthAugment = 512 -- STR+1, and one more for each point of value
+        player:addItem({
+            id     = xi.item.BRONZE_HARNESS,
+            exdata =
+            {
+                augmentKind    = xi.augment.kind.HAS_AUGMENTS,
+                augmentSubKind = xi.augment.subKind.STANDARD,
+                augments       = { { id = strengthAugment, value = 4 } },
+            },
+        })
+
+        expectEqual(result.OK, player:equipCompanion(companion.id, xi.slot.BODY, xi.item.BRONZE_HARNESS))
+        expectEqual(before + 5, member:getMod(xi.mod.STR), 'STR')
+    end)
+
+    it('is only deleted without gear', function()
+        local companion = make('Mira')
+        call(companion)
+        player:addItem(xi.item.BRONZE_AXE)
         player:equipCompanion(companion.id, xi.slot.MAIN, xi.item.BRONZE_AXE)
+        expectEqual(result.CALLED_OUT, player:deleteCompanion(companion.id))
+        dismiss(companion)
         expectEqual(result.WEARS_GEAR, player:deleteCompanion(companion.id))
 
-        player:unequipCompanion(companion.id, xi.slot.MAIN)
+        call(companion)
+        expectEqual(result.OK, player:stripCompanion(companion.id))
+        dismiss(companion)
         expectEqual(result.OK, player:deleteCompanion(companion.id))
         expectEqual(0, #player:getCompanions())
     end)
@@ -162,6 +225,6 @@ describe('Companion roster', function()
         expectEqual(0, #stranger:getCompanions())
         expectEqual(result.NOT_FOUND, stranger:deleteCompanion(companion.id))
         expectEqual(result.NOT_FOUND, stranger:setCompanionLevel(companion.id, 5))
-        assert(not stranger:spawnCompanion(companion.id), 'a stranger called the companion')
+        assert(not stranger:callCompanion(companion.id), 'a stranger called the companion')
     end)
 end)

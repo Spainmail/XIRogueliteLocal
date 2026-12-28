@@ -12,6 +12,13 @@ describe('Companion command', function()
         assert(actual == expected, string.format('%s: expected %s, got %s', what or 'value', tostring(expected), tostring(actual)))
     end
 
+    -- The world runs once for each of these seconds
+    local function wait()
+        for _ = 1, 3 do
+            xi.test.world:skipTime(1)
+        end
+    end
+
     local function run(input)
         require('scripts/commands/companion').onTrigger(player, input)
     end
@@ -34,23 +41,27 @@ describe('Companion command', function()
         expectEqual(xi.race.MITHRA, companion.race)
         expectEqual(5, companion.face)
 
+        run('call all')
+        wait()
+        expectEqual(2, #player:getPartyWithTrusts())
         player:addItem(xi.item.BRONZE_AXE)
         run('equip mira main bronze axe')
         expectEqual(xi.item.BRONZE_AXE, find().gear[xi.slot.MAIN])
 
+        run('dismiss mira')
+        wait()
+        expectEqual(1, #player:getPartyWithTrusts())
         run('job mira mnk')
         expectEqual(xi.job.MNK, find().mainJob)
         run('job mira war')
         expectEqual(xi.item.BRONZE_AXE, find().gear[xi.slot.MAIN])
 
-        run('call all')
-        expectEqual(2, #player:getPartyWithTrusts())
-        run('dismiss mira')
-        xi.test.world:skipTime(5)
-        expectEqual(1, #player:getPartyWithTrusts())
-
+        run('call mira')
+        wait()
         run('unequip mira all')
         assert(player:hasItem(xi.item.BRONZE_AXE), 'the axe was not returned')
+        run('dismiss mira')
+        wait()
         run('delete mira')
         assert(not find(), 'was not deleted')
     end)
@@ -66,6 +77,7 @@ describe('Companion command', function()
         expectEqual(0, #player:getCompanions())
 
         run('new mira mithra war')
+        run('call mira')
         run('equip mira')
         run('equip mira main')
         run('equip mira main no such thing')

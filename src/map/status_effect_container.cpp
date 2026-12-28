@@ -1569,24 +1569,14 @@ void CStatusEffectContainer::LoadStatusEffects()
     TracyZoneScoped;
     TracyZoneString(m_POwner->getName());
 
+    std::vector<std::unique_ptr<CStatusEffect>> PEffectList;
+
     const auto rset = db::preparedStmt("SELECT effectid, icon, power, tick, "
                                        "duration, subid, subpower, tier, "
                                        "flags, timestamp, sourcetype, sourcetypeparam, originid "
                                        "FROM char_effects "
                                        "WHERE charid = ?",
                                        m_POwner->id);
-    AddPersistedEffects(rset);
-
-    // nothing changed since the read
-    static_cast<CCharEntity*>(m_POwner)->clearPersist(CharPersist::Effects);
-
-    m_POwner->UpdateHealth(); // after loading the effects, recalculate the maximum amount of HP/MP
-}
-
-void CStatusEffectContainer::AddPersistedEffects(const std::unique_ptr<db::ResultSet>& rset)
-{
-    std::vector<std::unique_ptr<CStatusEffect>> PEffectList;
-
     FOR_DB_MULTIPLE_RESULTS(rset)
     {
         const auto      flags    = rset->get<uint32>("flags");
@@ -1646,6 +1636,11 @@ void CStatusEffectContainer::AddPersistedEffects(const std::unique_ptr<db::Resul
     {
         AddStatusEffect(std::move(PStatusEffect));
     }
+
+    // nothing changed since the read
+    static_cast<CCharEntity*>(m_POwner)->clearPersist(CharPersist::Effects);
+
+    m_POwner->UpdateHealth(); // after loading the effects, recalculate the maximum amount of HP/MP
 }
 
 /************************************************************************
@@ -1658,8 +1653,7 @@ auto CStatusEffectContainer::BuildPersistRows(const IsLogout logout) -> std::vec
 {
     std::vector<PersistedEffect> rows;
 
-    // Companions take their effects along as well, see companionutils
-    if (!m_POwner->usesPlayerCombatRules())
+    if (dynamic_cast<const CCharEntity*>(m_POwner) == nullptr)
     {
         return rows;
     }

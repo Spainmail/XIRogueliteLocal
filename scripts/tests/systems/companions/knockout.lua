@@ -2,8 +2,6 @@
 -- Companions when someone in the party is knocked out: fighting on, staying down and raising
 -----------------------------------
 
-local ffi = require('ffi')
-
 describe('Companion knockouts', function()
     ---@type CClientEntityPair
     local player
@@ -23,7 +21,7 @@ describe('Companion knockouts', function()
 
     local function members()
         local list = {}
-        for _, member in ipairs(player:getPartyWithTrusts()) do
+        for _, member in ipairs(player:getParty()) do
             if member:isCompanion() then
                 table.insert(list, member)
             end
@@ -40,7 +38,7 @@ describe('Companion knockouts', function()
         xi.test.world:skipTime(1)
 
         for _, member in ipairs(members()) do
-            if member:getCompanionId() == companion.id then
+            if member:getID() == companion.id then
                 return member
             end
         end
@@ -86,11 +84,14 @@ describe('Companion knockouts', function()
         assert(entity:isDead(), 'precondition: is knocked out')
     end
 
+    -- Companions come after the player
     local function enterZone(zoneId)
         player:gotoZone(zoneId)
-        local gameOk = ffi.new('uint8_t[12]')
-        player.packets:send(0x00C, gameOk, assert(ffi.sizeof(gameOk)))
-        xi.test.world:skipTime(1)
+        assert(pass(20, function()
+            local list = members()
+
+            return #list > 0 and list[1]:getZoneID() == zoneId
+        end), 'did not follow')
     end
 
     before_each(function()
@@ -138,13 +139,11 @@ describe('Companion knockouts', function()
 
     it('stays down until it is raised', function()
         local member = call('Mira', xi.job.WAR, 30)
-        member:setTP(1500)
         knockOut(member)
 
         pass(400)
         assert(#members() == 1, 'left the party')
         assert(member:isDead(), 'got up alone')
-        assert(member:getTP() == 0, 'kept its TP')
 
         member:sendRaise(3)
         pass(3)
@@ -264,56 +263,46 @@ describe('Companion knockouts', function()
         assert(members()[1]:isAlive(), 'can not be raised there')
     end)
 
-    it('keeps a battlefield going while it stands', function()
-        local member   = call('Mira', xi.job.WAR, 30)
-        local wipeTime = 0
-        local fake     =
-        {
-            getWipeTime          = function()
-                return wipeTime
-            end,
-
-            setWipeTime          = function(_, time)
-                wipeTime = time
-            end,
-
-            getTimeInside        = function()
-                return 100
-            end,
-
-            getPlayersAndTrusts  = function()
-                return { player, member }
-            end,
-        }
-        local content = Battlefield:new({ zoneId = xi.zone.HORLAIS_PEAK, battlefieldId = 1, maxPlayers = 6, timeLimit = 1800, index = 0 })
-
-        knockOut(player)
-        content:handleWipe(fake, {})
-        assert(wipeTime == 0, 'the companion does not count')
-
-        knockOut(member)
-        content:handleWipe(fake, {})
-        assert(wipeTime == 100, 'everyone is down')
-    end)
-
     it('earns nothing while it is down', function()
         local member = call('Mira', xi.job.WAR, 30)
         knockOut(member)
-        local before = assert(xi.companion.find(player, 'Mira')).exp
-        player:triggerListener('EXPERIENCE_POINTS', player, mob, 100)
-        assert(assert(xi.companion.find(player, 'Mira')).exp == before, 'earned experience')
+        mob:setUnkillable(false)
+        mob:setMobLevel(75)
+        player:claimAndKillMob(mob)
+        assert(assert(xi.companion.find(player, 'Mira')).exp == 0, 'earned experience')
     end)
 
-    it('stays behind when nobody raises the player in time', function()
+    it('gets up when the player returns to the home point', function()
         player:setHomePoint()
-        call('Mira', xi.job.WAR, 30)
+        local member = call('Mira', xi.job.WAR, 30)
         knockOut(player)
+        knockOut(member)
         pass(270)
         assert(player:isDead(), 'the time is up too early')
-        pass(40)
-        assert(player:isAlive(), 'the player still waits')
-        assert(#members() == 0, 'companions came along')
-        assert(assert(xi.companion.find(player, 'Mira')).position == 0, 'would come back later')
+        assert(pass(60, function()
+            local list = members()
+
+            return player:isAlive() and #list == 1 and list[1]:isAlive() and list[1]:checkDistance(player) < 10
+        end), 'is not back with the player')
+
+        assert(members()[1]:getHPP() == 100, 'is not rested')
+    end)
+
+    it('rests after a fight, and gets up to follow', function()
+        local member = call('Mira', xi.job.WHM, 30)
+        member:setHP(10)
+        member:setMP(0)
+        assert(pass(15, function()
+            return member:getAnimation() == xi.animation.HEALING
+        end), 'does not rest')
+
+        assert(pass(60, function()
+            return member:getHP() > 10 and member:getMP() > 0
+        end), 'did not recover')
+
+        player:setPos(player:getXPos() + 12, player:getYPos(), player:getZPos(), 0)
+        pass(2)
+        assert(member:getAnimation() ~= xi.animation.HEALING, 'did not get up')
     end)
 
     it('costs the player no experience', function()

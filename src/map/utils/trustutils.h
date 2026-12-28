@@ -33,7 +33,6 @@ namespace trustutils
 // We cache all of this so we don't have to hit the database every time a trust is spawned
 void LoadTrustList();
 auto SpawnTrust(CCharEntity* PMaster, uint32 TrustID) -> CTrustEntity*;
-void AddTrustToParty(CCharEntity* PMaster, CTrustEntity* PTrust); // Joins the master's party, battle and zone, then spawns
 auto GetMessagePage(uint32 TrustID) -> std::optional<uint8>;
 
 }; // namespace trustutils

@@ -30,7 +30,7 @@ namespace Roguelite
         // SETUP
         TextBox gameFolder; RadioButton useCopy, useExisting; ComboBox serverFrom; Label steps, gameInfo; string serverZip = "";
         // UPGRADES
-        UpgradePage upgrades; bool upgrading;
+        UpgradePage upgrades; PartyPage party; bool upgrading;
         // ADD-ONS
         DataGridView addons; TextBox filter;
 
@@ -44,13 +44,13 @@ namespace Roguelite
             SuspendLayout();
             Controls.Add(banner); Controls.Add(status); Controls.Add(bar);
             var x = 12;
-            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("UPGRADES", (Action<Panel>)(panel => upgrades = new UpgradePage(world, panel, Upgrade))), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
+            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("PARTY", (Action<Panel>)(panel => party = new PartyPage(world, panel, Upgrade))), Tuple.Create("UPGRADES", (Action<Panel>)(panel => upgrades = new UpgradePage(world, panel, Upgrade))), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
             {
                 var panel = new Panel { Bounds = new Rectangle(12, 104, W - 24, H - 104 - 50), BackColor = Look.Back, Visible = false };
                 tab.Item2(panel);
                 var name = tab.Item1;
-                var button = Look.Button(name, x, 72, 101, (_, e) => Show(name));
-                x += 107;
+                var button = Look.Button(name, x, 72, 84, (_, e) => Show(name));
+                x += 92;
                 pages[name] = panel; tabs[name] = button;
                 Controls.Add(button); Controls.Add(panel);
             }
@@ -66,7 +66,7 @@ namespace Roguelite
             page = name;
             foreach (var pair in pages) { pair.Value.Visible = pair.Key == name; tabs[pair.Key].ForeColor = pair.Key == name ? Look.Bright : Look.Dim; tabs[pair.Key].FlatAppearance.BorderColor = pair.Key == name ? Look.Bright : Look.Line; }
             Fresh();
-            if (name == "UPGRADES" && world.Ready) Upgrade(world.OpenProgress);
+            if ((name == "UPGRADES" || name == "PARTY") && world.Ready) Upgrade(world.OpenProgress);
         }
 
         /// <summary>Reads what the visible page shows. Cheap, and only for the page in front.</summary>
@@ -76,6 +76,7 @@ namespace Roguelite
             else if (page == "SETUP") FreshSetup();
             else if (page == "ADD-ONS") FreshAddons();
             else if (page == "UPGRADES") upgrades.Fresh();
+            else if (page == "PARTY") party.Fresh();
         }
 
         // ---- running things ----

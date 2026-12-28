@@ -21,7 +21,6 @@ namespace Roguelite
         Job job;                                              // null: the merits page
         bool filling;
         static readonly object Gap = new object();            // marks the empty row under Merits
-        static readonly Font Marks = new Font("Segoe UI Symbol", 9f);
 
         Progress Progress => world.Progress;
 
@@ -72,7 +71,7 @@ namespace Roguelite
 
         static void Say(DataGridViewCell cell, string text, Color color) { cell.Value = text; cell.Style.ForeColor = color; }
 
-        static void Tick(DataGridViewCell cell) { Say(cell, "\u2713", Look.Bright); cell.Style.Font = Marks; }
+        static void Tick(DataGridViewCell cell) { Say(cell, "\u2713", Look.Bright); cell.Style.Font = Look.Marks; }
 
         // ---- drawing ----
         public void Fresh()

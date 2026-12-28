@@ -73,6 +73,8 @@ The server stops by itself when you close the game. The first start takes about 
 
 ## Using the launcher
 
+- **PARTY:** make companions and pick who comes along. They join you by themselves when you enter the world. The party
+  can only change while the game is closed. Once a companion has been in the world, only its job can change.
 - **UPGRADES:** spend merits on new jobs and general upgrades, and job points on each job's bonuses,
   skills and abilities. Pick one or more rows, then press **Purchase**. For now nothing in the game pays points or uses the
   upgrades. To try the page, press **Add test points** on the OPTIONS page.

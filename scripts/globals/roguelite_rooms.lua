@@ -23,23 +23,25 @@ xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemies = 6,  points = 20, optional = 0,  merits = 5,  levelAfter = 4,  packSize = 1, calm = true },
     { type = roomType.SMALL,     levels = {  3,  5 }, enemies = 7,  points = 22, optional = 0,  merits = 6,  levelAfter = 7,  packSize = 2 },
-    { type = roomType.OPEN,      levels = {  6,  8 }, enemies = 20, points = 48, optional = 16, merits = 12, levelAfter = 11, mainLevel = 9, mainHP = 300, sideLevels = { 8, 9 }, sideHP = 220 },
+    { type = roomType.OPEN,      levels = {  6,  8 }, enemies = 50, points = 48, optional = 16, merits = 12, levelAfter = 11, mainLevel = 10, mainHP = 450, sideLevels = { 8, 9 }, sideHP = 280 },
     { type = roomType.SMALL,     levels = { 10, 12 }, enemies = 8,  points = 26, optional = 0,  merits = 7,  levelAfter = 13, packSize = 2, hard = true },
-    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, levelAfter = 15, bossHP = 600 },
+    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, levelAfter = 15, bossHP = 900 },
 }
 
 xi.roguelite.pointsPerKill  = 1
+xi.roguelite.expPerRoom     = 3 -- More EXP for each cleared room, in percent
 xi.roguelite.bossHPPerExtra = 0.25 -- For each party member beyond three
 
 -- Enemies are names from the mobs.yaml of the zone. They can have any level.
 xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
-    -- blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
+    -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
     [roomType.SMALL] =
     {
         {
             zone    = xi.zone.MIDDLE_DELKFUTTS_TOWER,
+            map     = xi.keyItem.MAP_OF_DELKFUTTS_TOWER,
             start   = { -420, -128, 100, 64 },
             spots   = { { -460, -128, 20 }, { -384, -128, 20 }, { -420, -128, -15 } },
             easy    = { 'Goblin_Pathfinder', 'Goblin_Furrier', 'Goblin_Smithy', 'Goblin_Shaman' },
@@ -48,6 +50,7 @@ xi.roguelite.areas =
         },
         {
             zone     = xi.zone.PERIQIA,
+            map      = xi.keyItem.MAP_OF_PERIQIA,
             instance = 'roguelite_room',
             spots    = { { -322, -16.5, 380 }, { -330, -16, 340 }, { -372, -16, 300 } },
             easy     = { 'Periqia_Pugil', 'Arrapago_Crab', 'Qiqirn_Miner' },
@@ -55,6 +58,7 @@ xi.roguelite.areas =
         },
         {
             zone     = xi.zone.LEUJAOAM_SANCTUM,
+            map      = xi.keyItem.MAP_OF_LEUJAOAM_SANCTUM,
             instance = 'roguelite_room',
             spots    = { { -378, -28, 178 }, { -434, -24.5, 237 }, { -372, -28, 219 } },
             easy     = { 'Coney', 'Leujaoam_Worm', 'Mineral_Eater', 'Qiqirn_Miner' },
@@ -155,9 +159,9 @@ xi.roguelite.avatars =
 -- Stands in for the gear that runs don't give yet. Everyone in the party has these. Take them out once there is gear.
 xi.roguelite.gearMods =
 {
-    [xi.mod.DMG ] = -4000, -- Damage taken, in hundredths of a percent
-    [xi.mod.ATTP] = 40,
-    [xi.mod.HP  ] = 30,
+    [xi.mod.DMG ] = -3000, -- Damage taken, in hundredths of a percent
+    [xi.mod.ATTP] = 30,
+    [xi.mod.HP  ] = 25,
     [xi.mod.ACC ] = 10,
 }
 

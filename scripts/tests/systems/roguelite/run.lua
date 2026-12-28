@@ -60,6 +60,21 @@ describe('Roguelite run', function()
         player.assert:inZone(getRun().plans[room].area.zone)
     end
 
+    -- Goes to the first small area that fits, in place of a random one
+    local function useSmallArea(fits)
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
+            if fits(area) then
+                getRun().plans[1].area  = area
+                getRun().plans[1].start = area.start
+                getRun().state          = 1 -- On the way
+                player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+                wait(20)
+                player.assert:inZone(area.zone)
+                return area
+            end
+        end
+    end
+
     before_each(function()
         player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.WAR, level = 20 })
         xi.companion.create(player, 'Mira', xi.race.MITHRA, xi.job.MNK, 1)
@@ -166,6 +181,81 @@ describe('Roguelite run', function()
         startMenu:called(1)
     end)
 
+    it('leaves a chest and a crystal on open ground, and opens no menu by itself', function()
+        local menu = stub('xi.roguelite.openMenu')
+        start()
+        useSmallArea(function(area)
+            return not area.instance
+        end)
+
+        kill(getEnemies())
+        wait(20)
+        menu:called(0)
+
+        for _, name in ipairs({ 'DE_Run_Chest', 'DE_Run_Crystal' }) do
+            local npc = assert(player:getZone():queryEntitiesByName(name)[1], string.format('no %s', name))
+            assert(player:getZone():isNavigablePoint(npc:getPos()), string.format('%s is in a wall', name))
+            assert(player:checkDistance(npc) < 5, string.format('%s is far away', name))
+        end
+    end)
+
+    it('gives an upgrade from a chest to everyone, once, and in later rooms', function()
+        start()
+        kill(getEnemies())
+        wait(20)
+
+        local chest = assert(getRun().chests[1], 'no chest')
+        assert(#chest.options == 3, string.format('%d options', #chest.options))
+        assert(chest.options[1] ~= chest.options[2] and chest.options[2] ~= chest.options[3], 'the same option twice')
+
+        local vigor = xi.roguelite.chestUpgrades[1]
+        local maxHP = player:getMaxHP()
+        assert(xi.roguelite.takeUpgrade(player, chest, vigor), 'could not take it')
+        assert(not xi.roguelite.takeUpgrade(player, chest, vigor), 'took it twice')
+        assert(player:getMaxHP() > maxHP, 'no more HP')
+
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(12)
+        assert(#player:getPartyWithTrusts() == 3, 'the companions are missing')
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            assert(member:getMod(xi.mod.HPP) >= 5, string.format('%s lost the upgrade', member:getName()))
+            assert(member:getMod(xi.mod.EXP_BONUS) >= xi.roguelite.expPerRoom, string.format('%s has no EXP bonus', member:getName()))
+        end
+    end)
+
+    it('starts with a chest when an early one was bought', function()
+        assert(xi.roguelite.start(player, companions))
+        assert(#getRun().chests == 0, 'a chest that nobody bought')
+        getRun().earlyChest = true
+        wait(12)
+        assert(#getRun().chests == 1, string.format('%d chests', #getRun().chests))
+        assert(#getEnemies() > 0, 'no enemies')
+    end)
+
+    it('leaves a chest for all side objectives, but not for some', function()
+        goToRoom(3)
+        kill(getEnemies(2))
+        kill(getEnemies(3))
+        wait(3)
+        assert(#getRun().chests == 0, 'a chest too early')
+        kill(getEnemies(4))
+        wait(5)
+        assert(#getRun().chests == 1, string.format('%d chests', #getRun().chests))
+    end)
+
+    it('never leaves a treasure casket', function()
+        local casket = stub('xi.caskets.spawnCasket')
+        goToRoom(3)
+        assert(#getEnemies() > 40, string.format('only %d enemies', #getEnemies()))
+        for _, mob in ipairs(getEnemies()) do
+            mob:setHP(1)
+            mob:takeDamage(10, player, xi.attackType.PHYSICAL, xi.damageType.SLASHING)
+        end
+
+        wait(3)
+        casket:called(0)
+    end)
+
     it('goes through every room and back', function()
         start()
 
@@ -239,19 +329,9 @@ describe('Roguelite run', function()
     it('keeps enemies and the player out of closed passages', function()
         start()
 
-        local area
-        for _, other in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
-            if other.blocked then
-                area = other
-            end
-        end
-
-        getRun().plans[1].area  = area
-        getRun().plans[1].start = area.start
-        getRun().state          = 1 -- On the way
-        player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
-        wait(20)
-        player.assert:inZone(area.zone)
+        local area = useSmallArea(function(other)
+            return other.blocked
+        end)
 
         local passage = area.blocked[2]
         local enemy   = assert(getEnemies()[1], 'no enemies')

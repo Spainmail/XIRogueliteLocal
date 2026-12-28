@@ -11,8 +11,8 @@ namespace Roguelite
     {
         readonly World world;
         readonly Action<Action<Reporter>> run;                // does the work in the background, then calls Fresh
-        readonly Label title = Look.Label("", 0, 0, 636, 18, Look.Bright), detail = Look.Label("", 0, 376, 636, 34, Look.Dim);
-        readonly DataGridView list = Look.Grid(0, 24, 636, 256);
+        readonly Label title = Look.Label("", 0, 0, Look.Wide, 18, Look.Bright), detail = Look.Label("", 0, 376, Look.Wide, 34, Look.Dim);
+        readonly DataGridView list = Look.Grid(0, 24, Look.Wide, 256);
         readonly TextBox name = Look.Box(50, 296, 150);
         readonly ComboBox race = Look.Drop(280, 296, 150, Companion.Races), face = Look.Drop(280, 328, 150, Companion.Faces), job = Look.Drop(50, 328, 150);
         readonly Button save, move, delete;
@@ -35,9 +35,9 @@ namespace Roguelite
             }
             list.SelectionChanged += (_, e) => { if (!filling) FreshForm(); };
             name.MaxLength = 15;
-            save = Look.Button("", 0, 416, 206, (_, e) => Save(), 30);
-            move = Look.Button("", 214, 416, 206, (_, e) => { var one = shown; var along = one.Position == 0; run(to => { Party.Move(one, along); to.Say(one.Name + (along ? " comes along." : " stays at home.")); }); }, 30);
-            delete = Look.Button("Delete", 430, 416, 206, (_, e) => Delete(), 30);
+            save = Look.Button("", 0, 416, 306, (_, e) => Save(), 30);
+            move = Look.Button("", 315, 416, 306, (_, e) => { var one = shown; var along = one.Position == 0; run(to => { Party.Move(one, along); to.Say(one.Name + (along ? " comes along." : " stays at home.")); }); }, 30);
+            delete = Look.Button("Delete", 630, 416, 306, (_, e) => Delete(), 30);
             form = new Control[] { Look.Label("Name", 0, 299, 48), name, Look.Label("Job", 0, 331, 48), job, Look.Label("Race", 230, 299, 48), race, Look.Label("Face", 230, 331, 48), face, save, move, delete };
             panel.Controls.AddRange(new Control[] { title, list, detail });
             panel.Controls.AddRange(form);

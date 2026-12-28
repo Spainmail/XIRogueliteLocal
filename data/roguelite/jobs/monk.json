@@ -99,6 +99,31 @@
       ]
     }
   ],
+  "traits": [
+    { "name": "Martial Arts", "level": 1 },
+    { "name": "Subtle Blow", "level": 5 },
+    { "name": "Counter", "level": 10 },
+    { "name": "Max HP Boost", "level": 15 },
+    { "name": "Martial Arts II", "level": 16 },
+    { "name": "Max HP Boost II", "level": 25 },
+    { "name": "Subtle Blow II", "level": 25 },
+    { "name": "Damage Limit Plus", "level": 30 },
+    { "name": "Martial Arts III", "level": 31 },
+    { "name": "Max HP Boost III", "level": 35 },
+    { "name": "Smite", "level": 40 },
+    { "name": "Subtle Blow III", "level": 40 },
+    { "name": "Max HP Boost IV", "level": 45 },
+    { "name": "Martial Arts IV", "level": 46 },
+    { "name": "Kick Attacks", "level": 51 },
+    { "name": "Max HP Boost V", "level": 55 },
+    { "name": "Damage Limit Plus II", "level": 60 },
+    { "name": "Martial Arts V", "level": 61 },
+    { "name": "Max HP Boost VI", "level": 65 },
+    { "name": "Subtle Blow IV", "level": 65 },
+    { "name": "Kick Attacks II", "level": 71 },
+    { "name": "Martial Arts VI", "level": 75 },
+    { "name": "Max HP Boost VII", "level": 75 }
+  ],
   "about": {
     "Martial Arts": "Monk's core trait. The full list matches a classic level 75 Monk.",
     "Smite": "Raises attack with two-handed weapons.",

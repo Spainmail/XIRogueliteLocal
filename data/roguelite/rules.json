@@ -353,6 +353,18 @@
           "name": "Reraise",
           "text": "Your character gets up once after being defeated.",
           "prices": [50]
+        },
+        {
+          "id": "extra_gil",
+          "name": "Extra gil",
+          "text": "More gil at the start of the run. The amount is not settled yet.",
+          "prices": [25]
+        },
+        {
+          "id": "early_chest",
+          "name": "Early chest",
+          "text": "An upgrade chest before the first room.",
+          "prices": [60]
         }
       ]
     }

@@ -12,7 +12,8 @@ Prices and lists are JSON in `data/roguelite`, so tuning them needs no code. The
 them, and the launcher reads them from the installed server.
 
 `rules.json` holds the prices, the highest level for support job versions, and the merit upgrades in
-groups. The number of `prices` is the number of ranks. Everything can be bought to its last rank. A
+groups. The number of `prices` is the number of ranks. Everything can be bought to its last rank.
+`effect`, `perRank`, `unit` and `start` (the value without any rank) make the description. A
 group with `nextRun` holds buffs for one run. The server has to delete their rows from
 `roguelite_upgrades` when a run starts, and then the launcher sells them again.
 

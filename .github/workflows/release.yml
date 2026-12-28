@@ -1,12 +1,10 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the server and the launcher and publishes them as a GitHub release.
+# Pushing a tag such as v0.1.0 builds the server and the launcher and puts them in a draft release.
+# Only people with write access see a draft. Pressing "Publish release" on it makes it public.
 # Starting it by hand builds the same files without publishing. They are then under the run's artifacts.
-# Pushing to the launcher branch only checks that everything still builds and packs.
 on:
   push:
-    branches:
-      - launcher
     tags:
       - 'v*'
   workflow_dispatch:
@@ -60,15 +58,15 @@ jobs:
           rm -r launcher/dist/build
 
       - name: Upload artifact
-        if: ${{ github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' }}
+        if: ${{ github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v7
         with:
           name: roguelite-${{ env.VERSION }}
           path: launcher/dist/*
           retention-days: 7
 
-      - name: Publish release
+      - name: Create draft release
         if: ${{ github.ref_type == 'tag' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$VERSION" launcher/dist/* -R "$GITHUB_REPOSITORY" --title "FFXI Roguelite $VERSION" --notes "Download RogueliteLauncher.exe and follow INSTALL.md. The launcher downloads the server by itself."
+        run: gh release create "$VERSION" launcher/dist/* --draft -R "$GITHUB_REPOSITORY" --title "FFXI Roguelite $VERSION" --notes "Download RogueliteLauncher.exe and follow INSTALL.md. The launcher downloads the server by itself."

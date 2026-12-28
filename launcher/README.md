@@ -30,7 +30,8 @@ Run it with only `--cli` to see every command. Set `ROGUELITE_ROOT` to use anoth
 ## Release
 
 Push a tag such as `v0.1.0`. The [Release workflow](../.github/workflows/release.yml) builds the server and the launcher,
-packs them with [package_server.py](package_server.py), and publishes them. Launchers download the newest release's
+packs them with [package_server.py](package_server.py), and puts them in a draft release that only people with write access
+can see. Press **Publish release** on it to make it public. Launchers download the newest published release's
 `roguelite-server-win64.zip` and check it against `roguelite-server-win64.zip.sha256`.
 
 ## Files

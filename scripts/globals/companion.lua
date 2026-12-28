@@ -194,7 +194,10 @@ local function onExperience(player, mob, exp)
         then
             local oldLevel, newLevel = player:addCompanionExp(member:getCompanionId(), amount)
             if newLevel > oldLevel then
-                player:printToPlayer(string.format('%s reaches level %d! Call them again to fight at the new level.', member:getPacketName(), newLevel), xi.msg.channel.SYSTEM_3)
+                -- The new level can bring new abilities and spells
+                member:removeAllGambits()
+                xi.actions.spells.trust.companion.onMobSpawn(member)
+                player:printToPlayer(string.format('%s reaches level %d!', member:getPacketName(), newLevel), xi.msg.channel.SYSTEM_3)
             end
         end
     end
@@ -218,4 +221,23 @@ xi.companion.call = function(player, companion)
     player:addListener('EXPERIENCE_POINTS', 'COMPANION_EXP', onExperience)
 
     return true
+end
+
+-- Called companions come along to the next zone. Where they can't be called, they wait for one where they can.
+---@param player CBaseEntity
+xi.companion.onZoneIn = function(player)
+    local called = {}
+    for _, companion in ipairs(player:getCompanions()) do
+        if companion.position > 0 then
+            table.insert(called, companion)
+        end
+    end
+
+    table.sort(called, function(a, b)
+        return a.position < b.position
+    end)
+
+    for _, companion in ipairs(called) do
+        xi.companion.call(player, companion)
+    end
 end

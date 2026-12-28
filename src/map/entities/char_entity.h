@@ -760,6 +760,7 @@ public:
     void ReloadPartyDec();
     auto ReloadParty() const -> bool;
     void ClearTrusts();
+    void ClearTrustsExceptCompanions();
     void RemoveTrust(CTrustEntity*);
 
     auto persist() const -> CharPersist;

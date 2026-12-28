@@ -107,6 +107,7 @@
 #include "universal_container.h"
 #include "utils/battleutils.h"
 #include "utils/charutils.h"
+#include "utils/companionutils.h"
 #include "utils/gardenutils.h"
 #include "utils/messageutils.h"
 #include "utils/moduleutils.h"
@@ -1129,6 +1130,11 @@ void CCharEntity::RemoveTrust(CTrustEntity* PTrust)
 
     if (trustIt != PTrusts.end())
     {
+        if (PTrust->isCompanion())
+        {
+            companionutils::Forget(PTrust->companionId());
+        }
+
         PTrust->PAI->Despawn();
         PTrusts.erase(trustIt);
     }
@@ -1140,11 +1146,30 @@ void CCharEntity::ClearTrusts()
 {
     for (auto* PTrust : PTrusts)
     {
+        // Companions come along, see xi.companion.onZoneIn
+        if (PTrust->isCompanion())
+        {
+            companionutils::SaveState(PTrust);
+        }
+
         PTrust->PAI->Despawn();
     }
     PTrusts.clear();
 
     ReloadPartyInc();
+}
+
+// For a zone change that may still be refused. Leaving the zone clears the rest.
+void CCharEntity::ClearTrustsExceptCompanions()
+{
+    const auto trusts = PTrusts;
+    for (auto* PTrust : trusts)
+    {
+        if (!PTrust->isCompanion())
+        {
+            RemoveTrust(PTrust);
+        }
+    }
 }
 
 auto CCharEntity::persist() const -> CharPersist
@@ -2555,6 +2580,7 @@ void CCharEntity::Die(timer::duration _duration, DeathParams params)
     TracyZoneScopedN("CCharEntity::Die");
 
     this->ClearTrusts();
+    companionutils::ForgetAll(this);
 
     if (StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Weakness))
     {

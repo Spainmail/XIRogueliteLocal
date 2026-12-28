@@ -3681,6 +3681,7 @@ void CLuaBaseEntity::setPos(sol::variadic_args va)
         else if (PChar->status != xi::Status::Disappear)
         {
             PChar->pushPacket<GP_SERV_COMMAND_WPOS>(PChar, PChar->loc.p);
+            companionutils::Follow(PChar);
         }
     }
     m_PBaseEntity->updatemask |= UPDATE_POS;
@@ -16406,6 +16407,7 @@ auto CLuaBaseEntity::getCompanions() const -> sol::table
         entry["mainLevel"] = companion.mainLevel;
         entry["subLevel"]  = companion.subLevel;
         entry["exp"]       = companion.exp;
+        entry["position"]  = companion.position;
         entry["gear"]      = gear;
 
         result.add(entry);
@@ -16490,7 +16492,7 @@ auto CLuaBaseEntity::setCompanionLevel(uint32 companionId, uint8 level) const ->
  *  Function: addCompanionExp()
  *  Purpose : Gives experience to a companion's main job
  *  Example : local oldLevel, newLevel = player:addCompanionExp(companion.id, 200)
- *  Notes   : A called companion fights at its new level from the next call on
+ *  Notes   : A called companion takes on its new level at once. xi.companion adds its new abilities
  ************************************************************************/
 
 auto CLuaBaseEntity::addCompanionExp(uint32 companionId, uint32 exp) const -> std::tuple<uint8, uint8>
@@ -16501,7 +16503,13 @@ auto CLuaBaseEntity::addCompanionExp(uint32 companionId, uint32 exp) const -> st
         return {};
     }
 
-    const auto gain = companionutils::AddExp(static_cast<CCharEntity*>(m_PBaseEntity), companionId, exp);
+    auto*      PChar = static_cast<CCharEntity*>(m_PBaseEntity);
+    const auto gain  = companionutils::AddExp(PChar, companionId, exp);
+    if (gain.newLevel != gain.oldLevel)
+    {
+        companionutils::RefreshLevel(PChar, companionId);
+    }
+
     return { gain.oldLevel, gain.newLevel };
 }
 

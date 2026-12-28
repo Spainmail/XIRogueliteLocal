@@ -79,6 +79,9 @@ BEGIN
     DELETE FROM `char_style`                    WHERE `charid` = OLD.charid;
     DELETE FROM `char_unlocks`                  WHERE `charid` = OLD.charid;
     DELETE FROM `char_vars`                     WHERE `charid` = OLD.charid;
+    DELETE `companion_called` FROM `companion_called` INNER JOIN `companions` ON `companions`.`id` = `companion_called`.`companionid` WHERE `companions`.`charid` = OLD.charid;
+    DELETE `companion_effects` FROM `companion_effects` INNER JOIN `companions` ON `companions`.`id` = `companion_effects`.`companionid` WHERE `companions`.`charid` = OLD.charid;
+    DELETE `companion_recasts` FROM `companion_recasts` INNER JOIN `companions` ON `companions`.`id` = `companion_recasts`.`companionid` WHERE `companions`.`charid` = OLD.charid;
     DELETE `companion_equip` FROM `companion_equip` INNER JOIN `companions` ON `companions`.`id` = `companion_equip`.`companionid` WHERE `companions`.`charid` = OLD.charid;
     DELETE `companion_jobs`  FROM `companion_jobs`  INNER JOIN `companions` ON `companions`.`id` = `companion_jobs`.`companionid`  WHERE `companions`.`charid` = OLD.charid;
     DELETE FROM `companions`                    WHERE `charid` = OLD.charid;

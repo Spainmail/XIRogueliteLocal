@@ -41,6 +41,8 @@
 #include "lua/luautils.h"
 #include "mob_spell_list.h"
 #include "packets/entity_update.h"
+#include "party.h"
+#include "recast_container.h"
 #include "spell.h"
 #include "status_effect_container.h"
 #include "trait.h"
@@ -65,6 +67,9 @@ constexpr uint8 kCompanionAnimationSpeed = 50;
 
 constexpr uint8 kMaxFace  = 15; // 8 faces with 2 hair colors each
 constexpr uint8 kMaxLevel = 99;
+
+constexpr uint8 kMagicEvasionRank = 12;    // Rank G, like players
+constexpr float kFollowDistance   = 20.0f; // A longer jump is a warp
 
 constexpr uint16 kScrollOffset = 0x1200; // scroll item id of spell 0
 constexpr uint8  kSkillModBase = 79;     // skill id to modifier id
@@ -220,10 +225,11 @@ auto LoadGear(const uint32 companionId, const xi::Job job) -> std::array<std::un
 auto Load(const CCharEntity* PMaster, const uint32 companionId) -> std::optional<Companion>
 {
     const auto rset = db::preparedStmt("SELECT c.id, c.name, c.race, c.face, c.mjob, c.sjob, "
-                                       "COALESCE(m.level, 1) AS mlvl, COALESCE(m.exp, 0) AS mexp, COALESCE(s.level, 0) AS slvl "
+                                       "COALESCE(m.level, 1) AS mlvl, COALESCE(m.exp, 0) AS mexp, COALESCE(s.level, 0) AS slvl, COALESCE(p.position, 0) AS position "
                                        "FROM companions AS c "
                                        "LEFT JOIN companion_jobs AS m ON m.companionid = c.id AND m.job = c.mjob "
                                        "LEFT JOIN companion_jobs AS s ON s.companionid = c.id AND s.job = c.sjob "
+                                       "LEFT JOIN companion_called AS p ON p.companionid = c.id "
                                        "WHERE c.charid = ? AND c.id = ?",
                                        PMaster->id,
                                        companionId);
@@ -243,6 +249,7 @@ auto Load(const CCharEntity* PMaster, const uint32 companionId) -> std::optional
     companion.mainLevel = std::clamp<uint8>(rset->get<uint8>("mlvl"), 1, kMaxLevel);
     companion.subLevel  = std::min<uint8>(rset->get<uint8>("slvl"), std::max<uint8>(companion.mainLevel / 2, 1));
     companion.exp       = rset->get<uint32>("mexp");
+    companion.position  = rset->get<uint8>("position");
     companion.gear      = LoadGear(companion.id, companion.mainJob);
 
     return companion;
@@ -451,6 +458,83 @@ void DeleteGearRows(const Companion& companion, const std::vector<uint8>& slots)
     }
 }
 
+auto FindCalled(const CCharEntity* PMaster, const uint32 companionId) -> CTrustEntity*
+{
+    const auto entry = std::ranges::find_if(PMaster->PTrusts, [&](const CTrustEntity* PTrust)
+                                            {
+                                                return PTrust->companionId() == companionId;
+                                            });
+    if (companionId == 0 || entry == PMaster->PTrusts.end())
+    {
+        return nullptr;
+    }
+
+    return *entry;
+}
+
+void ApplyLevels(const CCharEntity* PMaster, CTrustEntity* PTrust, const Companion& companion)
+{
+    const auto level = [&]() -> uint8
+    {
+        if (PMaster->m_LevelRestriction == 0)
+        {
+            return companion.mainLevel;
+        }
+
+        return std::min<uint8>(companion.mainLevel, static_cast<uint8>(PMaster->m_LevelRestriction));
+    }();
+
+    PTrust->SetMLevel(level);
+    PTrust->SetSLevel(companion.subLevel);
+}
+
+// Undoes what ApplyStats added. The rest of it is set anew every time.
+void RemoveStats(CTrustEntity* PTrust, const uint8 oldLevel)
+{
+    PTrust->delModifier(xi::Mod::MEVA, battleutils::GetMaxSkill(kMagicEvasionRank, oldLevel));
+
+    const auto traits = PTrust->TraitList;
+    for (auto* PTrait : traits)
+    {
+        PTrust->delTrait(PTrait);
+    }
+}
+
+// What SaveState wrote before the last zone change
+void LoadState(CTrustEntity* PTrust)
+{
+    const auto companionId = PTrust->companionId();
+
+    const auto effects = db::preparedStmt("SELECT effectid, icon, power, tick, "
+                                          "duration, subid, subpower, tier, "
+                                          "flags, timestamp, sourcetype, sourcetypeparam, originid "
+                                          "FROM companion_effects "
+                                          "WHERE companionid = ?",
+                                          companionId);
+    PTrust->StatusEffectContainer->AddPersistedEffects(effects);
+    PTrust->UpdateHealth();
+
+    const auto recasts = db::preparedStmt("SELECT id, time, recast FROM companion_recasts WHERE companionid = ?", companionId);
+    FOR_DB_MULTIPLE_RESULTS(recasts)
+    {
+        const auto readyAt   = timer::from_utc(earth_time::time_point(std::chrono::seconds(recasts->get<uint32>("time") + recasts->get<uint32>("recast"))));
+        const auto remaining = readyAt - timer::now();
+        if (remaining > 0s)
+        {
+            PTrust->PRecastContainer->Load(xi::RecastType::Ability, recasts->get<xi::Recast>("id"), remaining);
+        }
+    }
+
+    const auto called = db::preparedStmt("SELECT hp, mp, tp FROM companion_called WHERE companionid = ? AND hp > 0", companionId);
+    if (called && called->next())
+    {
+        PTrust->health.hp = std::min(called->get<int32>("hp"), PTrust->GetMaxHP());
+        PTrust->health.mp = std::min(called->get<int32>("mp"), PTrust->GetMaxMP());
+        PTrust->health.tp = called->get<uint16>("tp");
+        PTrust->updatemask |= UPDATE_HP;
+    }
+}
+
 void ApplyStats(CTrustEntity* PTrust, const Companion& companion)
 {
     const auto raceGroup = static_cast<uint8>(GetRaceGroup(companion.race));
@@ -475,7 +559,7 @@ void ApplyStats(CTrustEntity* PTrust, const Companion& companion)
     PTrust->stats.MND = baseStat(7);
     PTrust->stats.CHR = baseStat(8);
 
-    PTrust->addModifier(xi::Mod::MEVA, battleutils::GetMaxSkill(12, mainLevel)); // Rank G, like players
+    PTrust->addModifier(xi::Mod::MEVA, battleutils::GetMaxSkill(kMagicEvasionRank, mainLevel));
 
     auto mainTraits = GetNaturalTraits(mainJob, mainLevel);
     auto subTraits  = GetNaturalTraits(subJob, subLevel);
@@ -756,6 +840,7 @@ void ApplyWeaponSkills(CCharEntity* PMaster, CTrustEntity* PTrust)
         return;
     }
 
+    PController->m_GambitsContainer->tp_skills.clear();
     PController->m_GambitsContainer->tp_trigger = G_TP_TRIGGER::ASAP;
     PController->m_GambitsContainer->tp_select  = G_SELECT::RANDOM;
 
@@ -908,6 +993,7 @@ auto companionutils::Remove(const CCharEntity* PMaster, const uint32 companionId
     const auto removed = db::transaction(
         [&]
         {
+            Forget(companionId);
             if (!db::preparedStmt("DELETE FROM companion_jobs WHERE companionid = ?", companionId) ||
                 !db::preparedStmt("DELETE FROM companions WHERE id = ?", companionId))
             {
@@ -1174,20 +1260,9 @@ auto companionutils::Spawn(CCharEntity* PMaster, const uint32 companionId) -> CT
     PTrust->animationSpeed = kCompanionAnimationSpeed;
     PTrust->UpdateSpeed();
 
-    const auto level = [&]() -> uint8
-    {
-        if (PMaster->m_LevelRestriction == 0)
-        {
-            return companion->mainLevel;
-        }
-
-        return std::min<uint8>(companion->mainLevel, static_cast<uint8>(PMaster->m_LevelRestriction));
-    }();
-
     PTrust->SetMJob(static_cast<uint8>(companion->mainJob));
     PTrust->SetSJob(static_cast<uint8>(companion->subJob));
-    PTrust->SetMLevel(level);
-    PTrust->SetSLevel(companion->subLevel);
+    ApplyLevels(PMaster, PTrust, *companion);
 
     ApplyStats(PTrust, *companion);
     ApplyGear(PTrust, *companion);
@@ -1205,20 +1280,147 @@ auto companionutils::Spawn(CCharEntity* PMaster, const uint32 companionId) -> CT
 
     trustutils::AddTrustToParty(PMaster, PTrust);
 
+    if (companion->position == 0)
+    {
+        db::preparedStmt("INSERT INTO companion_called (companionid, position) "
+                         "SELECT ?, COALESCE(MAX(p.position), 0) + 1 FROM companions AS c INNER JOIN companion_called AS p ON p.companionid = c.id WHERE c.charid = ?",
+                         companionId,
+                         PMaster->id);
+    }
+    else
+    {
+        LoadState(PTrust);
+    }
+
     return PTrust;
 }
 
 auto companionutils::Dismiss(CCharEntity* PMaster, const uint32 companionId) -> bool
 {
-    const auto entry = std::ranges::find_if(PMaster->PTrusts, [&](const CTrustEntity* PTrust)
-                                            {
-                                                return PTrust->companionId() == companionId;
-                                            });
-    if (companionId == 0 || entry == PMaster->PTrusts.end())
+    if (auto* PTrust = FindCalled(PMaster, companionId))
+    {
+        PMaster->RemoveTrust(PTrust);
+        return true;
+    }
+
+    // It may be waiting for a zone that it can enter
+    const auto companion = Load(PMaster, companionId);
+    if (!companion || companion->position == 0)
     {
         return false;
     }
 
-    PMaster->RemoveTrust(*entry);
+    Forget(companionId);
     return true;
+}
+
+void companionutils::SaveState(CTrustEntity* PTrust)
+{
+    const auto companionId = PTrust->companionId();
+    const auto effects     = PTrust->StatusEffectContainer->BuildPersistRows(IsLogout::No);
+    const auto recasts     = *PTrust->PRecastContainer->GetRecastList(xi::RecastType::Ability);
+
+    db::transaction(
+        [&]
+        {
+            // Only updates, so that one that was dismissed or defeated meanwhile stays away
+            db::preparedStmt("UPDATE companion_called SET hp = ?, mp = ?, tp = ? WHERE companionid = ?",
+                             std::max<int32>(PTrust->health.hp, 1),
+                             PTrust->health.mp,
+                             PTrust->health.tp,
+                             companionId);
+
+            db::preparedStmt("DELETE FROM companion_effects WHERE companionid = ?", companionId);
+            db::executeBulk(
+                "INSERT INTO companion_effects (companionid, effectid, icon, power, tick, duration, subid, subpower, tier, flags, timestamp, sourcetype, sourcetypeparam, originid) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                effects,
+                [&](const PersistedEffect& row)
+                {
+                    return std::make_tuple(companionId, row.effectId, row.icon, row.power, row.tick, row.duration, row.subId, row.subPower, row.tier, row.flags, row.timestamp, row.sourceType, row.sourceTypeParam, row.originId);
+                });
+
+            db::preparedStmt("DELETE FROM companion_recasts WHERE companionid = ?", companionId);
+            for (const auto& recast : recasts)
+            {
+                db::preparedStmt("INSERT INTO companion_recasts (companionid, id, time, recast) VALUES (?, ?, ?, ?)",
+                                 companionId,
+                                 recast.ID,
+                                 earth_time::timestamp(timer::to_utc(recast.TimeStamp)),
+                                 static_cast<uint32>(timer::count_seconds(recast.RecastTime)));
+            }
+        });
+}
+
+void companionutils::Forget(const uint32 companionId)
+{
+    db::preparedStmt("DELETE FROM companion_effects WHERE companionid = ?", companionId);
+    db::preparedStmt("DELETE FROM companion_recasts WHERE companionid = ?", companionId);
+    db::preparedStmt("DELETE FROM companion_called WHERE companionid = ?", companionId);
+}
+
+void companionutils::ForgetAll(const CCharEntity* PMaster)
+{
+    for (const auto& companion : LoadAll(PMaster))
+    {
+        if (companion.position != 0)
+        {
+            Forget(companion.id);
+        }
+    }
+}
+
+void companionutils::Follow(const CCharEntity* PMaster)
+{
+    float distanceBehind = 0.0f;
+    for (auto* PTrust : PMaster->PTrusts)
+    {
+        distanceBehind += CTrustController::SpawnDistance;
+        if (!PTrust->isCompanion() || distance(PTrust->loc.p, PMaster->loc.p) <= kFollowDistance)
+        {
+            continue;
+        }
+
+        if (PTrust->PAI->IsEngaged())
+        {
+            PTrust->PAI->Internal_Disengage();
+        }
+
+        PTrust->PAI->PathFind->WarpTo(nearPosition(PMaster->loc.p, distanceBehind, static_cast<float>(M_PI)));
+    }
+}
+
+void companionutils::RefreshLevel(CCharEntity* PMaster, const uint32 companionId)
+{
+    auto*      PTrust    = FindCalled(PMaster, companionId);
+    const auto companion = Load(PMaster, companionId);
+    if (PTrust == nullptr || !companion)
+    {
+        return;
+    }
+
+    const auto oldLevel = PTrust->GetMLevel();
+    ApplyLevels(PMaster, PTrust, *companion);
+    if (PTrust->GetMLevel() == oldLevel)
+    {
+        return;
+    }
+
+    // Gear counts the same at every level, so it stays as it is
+    RemoveStats(PTrust, oldLevel);
+    ApplyStats(PTrust, *companion);
+    ApplySkills(PTrust);
+    ApplySpells(PTrust);
+    ApplyWeaponSkills(PMaster, PTrust);
+
+    // Like a player who levels up
+    PTrust->UpdateHealth();
+    PTrust->health.hp = PTrust->GetMaxHP();
+    PTrust->health.mp = PTrust->GetMaxMP();
+    PTrust->updatemask |= UPDATE_HP;
+
+    if (PMaster->PParty != nullptr)
+    {
+        PMaster->PParty->ReloadParty();
+    }
 }

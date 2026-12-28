@@ -10,4 +10,5 @@
 ---@field mainLevel integer
 ---@field subLevel integer
 ---@field exp integer
+---@field position integer # Order in the party, 0 if not called. Stays while it waits for a zone it can enter
 ---@field gear table<xi.slot, xi.item>

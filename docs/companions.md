@@ -22,6 +22,11 @@ system. "Companion" is a working name.
 Companions can take any job their player has unlocked. A new character has the six starter jobs. They
 have no enmity bonus: a warrior gets an enemy's attention with Provoke, from level 5.
 
+Called companions follow the player to the next zone and keep their HP, MP, TP, status effects and
+ability recasts. Where they can't be called, such as in a town, they wait for a zone where they can.
+They stop following when they are dismissed or defeated, or when the player is defeated. After a warp
+inside a zone they appear next to the player. A gained level counts at once.
+
 Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROSTER_LIMIT`,
 `COMPANION_PARTY_LIMIT`, `COMPANION_SUPPORT_JOBS` (off) and `COMPANION_EXP_RATE`.
 
@@ -39,8 +44,6 @@ Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROS
 - No pets, blue magic, scholar addendum spells or merit abilities.
 - Latent effects, gear set bonuses and scripts that run on equip don't apply.
 - Ammunition isn't used up.
-- A gained level counts from the next call.
-- They leave when the player zones. `!companion call all` brings them back.
 
 ## Credits
 

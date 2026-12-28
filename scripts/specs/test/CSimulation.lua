@@ -76,6 +76,14 @@ end
 function CSimulation:setSetting(key, value)
 end
 
+---Saves what the launcher's party page would, for the player's account
+---@param playerId integer
+---@param party { name: string, race: xi.race?, face: integer?, job: xi.job, position: integer }[]
+---@param partySizeRank integer Rank of the party size upgrade, 0 to 3
+---@return nil
+function CSimulation:saveLauncherParty(playerId, party, partySizeRank)
+end
+
 ---Advances the steady clock.
 ---@param seconds integer
 ---@return nil

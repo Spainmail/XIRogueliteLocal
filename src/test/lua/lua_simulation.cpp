@@ -255,6 +255,34 @@ void CLuaSimulation::restoreSettings()
 }
 
 /************************************************************************
+ *  Function: saveLauncherParty()
+ *  Purpose : Saves what the launcher's party page would, for the player's account.
+ *  Example : sim:saveLauncherParty(player:getID(), { { name = 'Mira', job = xi.job.WAR, position = 1 } }, 0)
+ *  Notes   : Replaces the party saved before. The rank is that of the party size upgrade.
+ ************************************************************************/
+
+void CLuaSimulation::saveLauncherParty(const uint32 playerId, const sol::table& party, const uint8 partySizeRank) const
+{
+    db::preparedStmt("DELETE FROM roguelite_party WHERE accid = (SELECT accid FROM chars WHERE charid = ?)", playerId);
+    db::preparedStmt("REPLACE INTO roguelite_upgrades (accid, upgrade, `rank`) SELECT accid, 'party_size', ? FROM chars WHERE charid = ?", partySizeRank, playerId);
+
+    for (const auto& [_, value] : party)
+    {
+        const auto row = value.as<sol::table>();
+        if (!db::preparedStmt("INSERT INTO roguelite_party (accid, name, race, face, job, position) SELECT accid, ?, ?, ?, ?, ? FROM chars WHERE charid = ?",
+                              row.get<std::string>("name"),
+                              row.get_or<uint8>("race", 1),
+                              row.get_or<uint8>("face", 0),
+                              row.get<uint8>("job"),
+                              row.get<uint8>("position"),
+                              playerId))
+        {
+            TestError("Could not save the party of {}", playerId);
+        }
+    }
+}
+
+/************************************************************************
  *  Function: setVanaTime()
  *  Purpose : Sets to specific Vana'diel time.
  *  Example : sim:setVanaTime(6, 0) -- set to 6:00am
@@ -831,6 +859,7 @@ void CLuaSimulation::Register()
     SOL_REGISTER("setSeed", CLuaSimulation::setSeed);
     SOL_REGISTER("getSetting", CLuaSimulation::getSetting);
     SOL_REGISTER("setSetting", CLuaSimulation::setSetting);
+    SOL_REGISTER("saveLauncherParty", CLuaSimulation::saveLauncherParty);
     SOL_REGISTER("seed", CLuaSimulation::seed);
     SOL_REGISTER("spawnPlayer", CLuaSimulation::spawnPlayer);
     SOL_REGISTER("getSpawnSlot", CLuaSimulation::getSpawnSlot);

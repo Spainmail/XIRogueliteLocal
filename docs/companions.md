@@ -4,7 +4,38 @@ Companions are party members that a player makes, levels and dresses. Each one i
 player's own, with its own inventory, that the server logs in and plays. They keep a level and experience
 for every job and a set of gear for every main job. "Companion" is a working name.
 
+## The party
+
+The party is made on the PARTY page of the launcher, which saves it in `roguelite_party` for the whole
+account. Nobody needs a command to play. Whenever the player logs in or enters a zone, the server:
+
+- makes a character for each companion that doesn't have one yet,
+- changes the job of those that got another one,
+- calls everyone who is in the party and missing, in order, and sends the others home.
+
+It calls 2 companions, and one more for each rank of the party size upgrade. It doesn't call anyone in a mog
+house, in a battlefield, in an alliance or in another player's party, and tries again in the next zone.
+
+Companions can take any job their player has unlocked. A new character has the six starter jobs. They
+have no enmity bonus: a warrior gets an enemy's attention with Provoke, from level 5.
+
+Called companions follow the player into every zone, towns too, a few seconds later. They keep their HP,
+MP, status effects and ability recasts. One that was dismissed or left the party comes back in the next
+zone. After a warp inside a zone they appear next to the player. A gained level counts at once. They always
+have the highest skills and every scroll spell of their jobs and level.
+
+They take part in the game as players do:
+
+- They count toward the player limit of a battlefield.
+- They earn experience like any party member, but gil and unclaimed loot go to the player.
+- `isCompanion()` tells them apart in Lua. `isPC()` is true and `isTrust()` is false for them. A script that
+  pays everyone in the party should skip them.
+- They are a new entity after each zone change, so scripts shouldn't keep a reference to one.
+
 ## Commands
+
+These are for testing, and for gear until there is a window for it. If the launcher has saved a party, it wins
+over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until the next `call`.
 
 | Command | What it does |
 | --- | --- |
@@ -18,23 +49,6 @@ for every job and a set of gear for every main job. "Companion" is a working nam
 | `!companion unequip (name) (slot or all)` | Takes it back, while called. `all` also returns the gear of its other jobs |
 | `!companion delete (name)` | Removes them for good. They can't hold gear |
 | `!companion level (name) (level)` | GM only |
-
-Companions can take any job their player has unlocked. A new character has the six starter jobs. They
-have no enmity bonus: a warrior gets an enemy's attention with Provoke, from level 5.
-
-Called companions follow the player into every zone, towns too, a few seconds later. They keep their HP,
-MP, status effects and ability recasts, and come back by themselves when the player logs in again. They
-stop following when they are dismissed or leave the party. After a warp inside a zone they appear next to
-the player. A gained level counts at once. They always have the highest skills and every scroll spell of
-their jobs and level.
-
-They take part in the game as players do:
-
-- They count toward the player limit of a battlefield.
-- They earn experience like any party member, but gil and unclaimed loot go to the player.
-- `isCompanion()` tells them apart in Lua. `isPC()` is true and `isTrust()` is false for them. A script that
-  pays everyone in the party should skip them.
-- They are a new entity after each zone change, so scripts shouldn't keep a reference to one.
 
 ## Knockouts
 

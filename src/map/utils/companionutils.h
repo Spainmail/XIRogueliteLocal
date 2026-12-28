@@ -76,7 +76,7 @@ struct Companion
     uint8       mainLevel{ 1 };
     uint8       subLevel{ 0 };
     uint32      exp{ 0 };
-    uint8       position{ 0 }; // Order in which they were called, 0 if not called
+    uint8       position{ 0 }; // Place in the party, 0 if it stays home
 
     std::array<uint16, kGearSlots> gear{}; // Item ids
 };
@@ -112,8 +112,9 @@ void Restore(uint32 masterId);
 
 void Tick(CCharEntity* PMaster);
 
-// The player logged in. Brings back everyone who was called when the player left.
-void Rejoin(CCharEntity* PMaster);
+// The player logged in or changed zones. Makes and calls the party chosen in the launcher, and calls whoever
+// in the party is missing.
+void EnterZone(CCharEntity* PMaster);
 
 // The player leaves the game. They stay called.
 void LogOut(uint32 masterId);

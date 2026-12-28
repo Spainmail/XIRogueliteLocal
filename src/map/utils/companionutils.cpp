@@ -71,6 +71,10 @@ constexpr uint16 kFull          = 9999;   // HP and MP, cut to the maximum when 
 constexpr uint16 kScrollOffset  = 0x1200; // scroll item id of spell 0
 constexpr float  kArrivalOffset = 2.0f;
 
+// Besides the player. Each rank of the party size upgrade adds one.
+constexpr uint8 kStartingCompanions = 2;
+constexpr uint8 kMaxCompanions      = 5;
+
 // Long enough for a party change to reach everyone
 constexpr auto kLeavePartyAfter = 5s;
 
@@ -105,6 +109,18 @@ struct CalledCompanion
 {
     std::unique_ptr<MapSession> session;
     timer::time_point           lastInParty{};
+};
+
+// One row of the party page in the launcher
+struct ChosenCompanion
+{
+    uint32      rowId{};
+    uint32      companionId{}; // 0 until it has a character
+    std::string name;
+    uint8       race{};
+    uint8       face{};
+    xi::Job     job{ xi::Job::NONE };
+    bool        inParty{};
 };
 
 std::unordered_map<uint32, std::vector<CalledCompanion>> calledByMaster;
@@ -362,10 +378,21 @@ auto startSession(CCharEntity* PMaster, const Companion& companion) -> CCharEnti
     return PChar;
 }
 
+void setPosition(const uint32 companionId, const uint8 position)
+{
+    db::preparedStmt("UPDATE char_companions SET position = ? WHERE charid = ?", position, companionId);
+}
+
+// So that one that was away comes at full strength, and standing
+void rest(const uint32 companionId)
+{
+    db::preparedStmt("UPDATE char_stats SET hp = ?, mp = ?, death = 0, zoning = 0 WHERE charid = ?", kFull, kFull, companionId);
+    db::preparedStmt("DELETE FROM char_effects WHERE charid = ?", companionId);
+}
+
+// It keeps its place in the party, and comes back in the next zone
 void leave(CCharEntity* PChar)
 {
-    db::preparedStmt("UPDATE char_companions SET position = 0 WHERE charid = ?", PChar->id);
-
     // The zone logs it out on its next tick. Between zones, Tick does.
     PChar->loc.destination     = ZONE_NO_DESTINATION;
     PChar->status              = xi::Status::Shutdown;
@@ -607,6 +634,154 @@ void chooseWeaponSkills(CCharEntity* PChar, gambits::CGambitsContainer& gambitsC
             target,
         });
     }
+}
+
+// How many companions the player's merit upgrades allow
+auto partyLimit(const CCharEntity* PMaster) -> uint8
+{
+    const auto rset = db::preparedStmt("SELECT u.`rank` FROM roguelite_upgrades AS u "
+                                       "INNER JOIN chars AS c ON c.accid = u.accid "
+                                       "WHERE c.charid = ? AND u.upgrade = 'party_size'",
+                                       PMaster->id);
+    FOR_DB_SINGLE_RESULT(rset)
+    {
+        return std::min<uint8>(kStartingCompanions + rset->get<uint8>("rank"), kMaxCompanions);
+    }
+
+    return kStartingCompanions;
+}
+
+// Makes the companion if needed, and changes its job
+auto readyChosen(const CCharEntity* PMaster, const ChosenCompanion& chosen) -> std::optional<Companion>
+{
+    const auto findChosen = [&]() -> std::optional<Companion>
+    {
+        for (auto& companion : companionutils::LoadAll(PMaster->id))
+        {
+            if (companion.id == chosen.companionId || companion.name == chosen.name)
+            {
+                return companion;
+            }
+        }
+
+        return std::nullopt;
+    };
+
+    auto companion = findChosen();
+    if (!companion)
+    {
+        const auto result = companionutils::Create(PMaster, chosen.name, chosen.race, chosen.face, chosen.job);
+
+        companion = findChosen();
+        if (!companion)
+        {
+            ShowWarningFmt("companionutils: could not make {}, chosen by {} (result {})", chosen.name, PMaster->getName(), static_cast<uint8>(result));
+            return std::nullopt;
+        }
+    }
+
+    if (chosen.companionId != companion->id)
+    {
+        db::preparedStmt("UPDATE roguelite_party SET charid = ? WHERE id = ?", companion->id, chosen.rowId);
+    }
+
+    if (companion->mainJob != chosen.job && !isLoggedIn(PMaster->id, companion->id))
+    {
+        const auto subJob = [&]
+        {
+            if (companion->subJob == chosen.job)
+            {
+                return xi::Job::NONE;
+            }
+
+            return companion->subJob;
+        }();
+
+        if (const auto result = companionutils::SetJobs(PMaster, companion->id, chosen.job, subJob); result != Result::Ok)
+        {
+            ShowWarningFmt("companionutils: could not change the job of {} (result {})", companion->name, static_cast<uint8>(result));
+        }
+    }
+
+    return companion;
+}
+
+// The launcher saves the party for the whole account. Without any rows, only the commands decide.
+void applyChosenParty(const CCharEntity* PMaster)
+{
+    std::vector<ChosenCompanion> party;
+
+    const auto rset = db::preparedStmt("SELECT r.id, r.name, r.race, r.face, r.job, r.position, r.charid FROM roguelite_party AS r "
+                                       "INNER JOIN chars AS c ON c.accid = r.accid "
+                                       "WHERE c.charid = ? ORDER BY r.position, r.id",
+                                       PMaster->id);
+    FOR_DB_MULTIPLE_RESULTS(rset)
+    {
+        party.emplace_back(ChosenCompanion{
+            .rowId       = rset->get<uint32>("id"),
+            .companionId = rset->get<uint32>("charid"),
+            .name        = rset->get<std::string>("name"),
+            .race        = rset->get<uint8>("race"),
+            .face        = rset->get<uint8>("face"),
+            .job         = static_cast<xi::Job>(rset->get<uint8>("job")),
+            .inParty     = rset->get<uint8>("position") > 0,
+        });
+    }
+
+    if (party.empty())
+    {
+        return;
+    }
+
+    // They belong to whichever character of the account is playing, also after the one before was deleted
+    db::preparedStmt("INSERT INTO char_companions (charid, ownerid) "
+                     "SELECT c.charid, p.charid FROM chars AS p "
+                     "INNER JOIN roguelite_party AS r ON r.accid = p.accid "
+                     "INNER JOIN chars AS c ON c.charid = r.charid "
+                     "INNER JOIN accounts AS a ON a.id = c.accid "
+                     "WHERE p.charid = ? AND a.login LIKE 'CMP\\_%' "
+                     "ON DUPLICATE KEY UPDATE ownerid = VALUES(ownerid)",
+                     PMaster->id);
+
+    const auto                        limit = partyLimit(PMaster);
+    std::unordered_map<uint32, uint8> positions;
+    for (const auto& chosen : party)
+    {
+        const auto companion = readyChosen(PMaster, chosen);
+        if (companion && chosen.inParty && positions.size() < limit)
+        {
+            positions.emplace(companion->id, static_cast<uint8>(positions.size() + 1));
+        }
+    }
+
+    for (const auto& companion : companionutils::LoadAll(PMaster->id))
+    {
+        const auto it = positions.find(companion.id);
+        if (it == positions.end())
+        {
+            std::ignore = companionutils::Dismiss(PMaster, companion.id);
+            setPosition(companion.id, 0);
+            continue;
+        }
+
+        if (companion.position == 0 && !isLoggedIn(PMaster->id, companion.id))
+        {
+            rest(companion.id);
+        }
+
+        setPosition(companion.id, it->second);
+    }
+}
+
+// The same rules as xi.companion.whyNotCall, for a player that just entered a zone
+auto canCallParty(const CCharEntity* PMaster) -> bool
+{
+    if (PMaster->inMogHouse() || PMaster->PBattlefield != nullptr)
+    {
+        return false;
+    }
+
+    return PMaster->PParty == nullptr || (PMaster->PParty->GetLeader() == PMaster && PMaster->PParty->m_PAlliance == nullptr);
 }
 
 } // namespace
@@ -935,9 +1110,7 @@ auto companionutils::Call(CCharEntity* PMaster, const uint32 companionId) -> CCh
         return nullptr;
     }
 
-    // Comes rested, and standing
-    db::preparedStmt("UPDATE char_stats SET hp = ?, mp = ?, death = 0, zoning = 0 WHERE charid = ?", kFull, kFull, companionId);
-    db::preparedStmt("DELETE FROM char_effects WHERE charid = ?", companionId);
+    rest(companionId);
 
     auto* PChar = startSession(PMaster, *companion);
     if (PChar != nullptr)
@@ -956,6 +1129,7 @@ auto companionutils::Dismiss(const CCharEntity* PMaster, const uint32 companionI
         return false;
     }
 
+    setPosition(companionId, 0);
     leave(PChar);
     return true;
 }
@@ -1072,22 +1246,35 @@ void companionutils::Tick(CCharEntity* PMaster)
     }
 }
 
-void companionutils::Rejoin(CCharEntity* PMaster)
+void companionutils::EnterZone(CCharEntity* PMaster)
 {
-    if (calledByMaster.contains(PMaster->id))
+    if (!settings::get<bool>("main.ENABLE_COMPANIONS"))
+    {
+        return;
+    }
+
+    applyChosenParty(PMaster);
+
+    if (!canCallParty(PMaster))
     {
         return;
     }
 
     auto companions = LoadAll(PMaster->id);
-    std::erase_if(companions, [](const Companion& companion)
+    std::erase_if(companions, [&](const Companion& companion)
                   {
-                      return companion.position == 0;
+                      return companion.position == 0 || isLoggedIn(PMaster->id, companion.id);
                   });
     std::ranges::sort(companions, {}, &Companion::position);
 
     for (const auto& companion : companions)
     {
+        const bool isFull = PMaster->PParty != nullptr && PMaster->PParty->IsFull();
+        if (isFull || GetCalled(PMaster->id).size() >= settings::get<uint8>("main.COMPANION_PARTY_LIMIT"))
+        {
+            return;
+        }
+
         startSession(PMaster, companion);
     }
 }

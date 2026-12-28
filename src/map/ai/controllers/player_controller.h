@@ -65,4 +65,5 @@ protected:
     timer::time_point m_spellFinishedTime{ timer::now() };
     timer::time_point m_errMsgTime{ timer::now() };
     CWeaponSkill*     m_lastWeaponSkill{ nullptr };
+    bool              m_hasEnteredZone{ false };
 };

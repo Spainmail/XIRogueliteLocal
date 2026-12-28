@@ -27,6 +27,7 @@
 #include "entities/char_entity.h"
 #include "items/item_weapon.h"
 #include "latent_effect_container.h"
+#include "map_session.h"
 #include "packets/s2c/0x029_battle_message.h"
 #include "packets/s2c/0x058_assist.h"
 #include "recast_container.h"
@@ -45,7 +46,16 @@ CPlayerController::~CPlayerController() = default;
 
 auto CPlayerController::Tick(timer::time_point /*tick*/) -> Task<void>
 {
-    companionutils::Tick(static_cast<CCharEntity*>(POwner));
+    auto* PChar = static_cast<CCharEntity*>(POwner);
+
+    // Each zone change loads a new character, with a new controller
+    if (!m_hasEnteredZone && PChar->PSession->hasLoadedZone())
+    {
+        m_hasEnteredZone = true;
+        companionutils::EnterZone(PChar);
+    }
+
+    companionutils::Tick(PChar);
     co_return;
 }
 

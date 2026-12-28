@@ -268,12 +268,15 @@ describe('Companion party', function()
         expectEqual(member:getMaxHP(), member:getHP(), 'HP')
     end)
 
-    it('leaves when it is no longer in the party', function()
+    it('leaves when it is no longer in the party, until the next zone', function()
         call(make('Mira', xi.job.WAR, 10))
         player.actions:leaveParty()
-        xi.test.world:skipTime(10)
+        pass(10)
         expectEqual(0, #members(), 'companions')
-        expectEqual(0, assert(xi.companion.find(player, 'Mira')).position)
+
+        player:gotoZone(xi.zone.EAST_RONFAURE)
+        pass(5)
+        expectEqual(1, #members(), 'companions in the next zone')
     end)
 
     it('is beside the player after a warp inside the zone', function()

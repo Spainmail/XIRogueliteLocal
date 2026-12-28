@@ -51,6 +51,11 @@ void cleanCharacters(const std::pair<uint32, uint32> accountIds, const std::pair
         ShowErrorFmt("Failed to execute cleanup query: {}", accountQuery);
     }
 
+    constexpr auto accountIdColumn = std::to_array<db::Query>({
+        "DELETE FROM roguelite_party WHERE accid BETWEEN ? AND ?",
+        "DELETE FROM roguelite_upgrades WHERE accid BETWEEN ? AND ?",
+    });
+
     constexpr auto oneIdColumn = std::to_array<db::Query>({
         "DELETE FROM auction_house WHERE seller BETWEEN ? AND ?",
         "DELETE FROM audit_vendor WHERE seller BETWEEN ? AND ?",
@@ -103,9 +108,18 @@ void cleanCharacters(const std::pair<uint32, uint32> accountIds, const std::pair
         };
     };
 
+    static_assert(std::ranges::all_of(accountIdColumn, placeholdersAre(2)));
     static_assert(std::ranges::all_of(oneIdColumn, placeholdersAre(2)));
     static_assert(std::ranges::all_of(twoIdColumns, placeholdersAre(4)));
     static_assert(std::ranges::all_of(charIdColumn, placeholdersAre(2)));
+
+    for (const auto query : accountIdColumn)
+    {
+        if (!db::preparedStmt(db::selected(query), accountIds.first, accountIds.second))
+        {
+            ShowErrorFmt("Failed to execute cleanup query: {}", query);
+        }
+    }
 
     for (const auto query : oneIdColumn)
     {

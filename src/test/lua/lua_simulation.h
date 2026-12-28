@@ -78,6 +78,7 @@ public:
     auto getSetting(const std::string& key) const -> sol::object;
     void setSetting(const std::string& key, const sol::object& value);
     void restoreSettings();
+    void saveLauncherParty(uint32 playerId, const sol::table& party, uint8 partySizeRank) const;
     void seed() const;
     void resetWeather() const;
     void setSetupContext(bool inSetup);

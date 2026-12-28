@@ -151,7 +151,8 @@ describe('Companion knockouts', function()
         assert(not member:hasStatusEffect(xi.effect.WEAKNESS), 'is weakened')
         assert(member:getHPP() >= 45, string.format('HP is %d%%', member:getHPP()))
 
-        -- And fights again
+        -- And fights again. The enemy may have walked off by now.
+        player.entities:moveTo(mob:getID())
         startFight()
         assert(member:isEngaged(), 'does not fight')
     end)

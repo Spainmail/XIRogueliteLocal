@@ -46,7 +46,6 @@
 #include "treasure_pool.h"
 #include "utils/blacklistutils.h"
 #include "utils/charutils.h"
-#include "utils/companionutils.h"
 #include "utils/petutils.h"
 #include "zone.h"
 
@@ -129,6 +128,4 @@ void GP_CLI_COMMAND_GAMEOK::process(MapSession* PSession, CCharEntity* PChar) co
 
         PChar->resetPetZoningInfo();
     }
-
-    companionutils::Rejoin(PChar);
 }

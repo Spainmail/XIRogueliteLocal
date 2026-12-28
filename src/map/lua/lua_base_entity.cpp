@@ -162,6 +162,7 @@
 #include "utils/battleutils.h"
 #include "utils/blueutils.h"
 #include "utils/charutils.h"
+#include "utils/companioncharutils.h"
 #include "utils/companionutils.h"
 #include "utils/dboxutils.h"
 #include "utils/guildutils.h"
@@ -16592,6 +16593,24 @@ auto CLuaBaseEntity::dismissCompanion(uint32 companionId) const -> bool
 }
 
 /************************************************************************
+ *  Function: callCompanionCharacter()
+ *  Purpose : Logs a companion in as a character and adds it to the player's party
+ *  Example : local member = player:callCompanionCharacter('Mira', xi.race.MITHRA, 3, xi.job.THF, 30)
+ *  Notes   : Prototype. Creates the character the first time
+ ************************************************************************/
+
+auto CLuaBaseEntity::callCompanionCharacter(const std::string& name, uint8 race, uint8 face, uint8 job, uint8 level) const -> CBaseEntity*
+{
+    if (m_PBaseEntity->objtype != TYPE_PC)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return nullptr;
+    }
+
+    return companioncharutils::Call(static_cast<CCharEntity*>(m_PBaseEntity), name, race, face, static_cast<xi::Job>(job), level);
+}
+
+/************************************************************************
  *  Function: getTrustMessagePage()
  *  Purpose : Returns the page of client messages that holds this trust's lines
  *  Example : trust:getTrustMessagePage()
@@ -21701,6 +21720,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("unequipCompanion", CLuaBaseEntity::unequipCompanion);
     SOL_REGISTER("spawnCompanion", CLuaBaseEntity::spawnCompanion);
     SOL_REGISTER("dismissCompanion", CLuaBaseEntity::dismissCompanion);
+    SOL_REGISTER("callCompanionCharacter", CLuaBaseEntity::callCompanionCharacter);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);
     SOL_REGISTER("trustPartyMessage", CLuaBaseEntity::trustPartyMessage);
     SOL_REGISTER("addGambit", CLuaBaseEntity::addGambit);

@@ -835,6 +835,7 @@ public:
     auto unequipCompanion(uint32 companionId, uint8 slot) const -> uint8;
     auto spawnCompanion(uint32 companionId) const -> CBaseEntity*;
     auto dismissCompanion(uint32 companionId) const -> bool;
+    auto callCompanionCharacter(const std::string& name, uint8 race, uint8 face, uint8 job, uint8 level) const -> CBaseEntity*;
     auto getTrustMessagePage() -> std::optional<uint8>;
     void trustPartyMessage(uint32 message_id) const;
     auto addGambit(uint16 targ, const sol::table& predicates, const sol::table& reactions, const sol::object& retry) -> std::string;

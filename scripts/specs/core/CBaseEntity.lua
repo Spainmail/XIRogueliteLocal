@@ -3577,6 +3577,17 @@ end
 function CBaseEntity:dismissCompanion(companionId)
 end
 
+---Prototype: a companion as a real character
+---@param name string
+---@param race integer
+---@param face integer
+---@param job integer
+---@param level integer
+---@return CBaseEntity?
+---@nodiscard
+function CBaseEntity:callCompanionCharacter(name, race, face, job, level)
+end
+
 ---@nodiscard
 ---@return integer?
 function CBaseEntity:getTrustMessagePage()

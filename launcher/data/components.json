@@ -1,0 +1,26 @@
+{
+  "ashita": {
+    "repo": "AshitaXI/Ashita-v4beta",
+    "commit": "a8074265f9be39474d9a5a65c4994a3170b830cb",
+    "branch": "main"
+  },
+  "xiloader": {
+    "version": "v3.0.0",
+    "url": "https://github.com/LandSandBoat/xiloader/releases/download/v3.0.0/xiloader.exe",
+    "sha256": "68a1de4112046aff9bfc0bd823641185fe6051b744086ab29379b5aa3958e6c6"
+  },
+  "mariadb": {
+    "series": "10.11",
+    "api": "https://downloads.mariadb.org/rest-api/mariadb/10.11/",
+    "archive": "https://archive.mariadb.org/mariadb-{version}/winx64-packages/{file}"
+  },
+  "vcredist": {
+    "minimum": "14.40",
+    "x64": "https://aka.ms/vc14/vc_redist.x64.exe",
+    "x86": "https://aka.ms/vc14/vc_redist.x86.exe"
+  },
+  "server": {
+    "repo": "Spainmail/XIRogueliteLocal",
+    "asset": "roguelite-server-win64.zip"
+  }
+}

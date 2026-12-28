@@ -1,0 +1,66 @@
+# FFXI Roguelite launcher
+
+One small Windows program that installs and starts everything for offline play: the player's own FINAL FANTASY XI, Ashita,
+xiloader, a private MariaDB and this repository's server. [INSTALL.md](INSTALL.md) is the guide for players.
+
+It is a C# program for .NET Framework 4.8, which is part of Windows 10 and 11, so players install nothing to run it.
+
+## Build
+
+With the .NET 8 SDK or newer, on Windows or Linux:
+
+```sh
+dotnet build launcher -c Release -o launcher/dist/build
+```
+
+## Try it with a server you built yourself
+
+Build the server first, with its submodules checked out. Then, on the SETUP page, choose
+**A server I built myself** and pick the repository's folder. The launcher only adds `settings/zz_launcher.lua` and
+`settings/zz_rates.lua` there, which git ignores.
+
+Everything also works without the window, for example:
+
+```sh
+RogueliteLauncher.exe --cli status
+```
+
+Run it with only `--cli` to see every command. Set `ROGUELITE_ROOT` to use another installation folder.
+
+## Release
+
+Push a tag such as `v0.1.0`. The [Release workflow](../.github/workflows/release.yml) builds the server and the launcher,
+packs them with [package_server.py](package_server.py), and publishes them. Launchers download the newest release's
+`roguelite-server-win64.zip` and check it against `roguelite-server-win64.zip.sha256`.
+
+## Files
+
+| File | What it holds |
+| --- | --- |
+| `data/components.json` | Pinned versions and addresses of what the launcher downloads |
+| `data/rates.json` | The settings on the RATES page |
+| `data/catalog.json` | The add-ons on the ADD-ONS page |
+| `../tools/player_migrate.py` | Updates a player's database without git |
+
+A player's own settings are in `launcher.json` and `rates.json` next to the installed launcher. At each start the launcher
+turns `rates.json` into `settings/zz_rates.lua`, which the server reads after its defaults and after any `main.lua` or
+`map.lua`. An empty `rates.json` means the server's defaults.
+
+## What this repository must not contain
+
+No Square Enix files: no game data, client patches made of game data, artwork, icons or music. Players bring their own
+game from Square Enix, and only PlayOnline updates it. Square Enix's terms still apply to the player's game and account,
+and they do not allow private servers.
+
+## Credits and licenses
+
+The launcher is under the GNU GPL v3, like the rest of this repository. It downloads these programs from their authors and
+does not contain them:
+
+- [LandSandBoat](https://github.com/LandSandBoat/server), the server this project is a fork of (GPL v3)
+- [Ashita v4](https://github.com/AshitaXI/Ashita-v4beta) by atom0s and the Ashita team
+- [xiloader](https://github.com/LandSandBoat/xiloader)
+- [MariaDB](https://mariadb.org) (GPL v2)
+
+[XI: Forever Offline](https://github.com/Hurami89/xi-forever-offline) (GPL v3) showed how an offline FFXI can be put
+together. Each add-on in the catalog lists its own author and license.

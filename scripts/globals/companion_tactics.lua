@@ -13,8 +13,12 @@ xi.companion.tactics = xi.companion.tactics or {}
 
 local rollInterval = 60 -- Seconds between tries for the same roll
 
--- Whether an ability comes with the main or support job at its current level
+-- Whether an ability comes with the main or support job at its current level, or was bought for the run
 local function knowsAbility(member, abilityId)
+    if member:knowsAbility(abilityId) then
+        return true
+    end
+
     local ability = GetAbility(abilityId)
     if not ability then
         return false
@@ -80,6 +84,10 @@ profiles[xi.job.WAR] = function(member)
     addStance(member, xi.jobAbility.AGGRESSOR, xi.effect.AGGRESSOR)
     addStance(member, xi.jobAbility.WARCRY, xi.effect.WARCRY)
     addStance(member, xi.jobAbility.RETALIATION, xi.effect.RETALIATION)
+    addStance(member, xi.jobAbility.RESTRAINT, xi.effect.RESTRAINT)
+    addStance(member, xi.jobAbility.BLOOD_RAGE, xi.effect.BLOOD_RAGE)
+    addStance(member, xi.jobAbility.WARRIORS_CHARGE, xi.effect.WARRIORS_CHARGE)
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.TOMAHAWK }, xi.jobAbility.TOMAHAWK)
 end
 
 profiles[xi.job.MNK] = function(member)
@@ -87,10 +95,14 @@ profiles[xi.job.MNK] = function(member)
     addStance(member, xi.jobAbility.FOCUS, xi.effect.FOCUS)
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.DODGE)
     addStance(member, xi.jobAbility.IMPETUS, xi.effect.IMPETUS)
+    addStance(member, xi.jobAbility.MANTRA, xi.effect.MAX_HP_BOOST)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.PERFECT_COUNTER)
 end
 
 profiles[xi.job.WHM] = function(member)
     addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 25 }, xi.jobAbility.DIVINE_SEAL)
+    addAbility(member, ai.t.TANK, { ai.c.HPP_LT, 25 }, xi.jobAbility.MARTYR)
+    addAbility(member, ai.t.CASTER, { ai.c.MPP_LT, 25 }, xi.jobAbility.DEVOTION)
     addCures(member, 25, 75)
 
     addStance(member, xi.jobAbility.AFFLATUS_SOLACE, xi.effect.AFFLATUS_SOLACE)
@@ -113,7 +125,10 @@ profiles[xi.job.WHM] = function(member)
 end
 
 profiles[xi.job.BLM] = function(member)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.MANA_WALL)
+    addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.ENMITY_DOUSE)
     addAbility(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, xi.jobAbility.ELEMENTAL_SEAL)
+    addAbility(member, ai.t.SELF, { ai.c.MPP_LT, 50 }, xi.jobAbility.MANAWELL)
     addNukes(member, 30)
 end
 
@@ -122,6 +137,7 @@ profiles[xi.job.RDM] = function(member)
     addCures(member, 25, 60)
 
     addStance(member, xi.jobAbility.COMPOSURE, xi.effect.COMPOSURE)
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, xi.jobAbility.SABOTEUR)
 
     addSpell(member, ai.t.MASTER, { ai.c.NOT_STATUS, xi.effect.HASTE }, ai.s.HIGHEST, xi.magic.spellFamily.HASTE)
     addSpell(member, ai.t.MELEE, { ai.c.NOT_STATUS, xi.effect.HASTE }, ai.s.HIGHEST, xi.magic.spellFamily.HASTE)
@@ -138,6 +154,11 @@ end
 profiles[xi.job.THF] = function(member)
     addAbility(member, ai.t.SELF, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.SNEAK_ATTACK)
     addAbility(member, ai.t.SELF, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.TRICK_ATTACK)
+    addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.BULLY)
+    addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.DESPOIL)
+    addStance(member, xi.jobAbility.FEINT, xi.effect.FEINT)
+    addStance(member, xi.jobAbility.ASSASSINS_CHARGE, xi.effect.ASSASSINS_CHARGE)
+    addStance(member, xi.jobAbility.CONSPIRATOR, xi.effect.CONSPIRATOR)
 end
 
 profiles[xi.job.PLD] = function(member)
@@ -175,6 +196,8 @@ profiles[xi.job.RNG] = function(member)
         addStance(member, xi.jobAbility.VELOCITY_SHOT, xi.effect.VELOCITY_SHOT)
         addStance(member, xi.jobAbility.DOUBLE_SHOT, xi.effect.DOUBLE_SHOT)
         addStance(member, xi.jobAbility.BARRAGE, xi.effect.BARRAGE)
+        addStance(member, xi.jobAbility.STEALTH_SHOT, xi.effect.STEALTH_SHOT)
+        addStance(member, xi.jobAbility.DECOY_SHOT, xi.effect.DECOY_SHOT)
     end
 end
 

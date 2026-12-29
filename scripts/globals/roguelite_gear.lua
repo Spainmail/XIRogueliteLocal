@@ -1,12 +1,13 @@
 -----------------------------------
 -- Gear of roguelite runs
--- Everyone starts in the clothes of their race, with a weapon for their job. Armor that is found belongs to the
+-- Everyone starts in the clothes of their race, with a weapon for their job. What is found belongs to the
 -- whole party. The player gets a copy of each piece that they can wear. A companion gets one when they put it on, and
 -- gives it back for something else. All of it belongs to the run only.
 -- See docs/roguelite_runs.md
 -----------------------------------
 require('scripts/globals/roguelite_armor')
 require('scripts/globals/roguelite_augments')
+require('scripts/globals/roguelite_accessories')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -16,7 +17,7 @@ xi.roguelite = xi.roguelite or {}
 local kitJobVar   = '[Run]KitJob'
 local kitItemsVar = '[Run]KitItems'
 
--- The found armor that a companion wears, one for each slot
+-- The found gear that a companion wears, one for each slot
 local foundVar = '[Run]Found%d'
 
 -- The player may have found armor in the bag
@@ -91,13 +92,20 @@ xi.roguelite.getKit = function(race, job)
     return kit
 end
 
--- Takes back the found armor of a slot. A piece of their own has no augments, so it stays.
+-- Takes back the found gear of a slot. Armor of their own has no augments, so it stays.
 ---@param member CBaseEntity
 ---@param slot xi.slot
 xi.roguelite.takeFound = function(member, slot)
     local varName = string.format(foundVar, slot)
     local itemId  = member:getCharVar(varName)
     if itemId == 0 then
+        return
+    end
+
+    member:setCharVar(varName, 0)
+
+    if xi.roguelite.getAccessoryOfItem()[itemId] then
+        xi.roguelite.takeAccessory(member, itemId)
         return
     end
 
@@ -111,8 +119,6 @@ xi.roguelite.takeFound = function(member, slot)
             break
         end
     end
-
-    member:setCharVar(varName, 0)
 end
 
 -- Takes back all found armor from the player, wherever they put it. Only runs give out these sets with augments.
@@ -147,9 +153,11 @@ end
 -- Takes back what was given. What they owned before stays.
 ---@param member CBaseEntity
 xi.roguelite.takeKit = function(member)
-    for _, slot in ipairs(armorSlots) do
+    for slot = xi.slot.HEAD, xi.slot.BACK do
         xi.roguelite.takeFound(member, slot)
     end
+
+    xi.roguelite.takeAccessories(member)
 
     xi.roguelite.takeFoundFromBag(member)
 
@@ -206,13 +214,28 @@ xi.roguelite.giveKit = function(member)
 end
 
 -----------------------------------
--- Found armor
+-- Found armor and accessories
 -----------------------------------
+
+---@param itemId integer
+---@return string
+xi.roguelite.getItemName = function(itemId)
+    local name = string.gsub(string.gsub(GetReadOnlyItem(itemId):getName(), '_', ' '), '%f[%a]%a', string.upper)
+
+    return name
+end
+
+-- The augments of armor, or the stats of an accessory
+---@param entry table From run.found
+---@return string
+xi.roguelite.describeStats = function(entry)
+    return entry.text or xi.roguelite.describeAugments(entry.augments)
+end
 
 ---@param entry table From run.found
 ---@return string
 xi.roguelite.describeFound = function(entry)
-    return string.format('%s (%s)', entry.name, xi.roguelite.describeAugments(entry.augments))
+    return string.format('%s (%s)', entry.name, xi.roguelite.describeStats(entry))
 end
 
 -- What this companion wears of the party's armor
@@ -226,6 +249,19 @@ xi.roguelite.getWornFound = function(member, run, slot)
     return entry and member:getEquipID(slot) == entry.item and entry or nil
 end
 
+-- Where this companion wears a piece, if they do
+---@param member CBaseEntity
+---@param run table
+---@param entry table
+---@return xi.slot?
+xi.roguelite.getWornSlot = function(member, run, entry)
+    for slot in pairs(run.worn[member:getID()] or {}) do
+        if xi.roguelite.getWornFound(member, run, slot) == entry then
+            return slot
+        end
+    end
+end
+
 -- How good a piece is for this member at this level, where a point of defense is 1
 ---@param member CBaseEntity
 ---@param itemId integer
@@ -237,7 +273,11 @@ xi.roguelite.getWorth = function(member, itemId, augments)
         return 0
     end
 
-    local job   = member:getMainJob()
+    local job = member:getMainJob()
+    if xi.roguelite.getAccessoryOfItem()[itemId] then
+        return xi.roguelite.getAccessoryWorth(job, itemId)
+    end
+
     local worth = item:getMod(xi.mod.DEF)
     local entry = xi.roguelite.getSetOfItem()[itemId]
     local full  = entry and xi.roguelite.getSetDefense(entry.set, job, member:getMainLvl())
@@ -245,28 +285,44 @@ xi.roguelite.getWorth = function(member, itemId, augments)
         worth = worth * full / entry.own
     end
 
-    -- Only those that suit the job
-    local lists  = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
-    local useful = { HASTE = true }
-    for _, name in ipairs(lists.basic) do
-        useful[name] = true
-    end
-
-    for _, name in ipairs(lists.special) do
-        useful[name] = true
-    end
-
+    local useful = xi.roguelite.getUsefulAugments(job)
     for _, found in ipairs(augments) do
-        local augment = xi.roguelite.augments[found.name]
-        if useful[found.name] and (not augment.jobs or augment.jobs[job]) then
-            worth = worth + augment.worth * found.value
+        if useful[found.name] then
+            worth = worth + xi.roguelite.augments[found.name].worth * found.value
         end
     end
 
     return worth
 end
 
--- Different pieces that someone in the party can wear now, from the best set they can find
+-- Where a companion would put a piece. The HQ version takes the place of the normal one, and otherwise the slot that is
+-- empty or has the worst piece is used.
+---@param member CBaseEntity
+---@param run table
+---@param entry table
+---@return xi.slot slot
+---@return number worth Of what is there now
+xi.roguelite.chooseSlot = function(member, run, entry)
+    local piece = xi.roguelite.getAccessoryOfItem()[entry.item]
+    local best, bestWorth
+    for _, slot in ipairs(piece and piece.slots or { entry.slot }) do
+        local worn   = xi.roguelite.getWornFound(member, run, slot)
+        local itemId = member:getEquipID(slot)
+        local worth  = xi.roguelite.getWorth(member, itemId, worn and worn.augments or {})
+        if piece and xi.roguelite.getAccessoryOfItem()[itemId] == piece then
+            return slot, worth
+        end
+
+        if not best or worth < bestWorth then
+            best      = slot
+            bestWorth = worth
+        end
+    end
+
+    return best, bestWorth
+end
+
+-- Different pieces of armor that someone in the party can wear now, from the best set they can find
 ---@param members CBaseEntity[]
 ---@param found table[] What the party has
 ---@param amount integer
@@ -318,8 +374,7 @@ xi.roguelite.rollGear = function(members, found, amount)
         -- The augments suit one of those who can wear it
         entry.augments = xi.roguelite.rollAugments(wearers[math.randomInt(1, #wearers)], entry.slot, entry.level)
         entry.rated    = {}
-        entry.name     = string.gsub(GetReadOnlyItem(entry.item):getName(), '_', ' ')
-        entry.name     = string.gsub(entry.name, '%f[%a]%a', string.upper)
+        entry.name     = xi.roguelite.getItemName(entry.item)
         table.insert(entries, entry)
     end
 
@@ -332,7 +387,16 @@ end
 ---@param run table
 xi.roguelite.fillBag = function(player, run)
     for _, entry in ipairs(run.found) do
-        if not entry.inBag and player:canEquipItem(entry.item) then
+        local isAccessory = xi.roguelite.getAccessoryOfItem()[entry.item] ~= nil
+        if not entry.inBag and isAccessory and player:canEquipItem(entry.item) then
+            if xi.roguelite.giveAccessory(player, entry.item) then
+                entry.inBag = true
+                player:printToPlayer(string.format('%s is in your bag.', entry.name), xi.msg.channel.SYSTEM_3)
+            elseif not entry.waits then
+                entry.waits = true
+                player:printToPlayer(string.format('%s waits until your bag has room.', entry.name), xi.msg.channel.SYSTEM_3)
+            end
+        elseif not entry.inBag and player:canEquipItem(entry.item) then
             local isRare = bit.band(GetReadOnlyItem(entry.item):getFlag(), xi.itemFlag.RARE) ~= 0
             local fits   = player:getFreeSlotsCount() > 0 and not (isRare and player:hasItem(entry.item))
             if
@@ -354,8 +418,9 @@ end
 ---@param member CBaseEntity
 ---@param run table
 ---@param entry table
+---@param wantedSlot xi.slot? One of two for earrings and rings, or the companion chooses
 ---@return boolean success
-xi.roguelite.wearFound = function(member, run, entry)
+xi.roguelite.wearFound = function(member, run, entry, wantedSlot)
     if
         not member:isCompanion() or
         not member:canEquipItem(entry.item, true) or
@@ -365,37 +430,59 @@ xi.roguelite.wearFound = function(member, run, entry)
         return false
     end
 
-    local before = xi.roguelite.getWornFound(member, run, entry.slot)
-    if before == entry then
+    local piece    = xi.roguelite.getAccessoryOfItem()[entry.item]
+    local wornSlot = xi.roguelite.getWornSlot(member, run, entry)
+    local slot     = wornSlot or xi.roguelite.chooseSlot(member, run, entry)
+    if piece and wantedSlot and utils.contains(wantedSlot, piece.slots) then
+        slot = wantedSlot
+    end
+
+    if wornSlot == slot then
         return true
     end
 
-    xi.roguelite.takeFound(member, entry.slot)
+    local wornPieces         = run.worn[member:getID()] or {}
+    run.worn[member:getID()] = wornPieces
 
-    local exdata = xi.roguelite.packAugments(entry.augments)
-    if member:addItem({ id = entry.item, silent = true, exdata = exdata }) then
-        member:setCharVar(string.format(foundVar, entry.slot), entry.item)
-        member:equipItem(entry.item, xi.inv.INVENTORY, entry.slot)
+    -- From one finger to the other
+    if wornSlot then
+        xi.roguelite.takeFound(member, wornSlot)
+        wornPieces[wornSlot] = nil
     end
 
-    -- With the same piece of their own in the bag, that one is put on
-    local worn = member:getEquippedItem(entry.slot)
+    local before = xi.roguelite.getWornFound(member, run, slot)
+    xi.roguelite.takeFound(member, slot)
+    wornPieces[slot] = nil
+
+    local exdata  = not piece and xi.roguelite.packAugments(entry.augments) or nil
+    local isGiven = false
+    if piece then
+        isGiven = xi.roguelite.giveAccessory(member, entry.item)
+    else
+        isGiven = member:addItem({ id = entry.item, silent = true, exdata = exdata })
+    end
+
+    if isGiven then
+        member:setCharVar(string.format(foundVar, slot), entry.item)
+        member:equipItem(entry.item, xi.inv.INVENTORY, slot)
+    end
+
+    -- With the same armor of their own in the bag, that one is put on
+    local worn = member:getEquippedItem(slot)
     if
         not worn or
         worn:getID() ~= entry.item or
-        worn:getAugment(0)[1] ~= exdata.augments[1].id
+        (exdata and worn:getAugment(0)[1] ~= exdata.augments[1].id)
     then
-        xi.roguelite.takeFound(member, entry.slot)
+        xi.roguelite.takeFound(member, slot)
         if before then
-            run.worn[member:getID()][entry.slot] = nil
-            xi.roguelite.wearFound(member, run, before)
+            xi.roguelite.wearFound(member, run, before, slot)
         end
 
         return false
     end
 
-    run.worn[member:getID()]             = run.worn[member:getID()] or {}
-    run.worn[member:getID()][entry.slot] = entry
+    wornPieces[slot] = entry
     xi.roguelite.updateArmor(member)
 
     return true
@@ -417,10 +504,9 @@ xi.roguelite.rateFound = function(player, run)
             then
                 entry.rated[member:getID()] = true
 
-                local worn     = xi.roguelite.getWornFound(member, run, entry.slot)
-                local wornItem = member:getEquipID(entry.slot)
+                local _, wornWorth = xi.roguelite.chooseSlot(member, run, entry)
                 if
-                    xi.roguelite.getWorth(member, entry.item, entry.augments) > xi.roguelite.getWorth(member, wornItem, worn and worn.augments or {}) and
+                    xi.roguelite.getWorth(member, entry.item, entry.augments) > wornWorth and
                     xi.roguelite.wearFound(member, run, entry)
                 then
                     player:printToPlayer(string.format('%s puts on %s.', member:getName(), xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
@@ -463,7 +549,7 @@ local function openPieces(player, run, memberId, page)
     local first   = (page - 1) * pageSize
     for i = first + 1, math.min(first + pageSize, #fitting) do
         local entry  = fitting[i]
-        local isWorn = xi.roguelite.getWornFound(member, run, entry.slot) == entry
+        local isWorn = xi.roguelite.getWornSlot(member, run, entry) ~= nil
         player:printToPlayer(string.format('%d: %s%s', i, xi.roguelite.describeFound(entry), isWorn and ', worn now' or ''), xi.msg.channel.SYSTEM_3)
 
         -- Names in a menu have to differ, and the same piece can be there twice
@@ -499,7 +585,7 @@ local function openPieces(player, run, memberId, page)
         })
     end
 
-    openLater(player, { title = string.format('Armor for %s', member:getName()), options = options })
+    openLater(player, { title = string.format('Gear for %s', member:getName()), options = options })
 end
 
 -- Lets the player choose for the companions
@@ -507,7 +593,7 @@ end
 xi.roguelite.openGear = function(player)
     local run = xi.roguelite.runs[player:getID()]
     if not run or #run.found == 0 then
-        player:printToPlayer('Your party has not found any armor yet.', xi.msg.channel.SYSTEM_3)
+        player:printToPlayer('Your party has not found any gear yet.', xi.msg.channel.SYSTEM_3)
         return
     end
 
@@ -525,5 +611,5 @@ xi.roguelite.openGear = function(player)
         end
     end
 
-    openLater(player, { title = 'Whose armor?', options = options })
+    openLater(player, { title = 'Whose gear?', options = options })
 end

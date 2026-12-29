@@ -145,6 +145,22 @@ xi.roguelite.augmentsOf =
     },
 }
 
+-- Only those that suit the job
+---@param job xi.job
+---@return table<string, boolean>
+xi.roguelite.getUsefulAugments = function(job)
+    local lists  = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+    local useful = {}
+    for _, names in ipairs({ lists.basic, lists.special, { 'HASTE' } }) do
+        for _, name in ipairs(names) do
+            local jobs   = xi.roguelite.augments[name].jobs
+            useful[name] = not jobs or jobs[job] or false
+        end
+    end
+
+    return useful
+end
+
 local mostInOneStep = 32 -- The game stores 1 to 32 for each augment
 
 ---@param name string A key of xi.roguelite.augments

@@ -980,7 +980,7 @@ xi.roguelite.openMenu = function(player)
     end
 
     if #run.found > 0 then
-        table.insert(options, { 'Change companion armor', xi.roguelite.openGear })
+        table.insert(options, { 'Change companion gear', xi.roguelite.openGear })
     end
 
     for _, chest in ipairs(run.gearChests) do
@@ -1411,8 +1411,30 @@ xi.roguelite.openGearChestAt = function(player, chestIndex)
     end
 end
 
-local function placeGearChest(player, run, spot, amount)
-    local pieces = xi.roguelite.rollGear(getMembers(player), run.found, amount)
+-- Without armor to give there is no chest, unless only accessories are asked for
+local function placeGearChest(player, run, spot, armor, accessories)
+    local members = getMembers(player)
+    local pieces  = xi.roguelite.rollGear(members, run.found, armor)
+    if armor > 0 and #pieces == 0 then
+        return false
+    end
+
+    -- Each accessory is there once, so those in other chests count too
+    local known = { unpack(run.found) }
+    for _, other in ipairs(run.gearChests) do
+        for _, entry in ipairs(other.visit == run.visit and not other.taken and other.pieces or {}) do
+            table.insert(known, entry)
+        end
+    end
+
+    for _ = 1, accessories do
+        local entry = xi.roguelite.rollAccessory(members, known)
+        if entry then
+            table.insert(pieces, entry)
+            table.insert(known, entry)
+        end
+    end
+
     if #pieces == 0 then
         return false
     end
@@ -1509,7 +1531,7 @@ local function payExp(player, run)
     -- Nothing opens by itself, because players are still pressing buttons from the fight
     local isLast  = run.room >= #run.plans
     local spots   = getSpots(player, 3)
-    local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.gearPerChest)
+    local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.armorPerChest, xi.roguelite.accessoriesPerChest)
     run.roomChest = placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
     if run.extraOption == run.visit then
         addOption(player, run, run.roomChest)
@@ -1601,8 +1623,12 @@ local function checkObjectives(player, run, left)
 
                 player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
 
-                local spots = getSpots(player, 2)
-                if placeGearChest(player, run, spots[1], xi.roguelite.gearPerSide) then
+                local spots       = getSpots(player, 2)
+                local accessories = math.randomInt(1, 100) <= xi.roguelite.sideAccessoryOdds and 1 or 0
+                if
+                    placeGearChest(player, run, spots[1], 1 - accessories, accessories) or
+                    placeGearChest(player, run, spots[1], accessories, 1 - accessories) -- Nothing left of the first kind
+                then
                     player:printToPlayer('A gear chest appears beside you.', xi.msg.channel.SYSTEM_3)
                 end
 
@@ -1765,7 +1791,7 @@ xi.roguelite.start = function(player, companions)
         chests     = {},
         kits       = {}, -- Who has their starting gear, by character id
         gearChests = {},
-        found      = {}, -- Armor for the whole party, see roguelite_gear.lua
+        found      = {}, -- Gear for the whole party, see roguelite_gear.lua
         worn       = {}, -- Which of it they wear, by character id and slot
         ticks      = 0,
         firstRun   = player:getRogueliteMerits() == nil,

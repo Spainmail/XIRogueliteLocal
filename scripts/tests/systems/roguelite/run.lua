@@ -788,7 +788,7 @@ describe('Roguelite run', function()
         kill(getEnemies(2))
         wait(3)
         assert(#getRun().gearChests == 1, string.format('%d gear chests', #getRun().gearChests))
-        assert(#getRun().gearChests[1].pieces == xi.roguelite.gearPerSide, 'the wrong number of pieces')
+        assert(#getRun().gearChests[1].pieces == 1, 'the wrong number of pieces')
         assert(#getRun().chests == 0, 'a boon chest without luck')
 
         lucky = true
@@ -1049,7 +1049,7 @@ describe('Roguelite run', function()
 
         local run   = getRun()
         local chest = assert(run.gearChests[1], 'no gear chest')
-        assert(#chest.pieces == xi.roguelite.gearPerChest, string.format('%d pieces', #chest.pieces))
+        assert(#chest.pieces == xi.roguelite.armorPerChest + xi.roguelite.accessoriesPerChest, string.format('%d pieces', #chest.pieces))
         assert(player:getZone():queryEntitiesByName('DE_Run_Gear_Chest')[1] or player:getInstance(), 'nothing to open')
 
         -- The same piece for everyone who can wear it
@@ -1116,6 +1116,124 @@ describe('Roguelite run', function()
         wait(2)
         assert(run.found[1].inBag and not run.found[2].inBag, 'the first one only')
         assert(player:getItemCount(mask) == 1, string.format('%d masks', player:getItemCount(mask)))
+    end)
+
+    it('has accessories that exist, with a normal version first', function()
+        local slotOf = { [xi.slot.NECK] = 0x200, [xi.slot.WAIST] = 0x400, [xi.slot.EAR1] = 0x1800, [xi.slot.RING1] = 0x6000, [xi.slot.BACK] = 0x8000 }
+        local normal, hq = 0, 0
+        for i, piece in ipairs(xi.roguelite.accessories) do
+            assert(slotOf[piece.slots[1]], string.format('piece %d has the wrong slot', i))
+            for n, itemId in ipairs(piece.items) do
+                local item = assert(GetReadOnlyItem(itemId), string.format('piece %d has no item %d', i, n))
+                assert(item:getReqLvl() <= 18 and item:getReqLvl() <= (piece.lastLevel or 75), item:getName())
+                assert(xi.roguelite.describeAccessory(itemId) ~= '', item:getName())
+            end
+
+            normal = normal + 1
+            hq     = hq + #piece.items - 1
+        end
+
+        assert(normal == 35 and hq == 20, string.format('%d normal and %d HQ', normal, hq))
+        assert(xi.roguelite.describeAccessory(xi.item.PURPLE_BELT) == 'DEF:2, STR+3, Haste+4%', xi.roguelite.describeAccessory(xi.item.PURPLE_BELT))
+        assert(xi.roguelite.describeAccessory(xi.item.BONE_RING) == 'Accuracy-2, Ranged Accuracy+2', xi.roguelite.describeAccessory(xi.item.BONE_RING))
+    end)
+
+    it('finds accessories within the rules', function()
+        start()
+        local members = { player }
+        local found   = {}
+        local level   = 10
+        player:changeJob(xi.job.WAR)
+        player:setLevel(level)
+        for i = 1, 60 do
+            local entry = xi.roguelite.rollAccessory(members, found)
+            if not entry then
+                break
+            end
+
+            local piece = xi.roguelite.getAccessoryOfItem()[entry.item]
+            assert(player:canEquipItem(entry.item) and entry.level <= level + xi.roguelite.levelsAhead, entry.name)
+            assert(xi.roguelite.getAccessoryWorth(xi.job.WAR, entry.item) > 0, string.format('%s is of no use', entry.name))
+            for _, other in ipairs(found) do
+                assert(other.item ~= entry.item and other.item ~= piece.items[2], string.format('%s came twice', entry.name))
+            end
+
+            -- Seven slots, and each is filled before any gets a second piece
+            local same = 0
+            for _, other in ipairs(found) do
+                same = same + (other.slot == entry.slot and 1 or 0)
+            end
+
+            assert(i > 7 or same < #piece.slots, string.format('%s does not fill a slot', entry.name))
+            table.insert(found, entry)
+        end
+
+        assert(#found > 7, string.format('only %d', #found))
+        assert(not xi.roguelite.rollAccessory(members, found), 'there was one more')
+
+        -- Pieces with nothing but defense stop first, and all of these by level 31
+        player:setLevel(16)
+        for _ = 1, 40 do
+            assert(xi.roguelite.getAccessoryOfItem()[xi.roguelite.rollAccessory(members, {}).item].lastLevel > 15, 'too late for it')
+        end
+
+        player:setLevel(31)
+        assert(not xi.roguelite.rollAccessory(members, {}), 'nothing should be left')
+    end)
+
+    it('gives accessories to everyone, with a second earring and ring for companions', function()
+        goToRoom(2)
+        local run = getRun()
+        kill(getEnemies())
+        wait(20)
+        run.found = {}
+
+        local companion
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            member:setLevel(18)
+            if member:isCompanion() then
+                companion = member
+            end
+        end
+
+        -- Of use to every job
+        local function find(itemId)
+            local entry = { item = itemId, slot = xi.roguelite.getAccessoryOfItem()[itemId].slots[1], name = xi.roguelite.getItemName(itemId), rated = {}, augments = {}, text = xi.roguelite.describeAccessory(itemId) }
+            table.insert(run.found, entry)
+            wait(2)
+
+            return entry
+        end
+
+        assert(player:addItem({ id = xi.item.LEATHER_RING, silent = true })) -- Their own
+        local leather = find(xi.item.LEATHER_RING)
+        local bomb    = find(xi.item.BOMB_RING)
+        assert(companion:getEquipID(xi.slot.RING1) == leather.item and companion:getEquipID(xi.slot.RING2) == bomb.item, 'does not wear both')
+        assert(leather.inBag and bomb.inBag and player:getItemCount(leather.item) == 1 and player:getItemCount(bomb.item) == 1, 'not in the bag')
+
+        -- The HQ version goes where the normal one was
+        local better = find(xi.item.LEATHER_RING_P1)
+        assert(companion:getEquipID(xi.slot.RING1) == better.item and companion:getEquipID(xi.slot.RING2) == bomb.item, 'wrong place')
+        assert(not companion:hasItem(leather.item), 'kept the normal one')
+
+        -- The player chooses a slot
+        assert(xi.roguelite.wearFound(companion, run, bomb, xi.slot.RING1), 'could not choose')
+        assert(xi.roguelite.getWornSlot(companion, run, bomb) == xi.slot.RING1 and companion:getItemCount(bomb.item) == 1, 'not on the other finger')
+        assert(xi.roguelite.wearFound(companion, run, leather, xi.slot.RING2), 'could not choose')
+        assert(companion:getEquipID(xi.slot.RING2) == leather.item, 'chose another slot')
+
+        local companionId = companion:getID()
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(12)
+        companion = GetPlayerByID(companionId)
+        assert(companion:getEquipID(xi.slot.RING1) == bomb.item and xi.roguelite.getWornSlot(companion, run, bomb) == xi.slot.RING1, 'lost on the way')
+
+        xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
+        assert(not player:hasItem(bomb.item) and player:getItemCount(leather.item) == 1, 'the player has the wrong rings')
+        for _, itemId in ipairs({ bomb.item, leather.item, better.item }) do
+            assert(not companion:hasItem(itemId), string.format('the companion has %d', itemId))
+        end
     end)
 
     it('lets a companion swap once for something better, and keeps the choice of the player', function()
@@ -1447,7 +1565,7 @@ describe('Roguelite run', function()
 
         sendFromWindow(string.format('!run wear %d %d', player:getID(), #getRun().found))
         sendFromWindow(string.format('!run wear %d 99', shown.id))
-        sendFromWindow(string.format('!run wear %d %d', shown.id, #getRun().found))
+        sendFromWindow(string.format('!run wear %d %d 5', shown.id, #getRun().found))
         wait(2)
         assert(xi.roguelite.getWornFound(member, getRun(), other.slot) == other, 'did not change')
 

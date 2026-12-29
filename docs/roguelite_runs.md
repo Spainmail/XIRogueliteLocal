@@ -14,7 +14,7 @@ close the game. Only `!run start` opens it at other times.
 | `!run start` | Opens the start menu. The party is made on the PLAY page of the launcher |
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
-| `!run gear` | Changes what companions wear of the armor you found. The crystal offers it too |
+| `!run gear` | Changes what companions wear of the gear you found. The crystal offers it too |
 | `!run end` | Ends the run and shows the results. The crystal offers this too, with everything earned kept |
 | `!run finish` | Leaves the results |
 
@@ -34,7 +34,7 @@ close the game. Only `!run start` opens it at other times.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
   ends. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
-- Weapons and accessories can't be found yet, so everyone takes less damage in its place (`xi.roguelite.gearMods`).
+- Weapons can't be found yet, so everyone takes less damage in their place (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
 - Exits are closed. Whoever falls through a hole that has no way back up is put back at the entrance of the room.
@@ -122,13 +122,14 @@ The sets and their numbers are in `scripts/globals/roguelite_armor.lua`. The lau
 defense of each piece into the item descriptions of the game, from `launcher/item_text.txt`. After a change to the
 numbers, run the tests of `roguelite.run`: they rewrite that file and fail once. Commit it with the change.
 
-## Found armor
+## Found gear
 
-The gear chest of a cleared room holds three pieces. It appears once someone can wear the first sets, at level 7, and
-not after the last room. Each side objective of an open area leaves one with a single piece. The pieces come
-from the best set that each member can wear, and those that the party doesn't have yet come first.
+The gear chest of a cleared room holds two pieces of armor and an accessory. It appears once someone can wear the
+first sets, at level 7, and not after the last room. Each side objective of an open area leaves one with a single
+piece, and one in three of those is an accessory. Armor comes from the best set that each member can wear, and those
+that the party doesn't have yet come first.
 
-Each piece rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
+Each piece of armor rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
 `scripts/globals/roguelite_augments.lua`. A basic augment can appear twice on a piece, a special one once.
 
 A piece belongs to the whole party until the run ends, and several members can wear it.
@@ -136,16 +137,30 @@ A piece belongs to the whole party until the run ends, and several members can w
 - **The player** gets a copy of each piece that their job can wear, and puts it on with the menu of the game. It waits
   while the bag is full, or while they have the same Rare piece. All copies are taken back when the run ends, or at the
   next login if the server stopped.
-- **Companions** get a copy when they put it on, and give it back for another one. Each looks at a new piece once, and
-  puts it on when it is worth more to them (`getWorth`) than what they wear. What the player chooses for them later
-  stays on. They can't change during a fight.
+- **Companions** get a copy when they put it on, and give it back for another one. They have two earrings and two
+  rings. Each looks at a new piece once, and puts it on when it is worth more to them (`getWorth`) than what they
+  wear. What the player chooses for them later stays on. They can't change during a fight.
+
+### Accessories
+
+They are ordinary pieces of the game for the neck, waist, back, ears and fingers, with their own stats and no augments.
+The list is in `scripts/globals/roguelite_accessories.lua`.
+
+- One can appear if it is of use to the main job of a member now, or within five levels. Pieces for a slot that is
+  still empty on someone come first.
+- Each is found once in a run. A quarter are the HQ version if there is one. After the normal version the HQ one can
+  still appear, but not the other way round. In the list, an HQ version always comes with its normal version.
+- `lastLevel` is the highest level in the party at which a piece is still found, so that weak ones don't come up late.
+  Pieces that stay good leave it out. What was found before can still be worn.
+- They have no augments to tell them from what somebody owned before, so a character variable remembers each that was
+  given. Nobody gets a second one of what they own.
 
 ## The run window
 
 The launcher loads an Ashita add-on with the game, which shows the zone, its objectives, chests and boons.
 Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures and
 mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, `!run wear` for the
-armor of companions, `!run track` for the map and `!run finish` after the results. It works beside the menus of the crystal and the chest. It can be made small with its button
+gear of companions, `!run track` for the map and `!run finish` after the results. It works beside the menus of the crystal and the chest. It can be made small with its button
 or `/roguelite`, but not closed or moved off the screen.
 
 Each chest has a window of its own for its boons. It opens by itself, and again when the player touches the chest
@@ -176,7 +191,8 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
-| `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found armor |
+| `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
+| `scripts/globals/roguelite_accessories.lua` | Accessories, and how they are found |
 | `scripts/globals/roguelite_augments.lua` | Random augments, their numbers and odds |
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |
 | `scripts/globals/roguelite.lua` | The run |

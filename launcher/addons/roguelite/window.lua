@@ -53,8 +53,12 @@ local rarities = {
     { name = 'Legendary', color = { 1.00, 0.72, 0.25, 1.00 } },
 };
 
--- xi.slot, only the armor that a run finds
-local slots = { [4] = 'Head', [5] = 'Body', [6] = 'Hands', [7] = 'Legs', [8] = 'Feet' };
+-- xi.slot, only the gear that a run finds
+local slots = { [4] = 'Head', [5] = 'Body', [6] = 'Hands', [7] = 'Legs', [8] = 'Feet', [9] = 'Neck', [10] = 'Waist',
+    [11] = 'Ear', [12] = 'Ear', [13] = 'Ring', [14] = 'Ring', [15] = 'Back' };
+
+-- Earrings and rings fit both slots, and are sent with the first one
+local first_slot = { [12] = 11, [14] = 13 };
 
 -- All of xi.slot, in the order of the equipment menu of the game
 local grid = {
@@ -382,7 +386,7 @@ end
 local function render_gear(state, width, items, send, now)
     for _, chest in ipairs(state.gear_chests) do
         heading('Gear chest', width);
-        imgui.TextColored(colors.text, ('%d pieces of armor for the party'):format(chest.pieces));
+        imgui.TextColored(colors.text, ('%d pieces of gear for the party'):format(chest.pieces));
         if (button(('Open it##gear%d'):format(chest.index), { width, 0 }, now)) then
             use(('!run open %d'):format(chest.index), send, now);
         end
@@ -397,7 +401,7 @@ local function render_gear(state, width, items, send, now)
     end
 
     if (#found > 0) then
-        heading('Found armor', width);
+        heading('Found gear', width);
         local cell      = math.max(36, get_width(5));
         local columns   = math.floor(width / cell);
         local left, top = imgui.GetCursorScreenPos();
@@ -412,7 +416,7 @@ local function render_gear(state, width, items, send, now)
         imgui.SetCursorScreenPos({ left, top });
         imgui.Dummy({ width, math.ceil(#found / columns) * cell });
     elseif (#state.companions > 0) then
-        heading('Armor', width);
+        heading('Gear', width);
     end
 
     if (#state.companions > 0 and button('Party Equipment', { width, 0 }, now)) then
@@ -460,13 +464,13 @@ local function render_choices(state, companion, width, items, send, now)
     imgui.BeginDisabled(not companion.can_change or now < window.waiting);
     for index = #state.armor, 1, -1 do
         local piece = state.armor[index];
-        if (piece.slot == window.slot and companion.fits[index]) then
+        if (piece.slot == (first_slot[window.slot] or window.slot) and companion.fits[index]) then
             any = true;
             local is_worn   = worn ~= nil and worn.found == index;
             local x, y      = imgui.GetCursorScreenPos();
             if (imgui.InvisibleButton(('##choice%d'):format(index), { width, size }) and not is_worn) then
                 window.waiting = now + 1;
-                send(('!run wear %d %d'):format(companion.id, index));
+                send(('!run wear %d %d %d'):format(companion.id, index, window.slot));
             end
 
             local after_x, after_y = imgui.GetCursorScreenPos();

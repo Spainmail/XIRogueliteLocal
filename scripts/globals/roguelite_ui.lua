@@ -202,7 +202,7 @@ local function describeLoot(add, player, run)
     end
 
     for _, entry in ipairs(run.found) do
-        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0)
+        add('armor', entry.name, xi.roguelite.describeStats(entry), entry.slot, entry.item, entry.visit == run.visit and 1 or 0)
     end
 
     -- The player wears armor with the menu of the game
@@ -376,8 +376,9 @@ end
 ---@param player CBaseEntity
 ---@param companionId integer
 ---@param index integer In run.found
+---@param slot xi.slot? The one that was clicked, for earrings and rings
 ---@return boolean success
-xi.roguelite.wearFromWindow = function(player, companionId, index)
+xi.roguelite.wearFromWindow = function(player, companionId, index, slot)
     local run   = xi.roguelite.runs[player:getID()]
     local entry = run and run.found[index]
     if not entry then
@@ -386,7 +387,7 @@ xi.roguelite.wearFromWindow = function(player, companionId, index)
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
         if member:getID() == companionId and member:isCompanion() then
-            return xi.roguelite.wearFound(member, run, entry)
+            return xi.roguelite.wearFound(member, run, entry, slot)
         end
     end
 

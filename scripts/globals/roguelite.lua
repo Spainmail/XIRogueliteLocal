@@ -16,11 +16,12 @@ xi.roguelite = xi.roguelite or {}
 ---@type table<integer, table>
 xi.roguelite.runs = xi.roguelite.runs or {}
 
--- Players who are asked whether to start a run once they are ready, by id
----@type table<integer, boolean>
+-- Players who start a run or are asked to once they are ready, by id. Tells whether they come from the login or a run.
+---@type table<integer, 'login'|'again'>
 xi.roguelite.offers = xi.roguelite.offers or {}
 
 local roomVar     = '[Run]Room'     -- Character variable: the room, 0 without a run
+local startVar    = '[Run]Start'    -- Character variable: the launcher sets it, so that PLAY goes straight into a run
 local closedVar   = 'RogueliteRoom' -- Keeps the zone lines closed. The server reads it in 0x05e_maprect.cpp
 local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belongs to
 local groupVar    = 'RogueliteGroup'
@@ -41,6 +42,7 @@ local gearChestLook    = 966 -- A treasure coffer
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
 local maxTP            = 3000
+local supportMaxLevel  = 37 -- Half of 75. The server keeps a support job at half the level of the main job
 local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
 
 -- Enemies are in the first group, or in one of the groups that are an objective
@@ -110,13 +112,15 @@ end
 local function learn(player)
     player:capAllSkills()
 
-    local job = player:getMainJob()
+    local job    = player:getMainJob()
+    local subJob = player:getSubJob()
     for spellId = 1, lastLearnedSpell do
         local spell = GetSpell(spellId)
         if
             spell and
-            spell:getLevel(job) <= player:getMainLvl() and
-            not player:hasSpell(spellId)
+            not player:hasSpell(spellId) and
+            (spell:getLevel(job) <= player:getMainLvl() or
+            (subJob ~= xi.job.NONE and spell:getLevel(subJob) <= player:getSubLvl()))
         then
             player:addSpell(spellId, { silentLog = true, saveToDB = true, sendUpdate = true })
         end
@@ -485,7 +489,7 @@ local function finishRun(player, run)
     end
 
     xi.roguelite.runs[player:getID()]   = nil
-    xi.roguelite.offers[player:getID()] = true
+    xi.roguelite.offers[player:getID()] = 'again'
     player:setCharVar(roomVar, 0)
     player:setLocalVar(closedVar, 0)
 
@@ -705,6 +709,14 @@ end
 -- Purchased merit upgrades, and those from chests. A zone change makes everyone anew, so nothing has to be taken away again.
 local function prepareMember(member, run)
     member:setLocalVar(preparedVar, 1)
+
+    -- Support jobs have no levels of their own in a run
+    if
+        member:getSubJob() ~= xi.job.NONE and
+        member:getJobLevel(member:getSubJob()) < supportMaxLevel
+    then
+        member:setsLevel(supportMaxLevel)
+    end
 
     if not run.kits[member:getID()] then
         run.kits[member:getID()] = true
@@ -1378,25 +1390,39 @@ xi.roguelite.start = function(player, companions)
     return true
 end
 
+-- Starts a run with everyone who is in the party
 ---@param player CBaseEntity
-xi.roguelite.openStartMenu = function(player)
+---@return boolean success
+xi.roguelite.startWithParty = function(player)
     local companions = {}
-    local names      = { player:getName() }
     for _, companion in ipairs(player:getCompanions()) do
         if companion.position > 0 then
             table.insert(companions, companion)
+        end
+    end
+
+    local success, problem = xi.roguelite.start(player, companions)
+    if not success then
+        player:printToPlayer(problem, xi.msg.channel.SYSTEM_3)
+    end
+
+    return success
+end
+
+---@param player CBaseEntity
+---@param again boolean? After a run
+xi.roguelite.openStartMenu = function(player, again)
+    local names = { player:getName() }
+    for _, companion in ipairs(player:getCompanions()) do
+        if companion.position > 0 then
             table.insert(names, companion.name)
         end
     end
 
-    if #companions == 0 then
-        player:printToPlayer('You have no companions with you. Choose your party on the PARTY page of the launcher.', xi.msg.channel.SYSTEM_3)
-    end
-
     player:printToPlayer(string.format('Party: %s. A run sets the job each of them has now to level 1.', table.concat(names, ', ')), xi.msg.channel.SYSTEM_3)
-    player:printToPlayer('Type !run start to open this menu again.', xi.msg.channel.SYSTEM_3)
+    player:printToPlayer('Type !run start to open this menu again. Your party is chosen on the PLAY page of the launcher.', xi.msg.channel.SYSTEM_3)
     player:customMenu({
-        title   = 'Start a run at level 1?',
+        title   = again and 'Run again?' or 'Start a run at level 1?',
         options =
         {
             {
@@ -1404,24 +1430,19 @@ xi.roguelite.openStartMenu = function(player)
                 function()
                 end,
             },
-            {
-                'Start the run',
-                function(playerArg)
-                    local success, problem = xi.roguelite.start(playerArg, companions)
-                    if not success then
-                        playerArg:printToPlayer(problem, xi.msg.channel.SYSTEM_3)
-                    end
-                end,
-            },
+            { again and 'Run again' or 'Start the run', xi.roguelite.startWithParty },
+            { 'Quit the game', xi.roguelite.quit },
         },
     })
 end
 
--- Opens the start menu as soon as the player can use it. Leaving the zone stops this, and the next zone tries again.
+-- Starts a run or opens the start menu, as soon as the player can use it. Leaving the zone stops this, and the next
+-- zone tries again.
 local function offerRun(player)
     player:timer(offerMs, function(playerArg)
         local playerId = playerArg:getID()
-        if not xi.roguelite.offers[playerId] or xi.roguelite.runs[playerId] then
+        local offer    = xi.roguelite.offers[playerId]
+        if not offer or xi.roguelite.runs[playerId] then
             return
         end
 
@@ -1431,7 +1452,14 @@ local function offerRun(player)
         end
 
         xi.roguelite.offers[playerId] = nil
-        xi.roguelite.openStartMenu(playerArg)
+        if playerArg:getCharVar(startVar) == 1 then
+            playerArg:setCharVar(startVar, 0)
+            if xi.roguelite.startWithParty(playerArg) then
+                return
+            end
+        end
+
+        xi.roguelite.openStartMenu(playerArg, offer == 'again')
     end)
 end
 
@@ -1445,7 +1473,7 @@ xi.roguelite.onGameIn = function(player, zoning)
     local room = player:getCharVar(roomVar)
     if room == 0 then
         if not zoning then
-            xi.roguelite.offers[player:getID()] = true
+            xi.roguelite.offers[player:getID()] = 'login'
         end
 
         if xi.roguelite.offers[player:getID()] and not player:inMogHouse() then

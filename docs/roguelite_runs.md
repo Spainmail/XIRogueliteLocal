@@ -5,18 +5,20 @@ chapter 1: five rooms.
 
 ## Playing
 
-A menu offers to start a run a few seconds after logging in, and again after each run. Only `!run start`
-opens it at other times.
+PLAY in the launcher goes straight into a run: it sets the character variable `[Run]Start` to 1, and the run starts
+a few seconds after logging in. Without it, a menu offers to start one. The menu also comes after each run, and can
+close the game. Only `!run start` opens it at other times.
 
 | Command | Does |
 | --- | --- |
-| `!run start` | Opens the start menu. The party is made on the PARTY page of the launcher |
+| `!run start` | Opens the start menu. The party is made on the PLAY page of the launcher |
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run gear` | Changes what companions wear of the armor you found. The crystal offers it too |
 | `!run end` | Ends the run. The crystal offers this too, with everything earned kept |
 
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
+- A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Clearing a room gets everyone up, heals them and brings them to the level that the next room is made for.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.

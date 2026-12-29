@@ -73,6 +73,9 @@ function protocol.parse(text)
     local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {} };
 
     local add = {
+        quit = function (f)
+            state.quit = true;
+        end,
         idle = function (f)
             state.idle, state.party = true, tostring(f[2]);
         end,

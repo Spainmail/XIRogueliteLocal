@@ -17,9 +17,10 @@ local messages =
 }
 
 effectObject.onEffectGain = function(target, effect)
-    -- If you're a GM or in a MH, you get disconnected immediately.
+    -- If you're a GM or in a MH, or chose to quit after a run, you get disconnected immediately.
     if
         target:inMogHouse() or
+        target:getLocalVar('RogueliteQuit') == 1 or
         target:getGMLevel() > 0
     then
         target:leaveGame()

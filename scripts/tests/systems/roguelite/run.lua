@@ -217,6 +217,45 @@ describe('Roguelite run', function()
         startMenu:called(1)
     end)
 
+    it('goes straight into a run when the launcher asked for it, once', function()
+        for index, companion in ipairs(companions) do
+            player:callCompanion(companion.id)
+            assert(index <= 2)
+        end
+
+        player:setCharVar('[Run]Start', 1)
+        wait(20)
+        startMenu:called(0)
+        assert(getRun(), 'no run')
+        player.assert:inZone(getRun().plans[1].area.zone)
+
+        xi.roguelite.endRun(player)
+        wait(12)
+        assert(not getRun(), 'started another run')
+        startMenu:called(1)
+    end)
+
+    it('raises support jobs with the main job, and teaches their spells', function()
+        player:unlockJob(xi.job.NONE)
+        player:changesJob(xi.job.WHM)
+        start()
+        assert(player:getSubJob() == xi.job.WHM, 'no support job')
+        assert(player:getSubLvl() == 1, string.format('support level %d at level 1', player:getSubLvl()))
+
+        player:setLevel(20)
+        xi.roguelite.onLevelUp(player)
+        assert(player:getSubLvl() == 10, string.format('support level %d at level 20', player:getSubLvl()))
+        assert(player:hasSpell(xi.magic.spell.CURE), 'no Cure')
+        assert(not player:hasSpell(xi.magic.spell.CURE_IV), 'Cure IV')
+    end)
+
+    it('closes the game when asked', function()
+        xi.roguelite.connectWindow(player, true)
+        readWindow()
+        xi.roguelite.quit(player)
+        assert(readWindow().quit, 'the window was not told')
+    end)
+
     it('leaves a chest and a crystal on open ground, and opens no menu by itself', function()
         local menu = stub('xi.roguelite.openMenu')
         start()

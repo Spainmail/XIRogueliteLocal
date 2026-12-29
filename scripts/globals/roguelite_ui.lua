@@ -227,6 +227,18 @@ xi.roguelite.connectWindow = function(player, isThere)
     end
 end
 
+-- Only the client can close the game, so the window tells it to
+---@param player CBaseEntity
+xi.roguelite.quit = function(player)
+    if player:getLocalVar(windowVar) == 0 then
+        player:printToPlayer('Type /shutdown to close the game.', xi.msg.channel.SYSTEM_3)
+        return
+    end
+
+    player:setLocalVar('RogueliteQuit', 1) -- Without the usual 30 seconds, see scripts/effects/leavegame.lua
+    send(player, 'quit')
+end
+
 -- What the window does with a click on armor for a companion
 ---@param player CBaseEntity
 ---@param companionId integer

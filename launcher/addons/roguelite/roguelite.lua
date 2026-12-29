@@ -93,8 +93,11 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         roguelite.tries = 0;
 
         local text = roguelite.read(e.data);
-        if (text ~= nil) then
-            roguelite.state = protocol.parse(text);
+        local state = text and protocol.parse(text);
+        if (state and state.quit) then
+            AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
+        elseif (state) then
+            roguelite.state = state;
         end
     end
 end);

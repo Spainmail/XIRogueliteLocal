@@ -16,25 +16,28 @@ xi.roguelite.roomType =
 local roomType = xi.roguelite.roomType
 
 -- Rooms in order. points are job points for each job in the party, optional is for each side objective.
--- levels is what ordinary enemies have, levelAfter is what everyone has at least after clearing the room.
+-- levels is what ordinary enemies have. Clearing the room gives exp, and brings everyone to levelAfter who is still
+-- below. enemies is how many have to fall in a small room, some more are there. mainDamage is in percent.
 -- Small rooms have packs of packSize. calm enemies don't attack first.
 -- hard adds the harder enemies of a small room.
 xi.roguelite.rooms =
 {
-    { type = roomType.SMALL,     levels = {  1,  2 }, enemies = 6,  points = 20, optional = 0,  merits = 5,  levelAfter = 4,  packSize = 1, calm = true },
-    { type = roomType.SMALL,     levels = {  3,  5 }, enemies = 7,  points = 22, optional = 0,  merits = 6,  levelAfter = 7,  packSize = 2 },
-    { type = roomType.OPEN,      levels = {  6,  8 }, enemies = 50, points = 48, optional = 16, merits = 12, levelAfter = 11, mainLevel = 10, mainHP = 450, sideLevels = { 8, 9 }, sideHP = 280 },
-    { type = roomType.SMALL,     levels = { 10, 12 }, enemies = 8,  points = 26, optional = 0,  merits = 7,  levelAfter = 13, packSize = 2, hard = true },
-    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, levelAfter = 15, bossHP = 900 },
+    { type = roomType.SMALL,     levels = {  1,  2 }, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 400, levelAfter = 3,  packSize = 1, calm = true },
+    { type = roomType.SMALL,     levels = {  3,  5 }, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 900, levelAfter = 6,  packSize = 2 },
+    { type = roomType.OPEN,      levels = {  6,  8 }, enemies = 50, points = 48, optional = 16, merits = 12, exp = 1800, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 112, sideLevels = { 8, 9 }, sideHP = 280 },
+    { type = roomType.SMALL,     levels = { 10, 12 }, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 1500, levelAfter = 11, packSize = 2, hard = true },
+    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 900 },
 }
 
 xi.roguelite.pointsPerKill  = 1
+xi.roguelite.spareEnemies   = 2 -- In small rooms, so that nobody has to search for the last ones
+xi.roguelite.enemyExp       = 50 -- More EXP from each enemy, in percent
 xi.roguelite.expPerRoom     = 3 -- More EXP for each cleared room, in percent
 xi.roguelite.gearPerChest   = 3 -- Armor pieces, until there are weapons and accessories to find
 xi.roguelite.sideGearChance = 20 -- Of a gear chest for all side objectives, in percent
 xi.roguelite.bossHPPerExtra = 0.25 -- For each party member beyond three
 
--- Enemies are names from the mobs.yaml of the zone. They can have any level.
+-- Enemies are names from the mobs.yaml of the zone, or from another one with zone and template. They can have any level.
 xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
@@ -63,8 +66,16 @@ xi.roguelite.areas =
             map      = xi.keyItem.MAP_OF_LEUJAOAM_SANCTUM,
             instance = 'roguelite_room',
             spots    = { { -378, -28, 178 }, { -434, -24.5, 237 }, { -372, -28, 219 } },
-            easy     = { 'Coney', 'Leujaoam_Worm', 'Mineral_Eater', 'Qiqirn_Miner' },
             hard     = { 'Imp', 'Frozen_Bones', 'Gelid_Bhoot', 'Kudagitsune' },
+
+            -- Its worms can't walk, and sit where nobody can reach them
+            easy =
+            {
+                'Coney',
+                'Qiqirn_Miner',
+                { zone = xi.zone.ZERUHN_MINES, template = 'Ding_Bats'  },
+                { zone = xi.zone.ZERUHN_MINES, template = 'River_Crab' },
+            },
         },
     },
 

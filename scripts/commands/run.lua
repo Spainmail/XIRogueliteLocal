@@ -17,7 +17,8 @@ local usage =
     '!run start: opens the menu that starts a run',
     '!run next: goes on once a zone is completed',
     '!run gear: changes who wears what of the armor you found',
-    '!run end: gives up',
+    '!run end: gives up, and shows what you earned',
+    '!run finish: leaves the results',
 }
 
 -- The run window uses ui, pick, open and wear, see scripts/globals/roguelite_ui.lua
@@ -37,6 +38,10 @@ commandObj.onTrigger = function(player, action, first, second)
         xi.roguelite.openGear(player)
     elseif action == 'end' then
         xi.roguelite.endRun(player)
+    elseif action == 'finish' then
+        if not xi.roguelite.confirmResults(player) then
+            player:printToPlayer('Your run is not over. End it with !run end')
+        end
     elseif action == 'ui' then
         xi.roguelite.connectWindow(player, first == 1)
     elseif action == 'wear' then

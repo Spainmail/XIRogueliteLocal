@@ -84,6 +84,8 @@ public:
     std::vector<xi::Spell> m_severeList;
 
 private:
+    auto hasBook(CSpell* PSpell) const -> bool;
+
     // 0 for characters
     auto mobMod(xi::MobMod mod) const -> int16;
 

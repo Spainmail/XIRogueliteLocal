@@ -3670,6 +3670,11 @@ auto HasNinjaTool(CBattleEntity* PEntity, CSpell* PSpell, bool ConsumeTool) -> b
         return false;
     }
 
+    if (!settings::get<bool>("map.CONSUME_JOB_ITEMS"))
+    {
+        return true;
+    }
+
     if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity))
     {
         uint8  SlotID = 0;

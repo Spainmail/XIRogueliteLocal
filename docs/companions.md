@@ -57,6 +57,28 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 - Wide Scan of a companion in the same zone also works for the player, with the longer range of the two. The list is
   centered on the player. In a run the companion's job needs its own purchase.
 
+## Pets, rolls, blue magic and arts
+
+These come from the job's level, without the quests, scrolls, dice or fights that a player has them from:
+
+- Beastmasters call a jug pet from level 23, send it at the enemy, use its own moves from 25 and heal it with
+  Reward. They don't charm. Below level 23 they have no pet.
+- Dragoons call their wyvern at once and heal it with Spirit Link.
+- Summoners have Carbuncle from level 1, the six prime avatars from 20, and Fenrir and Diabolos from 65. In a fight
+  they call the one whose element the enemy resists least, or Carbuncle if someone is hurt and nobody else cures.
+  They use Blood Pacts for cures, enhancements and damage, and release the avatar afterwards, because it costs MP.
+- Puppetmasters get the Valoredge frame at level 10, the Sharpshot frame at 20 if a warrior or paladin is there, and the
+  Stormwaker frame at 30 if nobody else cures. They need an animator for maneuvers.
+- Blue mages set one cure, Cocoon, Refueling and the strongest attacks that their slots and points allow.
+- Corsairs keep two rolls up and double up while it is safe. They use Quick Draw with a gun and bullets.
+- Scholars use Light Arts, or Dark Arts if a white mage, red mage or other scholar is there, each with its addendum.
+
+A pet goes along to the next zone. `scripts/globals/companion_jobs.lua` has all of this.
+
+`CONSUME_JOB_ITEMS` in `settings/default/map.lua` is off. Nobody needs or uses up ninja tools, Quick Draw cards, pet
+jugs, pet food or automaton oil, players included. One that is equipped still decides which pet comes or how much is
+healed. Without one it is the best for the level.
+
 ## Knockouts
 
 - When the player is knocked out, companions fight on. They finish the enemy, turn on others that attack
@@ -83,7 +105,8 @@ Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROS
 - `src/map/ai/controllers/companion_controller.*`: following, fighting, raising and resting
 - `src/map/ai/helpers/gambits_container.*`: the rules for abilities and spells, shared with trusts
 - `scripts/globals/companion.lua`: names, messages and call rules
-- `scripts/globals/companion_tactics.lua`: how each job fights
+- `scripts/globals/companion_tactics.lua`: how each job fights, as gambits
+- `scripts/globals/companion_jobs.lua`: pets, rolls, blue magic and arts
 - `scripts/commands/companion.lua`: the command
 - `sql/char_companions.sql`: which characters are companions, and whose. The rest is in the `char_*` tables,
   under an account of its own that nobody can log in to
@@ -93,7 +116,7 @@ Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROS
 
 ## Known limits
 
-- No pets, blue magic, scholar addendum spells or merit abilities.
+- No charmed pets, two-hour abilities or ancient magic.
 
 ## Credits
 

@@ -27,13 +27,16 @@
 #include "ai/ai_container.h"
 #include "ai/helpers/gambits_container.h"
 #include "ai/helpers/pathfind.h"
+#include "ai/states/ability_state.h"
 #include "ai/states/magic_state.h"
 #include "ai/states/range_state.h"
+#include "ai/states/weaponskill_state.h"
 #include "battlefield.h"
 #include "enmity_container.h"
 #include "entities/char_entity.h"
 #include "entities/mob_entity.h"
 #include "items/item_weapon.h"
+#include "lua/luautils.h"
 #include "map_session.h"
 #include "mob_spell_container.h"
 #include "notoriety_container.h"
@@ -68,7 +71,8 @@ constexpr auto  kRepositionPeriod = 3s;
 constexpr float kEighthTurn   = static_cast<float>(M_PI) / 4.0f;
 constexpr auto  kRetreatTurns = std::to_array<float>({ 0.0f, kEighthTurn, -kEighthTurn, 2 * kEighthTurn, -2 * kEighthTurn, 3 * kEighthTurn, -3 * kEighthTurn });
 
-constexpr auto kRestAfter = 5s; // Without a step from the player
+constexpr auto kRestAfter       = 5s; // Without a step from the player
+constexpr auto kJobActionPeriod = 2s;
 
 } // namespace
 
@@ -247,7 +251,22 @@ auto CCompanionController::combatTick(const timer::time_point tick) -> Task<void
 
     POwner->baseSpeed = settings::get<uint8>("map.BASE_SPEED");
     positionForCombat(PTarget, tick);
-    co_await m_gambits->Tick(tick);
+    if (!jobTick(tick))
+    {
+        co_await m_gambits->Tick(tick);
+    }
+}
+
+// Pets, rolls, blue magic and the rest that is too involved for gambits, in Lua. Whether it did anything.
+auto CCompanionController::jobTick(const timer::time_point tick) -> bool
+{
+    if (tick < m_nextJobAction || !POwner->PAI->CanChangeState() || POwner->PAI->IsCurrentState<CAbilityState>() || POwner->PAI->IsCurrentState<CWeaponSkillState>())
+    {
+        return false;
+    }
+
+    m_nextJobAction = tick + kJobActionPeriod;
+    return luautils::callGlobal<bool>("xi.companion.jobs.act", POwner, POwner->GetBattleTarget());
 }
 
 auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
@@ -290,6 +309,11 @@ auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
     }
 
     POwner->PAI->PathFind->Clear();
+    if (POwner->animation != xi::Animation::Healing && jobTick(tick))
+    {
+        co_return;
+    }
+
     restTick(tick);
 }
 

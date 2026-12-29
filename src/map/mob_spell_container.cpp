@@ -137,6 +137,18 @@ void CMobSpellContainer::RemoveSpell(xi::Spell spellId)
 
 // Used in Gambits to see if the Trust can cast the spell
 // Used in mob/automaton AI to see if the spell is castable
+// Characters can only cast some of a scholar's spells with an addendum
+auto CMobSpellContainer::hasBook(CSpell* PSpell) const -> bool
+{
+    constexpr auto kAddendum = xi::SpellRequirement::AddendumBlack | xi::SpellRequirement::AddendumWhite;
+    if (m_POwner->objtype != TYPE_PC || (PSpell->getRequirements() & kAddendum) == xi::SpellRequirement::None)
+    {
+        return true;
+    }
+
+    return spell::CanUseSpell(m_POwner, PSpell);
+}
+
 auto CMobSpellContainer::GetAvailable(xi::Spell spellId) -> Maybe<xi::Spell>
 {
     auto* spell    = spell::GetSpell(spellId);
@@ -150,7 +162,7 @@ auto CMobSpellContainer::GetAvailable(xi::Spell spellId) -> Maybe<xi::Spell>
 
     bool isNotInRecast = !m_POwner->PRecastContainer->Has(xi::RecastType::Magic, static_cast<xi::Recast>(spellId));
 
-    if (!isNotInRecast || !enoughMP)
+    if (!isNotInRecast || !enoughMP || !hasBook(spell))
     {
         return std::nullopt;
     }
@@ -175,7 +187,7 @@ auto CMobSpellContainer::GetBestAvailable(xi::SpellFamily family) -> Maybe<xi::S
                                        spell->getSkillType() == xi::SkillType::StringInstrument ||
                                        spell->getSkillType() == xi::SkillType::Geomancy;
             bool       isNotInRecast = !m_POwner->PRecastContainer->Has(xi::RecastType::Magic, static_cast<xi::Recast>(id));
-            if (sameFamily && enoughMP && isNotInRecast)
+            if (sameFamily && enoughMP && isNotInRecast && hasBook(spell))
             {
                 matches.emplace_back(id);
             }

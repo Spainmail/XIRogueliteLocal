@@ -1,0 +1,264 @@
+-----------------------------------
+-- How companions play each job, see scripts/globals/companion_jobs.lua and companion_tactics.lua
+-----------------------------------
+
+describe('Companion jobs', function()
+    ---@type CClientEntityPair
+    local player
+    local mob
+
+    -- Leaves no enmity or claim behind for the next test
+    local keepAlive = xi.test.helpers.useUnkillableMob(function(target)
+        for _, companion in ipairs(player:getCompanions()) do
+            player:dismissCompanion(companion.id)
+        end
+
+        DespawnMob(target:getID())
+        xi.test.world:skipTime(5)
+    end)
+
+    local function findMember(companionId)
+        for _, member in ipairs(player:getParty()) do
+            if
+                member:getID() == companionId and
+                member:getZoneID() == player:getZoneID()
+            then
+                return member
+            end
+        end
+    end
+
+    local function wait(seconds, condition)
+        for _ = 1, seconds do
+            if condition and condition() then
+                return true
+            end
+
+            xi.test.world:skipTime(1)
+            xi.test.world:tick()
+        end
+
+        return condition ~= nil and condition()
+    end
+
+    -- Calls a companion of the job, with a list of { slot, item }
+    local function call(job, level, gear, name)
+        player:unlockJob(job)
+        assert(xi.companion.create(player, name or 'Mira', xi.race.HUME_M, job, 0))
+
+        local companion = assert(xi.companion.find(player, name or 'Mira'))
+        player:setCompanionLevel(companion.id, level)
+        assert(xi.companion.call(player, companion))
+        wait(1)
+
+        for _, worn in ipairs(gear or {}) do
+            player:addItem(worn[2])
+            assert(player:equipCompanion(companion.id, worn[1], worn[2]) == xi.companion.result.OK, string.format('can not wear item %d', worn[2]))
+        end
+
+        return assert(findMember(companion.id)), companion.id
+    end
+
+    -- Until the condition holds
+    local function fight(seconds, condition)
+        player:setCharVar('TrustEngageType', 1)
+        mob:updateClaim(player)
+        mob:addEnmity(player, 5000, 5000)
+
+        for _ = 1, 5 do
+            if not player:isEngaged() then
+                player.actions:engage(mob)
+                wait(1)
+            end
+        end
+
+        assert(player:isEngaged(), 'precondition: the player is fighting')
+        return wait(seconds, condition)
+    end
+
+    -- What the member uses, by id
+    local function listen(member, event)
+        local used = {}
+        member:addListener(event, 'COMPANION_JOBS_TEST', function(_, _, action)
+            used[action:getID()] = (used[action:getID()] or 0) + 1
+        end)
+
+        return used
+    end
+
+    before_each(function()
+        player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.WAR, level = 75 })
+        mob    = player.entities:get('Wild_Rabbit')
+        mob:respawn()
+        mob:clearPath()
+        keepAlive(mob)
+        player.entities:moveTo(mob:getID())
+    end)
+
+    local petJobs =
+    {
+        { name = 'beastmasters',  job = xi.job.BST, level = 30, petId = xi.petId.TIGER_FAMILIAR  },
+        { name = 'dragoons',      job = xi.job.DRG, level =  1, petId = xi.petId.WYVERN          },
+        { name = 'summoners',     job = xi.job.SMN, level =  1, petId = xi.petId.CARBUNCLE       },
+        { name = 'puppetmasters', job = xi.job.PUP, level =  1, petId = xi.petId.HARLEQUIN_FRAME },
+    }
+
+    for _, case in ipairs(petJobs) do
+        it(string.format('calls and sends the pets of %s', case.name), function()
+            local member = call(case.job, case.level)
+            assert(fight(40, function()
+                local pet = member:getPet()
+                return pet ~= nil and pet:getTarget() ~= nil and pet:getTarget():getID() == mob:getID()
+            end), 'no pet fights')
+
+            assert(member:getPet():getPetID() == case.petId, string.format('got pet %d', member:getPet():getPetID()))
+        end)
+    end
+
+    it('takes its pet to the next zone', function()
+        local member, companionId = call(xi.job.DRG, 50)
+        assert(wait(20, function()
+            return member:getPet() ~= nil
+        end), 'no wyvern came')
+
+        player:gotoZone(xi.zone.EAST_RONFAURE)
+        assert(wait(40, function()
+            local arrived = findMember(companionId)
+            return arrived ~= nil and arrived:getPet() ~= nil and arrived:getZoneID() == xi.zone.EAST_RONFAURE
+        end), 'the wyvern stayed behind')
+    end)
+
+    it('uses the jug pet\'s own moves', function()
+        local member = call(xi.job.BST, 30)
+        local used   = listen(member, 'ABILITY_USE')
+        assert(fight(60, function()
+            return used[xi.jobAbility.RAZOR_FANG] ~= nil
+        end), 'the tiger never bit')
+    end)
+
+    it('uses blood pacts, and sends the avatar away after the fight', function()
+        local member = call(xi.job.SMN, 50)
+        local used   = listen(member, 'ABILITY_USE')
+        assert(fight(60, function()
+            local count = 0
+            for abilityId in pairs(used) do
+                if abilityId >= xi.jobAbility.HEALING_RUBY then
+                    count = count + 1
+                end
+            end
+
+            return count >= 2
+        end), 'no two blood pacts')
+
+        DespawnMob(mob:getID())
+        assert(wait(30, function()
+            return member:getPet() == nil
+        end), 'the avatar stayed')
+    end)
+
+    it('cures with Carbuncle when nobody else does', function()
+        local member = call(xi.job.SMN, 30)
+        local used   = listen(member, 'ABILITY_USE')
+        player:setHP(math.floor(player:getMaxHP() * 0.3))
+        assert(fight(40, function()
+            return used[xi.jobAbility.HEALING_RUBY] ~= nil
+        end), 'no Healing Ruby')
+    end)
+
+    it('gives the automaton a frame for the party', function()
+        local member = call(xi.job.PUP, 30)
+        assert(member:getAutomatonFrame() == xi.automaton.frame.STORMWAKER, 'no caster without a healer')
+
+        player:dismissCompanion(member:getID())
+        wait(5)
+        call(xi.job.WHM, 30, nil, 'Nola')
+
+        local second = call(xi.job.PUP, 30, nil, 'Puppo')
+        assert(second:getAutomatonFrame() ~= xi.automaton.frame.STORMWAKER, 'a caster next to a healer')
+    end)
+
+    it('uses maneuvers', function()
+        local member = call(xi.job.PUP, 30, { { xi.slot.RANGED, xi.item.ANIMATOR } })
+        local used   = listen(member, 'ABILITY_USE')
+        assert(fight(120, function()
+            return used[xi.jobAbility.LIGHT_MANEUVER] and used[xi.jobAbility.ICE_MANEUVER]
+        end), 'not two maneuvers')
+    end)
+
+    it('casts blue magic', function()
+        local member = call(xi.job.BLU, 50, { { xi.slot.MAIN, xi.item.BRONZE_SWORD } })
+        local cast   = listen(member, 'MAGIC_USE')
+        assert(#member:getSetBlueSpells() >= 8, string.format('only %d spells are set', #member:getSetBlueSpells()))
+        assert(fight(60, function()
+            return cast[xi.magic.spell.REFUELING] and cast[xi.magic.spell.SICKLE_SLASH]
+        end), 'neither haste nor an attack')
+
+        player:setHP(math.floor(player:getMaxHP() * 0.3))
+        assert(fight(40, function()
+            return cast[xi.magic.spell.WILD_CARROT] ~= nil
+        end), 'no cure')
+    end)
+
+    it('keeps two rolls up', function()
+        local member = call(xi.job.COR, 50)
+        assert(fight(200, function()
+            return member:hasStatusEffect(xi.effect.CHAOS_ROLL) and
+                member:hasStatusEffect(xi.effect.FIGHTERS_ROLL) and
+                player:hasStatusEffect(xi.effect.FIGHTERS_ROLL)
+        end), 'not two rolls')
+    end)
+
+    it('uses Quick Draw', function()
+        local member = call(xi.job.COR, 50, { { xi.slot.RANGED, xi.item.FIREFLY }, { xi.slot.AMMO, xi.item.BRONZE_BULLET } })
+        local used   = listen(member, 'ABILITY_USE')
+        assert(fight(60, function()
+            for abilityId = xi.jobAbility.FIRE_SHOT, xi.jobAbility.WATER_SHOT do
+                if used[abilityId] then
+                    return true
+                end
+            end
+
+            return false
+        end), 'no Quick Draw')
+    end)
+
+    it('changes arts with the party', function()
+        local member = call(xi.job.SCH, 40)
+        assert(wait(30, function()
+            return member:hasStatusEffect(xi.effect.ADDENDUM_WHITE)
+        end), 'no Addendum: White')
+
+        call(xi.job.WHM, 40, nil, 'Nola')
+        assert(wait(60, function()
+            return member:hasStatusEffect(xi.effect.ADDENDUM_BLACK)
+        end), 'no Addendum: Black')
+    end)
+
+    it('casts ninjutsu without tools', function()
+        local member = call(xi.job.NIN, 50, { { xi.slot.MAIN, xi.item.KUNAI } })
+        assert(fight(30, function()
+            return member:hasStatusEffect(xi.effect.COPY_IMAGE)
+        end), 'no Utsusemi')
+    end)
+
+    it('casts dark magic', function()
+        local member = call(xi.job.DRK, 50)
+        local cast   = listen(member, 'MAGIC_USE')
+        assert(fight(60, function()
+            return cast[xi.magic.spell.ABSORB_STR] ~= nil
+        end), 'no Absorb-STR')
+    end)
+
+    -- Abilities from merits come at 75, and one that it never got must not stop the rest
+    it('still shoots at level 75', function()
+        local member = call(xi.job.RNG, 75, { { xi.slot.RANGED, xi.item.SHORTBOW }, { xi.slot.AMMO, xi.item.WOODEN_ARROW } })
+        local shots  = 0
+        member:addListener('RANGE_STATE_EXIT', 'COMPANION_JOBS_TEST', function()
+            shots = shots + 1
+        end)
+
+        assert(fight(60, function()
+            return shots >= 3
+        end), string.format('shot %d times', shots))
+    end)
+end)

@@ -77,6 +77,7 @@ private:
     auto combatTick(timer::time_point tick) -> Task<void>;
     auto idleTick(timer::time_point tick) -> Task<void>;
     auto raiseTick(timer::time_point tick) -> Task<bool>;
+    auto jobTick(timer::time_point tick) -> bool;
     void restTick(timer::time_point tick);
     void matchSpeed(float apart) const;
     void standUp() const;
@@ -102,6 +103,7 @@ private:
     float m_combatTolerance{};
     bool  m_fightsAlone{ false }; // From the player's defeat until the player fights again or nothing attacks the party
 
+    timer::time_point m_nextJobAction{};
     timer::time_point m_lastRangedAttack{};
     timer::time_point m_lastReposition{};
     uint8             m_failedRetreats{};

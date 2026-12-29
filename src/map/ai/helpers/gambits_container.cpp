@@ -840,7 +840,7 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
                 {
                     target = POwner;
                 }
-                else
+                else if ((PAbility->getValidTarget() & xi::TargetType::Enemy) != xi::TargetType::None)
                 {
                     target = POwner->GetBattleTarget();
                 }
@@ -861,7 +861,7 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
 
                     if (mLevel >= 5)
                     {
-                        if (mLevel > 65)
+                        if (mLevel >= 65)
                         {
                             if (PartyHasHealer())
                             {
@@ -880,7 +880,7 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
                                 }
                             }
                         }
-                        else if (mLevel < 65 && mLevel > 45)
+                        else if (mLevel >= 45)
                         {
                             if (PartyHasHealer())
                             {
@@ -899,7 +899,7 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
                                 }
                             }
                         }
-                        else if (mLevel < 45 && mLevel > 35)
+                        else if (mLevel >= 35)
                         {
                             if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIi))
                             {

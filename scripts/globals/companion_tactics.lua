@@ -2,8 +2,9 @@
 -- How companions fight
 -- Called by companionutils::Prepare whenever their jobs, levels or weapons change.
 -- Spells they can not cast are skipped by the gambit system. Job abilities are only added
--- if their jobs and levels allow them.
+-- if their jobs and levels allow them. Pets, rolls, blue magic and arts are in companion_jobs.lua.
 -----------------------------------
+require('scripts/globals/companion_jobs')
 require('scripts/globals/gambits')
 require('scripts/globals/trust')
 -----------------------------------
@@ -11,28 +12,8 @@ xi = xi or {}
 xi.companion = xi.companion or {}
 xi.companion.tactics = xi.companion.tactics or {}
 
-local rollInterval = 60 -- Seconds between tries for the same roll
-
--- Whether an ability comes with the main or support job at its current level, or was bought for the run
-local function knowsAbility(member, abilityId)
-    if member:knowsAbility(abilityId) then
-        return true
-    end
-
-    local ability = GetAbility(abilityId)
-    if not ability then
-        return false
-    end
-
-    if ability:getJob() == member:getMainJob() then
-        return member:getMainLvl() >= ability:getLevel()
-    end
-
-    return ability:getJob() == member:getSubJob() and member:getSubLvl() >= ability:getLevel()
-end
-
 local function addAbility(member, target, conditions, abilityId, retryDelay)
-    if knowsAbility(member, abilityId) then
+    if member:knowsAbility(abilityId) then
         member:addGambit(target, conditions, { ai.r.JA, ai.s.SPECIFIC, abilityId }, retryDelay)
     end
 end
@@ -181,12 +162,22 @@ profiles[xi.job.DRK] = function(member)
     addAbility(member, ai.t.SELF, { { ai.c.NOT_STATUS, xi.effect.SOULEATER }, { ai.c.HPP_GTE, 75 } }, xi.jobAbility.SOULEATER)
     addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.WEAPON_BASH)
     addSpell(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, ai.s.SPECIFIC, xi.magic.spell.STUN)
-    addSpell(member, ai.t.SELF, { ai.c.HPP_LT, 60 }, ai.s.HIGHEST, xi.magic.spellFamily.DRAIN, 60)
+    addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.HPP_LT, 75 }, ai.s.HIGHEST, xi.magic.spellFamily.DRAIN, 60)
+    addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.MPP_LT, 60 }, ai.s.HIGHEST, xi.magic.spellFamily.ASPIR, 60)
+    addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_STATUS, xi.effect.STR_BOOST }, ai.s.SPECIFIC, xi.magic.spell.ABSORB_STR, 60)
+    addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_STATUS, xi.effect.ACCURACY_BOOST }, ai.s.SPECIFIC, xi.magic.spell.ABSORB_ACC, 60)
 end
 
 profiles[xi.job.BRD] = function(member)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MARCH }, ai.s.HIGHEST, xi.magic.spellFamily.MARCH)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MINUET }, ai.s.HIGHEST, xi.magic.spellFamily.VALOR_MINUET)
+
+    -- The second song until the first March
+    if member:getMainLvl() < 29 then
+        addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MADRIGAL }, ai.s.HIGHEST, xi.magic.spellFamily.MADRIGAL)
+        addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PAEON }, ai.s.HIGHEST, xi.magic.spellFamily.ARMYS_PAEON)
+    end
+
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.ELEGY }, ai.s.HIGHEST, xi.magic.spellFamily.ELEGY, 60)
 end
 
@@ -216,16 +207,14 @@ profiles[xi.job.NIN] = function(member)
     addStance(member, xi.jobAbility.INNIN, xi.effect.INNIN)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.SLOW }, ai.s.HIGHEST, xi.magic.spellFamily.HOJO, 60)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.BLINDNESS }, ai.s.HIGHEST, xi.magic.spellFamily.KURAYAMI, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, ai.s.HIGHEST, xi.magic.spellFamily.JUBAKU, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, ai.s.MB_ELEMENT, xi.magic.spellFamily.NONE)
 end
 
 profiles[xi.job.DRG] = function(member)
     addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.JUMP)
     addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.HIGH_JUMP)
-end
-
-profiles[xi.job.COR] = function(member)
-    addAbility(member, ai.t.PARTY, { ai.c.NOT_STATUS, xi.effect.CORSAIRS_ROLL }, xi.jobAbility.CORSAIRS_ROLL, rollInterval)
-    addAbility(member, ai.t.PARTY, { ai.c.NOT_STATUS, xi.effect.CHAOS_ROLL }, xi.jobAbility.CHAOS_ROLL, rollInterval)
+    addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { { ai.c.HAS_TOP_ENMITY, 0 }, { ai.c.HPP_LT, 60 } }, xi.jobAbility.SUPER_JUMP)
 end
 
 profiles[xi.job.DNC] = function(member)
@@ -240,13 +229,15 @@ profiles[xi.job.DNC] = function(member)
         end
     end
 
-    addAbility(member, ai.t.SELF, { ai.c.STATUS_FLAG, xi.effectFlag.WALTZABLE }, xi.jobAbility.HEALING_WALTZ)
+    addAbility(member, ai.t.PARTY, { ai.c.STATUS_FLAG, xi.effectFlag.WALTZABLE }, xi.jobAbility.HEALING_WALTZ)
     addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.LETHARGIC_DAZE_5 }, xi.jobAbility.QUICKSTEP, 20)
 end
 
 profiles[xi.job.SCH] = function(member)
-    addStance(member, xi.jobAbility.LIGHT_ARTS, xi.effect.LIGHT_ARTS)
     addCures(member, 25, 60)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.PETRIFICATION }, ai.s.SPECIFIC, xi.magic.spell.STONA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.SILENCE }, ai.s.SPECIFIC, xi.magic.spell.SILENA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.PARALYSIS }, ai.s.SPECIFIC, xi.magic.spell.PARALYNA)
     addNukes(member, 45)
 end
 
@@ -256,7 +247,7 @@ profiles[xi.job.GEO] = function(member)
 end
 
 profiles[xi.job.RUN] = function(member)
-    if knowsAbility(member, xi.jobAbility.IGNIS) then
+    if member:knowsAbility(xi.jobAbility.IGNIS) then
         member:addGambit(ai.t.SELF, { ai.c.NO_MAX_RUNE, 0 }, { ai.r.JA, ai.s.RUNE_DAY, xi.jobAbility.IGNIS })
     end
 
@@ -266,12 +257,14 @@ profiles[xi.job.RUN] = function(member)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PHALANX }, ai.s.HIGHEST, xi.magic.spellFamily.PHALANX)
 end
 
-xi.companion.tactics.backLineJobs = set{ xi.job.WHM, xi.job.BLM, xi.job.SCH, xi.job.GEO }
+xi.companion.tactics.backLineJobs = set{ xi.job.WHM, xi.job.BLM, xi.job.SMN, xi.job.SCH, xi.job.GEO }
 
 ---@param member CBaseEntity
 xi.companion.tactics.set = function(member)
     local mainJob = member:getMainJob()
     local subJob  = member:getSubJob()
+
+    xi.companion.jobs.learn(member)
 
     -- The main job goes first, so its actions win
     if profiles[mainJob] then

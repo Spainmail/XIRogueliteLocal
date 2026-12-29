@@ -100,7 +100,7 @@ also type these in the game's chat:
   close the game, and are back when you play that job again.
 - **UPGRADES:** spend merits on new jobs and general upgrades, and job points on each job's bonuses,
   skills and abilities. Pick one or more rows, then press **Purchase**. Runs pay for them.
-  Most upgrades for merits already work in a run, and those for job points do not yet. To try the page, press
+  Most upgrades for merits already work in a run, and so does everything for job points. To try the page, press
   **Add test points** on the OPTIONS page.
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.

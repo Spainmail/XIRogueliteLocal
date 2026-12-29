@@ -6,6 +6,7 @@
 require('scripts/globals/roguelite_armor')
 require('scripts/globals/roguelite_job_bonuses')
 require('scripts/globals/roguelite_gear')
+require('scripts/globals/roguelite_learning')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
 require('scripts/globals/roguelite_shop')
@@ -57,7 +58,6 @@ local resultsTicks     = 6 -- Until the results open as a menu, for a game witho
 local maxTP            = 3000
 local longestName      = 15
 local supportMaxLevel  = 37 -- Half of 75. The server keeps a support job at half the level of the main job
-local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
 
 -- Enemies are in the first group, or in one of the groups that are an objective
 xi.roguelite.group =
@@ -124,25 +124,6 @@ local function payPoints(player, run, points)
     end
 
     run.points = run.points + points
-end
-
--- There is no gear or shop for spells in a run yet, so everyone knows what their level allows
-local function learn(player)
-    player:capAllSkills()
-
-    local job    = player:getMainJob()
-    local subJob = player:getSubJob()
-    for spellId = 1, lastLearnedSpell do
-        local spell = GetSpell(spellId)
-        if
-            spell and
-            not player:hasSpell(spellId) and
-            (spell:getLevel(job) <= player:getMainLvl() or
-            (subJob ~= xi.job.NONE and spell:getLevel(subJob) <= player:getSubLvl()))
-        then
-            player:addSpell(spellId, { silentLog = true, saveToDB = true, sendUpdate = true })
-        end
-    end
 end
 
 -----------------------------------
@@ -1796,6 +1777,7 @@ local function tick(player, visit)
 
     for _, member in ipairs(getMembers(player)) do
         xi.roguelite.updateAmmunition(member)
+        xi.roguelite.updateInstruments(member)
     end
 
     xi.roguelite.rateFound(player, run)
@@ -1950,7 +1932,7 @@ xi.roguelite.start = function(player, companions)
 
         setFirstLevel(playerArg)
         playerArg:setCharVar('expLost', 0)
-        learn(playerArg)
+        xi.roguelite.learn(playerArg)
         goToRoom(playerArg, run)
     end)
 
@@ -2103,6 +2085,6 @@ end
 ---@param player CBaseEntity
 xi.roguelite.onLevelUp = function(player)
     if xi.roguelite.runs[player:getID()] then
-        learn(player)
+        xi.roguelite.learn(player)
     end
 end

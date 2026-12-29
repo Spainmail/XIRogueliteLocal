@@ -109,6 +109,14 @@ xi.roguelite.getAccessoryOfItem = function()
                 end
             end
         end
+
+        for _, itemId in ipairs(xi.roguelite.shurikens) do
+            pieceOfItem[itemId] = { slots = { xi.slot.AMMO }, items = { itemId }, quantity = 99 }
+        end
+
+        for _, itemId in ipairs(xi.roguelite.instruments) do
+            pieceOfItem[itemId] = { slots = { xi.slot.RANGED }, items = { itemId } }
+        end
     end
 
     return pieceOfItem

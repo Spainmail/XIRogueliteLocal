@@ -642,6 +642,39 @@ xi.roguelite.ammunition =
     },
 }
 
+-- What ninjas throw. All of them are plain kinds.
+xi.roguelite.shurikens =
+{
+    xi.item.PEBBLE,
+    xi.item.DART,
+    xi.item.SHURIKEN,
+    xi.item.JUJI_SHURIKEN,
+    xi.item.MANJI_SHURIKEN,
+    xi.item.FUMA_SHURIKEN,
+    xi.item.KOGA_SHURIKEN,
+}
+
+-- Bards have all that their level allows, because each one is good for another song. A new one is put on, and later ones
+-- in this list win.
+xi.roguelite.instruments =
+{
+    xi.item.MAPLE_HARP,
+    xi.item.FLUTE,
+    xi.item.PICCOLO,
+    xi.item.HARP,
+    xi.item.MARYS_HORN,
+    xi.item.GEMSHORN,
+    xi.item.SIREN_FLUTE,
+    xi.item.HORN,
+    xi.item.ANGELS_FLUTE,
+    xi.item.EBONY_HARP,
+    xi.item.CORNETTE,
+    xi.item.TRAVERSIERE,
+    xi.item.ROYAL_SPEARMANS_HORN,
+    xi.item.FAERIE_PICCOLO,
+    xi.item.IRON_RAM_HORN,
+}
+
 xi.roguelite.shields =
 {
     xi.item.MAPLE_SHIELD,
@@ -680,20 +713,20 @@ local manyStrikes =
 local elementalStaffs =
 {
     [xi.item.FIRE_STAFF    ] = {},
-    [xi.item.ICE_STAFF     ] = { [xi.job.BLM] = 30 },
+    [xi.item.ICE_STAFF     ] = { [xi.job.BLM] = 30, [xi.job.SCH] = 30 },
     [xi.item.WIND_STAFF    ] = {},
     [xi.item.EARTH_STAFF   ] = {},
-    [xi.item.THUNDER_STAFF ] = { [xi.job.BLM] = 30 },
+    [xi.item.THUNDER_STAFF ] = { [xi.job.BLM] = 30, [xi.job.SCH] = 30 },
     [xi.item.WATER_STAFF   ] = {},
-    [xi.item.LIGHT_STAFF   ] = { [xi.job.WHM] = 30 },
+    [xi.item.LIGHT_STAFF   ] = { [xi.job.WHM] = 30, [xi.job.SCH] = 30 },
     [xi.item.DARK_STAFF    ] = {},
     [xi.item.VULCANS_STAFF ] = {},
-    [xi.item.AQUILOS_STAFF ] = { [xi.job.BLM] = 45 },
+    [xi.item.AQUILOS_STAFF ] = { [xi.job.BLM] = 45, [xi.job.SCH] = 45 },
     [xi.item.AUSTERS_STAFF ] = {},
     [xi.item.TERRAS_STAFF  ] = {},
-    [xi.item.JUPITERS_STAFF] = { [xi.job.BLM] = 45 },
+    [xi.item.JUPITERS_STAFF] = { [xi.job.BLM] = 45, [xi.job.SCH] = 45 },
     [xi.item.NEPTUNES_STAFF] = {},
-    [xi.item.APOLLOS_STAFF ] = { [xi.job.WHM] = 45 },
+    [xi.item.APOLLOS_STAFF ] = { [xi.job.WHM] = 45, [xi.job.SCH] = 45 },
     [xi.item.PLUTOS_STAFF  ] = {},
 }
 
@@ -1007,7 +1040,7 @@ end
 ---@return integer level
 xi.roguelite.getNewestShield = function(member)
     local items, level = getNewest(member, xi.roguelite.shields)
-    local canUse       = utils.contains(member:getMainJob(), { xi.job.WAR, xi.job.WHM, xi.job.RDM, xi.job.PLD })
+    local canUse       = utils.contains(member:getMainJob(), { xi.job.WAR, xi.job.WHM, xi.job.RDM, xi.job.PLD, xi.job.BST })
 
     return canUse and items[1] or nil, level
 end
@@ -1109,7 +1142,8 @@ end
 ---@param member CBaseEntity
 xi.roguelite.updateAmmunition = function(member)
     local lists = xi.roguelite.ammunition[xi.roguelite.getHeldType(member, xi.slot.RANGED)]
-    local plain = lists and getNewest(member, lists.plain)[1]
+    local kinds = member:getMainJob() == xi.job.NIN and xi.roguelite.shurikens or (lists or {}).plain
+    local plain = kinds and getNewest(member, kinds)[1]
     local worn  = member:getEquipID(xi.slot.AMMO)
     if
         not plain or
@@ -1123,6 +1157,7 @@ xi.roguelite.updateAmmunition = function(member)
 
     local isWorse = xi.roguelite.getAmmunitionWorth(worn) < xi.roguelite.getAmmunitionWorth(plain)
     if
+        not lists or
         not utils.contains(worn, lists.special) or
         (member:isCompanion() and isWorse)
     then
@@ -1130,11 +1165,42 @@ xi.roguelite.updateAmmunition = function(member)
         member:equipItem(plain, xi.inv.INVENTORY, xi.slot.AMMO)
     end
 
+    local old = { xi.roguelite.shurikens }
     for _, others in pairs(xi.roguelite.ammunition) do
-        for _, itemId in ipairs(others.plain) do
+        table.insert(old, others.plain)
+    end
+
+    for _, items in ipairs(old) do
+        for _, itemId in ipairs(items) do
             if itemId ~= plain then
                 xi.roguelite.takeAccessory(member, itemId)
             end
         end
+    end
+end
+
+---@param member CBaseEntity
+xi.roguelite.updateInstruments = function(member)
+    if
+        member:getMainJob() ~= xi.job.BRD or
+        member:isEngaged() or
+        member:isDead()
+    then
+        return
+    end
+
+    local new
+    for _, itemId in ipairs(xi.roguelite.instruments) do
+        if
+            member:canEquipItem(itemId, true) and
+            not member:hasItem(itemId, xi.inv.INVENTORY) and
+            xi.roguelite.giveAccessory(member, itemId)
+        then
+            new = itemId
+        end
+    end
+
+    if new then
+        member:equipItem(new, xi.inv.INVENTORY, xi.slot.RANGED)
     end
 end

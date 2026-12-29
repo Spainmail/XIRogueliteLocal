@@ -30,7 +30,7 @@ local pageSize   = 5 -- The game only has room for a short menu
 -- Found gear with augments can be in these
 local augmentedSlots = { xi.slot.MAIN, xi.slot.SUB, xi.slot.RANGED, unpack(armorSlots) }
 
--- By job. Other jobs only get clothes for now.
+-- By job. The only guns for level 1 are souvenirs, so a corsair starts with one of those.
 xi.roguelite.startingWeapons =
 {
     [xi.job.WAR] =
@@ -72,6 +72,78 @@ xi.roguelite.startingWeapons =
         { slot = xi.slot.MAIN,   item = xi.item.BRONZE_DAGGER             },
         { slot = xi.slot.RANGED, item = xi.item.SHORTBOW                  },
         { slot = xi.slot.AMMO,   item = xi.item.STONE_ARROW, quantity = 99 },
+    },
+
+    [xi.job.PLD] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.BRONZE_SWORD },
+        { slot = xi.slot.SUB,  item = xi.item.LAUAN_SHIELD },
+    },
+
+    [xi.job.DRK] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.RUSTY_GREATSWORD },
+    },
+
+    [xi.job.BST] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.BRONZE_AXE   },
+        { slot = xi.slot.SUB,  item = xi.item.LAUAN_SHIELD },
+    },
+
+    [xi.job.BRD] =
+    {
+        { slot = xi.slot.MAIN,   item = xi.item.BRONZE_DAGGER },
+        { slot = xi.slot.RANGED, item = xi.item.FLUTE         },
+    },
+
+    [xi.job.SAM] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.MUMEITO },
+    },
+
+    [xi.job.NIN] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.KUNAI                  },
+        { slot = xi.slot.AMMO, item = xi.item.PEBBLE, quantity = 99 },
+    },
+
+    [xi.job.DRG] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.HARPOON },
+    },
+
+    [xi.job.SMN] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.ASH_STAFF },
+    },
+
+    [xi.job.BLU] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.BRONZE_SWORD },
+    },
+
+    [xi.job.COR] =
+    {
+        { slot = xi.slot.MAIN,   item = xi.item.BRONZE_KNIFE                },
+        { slot = xi.slot.RANGED, item = xi.item.SILVER_GUN                  },
+        { slot = xi.slot.AMMO,   item = xi.item.BRONZE_BULLET, quantity = 99 },
+    },
+
+    [xi.job.PUP] =
+    {
+        { slot = xi.slot.MAIN,   item = xi.item.CAT_BAGHNAKHS },
+        { slot = xi.slot.RANGED, item = xi.item.ANIMATOR      },
+    },
+
+    [xi.job.DNC] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.BRONZE_KNIFE },
+    },
+
+    [xi.job.SCH] =
+    {
+        { slot = xi.slot.MAIN, item = xi.item.ASH_STAFF },
     },
 }
 

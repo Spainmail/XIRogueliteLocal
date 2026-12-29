@@ -159,6 +159,14 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
 - **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon, and special kinds
   have to be found, one time in three in place of a weapon. Each is found once. Companions don't put on the kinds that
   put enemies to sleep by themselves.
+- A ninja always has the newest shuriken for their level, and a bard has every instrument in the list for theirs.
+
+### What the player knows
+
+`scripts/globals/roguelite_learning.lua` teaches the player what the level of the main and the support job allows, at the
+start and at every level: spells, songs, ninjutsu, blue magic, avatars, Corsair rolls and automaton parts. New blue magic
+is also set at once if there is room. Automaton frames come at level 1, 10, 20 and 30, and the basic attachments at once.
+Ninja tools, cards, jugs, pet food and automaton oil are never needed (`CONSUME_JOB_ITEMS`).
 
 ### Accessories
 

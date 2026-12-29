@@ -1257,8 +1257,13 @@ describe('Roguelite run', function()
     it('gives accessories to everyone, with a second earring and ring for companions', function()
         goToRoom(2)
         local run = getRun()
+
+        -- They would wear what an enemy drops
+        local chance = xi.roguelite.enemyAccessoryChance
+        xi.roguelite.enemyAccessoryChance = 0
         kill(getEnemies())
         wait(20)
+        xi.roguelite.enemyAccessoryChance = chance
         run.found = {}
 
         local companion

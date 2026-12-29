@@ -12,6 +12,9 @@ local marker = {
     target  = nil,  -- Where the server saw the enemy last
     shown   = nil,  -- Moves there, because the server only tells it once a second
     last    = 0,    -- The time of the last frame
+    heard   = 0,    -- How often the server told a place
+    method  = 'nothing yet', -- How the arrow was drawn last
+    problem = nil,  -- The error of the last frame that had one
 };
 
 local above_enemy   = 2.5;  -- In yalms
@@ -24,6 +27,7 @@ local dark = { 0.10, 0.06, 0.22, 0.90 };
 -- Without a place, the arrow goes away
 function marker.set(x, y, z)
     marker.target = x ~= nil and { x, y, z } or nil;
+    marker.heard  = marker.heard + (x ~= nil and 1 or 0);
     if (marker.target == nil) then
         marker.shown = nil;
     end
@@ -36,6 +40,32 @@ local function draw_text(x, y, text)
         list:AddText({ x + math.cos(angle * math.pi / 4) * 1.5, y + math.sin(angle * math.pi / 4) * 1.5 }, color, text);
     end
     list:AddText({ x, y }, imgui.GetColorU32(gold), text);
+end
+
+-- Above the enemy, or at the edge of the screen in its direction
+local function place_on_screen(shown, display)
+    local x, y, depth   = camera.project(shown[1], shown[2] - above_enemy, shown[3]);
+    local is_ahead      = depth > 0.1;
+    if (is_ahead and x >= margin and x <= 1 - margin and y >= margin and y <= 1 - margin) then
+        return x, y, math.pi / 2; -- Down, to the enemy below
+    end
+
+    local right, down = (x - 0.5) * display.x, (y - 0.5) * display.y;
+    if (not is_ahead) then
+        down = math.abs(down); -- Turn around, not up
+    end
+    local limit = 0.5 - margin;
+    local scale = math.min(limit * display.x / math.max(1, math.abs(right)), limit * display.y / math.max(1, math.abs(down)));
+    return 0.5 + right * scale / display.x, 0.5 + down * scale / display.y, math.atan2(down, right);
+end
+
+-- Without the camera: in the upper part of the screen, and up is where the player looks
+local function place_by_heading(shown, position)
+    local yaw           = position.Yaw; -- 0 is east, and it grows to the right
+    local east, north   = shown[1] - position.X, shown[3] - position.Y;
+    local ahead         = east * math.cos(yaw) - north * math.sin(yaw);
+    local right         = -east * math.sin(yaw) - north * math.cos(yaw);
+    return 0.5, 0.2, math.atan2(-ahead, right);
 end
 
 function marker.render(now)
@@ -56,24 +86,16 @@ function marker.render(now)
     marker.shown    = shown;
     marker.last     = now;
 
-    local x, y, ahead = camera.project(shown[1], shown[2] - above_enemy, shown[3]);
-    if (x == nil) then
-        return;
-    end
-
-    -- From the middle to the edge, in the direction of the enemy
+    local position  = player.Movement.LocalPosition;
     local display   = imgui.GetIO().DisplaySize;
     local size      = math.max(12, display.y * 0.018);
-    local angle     = math.pi / 2; -- Down, to the enemy below
-    if (not ahead or x < margin or x > 1 - margin or y < margin or y > 1 - margin) then
-        local right, down   = (x - 0.5) * display.x, (y - 0.5) * display.y;
-        if (not ahead) then
-            down = math.abs(down); -- Turn around, not up
-        end
-        local limit         = 0.5 - margin;
-        local scale         = math.min(limit * display.x / math.max(1, math.abs(right)), limit * display.y / math.max(1, math.abs(down)));
-        x, y                = 0.5 + right * scale / display.x, 0.5 + down * scale / display.y;
-        angle               = math.atan2(down, right);
+    local x, y, angle;
+    if (camera.is_usable(position)) then
+        marker.method   = 'camera';
+        x, y, angle     = place_on_screen(shown, display);
+    else
+        marker.method   = 'heading';
+        x, y, angle     = place_by_heading(shown, position);
     end
 
     -- The point of the arrow is on the place
@@ -88,7 +110,6 @@ function marker.render(now)
     list:AddTriangleFilled(corner(0, 0), corner(-size, size * 0.75), corner(-size, -size * 0.75), imgui.GetColorU32(gold));
 
     -- The distance is behind the arrow, seen from its point. Ashita calls the height Z.
-    local position  = player.Movement.LocalPosition;
     local distance  = math.sqrt((shown[1] - position.X) ^ 2 + (shown[3] - position.Y) ^ 2);
     imgui.PushFont(marker.font, math.max(15, math.floor(display.y / 54)));
     local text          = ('%d yalms'):format(distance);
@@ -96,6 +117,24 @@ function marker.render(now)
     local center        = corner(-size - 8 - high / 2 - math.abs(math.cos(angle)) * (wide - high) / 2, 0);
     draw_text(center[1] - wide / 2, center[2] - high / 2, text);
     imgui.PopFont();
+end
+
+-- For a report, when the arrow isn't there
+function marker.explain()
+    local player    = GetPlayerEntity();
+    local position  = player ~= nil and player.Movement.LocalPosition or nil;
+    local target    = marker.target;
+    local lines     = {
+        ('Arrow: the server told a place %d times. Now: %s. Drawn with: %s.'):format(marker.heard, target ~= nil and ('%.1f %.1f %.1f'):format(target[1], target[2], target[3]) or 'none', marker.method),
+        ('Problem: %s'):format(tostring(marker.problem or 'none')),
+        position ~= nil and ('You: %.1f %.1f %.1f'):format(position.X, position.Z, position.Y) or 'You: not there',
+    };
+
+    local is_read, camera_lines = pcall(camera.explain);
+    for _, line in ipairs(is_read and camera_lines or { 'Camera: ' .. tostring(camera_lines) }) do
+        lines[#lines + 1] = line;
+    end
+    return lines;
 end
 
 return marker;

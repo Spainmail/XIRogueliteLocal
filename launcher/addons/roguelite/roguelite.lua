@@ -111,6 +111,7 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
     -- Packet: Zone Enter
     if (e.id == 0x000A) then
         marker.set();
+        window.set_shop(nil);
 
         -- Results that were closed are over, and the server sends others again
         if (roguelite.state ~= nil and roguelite.state.results ~= nil) then
@@ -138,6 +139,8 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
             apply_near();
         elseif (state and state.mark) then
             marker.set(state.mark[1], state.mark[2], state.mark[3]);
+        elseif (state and state.shop) then
+            window.set_shop(state.shop);
         elseif (state and state.show) then
             window.open_boons(state.show);
         elseif (state and state.banner) then
@@ -156,6 +159,14 @@ end);
 ashita.events.register('command', 'command_cb', function (e)
     local args = e.command:args();
     if (#args == 0 or args[1] ~= '/roguelite') then
+        return;
+    end
+
+    if (args[2] == 'arrow') then
+        e.blocked = true;
+        for _, line in ipairs(marker.explain()) do
+            print(chat.header(addon.name):append(chat.message(line)));
+        end
         return;
     end
 
@@ -197,7 +208,9 @@ ashita.events.register('d3d_present', 'present_cb', function ()
         send('!run ui 1');
     end
 
-    marker.render(now);
+    -- Nothing else stops when the arrow can't be drawn
+    local is_drawn, problem = pcall(marker.render, now);
+    marker.problem = not is_drawn and problem or marker.problem;
     banner.render(now);
     if (window.render(roguelite.state, send, items, now)) then
         roguelite.settings.minimized    = window.minimized;

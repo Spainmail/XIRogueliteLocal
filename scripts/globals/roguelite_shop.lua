@@ -528,7 +528,7 @@ local function openList(player, visit, title, first, getEntries, describe, onPic
     local last = #entries
     for i = first, #entries do
         local entry       = entries[i]
-        local text, price = describe(run, entry)
+        local text, price = describe(run, entry, player)
         local option      = string.format('%d: %s, %d gil', i, entry.name, price)
         if not xi.roguelite.fitsMenu(title, options, option, 'More') then
             last = i - 1
@@ -566,22 +566,25 @@ local function describeStock(_, entry)
 end
 
 -- Tells who would lose it
-local function describeSale(player)
-    return function(run, entry)
-        local wearers = {}
-        for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            if member:isCompanion() and xi.roguelite.getWornSlot(member, run, entry) then
-                table.insert(wearers, member:getName())
-            end
+local function describeWearers(player, run, entry)
+    local wearers = {}
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        if member:isCompanion() and xi.roguelite.getWornSlot(member, run, entry) then
+            table.insert(wearers, member:getName())
         end
-
-        local text = xi.roguelite.describeFound(entry)
-        if #wearers > 0 then
-            text = string.format('%s, worn by %s', text, table.concat(wearers, ' and '))
-        end
-
-        return text, math.floor(getPrice(entry) * prices.sellPercent / 100)
     end
+
+    return #wearers > 0 and string.format('Worn by %s', table.concat(wearers, ' and ')) or ''
+end
+
+local function describeSale(run, entry, player)
+    local wearers = describeWearers(player, run, entry)
+    local text    = xi.roguelite.describeFound(entry)
+    if wearers ~= '' then
+        text = string.format('%s. %s', text, wearers)
+    end
+
+    return text, math.floor(getPrice(entry) * prices.sellPercent / 100)
 end
 
 -- Those of run.found that fit, the newest first
@@ -620,103 +623,144 @@ local function describeHQ(run, entry)
     return string.format('%s becomes %s (%s)', entry.name, xi.roguelite.getItemName(hq), xi.roguelite.describeAccessory(hq)), prices.upgradeToHQ
 end
 
----@param player CBaseEntity
----@param visit integer
-xi.roguelite.openSeller = function(player, visit)
-    if not getShop(player, visit) then
+local function describeSupply(_, entry)
+    return entry.name, entry.price
+end
+
+local function openShop(player, visit, kind, npc)
+    local run = getShop(player, visit)
+    if not run or xi.roguelite.showShop(player, run, kind, npc) then
         return
     end
 
-    local function openSupplies(playerArg)
-        local function buy(itemId, price)
-            return function(buyer)
-                if getShop(buyer, visit) and xi.roguelite.buyRemedy(buyer, itemId, price) then
-                    openSupplies(buyer)
-                end
-            end
-        end
-
-        xi.roguelite.openLater(playerArg,
+    local options =
+    {
         {
-            title   = 'Potions',
-            options =
-            {
-                {
-                    'Close',
-                    function()
-                    end,
-                },
-                { string.format('Potion, %d gil', prices.potion), buy(xi.item.POTION, prices.potion) },
-                { string.format('Ether, %d gil', prices.ether), buy(xi.item.ETHER, prices.ether) },
-            },
+            'Close',
+            function()
+            end,
+        },
+    }
+
+    for _, list in ipairs(xi.roguelite.shopLists[kind]) do
+        table.insert(options,
+        {
+            list.name,
+            function(playerArg)
+                if list.info then
+                    playerArg:printToPlayer(list.info, xi.msg.channel.SYSTEM_3)
+                end
+
+                openList(playerArg, visit, list.title, 1, list.getEntries, list.describe, list.onPick)
+            end,
         })
     end
 
     player:customMenu({
-        title   = string.format('Gear seller: you have %d gil', player:getGil()),
-        options =
-        {
-            {
-                'Close',
-                function()
-                end,
-            },
-            {
-                'Buy gear',
-                function(playerArg)
-                    openList(playerArg, visit, 'Buy which one?', 1, function(runArg)
-                        return runArg.shop.stock
-                    end, describeStock, xi.roguelite.buyGear)
-                end,
-            },
-            { 'Potions', openSupplies },
-            {
-                'Sell found gear',
-                function(playerArg)
-                    openList(playerArg, visit, 'Sell which one?', 1, getFound(function()
-                        return true
-                    end), describeSale(playerArg), xi.roguelite.sellFound)
-                end,
-            },
-        },
+        title   = string.format('%s: you have %d gil', xi.roguelite.shopNames[kind], player:getGil()),
+        options = options,
     })
+end
+
+xi.roguelite.shopNames = { seller = 'Gear seller', smith = 'Gear smith' }
+
+-- What each shopkeeper offers, for the menus of the game and for the shop window. describe returns a text and the price.
+-- button, isSale, getNote (one more line) and getItem (what is shown in place of the piece) are only for the window.
+xi.roguelite.shopLists =
+{
+    seller =
+    {
+        {
+            name       = 'Buy gear',
+            button     = 'Buy',
+            title      = 'Buy which one?',
+            describe   = describeStock,
+            onPick     = xi.roguelite.buyGear,
+            getEntries = function(run)
+                return run.shop.stock
+            end,
+        },
+        {
+            name       = 'Potions',
+            button     = 'Buy',
+            title      = 'Which one?',
+            describe   = describeSupply,
+            getEntries = function()
+                return
+                {
+                    { item = xi.item.POTION, name = 'Potion', price = prices.potion },
+                    { item = xi.item.ETHER,  name = 'Ether',  price = prices.ether },
+                }
+            end,
+
+            onPick     = function(player, _, entry)
+                return xi.roguelite.buyRemedy(player, entry.item, entry.price)
+            end,
+        },
+        {
+            name       = 'Sell found gear',
+            button     = 'Sell',
+            isSale     = true,
+            title      = 'Sell which one?',
+            describe   = describeSale,
+            getNote    = describeWearers,
+            onPick     = xi.roguelite.sellFound,
+            getEntries = getFound(function()
+                return true
+            end),
+        },
+    },
+
+    smith =
+    {
+        {
+            name       = 'New augments',
+            button     = 'Change',
+            title      = 'New augments for which one?',
+            describe   = describeReroll,
+            onPick     = xi.roguelite.rerollFound,
+            getEntries = getFound(hasAugments),
+        },
+        {
+            name       = 'Trade a weapon',
+            button     = 'Trade',
+            title      = 'Trade which one?',
+            info       = 'You get a random weapon of a type that someone in the party uses.',
+            describe   = describeTrade,
+            onPick     = xi.roguelite.tradeFound,
+            getEntries = getFound(isWeapon),
+        },
+        {
+            name       = 'Accessory to HQ',
+            button     = 'Upgrade',
+            title      = 'Which one to HQ?',
+            describe   = describeHQ,
+            onPick     = xi.roguelite.upgradeFound,
+            getEntries = getFound(xi.roguelite.getHQVersion),
+
+            getNote    = function(_, _, entry)
+                return string.format('From %s', entry.name)
+            end,
+
+            getItem    = function(run, entry)
+                local hq = xi.roguelite.getHQVersion(run, entry)
+
+                return { item = hq, slot = entry.slot, name = xi.roguelite.getItemName(hq), text = xi.roguelite.describeAccessory(hq), augments = {} }
+            end,
+        },
+    },
+}
+
+---@param player CBaseEntity
+---@param visit integer
+---@param npc CBaseEntity? The shop window closes when the player walks away from it
+xi.roguelite.openSeller = function(player, visit, npc)
+    openShop(player, visit, 'seller', npc)
 end
 
 ---@param player CBaseEntity
 ---@param visit integer
-xi.roguelite.openSmith = function(player, visit)
-    if not getShop(player, visit) then
-        return
-    end
-
-    player:customMenu({
-        title   = string.format('Gear smith: you have %d gil', player:getGil()),
-        options =
-        {
-            {
-                'Close',
-                function()
-                end,
-            },
-            {
-                'New augments',
-                function(playerArg)
-                    openList(playerArg, visit, 'New augments for which one?', 1, getFound(hasAugments), describeReroll, xi.roguelite.rerollFound)
-                end,
-            },
-            {
-                'Trade a weapon',
-                function(playerArg)
-                    playerArg:printToPlayer('You get a random weapon of a type that someone in the party uses.', xi.msg.channel.SYSTEM_3)
-                    openList(playerArg, visit, 'Trade which one?', 1, getFound(isWeapon), describeTrade, xi.roguelite.tradeFound)
-                end,
-            },
-            {
-                'Accessory to HQ',
-                function(playerArg)
-                    openList(playerArg, visit, 'Which one to HQ?', 1, getFound(xi.roguelite.getHQVersion), describeHQ, xi.roguelite.upgradeFound)
-                end,
-            },
-        },
-    })
+---@param npc CBaseEntity? The shop window closes when the player walks away from it
+xi.roguelite.openSmith = function(player, visit, npc)
+    openShop(player, visit, 'smith', npc)
 end

@@ -835,11 +835,8 @@ xi.roguelite.updateJobBonuses = function(member, run)
     member:updateHealth()
 end
 
--- What the purchases of a member do now, added up, such as Max HP +20. For the job and the level that they have.
----@param member CBaseEntity
----@param run table
----@return string[]
-xi.roguelite.describeJobBonuses = function(member, run)
+-- Such as %, by the name of the effect
+local function getUnits(run)
     local units = {}
     for _, bonus in ipairs(run.bonuses) do
         for name, unit in pairs(bonus.units or {}) do
@@ -847,11 +844,25 @@ xi.roguelite.describeJobBonuses = function(member, run)
         end
     end
 
+    return units
+end
+
+local function describeEffect(name, total, units)
+    local effect   = xi.roguelite.jobEffects[name]
+    local isNumber = units[name] or total ~= 1 or (effect and (effect.mods or effect.petMods))
+
+    return isNumber and string.format('%s %+d%s', name, total, units[name] or '') or name
+end
+
+-- What the purchases of a member do now, added up, such as Max HP +20. For the job and the level that they have.
+---@param member CBaseEntity
+---@param run table
+---@return string[]
+xi.roguelite.describeJobBonuses = function(member, run)
+    local units = getUnits(run)
     local texts = {}
     for name, total in pairs(getTotals(member, run.bonuses)) do
-        local effect   = xi.roguelite.jobEffects[name]
-        local isNumber = units[name] or total ~= 1 or (effect and (effect.mods or effect.petMods))
-        table.insert(texts, isNumber and string.format('%s %+d%s', name, total, units[name] or '') or name)
+        table.insert(texts, describeEffect(name, total, units))
     end
 
     for _, ability in ipairs(run.abilities) do
@@ -876,9 +887,20 @@ local numerals = { '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX'
 -- With the rank of each, such as Defense Bonus II, in the order of the game
 ---@param member CBaseEntity
 ---@param run table
----@return string[]
+---@return string[] names
+---@return string[] effects What all ranks of each do together, with ; between them
 xi.roguelite.describeTraits = function(member, run)
     local ranks = (run.jobBonuses[member:getID()] or {}).ranks or {}
+    local units = getUnits(run)
+    local does  = {}
+    for name, total in pairs(getTotals(member, run.bonuses)) do
+        local trait = (xi.roguelite.jobEffects[name] or {}).trait
+        if trait then
+            does[trait] = does[trait] or {}
+            table.insert(does[trait], describeEffect(name, total, units))
+        end
+    end
+
     local known = {}
     for name, trait in pairs(xi.trait) do
         if ranks[trait] then
@@ -892,12 +914,16 @@ xi.roguelite.describeTraits = function(member, run)
         return a.trait < b.trait
     end)
 
-    local texts = {}
+    local texts   = {}
+    local effects = {}
     for _, entry in ipairs(known) do
+        local lines = does[entry.trait] or {}
+        table.sort(lines)
         table.insert(texts, entry.text)
+        table.insert(effects, table.concat(lines, '; '))
     end
 
-    return texts
+    return texts, effects
 end
 
 ---@param player CBaseEntity

@@ -801,8 +801,28 @@ describe('Roguelite run', function()
         wait(2)
         assert(player:getMod(xi.mod.DEF) > 0)
         local state = assert(readWindow(), 'no news')
-        text        = table.concat(state.traits, ', ')
-        assert(string.find(text, 'Defense Bonus III', 1, true), text)
+        local defense
+        for _, trait in ipairs(state.traits) do
+            defense = trait.name == 'Defense Bonus III' and trait or defense
+        end
+
+        assert(defense, 'not Defense Bonus III')
+        local total = 0
+        for _, bonus in ipairs(player:getRogueliteBonuses()) do
+            total = total + (bonus.effects.Defense or 0)
+        end
+
+        assert(defense.text == string.format('Defense +%d', total), string.format('%s, not %d', defense.text, total))
+    end)
+
+    it('tells what all ranks of a trait do together', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, { 1, 4, 13 }, false)
+        start()
+        player:setLevel(4)
+        wait(2)
+        local names, effects = xi.roguelite.describeTraits(player, getRun())
+        assert(#names == 1 and names[1] == 'Fencer II', table.concat(names, ', '))
+        assert(effects[1] == 'Fencer: TP bonus +100; Fencer: critical hit rate +3%', effects[1])
     end)
 
     it('lets an ordinary enemy drop an accessory, seldom', function()

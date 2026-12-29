@@ -1304,10 +1304,13 @@ local function addOption(player, run, chest)
         return
     end
 
-    for _, upgrade in ipairs(rollChest(player, run, chest.odds)) do
-        if not utils.contains(upgrade, chest.options) then
-            table.insert(chest.options, upgrade)
-            return
+    -- All of a roll can already be in the chest
+    for _ = 1, 20 do
+        for _, upgrade in ipairs(rollChest(player, run, chest.odds)) do
+            if not utils.contains(upgrade, chest.options) then
+                table.insert(chest.options, upgrade)
+                return
+            end
         end
     end
 end

@@ -288,7 +288,7 @@ describe('Roguelite run', function()
         wait(20)
         assert(bonus.done, 'not done')
         assert(getRun().points == points + 8 + 20 + 5, string.format('%d job points', getRun().points))
-        assert(#getRun().chests == 1 and #getRun().chests[1].options == xi.roguelite.chestOptions + 1, 'no extra option')
+        assert(#getRun().roomChest.options == xi.roguelite.chestOptions + 1, 'no extra option')
 
         getRun().lastBonus = nil -- Or it isn't picked again
         assert(xi.roguelite.nextRoom(player))
@@ -341,12 +341,25 @@ describe('Roguelite run', function()
         wait(3)
         mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.IMPACTION, tier = 0, duration = 60, origin = monk })
         player:addMod(xi.mod.ACC, 500)
+        player:addMod(xi.mod.HP, 500)
+        player:setHP(player:getMaxHP())
         player.actions:engage(mob)
-        for _ = 1, 20 do
+        for try = 1, 20 do
             wait(1)
             if not bonus.done then
+                -- The enemy walks, and a miss leaves the skillchain unfinished
+                if not mob:hasStatusEffect(xi.effect.SKILLCHAIN) then
+                    mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.IMPACTION, tier = 0, duration = 60, origin = monk })
+                    wait(3)
+                end
+
+                -- From either side, in case a wall is in the way
+                local side = try % 2 == 0 and 2 or -2
+                pos = mob:getPos()
+                player:setPos(pos.x + side, pos.y, pos.z, side > 0 and 128 or 0)
                 player:setHP(player:getMaxHP())
                 player:setTP(3000)
+                player.actions:engage(mob)
                 player.actions:useWeaponskill(mob, xi.weaponskill.RAGING_AXE)
             end
         end

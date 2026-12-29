@@ -10,11 +10,10 @@ describe('Smoke Tests', function()
         -- Verify player was created in correct zone
         player.assert:inZone(xi.zone.PORT_SAN_DORIA)
 
-        -- Verify starting race gear, job gear, and adventurer coupon
+        -- Verify starting race gear and adventurer coupon. Weapons come with each run.
         player.assert
             :hasItem(xi.item.HUME_M_GLOVES)
             :hasItem(xi.item.HUME_M_BOOTS)
-            :hasItem(xi.item.ONION_SWORD)
             :hasItem(xi.item.ADVENTURER_COUPON)
 
         -- Verify starting key items

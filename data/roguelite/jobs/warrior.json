@@ -100,28 +100,6 @@
       ]
     }
   ],
-  "traits": [
-    { "name": "Resist Virus", "level": 5 },
-    { "name": "Defense Bonus", "level": 10 },
-    { "name": "Double Attack", "level": 25 },
-    { "name": "Attack Bonus", "level": 30 },
-    { "name": "Max HP Boost", "level": 30 },
-    { "name": "Resist Virus II", "level": 35 },
-    { "name": "Smite", "level": 35 },
-    { "name": "Damage Limit Plus", "level": 40 },
-    { "name": "Defense Bonus II", "level": 45 },
-    { "name": "Fencer", "level": 45 },
-    { "name": "Double Attack II", "level": 50 },
-    { "name": "Max HP Boost II", "level": 50 },
-    { "name": "Resist Virus III", "level": 55 },
-    { "name": "Fencer II", "level": 58 },
-    { "name": "Attack Bonus II", "level": 65 },
-    { "name": "Smite II", "level": 65 },
-    { "name": "Max HP Boost III", "level": 70 },
-    { "name": "Resist Virus IV", "level": 70 },
-    { "name": "Fencer III", "level": 71 },
-    { "name": "Double Attack III", "level": 75 }
-  ],
   "about": {
     "Fencer": "Works with a one-handed weapon and either a shield or an empty off hand.",
     "Smite": "Raises attack with two-handed weapons.",

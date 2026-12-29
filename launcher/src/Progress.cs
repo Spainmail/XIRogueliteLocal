@@ -76,10 +76,8 @@ namespace Roguelite
         public Dictionary<string, string> about;              // what a bonus with this name does, in a sentence
         public List<Skill> skills;
         public List<Ability> abilities;                       // learned for free at their level
-        public List<Trait> traits = new List<Trait>();        // the ones the job has without buying anything
         public List<Bonus> bonuses;
 
-        public class Trait { public string name; public int level; }
 
         public class Skill
         {

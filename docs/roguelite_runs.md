@@ -13,7 +13,7 @@ opens it at other times.
 | `!run start` | Opens the start menu. The party is made on the PARTY page of the launcher |
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
-| `!run gear` | Changes who wears what of the armor you found. The crystal offers it too |
+| `!run gear` | Changes what companions wear of the armor you found. The crystal offers it too |
 | `!run end` | Ends the run. The crystal offers this too, with everything earned kept |
 
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
@@ -74,11 +74,14 @@ from the best set that each member can wear, and those that the party doesn't ha
 Each piece rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
 `scripts/globals/roguelite_augments.lua`. A basic augment can appear twice on a piece, a special one once.
 
-A piece belongs to the whole party until the run ends, and several members can wear it. Whoever puts it on gets a copy,
-and gives it back for another one. Each companion looks at a new piece once, and puts it on when it is worth more to
-them (`getWorth`) than what they wear. What the player chooses for them later stays on. The player's own character
-never changes by itself. Nobody can change during a fight. A member with a piece of the same name of their own in the
-bag can't wear the found one.
+A piece belongs to the whole party until the run ends, and several members can wear it.
+
+- **The player** gets a copy of each piece that their job can wear, and puts it on with the menu of the game. It waits
+  while the bag is full, or while they have the same Rare piece. All copies are taken back when the run ends, or at the
+  next login if the server stopped.
+- **Companions** get a copy when they put it on, and give it back for another one. Each looks at a new piece once, and
+  puts it on when it is worth more to them (`getWorth`) than what they wear. What the player chooses for them later
+  stays on. They can't change during a fight.
 
 ## The run window
 

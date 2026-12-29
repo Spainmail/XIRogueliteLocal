@@ -670,7 +670,7 @@ xi.roguelite.openMenu = function(player)
     end
 
     if #run.found > 0 then
-        table.insert(options, { 'Change armor', xi.roguelite.openGear })
+        table.insert(options, { 'Change companion armor', xi.roguelite.openGear })
     end
 
     for _, chest in ipairs(run.gearChests) do
@@ -989,7 +989,7 @@ xi.roguelite.openGearChest = function(player, chest)
     end
 
     xi.roguelite.rateFound(player, run)
-    xi.roguelite.openGear(player)
+    xi.roguelite.fillBag(player, run)
 end
 
 -- What the run window does with its button for a gear chest
@@ -1234,6 +1234,7 @@ local function tick(player, visit)
     end
 
     xi.roguelite.rateFound(player, run)
+    xi.roguelite.fillBag(player, run)
 
     if run.arriving > 0 then
         xi.roguelite.updateWindow(player, run, left)

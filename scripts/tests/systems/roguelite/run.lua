@@ -858,7 +858,6 @@ describe('Roguelite run', function()
         assert(state.armor[1].slot == piece.slot, 'wrong slot')
         assert(#state.companions == 2, string.format('%d companions', #state.companions))
 
-        -- A second body for someone, so that there is a choice
         local shown  = state.companions[1]
         local member = assert(GetPlayerByID(shown.id))
         assert(member:getName() == shown.name and xi.job[shown.job] == member:getMainJob() and shown.level == member:getMainLvl() and shown.can_change, 'wrong companion')
@@ -867,25 +866,68 @@ describe('Roguelite run', function()
             assert(item == member:getEquipID(slot), string.format('slot %d has item %d', slot, item))
         end
 
-        local index
         for number in pairs(shown.fits) do
-            index = index or number
+            assert(member:canEquipItem(getRun().found[number].item, true), 'can not wear that')
         end
 
-        assert(index, 'nothing fits')
-        local entry = getRun().found[index]
-        local other = { item = entry.item, slot = entry.slot, level = entry.level, name = entry.name, augments = { { name = 'HP', value = 1 } }, rated = { [shown.id] = true } }
+        -- The chest may have nothing for them
+        member:setLevel(20)
+        local other = assert(xi.roguelite.rollGear({ member }, {}, 1)[1], 'nothing fits')
+        other.rated = { [shown.id] = true }
         table.insert(getRun().found, other)
 
         sendFromWindow(string.format('!run wear %d %d', player:getID(), #getRun().found))
         sendFromWindow(string.format('!run wear %d 99', shown.id))
         sendFromWindow(string.format('!run wear %d %d', shown.id, #getRun().found))
         wait(2)
-        assert(xi.roguelite.getWornFound(member, getRun(), entry.slot) == other, 'did not change')
+        assert(xi.roguelite.getWornFound(member, getRun(), other.slot) == other, 'did not change')
 
         state = assert(readWindow(), 'no news')
-        local worn = state.companions[1].worn[entry.slot]
-        assert(worn.found == #getRun().found and worn.item == entry.item, string.format('wears %s, %s', worn.found, worn.name))
+        local worn = state.companions[1].worn[other.slot]
+        assert(worn.found == #getRun().found and worn.item == other.item, string.format('wears %s, %s', worn.found, worn.name))
+    end)
+
+    it('shows an objective on the map', function()
+        local function getMarker()
+            local marker
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                if packet.type == 0x0F5 then
+                    marker = ffi.new('uint8_t[?]', packet.size, { unpack(packet.data, 0, packet.size - 1) })
+                end
+            end
+
+            player.packets:clear()
+
+            return marker
+        end
+
+        start()
+        wait(3)
+        player.packets:clear()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        assert(not getMarker(), 'a marker that nobody asked for')
+
+        sendFromWindow('!run track 9')
+        sendFromWindow('!run track 1')
+        wait(2)
+        local marker = assert(getMarker(), 'no marker')
+        local place  = ffi.cast('float*', marker + 4)
+        local mob
+        for _, enemy in ipairs(getEnemies()) do
+            if enemy:getTargID() == marker[18] + marker[19] * 256 then
+                mob = enemy
+            end
+        end
+
+        assert(mob and marker[20] == 1, 'not an enemy')
+        assert(math.abs(place[0] - mob:getXPos()) < 5 and math.abs(place[2] - mob:getZPos()) < 5, 'in the wrong place')
+
+        sendFromWindow('!run track 1')
+        wait(1)
+        assert(assert(getMarker(), 'not taken away')[20] == 3, 'still there')
+        wait(2)
+        assert(not getMarker(), 'came back')
     end)
 
     it('shows big words for what was achieved', function()

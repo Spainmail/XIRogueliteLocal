@@ -2,6 +2,8 @@
 -- Tells the run window of the game client what to show
 -- The window is an Ashita add-on, see launcher/addons/roguelite and docs/roguelite_runs.md
 -----------------------------------
+local ffi = require('ffi')
+
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
 
@@ -12,6 +14,10 @@ local windowVar = 'RogueliteWindow' -- Local variable: the add-on is there. It a
 local version   = 1
 local packetId  = 0x1F0
 local pieceSize = 480
+
+-- The packet of the wide scan that places its marker, and what it says
+local trackingId    = 0x0F5
+local trackingState = { START = 1, STOP = 3 }
 
 -- What was sent last, by player id
 ---@type table<integer, string>
@@ -105,28 +111,61 @@ local function describeCompanion(add, run, member)
     end
 end
 
-local function describeRun(player, run, left)
-    local lines = {}
-    local function add(...)
-        table.insert(lines, table.concat({ ... }, '\t'))
+-- The marker of the wide scan, on the map and the compass of the game
+local function sendMarker(player, markerState, mob)
+    local pos    = mob and mob:getPos() or { x = 0, y = 0, z = 0 }
+    local bytes  = ffi.cast('const uint8_t*', ffi.new('float[3]', pos.x, pos.y, pos.z))
+    local index  = mob and mob:getTargID() or 0
+    local packet = { trackingId, 10, 0, 0 }
+    for i = 0, 11 do
+        table.insert(packet, bytes[i])
     end
 
-    local plan     = run.plans[run.room]
-    local zoneName = getZoneName(plan.area.zone)
-    local exp      = xi.roguelite.expPerRoom * (run.room - 1)
+    for _, byte in ipairs({ 1, 0, bit.band(index, 0xFF), bit.rshift(index, 8), markerState, 0, 0, 0 }) do -- The level is first
+        table.insert(packet, byte)
+    end
 
-    add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
-    add('earned', run.points, run.merits, exp)
+    -- The size counts in fours, above the last bit of the id
+    packet[2] = #packet / 2
+    player:sendDebugPacket(packet)
+end
 
-    for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
-        local objective = run.objectives[id]
-        if objective then
-            local amount          = left[id] and #left[id] or 0
-            local distance, point = xi.roguelite.findNearest(player, left[id])
-            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, distance or 0, point or '')
+-- Moves the marker to the nearest enemy of the objective that the player wants to see
+local function updateMarker(player, run, left)
+    local tracked = run.tracked
+    if not tracked then
+        return
+    end
+
+    local nearest
+    for _, mob in ipairs(tracked.visit == run.visit and left[tracked.id] or {}) do
+        if not nearest or player:checkDistance(mob) < player:checkDistance(nearest) then
+            nearest = mob
         end
     end
 
+    if nearest then
+        sendMarker(player, trackingState.START, nearest)
+    else
+        run.tracked = nil
+        sendMarker(player, trackingState.STOP)
+    end
+end
+
+local function describeObjectives(add, player, run, left)
+    for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
+        local objective = run.objectives[id]
+        if objective then
+            local amount          = objective.needed or left[id] and #left[id] or 0
+            local isTracked       = run.tracked and run.tracked.visit == run.visit and run.tracked.id == id
+            local distance, point = xi.roguelite.findNearest(player, left[id])
+            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, distance or 0, point or '', id, isTracked and 1 or 0)
+        end
+    end
+end
+
+-- The chests of this zone, and the armor of the whole run
+local function describeLoot(add, player, run)
     for index, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
             add('chest', index)
@@ -143,7 +182,7 @@ local function describeRun(player, run, left)
     end
 
     for _, entry in ipairs(run.found) do
-        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item)
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0)
     end
 
     -- The player wears armor with the menu of the game
@@ -152,6 +191,28 @@ local function describeRun(player, run, left)
             describeCompanion(add, run, member)
         end
     end
+end
+
+local function describeRun(player, run, left)
+    local lines = {}
+    local function add(...)
+        table.insert(lines, table.concat({ ... }, '\t'))
+    end
+
+    local results = run.results
+    if results then
+        add('results', results.won and 1 or 0, results.cleared, results.zones, results.points, results.merits, results.kills, results.seconds)
+    end
+
+    local plan     = run.plans[run.room]
+    local zoneName = getZoneName(plan.area.zone)
+    local exp      = xi.roguelite.expPerRoom * (run.room - 1)
+
+    add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
+    add('earned', run.points, run.merits, exp)
+
+    describeObjectives(add, player, run, left)
+    describeLoot(add, player, run)
 
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
         local copies = run.copies[upgrade.id]
@@ -210,6 +271,47 @@ xi.roguelite.showBanner = function(player, text)
     end
 end
 
+-- Opens the boon window of a chest that the player touches
+---@param player CBaseEntity
+---@param run table
+---@param chest table
+---@return boolean success False without the window, the menu of the game is for that
+xi.roguelite.showChest = function(player, run, chest)
+    if player:getLocalVar(windowVar) == 0 then
+        return false
+    end
+
+    for index, other in ipairs(run.chests) do
+        if other == chest then
+            send(player, string.format('show\t%d', index))
+        end
+    end
+
+    return true
+end
+
+-- Shows an objective on the map, or no longer
+---@param player CBaseEntity
+---@param objectiveId integer In run.objectives
+xi.roguelite.trackObjective = function(player, objectiveId)
+    local run       = xi.roguelite.runs[player:getID()]
+    local objective = run and run.objectives[objectiveId]
+    if not objective or objective.done then
+        return
+    end
+
+    if
+        run.tracked and
+        run.tracked.id == objectiveId and
+        run.tracked.visit == run.visit
+    then
+        run.tracked = nil
+        sendMarker(player, trackingState.STOP)
+    else
+        run.tracked = { id = objectiveId, visit = run.visit }
+    end
+end
+
 -- Only sends what the window doesn't show yet
 ---@param player CBaseEntity
 ---@param run table?
@@ -234,6 +336,10 @@ xi.roguelite.updateWindow = function(player, run, left)
     then
         run.announced = true
         xi.roguelite.showBanner(player, 'RUN STARTED!')
+    end
+
+    if run then
+        updateMarker(player, run, left)
     end
 end
 

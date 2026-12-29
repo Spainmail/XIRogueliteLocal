@@ -563,26 +563,51 @@ describe('Roguelite run', function()
 
         assert(wearers > 0, 'nobody can wear it')
 
+        -- The player has it in the bag, and one more of the same name fits beside it
+        assert(not xi.roguelite.wearFound(player, run, vest), 'the player uses the menu of the game')
+        table.insert(run.found, { item = vest.item, slot = vest.slot, name = vest.name, rated = {}, augments = { { name = 'HP', value = 8 } } })
+        wait(3)
+        assert(#player:findItems(vest.item, xi.inv.INVENTORY) == 2, string.format('%d in the bag', #player:findItems(vest.item, xi.inv.INVENTORY)))
+
         local maxHP = player:getMaxHP()
-        assert(xi.roguelite.wearFound(player, run, vest), 'could not put it on')
+        player:equipItem(vest.item, xi.inv.INVENTORY, vest.slot)
         assert(player:getMaxHP() == maxHP + 5, string.format('%d more HP', player:getMaxHP() - maxHP))
 
-        -- Another one of the same name takes its place, and nothing is left over
-        local better = { item = vest.item, slot = vest.slot, name = vest.name, rated = {}, augments = { { name = 'HP', value = 8 } } }
-        assert(xi.roguelite.wearFound(player, run, better), 'could not change')
-        assert(player:getMaxHP() == maxHP + 8 and player:getItemCount(vest.item) == 1, 'the old one is still there')
-
-        -- What the player chose for a companion stays, and it is still there in the next room
+        -- It is still there in the next room. Their own things stay after the run.
         assert(xi.roguelite.nextRoom(player), 'could not go on')
         wait(12)
         assert(player:getEquipID(xi.slot.BODY) == vest.item, 'lost on the way')
-        assert(xi.roguelite.getWornFound(player, run, xi.slot.BODY) == better, 'forgotten on the way')
+        assert(#player:findItems(vest.item, xi.inv.INVENTORY) == 2, 'not the same bag')
+        assert(player:addItem({ id = vest.item, silent = true }))
 
         local members = xi.roguelite.getMembers(player)
         xi.roguelite.endRun(player)
         for _, member in ipairs(members) do
-            assert(member:getItemCount(vest.item) == 0, string.format('%s kept it', member:getName()))
+            local own = member:getID() == player:getID() and 1 or 0
+            assert(member:getItemCount(vest.item) == own, string.format('%s has %d', member:getName(), member:getItemCount(vest.item)))
         end
+    end)
+
+    it('waits for room in the bag, and never gives two of a rare piece', function()
+        goToRoom(2)
+        local run  = getRun()
+        local mask = xi.item.ENYOS_MASK
+        for value = 1, 2 do
+            table.insert(run.found, { item = mask, slot = xi.slot.HEAD, name = 'Enyos Mask', rated = {}, augments = { { name = 'HP', value = value } } })
+        end
+
+        while player:getFreeSlotsCount() > 0 do
+            assert(player:addItem({ id = xi.item.FIRE_CRYSTAL, quantity = 12, silent = true }))
+        end
+
+        wait(2)
+        assert(not run.found[1].inBag and not player:hasItem(mask), 'there was no room')
+
+        player:delItem(xi.item.FIRE_CRYSTAL, 12)
+        player:delItem(xi.item.FIRE_CRYSTAL, 12)
+        wait(2)
+        assert(run.found[1].inBag and not run.found[2].inBag, 'the first one only')
+        assert(player:getItemCount(mask) == 1, string.format('%d masks', player:getItemCount(mask)))
     end)
 
     it('lets a companion swap once for something better, and keeps the choice of the player', function()
@@ -762,7 +787,6 @@ describe('Roguelite run', function()
     end)
 
     it('opens a gear chest from the window, and shows who wears the armor', function()
-        local menu = stub('xi.roguelite.openGear') -- Needs a game client
         goToRoom(2) -- Nobody can wear a set after the first room
         kill(getEnemies())
         wait(20)
@@ -776,7 +800,6 @@ describe('Roguelite run', function()
         sendFromWindow('!run open 9')
         assert(#getRun().found == 0, 'opened a chest that is not there')
         sendFromWindow('!run open 1')
-        menu:called(1)
         wait(2)
 
         state = assert(readWindow(), 'no news')

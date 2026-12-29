@@ -75,7 +75,11 @@ The server stops by itself when you close the game. The first start takes about 
 
 A few seconds after you enter the game, a menu asks whether to start a run. It comes back after each run. A run has
 five rooms for now. After each room, touch the chest to pick an upgrade for your party, then the crystal to go on or
-to end the run. You can also type these in the game's chat:
+to end the run.
+
+A window on the left shows the room, its objectives, upgrade chests and what is in effect. You can take upgrades and go
+on there too. Drag it where you like. The **-** button or `/roguelite` makes it small, and it can't be closed. You can
+also type these in the game's chat:
 
 | Command | What it does |
 | --- | --- |

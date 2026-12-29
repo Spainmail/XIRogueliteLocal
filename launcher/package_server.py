@@ -23,7 +23,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ASSET = "roguelite-server-win64.zip"
 PROGRAMS = ["xi_connect", "xi_map", "xi_profile", "xi_search", "xi_world"]
 TRACKED = [
-    "LICENSE", "README.md", "data", "modules", "res", "scripts", "settings/default", "sql",
+    "LICENSE", "README.md", "data", "launcher/addons", "modules", "res", "scripts", "settings/default", "sql",
     "tools/dbtool.py", "tools/migrations", "tools/player_migrate.py", ":(glob)*.dll",
 ]  # fmt: skip
 MESHES = {"navmeshes": ".nav", "ximeshes": ".ximesh"}

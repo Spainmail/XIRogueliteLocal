@@ -1,0 +1,141 @@
+--[[
+* The run window of FFXI Roguelite: the room, its objectives, upgrade chests and the effects of the run.
+*
+* The launcher copies this folder into Ashita from the server at every start, so changes made there are lost.
+* The server decides everything. This only shows what it sends, and sends commands that a player can also type.
+*
+* This file is part of FFXI Roguelite, a fork of LandSandBoat, under the GNU GPL v3.
+--]]
+
+addon.name      = 'roguelite';
+addon.author    = 'FFXI Roguelite';
+addon.version   = '1.0';
+addon.desc      = 'Shows the room, chests and effects of your run. Always on.';
+addon.link      = 'https://github.com/Spainmail/XIRogueliteLocal';
+
+require('common');
+
+local settings  = require('settings');
+local protocol  = require('protocol');
+local window    = require('window');
+
+local default_settings = T{
+    minimized   = false,
+    x           = 20,
+    y           = 160,
+};
+
+local roguelite = T{
+    settings    = settings.load(default_settings),
+    read        = protocol.new_reader(),
+    state       = nil,
+    next_try    = 0,    -- When to ask the server again
+    tries       = 0,    -- Since the last answer. An older server doesn't know this window.
+};
+
+local max_tries = 5;
+local try_delay = 4;
+
+local function send(command)
+    AshitaCore:GetPacketManager():AddOutgoingPacket(protocol.chat_id, protocol.pack_command(command));
+end
+
+-- The server forgets the window in every zone
+local function ask_again()
+    roguelite.next_try  = os.clock() + try_delay;
+    roguelite.tries     = max_tries;
+end
+
+local function apply_settings(s)
+    if (s ~= nil) then
+        roguelite.settings = s;
+    end
+    window.restore(roguelite.settings.minimized, roguelite.settings.x, roguelite.settings.y);
+end
+settings.register('settings', 'settings_update', apply_settings);
+
+--[[
+* event: load
+* desc : Event called when the addon is being loaded.
+--]]
+ashita.events.register('load', 'load_cb', function ()
+    apply_settings();
+    ask_again();
+end);
+
+--[[
+* event: unload
+* desc : Event called when the addon is being unloaded.
+--]]
+ashita.events.register('unload', 'unload_cb', function ()
+    settings.save();
+
+    -- The game doesn't know the packets, so they have to stop
+    if (GetPlayerEntity() ~= nil) then
+        send('!run ui 0');
+    end
+end);
+
+--[[
+* event: packet_in
+* desc : Event called when the addon is processing incoming packets.
+--]]
+ashita.events.register('packet_in', 'packet_in_cb', function (e)
+    -- Packet: Zone Enter
+    if (e.id == 0x000A) then
+        ask_again();
+        return;
+    end
+
+    if (e.id == protocol.packet_id) then
+        e.blocked = true;
+        roguelite.tries = 0;
+
+        local text = roguelite.read(e.data);
+        if (text ~= nil) then
+            roguelite.state = protocol.parse(text);
+        end
+    end
+end);
+
+--[[
+* event: command
+* desc : Event called when the addon is processing a command.
+--]]
+ashita.events.register('command', 'command_cb', function (e)
+    local args = e.command:args();
+    if (#args == 0 or args[1] ~= '/roguelite') then
+        return;
+    end
+
+    -- Makes the window small or big, for players without a mouse
+    e.blocked = true;
+    window.minimized = not window.minimized;
+    roguelite.settings.minimized = window.minimized;
+    settings.save();
+end);
+
+--[[
+* event: d3d_present
+* desc : Event called when the Direct3D device is presenting a scene.
+--]]
+ashita.events.register('d3d_present', 'present_cb', function ()
+    -- Nobody is logged in, or the next zone is loading
+    if (GetPlayerEntity() == nil) then
+        return;
+    end
+
+    local now = os.clock();
+    if (roguelite.tries > 0 and now >= roguelite.next_try) then
+        roguelite.tries     = roguelite.tries - 1;
+        roguelite.next_try  = now + try_delay;
+        send('!run ui 1');
+    end
+
+    if (window.render(roguelite.state, send, now)) then
+        roguelite.settings.minimized    = window.minimized;
+        roguelite.settings.x            = window.position[1];
+        roguelite.settings.y            = window.position[2];
+        settings.save();
+    end
+end);

@@ -2,6 +2,9 @@
 -- Roguelite runs, see docs/roguelite_runs.md
 -----------------------------------
 
+local ffi      = require('ffi')
+local protocol = require('launcher/addons/roguelite/protocol') -- Of the run window
+
 describe('Roguelite run', function()
     ---@type CClientEntityPair
     local player
@@ -73,6 +76,28 @@ describe('Roguelite run', function()
                 return area
             end
         end
+    end
+
+    -- What the run window does with the packets since the last call. Returns the newest state.
+    local function readWindow()
+        local read = protocol.new_reader()
+        local state
+        for _, packet in ipairs(player.packets:getIncoming()) do
+            if packet.type == protocol.packet_id then
+                local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
+                state      = text and protocol.parse(text) or state
+            end
+        end
+
+        player.packets:clear()
+
+        return state
+    end
+
+    local function sendFromWindow(command)
+        local bytes = protocol.pack_command(command)
+        player.packets:send(protocol.chat_id, ffi.new('uint8_t[?]', #bytes, bytes), #bytes)
+        xi.test.world:tick()
     end
 
     before_each(function()
@@ -401,6 +426,72 @@ describe('Roguelite run', function()
             local pos = entity:getPos()
             assert(math.sqrt((pos.x - passage[1]) ^ 2 + (pos.z - passage[2]) ^ 2) > passage[3], string.format('%s is in the passage', entity:getName()))
         end
+    end)
+
+    it('shows the run in the window, only once something changes', function()
+        sendFromWindow('!run ui 1')
+        local state = assert(readWindow(), 'no answer without a run')
+        assert(state.idle and string.find(state.party, player:getName(), 1, true), state.party)
+
+        start()
+        sendFromWindow('!run ui 1') -- A new zone
+        player.packets:clear()
+        getRun().upgrades          = { max_hp = 3, exp = 2 }
+        getRun().copies.vigor      = 2
+        getRun().copies.quickening = 1
+        wait(2)
+
+        state = assert(readWindow(), 'no answer in a run')
+        assert(string.gsub(state.zone, ' ', '_') == player:getZoneName(), state.zone)
+        assert(state.room == 1 and state.rooms == #xi.roguelite.rooms, 'wrong room')
+        assert(state.state == protocol.state.FIGHT, 'not in a fight')
+        assert(state.objectives[1].left == xi.roguelite.rooms[1].enemies, string.format('%s left', state.objectives[1].left))
+        assert(state.objectives[1].point ~= '', 'no direction')
+        assert(#state.effects == 2, string.format('%d effects', #state.effects))
+        assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
+        assert(state.bought[1] == 'Max HP +30', state.bought[1])
+        assert(state.exp == 6, string.format('%s%% EXP', state.exp))
+    end)
+
+    it('takes an upgrade and goes on from the window', function()
+        start()
+        kill(getEnemies())
+        wait(20)
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local state = assert(readWindow(), 'no answer')
+        assert(state.state == protocol.state.CLEARED and not state.busy, 'not cleared')
+        assert(#state.chests == 1 and #state.chests[1].options == 3, 'no chest')
+
+        sendFromWindow('!run pick 1 9')
+        assert(not getRun().chests[1].taken, 'took an option that is not there')
+
+        local upgrade = getRun().chests[1].options[2]
+        assert(state.chests[1].options[2].name == upgrade.name, 'another option')
+        sendFromWindow('!run pick 1 2')
+        sendFromWindow('!run pick 1 1')
+        wait(2)
+
+        state = assert(readWindow(), 'no news')
+        assert(#state.chests == 0, 'the chest is still there')
+        assert(#state.effects == 1 and state.effects[1].name == upgrade.name, 'a wrong effect')
+
+        sendFromWindow('!run next')
+        assert(getRun().room == 2, 'did not go on')
+    end)
+
+    it('sends nothing to a game without the window', function()
+        start()
+        assert(not readWindow(), 'sent without a window')
+
+        sendFromWindow('!run ui 1')
+        wait(2)
+        assert(readWindow(), 'nothing sent')
+        sendFromWindow('!run ui 0')
+        kill(getEnemies())
+        wait(5)
+        assert(not readWindow(), 'still sent')
     end)
 
     it('has every enemy on ground that can be reached', function()

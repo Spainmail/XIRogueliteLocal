@@ -11,7 +11,7 @@ namespace Roguelite
     /// <summary>Ashita: installing it, its boot file, its start-up script and its add-ons.</summary>
     public class Ashita
     {
-        public const string Boot = "roguelite.ini", Script = "roguelite.txt";
+        public const string Boot = "roguelite.ini", Script = "roguelite.txt", RunWindow = "roguelite";
         const string Begin = "# >>> launcher: the add-ons ticked on the ADD-ONS page. Lines between these marks are rewritten.", End = "# <<< launcher";
         readonly Install install;
         public Ashita(Install install) { this.install = install; }
@@ -98,9 +98,19 @@ namespace Roguelite
         // ---- the start-up script ----
         static readonly Regex Load = new Regex(@"^\s*/(?:(addon)\s+)?load\s+(\S+)", RegexOptions.IgnoreCase);
 
+        /// <summary>The run window comes with the server, so that the two always fit together. Servers before it have none.</summary>
+        void CopyRunWindow()
+        {
+            var from = Path.Combine(install.Server, "launcher", "addons", RunWindow);
+            if (!Directory.Exists(from) || !Directory.Exists(At("addons"))) return;
+            Directory.CreateDirectory(At("addons", RunWindow));
+            foreach (var file in Directory.GetFiles(from)) File.Copy(file, At("addons", RunWindow, Path.GetFileName(file)), true);
+        }
+
         /// <summary>scripts\roguelite.txt: Ashita's default script (key bindings and so on) with our list of add-ons in it.</summary>
         public void WriteScript()
         {
+            CopyRunWindow();
             var path = At("scripts", Script);
             var lines = File.ReadAllLines(File.Exists(path) ? path : At("scripts", "default.txt")).ToList();
             var at = lines.IndexOf(Begin);
@@ -119,7 +129,8 @@ namespace Roguelite
             }
             var ours = new List<string> { Begin };
             ours.AddRange(Config.Plugins.Where(p => File.Exists(At("plugins", p + ".dll"))).Select(p => "/load " + p));
-            ours.AddRange(Config.Addons.Where(a => FindMain(a) != null).Select(a => "/addon load " + a));
+            if (FindMain(RunWindow) != null) ours.Add("/addon load " + RunWindow);
+            ours.AddRange(Config.Addons.Where(a => a != RunWindow && FindMain(a) != null).Select(a => "/addon load " + a));
             ours.Add(End);
             lines.InsertRange(Math.Min(at, lines.Count), ours);
             Files.WriteSafely(path, string.Join("\r\n", lines) + "\r\n");
@@ -166,7 +177,7 @@ namespace Roguelite
                     if (main == null) continue;                // libs
                     var head = Head(main);
                     string Field(string field) => Regex.Match(head, @"(?m)^\s*addon\." + field + @"\s*=\s*(['""])((?:\\.|(?!\1).)*)\1").Groups[2].Value.Replace("\\'", "'").Replace("\\\"", "\"");
-                    found.Add(new Extension { Name = name, Author = Field("author"), Description = Field("desc"), Version = Field("version"), Installed = true, On = Config.Addons.Contains(name) });
+                    found.Add(new Extension { Name = name, Author = Field("author"), Description = Field("desc"), Version = Field("version"), Installed = true, On = name == RunWindow || Config.Addons.Contains(name), Needed = name == RunWindow });
                 }
             if (Directory.Exists(At("plugins")))
                 foreach (var file in Directory.GetFiles(At("plugins"), "*.dll"))

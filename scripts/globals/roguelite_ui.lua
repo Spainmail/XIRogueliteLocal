@@ -1,0 +1,174 @@
+-----------------------------------
+-- Tells the run window of the game client what to show
+-- The window is an Ashita add-on, see launcher/addons/roguelite and docs/roguelite_runs.md
+-----------------------------------
+xi = xi or {}
+xi.roguelite = xi.roguelite or {}
+
+local windowVar = 'RogueliteWindow' -- Local variable: the add-on is there. It asks again in every zone.
+
+-- The state is text: a record on each line, with tabs between its fields. It goes out in pieces, in packets that
+-- the game doesn't know and the add-on keeps from it. Both sides need the same version.
+local version   = 1
+local packetId  = 0x1F0
+local pieceSize = 480
+
+-- What was sent last, by player id
+---@type table<integer, string>
+local sent = {}
+
+-- Counts the messages, so that pieces of two are never mixed
+local serial = 0
+
+local roomNames =
+{
+    [xi.roguelite.roomType.SMALL]     = 'Small area',
+    [xi.roguelite.roomType.OPEN]      = 'Open area',
+    [xi.roguelite.roomType.MINI_BOSS] = 'Mini-boss',
+}
+
+-- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods. EXP is shown with that of the rooms.
+local purchased =
+{
+    { 'max_hp',                  'Max HP +%d'                   },
+    { 'max_mp',                  'Max MP +%d'                   },
+    { 'str',                     'STR +%d'                      },
+    { 'dex',                     'DEX +%d'                      },
+    { 'vit',                     'VIT +%d'                      },
+    { 'agi',                     'AGI +%d'                      },
+    { 'int',                     'INT +%d'                      },
+    { 'mnd',                     'MND +%d'                      },
+    { 'chr',                     'CHR +%d'                      },
+    { 'critical_hit_rate',       'Critical hit rate +%d%%'      },
+    { 'enemy_critical_hit_rate', 'Enemy critical hit rate -%d%%' },
+    { 'spell_interruption_rate', 'Spell interruption -%d%%'     },
+}
+
+-- The effect of several copies together. Each text has the number that grows first.
+local function getTotal(upgrade, copies)
+    local text = string.gsub(upgrade.text, '%d+', function(number)
+        return tostring(tonumber(number) * copies)
+    end, 1)
+
+    return text
+end
+
+-- From the enum, because a zone isn't loaded before someone enters it
+local function getZoneName(zoneId)
+    for name, id in pairs(xi.zone) do
+        if id == zoneId then
+            local words = string.gsub(name, '(%a)(%a*)', function(first, rest)
+                return first .. string.lower(rest)
+            end)
+
+            return (string.gsub(string.gsub(words, '_', ' '), ' Of ', ' of '))
+        end
+    end
+
+    return ''
+end
+
+local function describeRun(player, run, left)
+    local lines = {}
+    local function add(...)
+        table.insert(lines, table.concat({ ... }, '\t'))
+    end
+
+    local plan     = run.plans[run.room]
+    local zoneName = getZoneName(plan.area.zone)
+    local exp      = xi.roguelite.expPerRoom * (run.room - 1) + xi.roguelite.upgradeMods.exp[2] * (run.upgrades.exp or 0)
+
+    add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
+    add('earned', run.points, run.merits, exp)
+
+    for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
+        local objective = run.objectives[id]
+        if objective then
+            local amount          = left[id] and #left[id] or 0
+            local distance, point = xi.roguelite.findNearest(player, left[id])
+            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, distance or 0, point or '')
+        end
+    end
+
+    for index, chest in ipairs(run.chests) do
+        if chest.visit == run.visit and not chest.taken then
+            add('chest', index)
+            for _, upgrade in ipairs(chest.options) do
+                add('option', upgrade.name, upgrade.text, upgrade.rarity, run.copies[upgrade.id] or 0)
+            end
+        end
+    end
+
+    for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
+        local copies = run.copies[upgrade.id]
+        if copies then
+            add('effect', upgrade.name, getTotal(upgrade, copies), upgrade.rarity, copies)
+        end
+    end
+
+    for _, entry in ipairs(purchased) do
+        local rank = run.upgrades[entry[1]] or 0
+        if rank > 0 then
+            add('bought', string.format(entry[2], rank * xi.roguelite.upgradeMods[entry[1]][2]))
+        end
+    end
+
+    return table.concat(lines, '\n')
+end
+
+local function describeParty(player)
+    local names = { player:getName() }
+    for _, companion in ipairs(player:getCompanions()) do
+        if companion.position > 0 then
+            table.insert(names, companion.name)
+        end
+    end
+
+    return string.format('idle\t%s', table.concat(names, ', '))
+end
+
+local function send(player, text)
+    local pieces = math.ceil(#text / pieceSize)
+    serial       = (serial + 1) % 256
+
+    for piece = 1, pieces do
+        local part = string.sub(text, (piece - 1) * pieceSize + 1, piece * pieceSize)
+        part       = part .. string.rep('\0', -#part % 4) -- The size counts in fours
+
+        local packet = { bit.band(packetId, 0xFF), bit.bor((#part + 8) / 2, bit.rshift(packetId, 8)), 0, 0, version, serial, piece, pieces }
+        for i = 1, #part do
+            table.insert(packet, string.byte(part, i))
+        end
+
+        player:sendDebugPacket(packet)
+    end
+end
+
+-- Only sends what the window doesn't show yet
+---@param player CBaseEntity
+---@param run table?
+---@param left table<integer, CBaseEntity[]> The enemies of each group
+xi.roguelite.updateWindow = function(player, run, left)
+    if player:getLocalVar(windowVar) == 0 then
+        return
+    end
+
+    local text = run and describeRun(player, run, left) or describeParty(player)
+    if sent[player:getID()] ~= text then
+        sent[player:getID()] = text
+        send(player, text)
+    end
+end
+
+-- The add-on asks for the state, or is about to go
+---@param player CBaseEntity
+---@param isThere boolean
+xi.roguelite.connectWindow = function(player, isThere)
+    sent[player:getID()] = nil
+    player:setLocalVar(windowVar, isThere and 1 or 0)
+
+    -- During a run the next tick does it
+    if not xi.roguelite.runs[player:getID()] then
+        xi.roguelite.updateWindow(player, nil, {})
+    end
+end

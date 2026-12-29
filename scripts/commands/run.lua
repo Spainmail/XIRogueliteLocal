@@ -8,7 +8,7 @@ local commandObj = {}
 commandObj.cmdprops =
 {
     permission = 0,
-    parameters = 's'
+    parameters = 'sii'
 }
 
 local usage =
@@ -19,7 +19,8 @@ local usage =
     '!run end: gives up',
 }
 
-commandObj.onTrigger = function(player, action)
+-- The run window uses ui and pick, see scripts/globals/roguelite_ui.lua
+commandObj.onTrigger = function(player, action, first, second)
     if not action then
         xi.roguelite.printStatus(player)
         return
@@ -33,6 +34,12 @@ commandObj.onTrigger = function(player, action)
         end
     elseif action == 'end' then
         xi.roguelite.endRun(player)
+    elseif action == 'ui' then
+        xi.roguelite.connectWindow(player, first == 1)
+    elseif action == 'pick' then
+        if not xi.roguelite.pickUpgrade(player, first or 0, second or 0) then
+            player:printToPlayer('That upgrade is not here any more.')
+        end
     else
         for _, line in ipairs(usage) do
             player:printToPlayer(line)

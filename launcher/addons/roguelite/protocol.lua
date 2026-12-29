@@ -1,0 +1,112 @@
+--[[
+* What the run window and the server tell each other. The other side is scripts/globals/roguelite_ui.lua, and the
+* tests of the server load this file too. It uses nothing from Ashita.
+--]]
+
+local protocol = {
+    packet_id   = 0x1F0, -- From the server. The game itself has no such packet.
+    chat_id     = 0x0B5, -- To the server: a line of chat, for the commands
+    version     = 1,
+    header_size = 8,
+};
+
+-- xi.roguelite.state in scripts/globals/roguelite.lua
+protocol.state = { TRAVEL = 1, FIGHT = 2, CLEARED = 3 };
+
+--[[
+* Returns the bytes of a packet that says a command such as "!run next", as if the player had typed it.
+* This doesn't depend on the chat mode, and the line is not shown in the log.
+--]]
+function protocol.pack_command(command)
+    local size  = math.ceil((6 + #command + 1) / 4) * 4;
+    local bytes = { protocol.chat_id, size / 2, 0, 0, 0, 0 };
+    for x = 1, #command do
+        bytes[#bytes + 1] = command:byte(x);
+    end
+    while (#bytes < size) do
+        bytes[#bytes + 1] = 0;
+    end
+    return bytes;
+end
+
+--[[
+* Returns a function that takes the data of each packet, and returns the whole text once all of its pieces are there.
+--]]
+function protocol.new_reader()
+    local serial, pieces, count = nil, {}, 0;
+    return function (data)
+        -- The second byte has the size in fours, above the last bit of the id
+        data = data:sub(1, math.floor((data:byte(2) or 0) / 2) * 4);
+        if (#data <= protocol.header_size or data:byte(5) ~= protocol.version) then
+            return nil;
+        end
+
+        local this, piece, total = data:byte(6), data:byte(7), data:byte(8);
+        if (this ~= serial) then
+            serial, pieces, count = this, {}, 0;
+        end
+        if (pieces[piece] == nil) then
+            count = count + 1;
+        end
+        pieces[piece] = data:sub(protocol.header_size + 1):gsub('%z+$', '');
+
+        if (count < total) then
+            return nil;
+        end
+        serial = nil;
+        return table.concat(pieces);
+    end
+end
+
+local function split(line)
+    local fields = {};
+    for field in (line .. '\t'):gmatch('([^\t]*)\t') do
+        fields[#fields + 1] = tonumber(field) or field;
+    end
+    return fields;
+end
+
+--[[
+* Turns the text into a table for the window. Lines that a newer server may add are left out.
+--]]
+function protocol.parse(text)
+    local state = { objectives = {}, chests = {}, effects = {}, bought = {} };
+
+    local add = {
+        idle = function (f)
+            state.idle, state.party = true, tostring(f[2]);
+        end,
+        run = function (f)
+            state.room, state.rooms, state.state, state.zone, state.kind = f[2], f[3], f[4], f[5], f[6];
+            state.busy = f[7] == 1;
+        end,
+        earned = function (f)
+            state.points, state.merits, state.exp = f[2], f[3], f[4];
+        end,
+        objective = function (f)
+            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7] });
+        end,
+        chest = function (f)
+            table.insert(state.chests, { index = f[2], options = {} });
+        end,
+        option = function (f)
+            table.insert(state.chests[#state.chests].options, { name = f[2], text = f[3], rarity = f[4], owned = f[5] });
+        end,
+        effect = function (f)
+            table.insert(state.effects, { name = f[2], text = f[3], rarity = f[4], copies = f[5] });
+        end,
+        bought = function (f)
+            table.insert(state.bought, f[2]);
+        end,
+    };
+
+    for line in text:gmatch('[^\n]+') do
+        local fields = split(line);
+        if (add[fields[1]] ~= nil) then
+            add[fields[1]](fields);
+        end
+    end
+    return state;
+end
+
+return protocol;

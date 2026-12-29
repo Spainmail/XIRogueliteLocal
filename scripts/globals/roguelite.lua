@@ -6,6 +6,7 @@
 require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
+require('scripts/globals/roguelite_ui')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -41,19 +42,23 @@ local maxTP            = 3000
 local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
 
 -- Enemies are in the first group, or in one of the groups that are an objective
-local group =
+xi.roguelite.group =
 {
     OTHERS    = 0,
     MAIN      = 1,
     SIDE      = 2, -- The first of sideObjectives in a row
 }
 
-local state =
+-- The run window knows these numbers too
+xi.roguelite.state =
 {
     TRAVEL  = 1,
     FIGHT   = 2,
     CLEARED = 3,
 }
+
+local group = xi.roguelite.group
+local state = xi.roguelite.state
 
 -- From data/experience.yaml
 local expToNextLevel =
@@ -549,12 +554,12 @@ end
 -- In a room
 -----------------------------------
 
--- Tells how to get to the nearest enemy of an objective
-local function describe(player, objective, enemies)
-    if objective.done then
-        return string.format('%s: done.', objective.text)
-    end
-
+-- How far away the nearest of these enemies is, and in which direction
+---@param player CBaseEntity
+---@param enemies CBaseEntity[]?
+---@return integer? distance
+---@return string? point
+xi.roguelite.findNearest = function(player, enemies)
     local from = player:getPos()
     local nearest, distance
     for _, mob in ipairs(enemies or {}) do
@@ -566,12 +571,25 @@ local function describe(player, objective, enemies)
     end
 
     if not nearest then
-        return string.format('%s.', objective.text)
+        return
     end
 
     -- x grows to the east and z to the north
     local angle = math.atan2(nearest.x - from.x, nearest.z - from.z)
-    local point = compass[math.floor(angle / (math.pi / 4) + 0.5) % 8 + 1]
+
+    return math.floor(distance), compass[math.floor(angle / (math.pi / 4) + 0.5) % 8 + 1]
+end
+
+-- Tells how to get to the nearest enemy of an objective
+local function describe(player, objective, enemies)
+    if objective.done then
+        return string.format('%s: done.', objective.text)
+    end
+
+    local distance, point = xi.roguelite.findNearest(player, enemies)
+    if not distance then
+        return string.format('%s.', objective.text)
+    end
 
     return string.format('%s: %d left, the nearest is %d yalms to the %s.', objective.text, #enemies, distance, point)
 end
@@ -789,6 +807,8 @@ local function placeNpc(player, npcInfo, spot)
     end
 
     npc:timer(5000, check)
+
+    return npc
 end
 
 local function rollRarity(odds)
@@ -844,6 +864,11 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
         return false
     end
 
+    if chest.npc then
+        chest.npc:setStatus(xi.status.DISAPPEAR)
+        chest.npc = nil
+    end
+
     chest.taken            = true
     run.copies[upgrade.id] = (run.copies[upgrade.id] or 0) + 1
 
@@ -859,10 +884,25 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
     return true
 end
 
+-- What the run window does with a click on an option
+---@param player CBaseEntity
+---@param chestIndex integer
+---@param optionIndex integer
+---@return boolean success
+xi.roguelite.pickUpgrade = function(player, chestIndex, optionIndex)
+    local run     = xi.roguelite.runs[player:getID()]
+    local chest   = run and run.chests[chestIndex]
+    local upgrade = chest and chest.options[optionIndex]
+    if not upgrade then
+        return false
+    end
+
+    return xi.roguelite.takeUpgrade(player, chest, upgrade)
+end
+
 ---@param player CBaseEntity
 ---@param chest table
----@param npc CBaseEntity
-xi.roguelite.openChest = function(player, chest, npc)
+xi.roguelite.openChest = function(player, chest)
     local run = xi.roguelite.runs[player:getID()]
     if not run or run.visit ~= chest.visit or chest.taken then
         return
@@ -883,9 +923,7 @@ xi.roguelite.openChest = function(player, chest, npc)
         {
             upgrade.name,
             function(playerArg)
-                if xi.roguelite.takeUpgrade(playerArg, chest, upgrade) then
-                    npc:setStatus(xi.status.DISAPPEAR)
-                end
+                xi.roguelite.takeUpgrade(playerArg, chest, upgrade)
             end,
         })
     end
@@ -905,13 +943,13 @@ local function placeChest(player, run, odds, spot)
     }
 
     table.insert(run.chests, chest)
-    placeNpc(player,
+    chest.npc = placeNpc(player,
     {
         name       = 'Run_Chest',
         packetName = 'Upgrade Chest',
         look       = chestLook,
-        onTrigger  = function(playerArg, npc)
-            xi.roguelite.openChest(playerArg, chest, npc)
+        onTrigger  = function(playerArg)
+            xi.roguelite.openChest(playerArg, chest)
         end,
     }, spot)
 end
@@ -1112,6 +1150,7 @@ local function tick(player, visit)
     end
 
     if run.arriving > 0 then
+        xi.roguelite.updateWindow(player, run, left)
         return
     end
 
@@ -1147,7 +1186,10 @@ local function tick(player, visit)
     elseif isDefeated(player, run) then
         loseRun(player, run)
         player:returnToHomePoint()
+        return
     end
+
+    xi.roguelite.updateWindow(player, run, left)
 end
 
 -----------------------------------
@@ -1228,6 +1270,7 @@ xi.roguelite.start = function(player, companions)
     xi.roguelite.offers[player:getID()] = nil
     player:setCharVar(roomVar, run.room)
     player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
+    xi.roguelite.updateWindow(player, run, {})
 
     -- Levels can only be set once they are gone
     player:timer(3000, function(playerArg)

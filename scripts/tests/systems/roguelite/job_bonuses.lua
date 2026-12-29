@@ -2,6 +2,9 @@
 -- What the launcher's job purchases do in a run, see docs/roguelite_runs.md
 -----------------------------------
 
+local ffi          = require('ffi')
+local packetReader = require('scripts.tests.helpers.packet_reader')
+
 describe('Roguelite job bonuses', function()
     ---@type CClientEntityPair
     local player
@@ -317,6 +320,40 @@ describe('Roguelite job bonuses', function()
         end
 
         assert(monk:hasStatusEffect(xi.effect.MAX_HP_BOOST), 'the monk did not use Mantra')
+    end)
+
+    it('share the Wide Scan of a companion with the player, with names', function()
+        for _, companion in ipairs(player:getCompanions()) do
+            player:dismissCompanion(companion.id)
+        end
+
+        player:unlockJob(xi.job.RNG)
+        xi.companion.create(player, 'Robin', xi.race.HUME_M, xi.job.RNG, 1)
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.RNG, { 1 }, false)
+        local success, reason = xi.roguelite.start(player, { assert(xi.companion.find(player, 'Robin')) })
+        assert(success, reason)
+        wait(12)
+        assert(#xi.roguelite.getMembers(player) == 2, 'the ranger is missing')
+
+        local request = ffi.new('uint8_t[8]')
+        request[4]    = 1 -- SendFlg
+        player.packets:clear()
+        player.packets:send(0x0F4, request, 8)
+
+        -- The client does not know the enemies of a run, and only shows them with type 0 and a name
+        local found = 0
+        for _, received in ipairs(player.packets:getIncoming()) do
+            if
+                received.type == 0x0F4 and
+                packetReader.readU16(received.data, 0x04) >= 0x700
+            then
+                found = found + 1
+                assert(bit.rshift(packetReader.readU16(received.data, 0x06), 8) == 0, 'the wrong type')
+                assert(packetReader.readString(received.data, 0x0C, 16) ~= '', 'no name')
+            end
+        end
+
+        assert(found > 0, 'found nothing')
     end)
 
     it('let Divine Caress stop an ailment that was cured', function()

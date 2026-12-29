@@ -21,6 +21,9 @@
 
 #include "0x0f4_tracking_list.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "entities/char_entity.h"
 
 GP_SERV_COMMAND_TRACKING_LIST::GP_SERV_COMMAND_TRACKING_LIST(const CCharEntity* PChar, CBaseEntity* PEntity)
@@ -42,6 +45,24 @@ GP_SERV_COMMAND_TRACKING_LIST::GP_SERV_COMMAND_TRACKING_LIST(const CCharEntity* 
     // TODO: Shouldn't this be Y?
     packet.z = static_cast<int16_t>(PEntity->loc.p.z - PChar->loc.p.z); // Difference in z-value between character and object coordinates
 
-    // TODO: sName
-    // std::memcpy(packet.sName, PEntity->GetName(), (PEntity->name.size() > 14 ? 14 : PEntity->name.size()));
+    // The client looks names up in its own list of the zone, which has no dynamic entities. It would show nothing
+    // for them. With type 0 it takes the name from here, and the dot is blue.
+    if (PEntity->IsDynamicEntity())
+    {
+        const auto name = [&]() -> std::string
+        {
+            if (const auto& packetName = PEntity->getPacketName(); !packetName.empty())
+            {
+                return packetName;
+            }
+
+            auto internalName = PEntity->getName();
+            std::ranges::replace(internalName, '_', ' ');
+
+            return internalName;
+        }();
+
+        packet.Type = 0;
+        std::memcpy(packet.sName, name.data(), std::min(name.size(), sizeof(packet.sName) - 1));
+    }
 }

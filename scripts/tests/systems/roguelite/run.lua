@@ -168,6 +168,23 @@ describe('Roguelite run', function()
         player.assert:hasLocalVar('RogueliteRoom', 1)
     end)
 
+    it('has no enemies of an earlier run in the same zone', function()
+        start()
+        local fits = function(area)
+            return not area.instance
+        end
+
+        local area = useSmallArea(fits)
+        assert(#getEnemies() > 0, 'nothing to leave behind')
+        xi.roguelite.runs[player:getID()] = nil
+        player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+        wait(5)
+
+        start()
+        assert(useSmallArea(fits) == area, 'another area')
+        assert(#getEnemies() == xi.roguelite.rooms[1].enemies + xi.roguelite.spareEnemies, string.format('%d enemies', #getEnemies()))
+    end)
+
     it('pays for kills and for the room, and gets everyone up', function()
         start()
         player:addRogueliteMerits(1)

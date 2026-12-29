@@ -591,6 +591,15 @@ local function sweep(player)
     return left
 end
 
+-- Leaves nothing to fight
+local function removeEnemies(player)
+    for _, enemies in pairs(sweep(player)) do
+        for _, mob in ipairs(enemies) do
+            DespawnMob(mob:getID(), player:getInstance())
+        end
+    end
+end
+
 -----------------------------------
 -- The zone's own life
 -----------------------------------
@@ -801,12 +810,7 @@ end
 
 -- The player stands still and nothing is left to fight, until they are done reading
 local function showResults(player, run)
-    for _, enemies in pairs(sweep(player)) do
-        for _, mob in ipairs(enemies) do
-            DespawnMob(mob:getID(), player:getInstance())
-        end
-    end
-
+    removeEnemies(player)
     player:disengage()
 
     -- Zoning brings the music of the zone back
@@ -2120,7 +2124,13 @@ xi.roguelite.onGameIn = function(player, zoning)
     run.inside   = run.entrance
     player:setLocalVar(closedVar, run.room)
     quietZone(player)
-    sweep(player)
+
+    -- Enemies of an earlier visit stay in the zone when the player goes on or is defeated
+    if run.state == state.TRAVEL then
+        removeEnemies(player)
+    else
+        sweep(player)
+    end
 
     local visit = run.visit
     player:timer(tickMs, function(playerArg)

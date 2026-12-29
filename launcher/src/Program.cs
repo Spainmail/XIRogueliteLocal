@@ -64,7 +64,7 @@ namespace Roguelite
                         break;
                     case "upgrades": case "give": case "unlock": case "buy": case "skill": case "ability": case "upgrade": case "reset-progress": case "party": Upgrades(world, args, to); break;
                     case "play": world.Play(to); break;
-                    default: Console.WriteLine("setup <game folder> <copy|existing> [server.zip] | update [server.zip] | backup | restore <file> | status | addon <id, address or zip> | addons | ashita-newest | world | play | upgrades | give <merits> <job points> | unlock <job> | buy <job> <levels, like 1,2,9> [support] | skill <job> <name> | ability <job> <name> [support] | upgrade <id> | reset-progress | party [add <name> <race 1-8> <face 0-15> <job> | job <name> <job> | along <name> | home <name> | delete <name>]"); return 2;
+                    default: Console.WriteLine("setup <game folder> <copy|existing> [server.zip] | update [server.zip] | backup | restore <file> | status | addon <id, address or zip> | addons | ashita-newest | world | play | upgrades | give <merits> <job points> | unlock <job> | buy <job> <levels, like 1,2,9> [support] | skill <job> <name> | ability <job> <name> [support] | upgrade <id> | reset-progress | party [name|race|job|support <place, 0 is you> <value or none> | make]"); return 2;
                 }
                 return 0;
             }
@@ -87,7 +87,7 @@ namespace Roguelite
                     case "ability": mine.Buy(Find(args[1]), Find(args[1]).abilities.First(a => a.name == args[2]), args.Contains("support")); break;
                     case "upgrade": mine.Buy(mine.Rules.MeritUpgrades.First(u => u.id == args[1])); break;
                     case "reset-progress": world.ResetProgress(to); break;
-                    case "party": Companions(world.Party, args.Skip(1).ToArray(), Find); return;
+                    case "party": Members(world.Party, args.Skip(1).ToArray(), Find, to); return;
                 }
                 Console.WriteLine($"merits {mine.Merits}, next job {mine.NewJobPrice}, " + string.Join(", ", mine.Rules.MeritUpgrades.Where(u => mine.Rank(u) > 0).Select(u => u.id + " " + mine.Rank(u))));
                 foreach (var one in mine.Rules.Jobs)
@@ -96,20 +96,20 @@ namespace Roguelite
             finally { world.Database.Stop(); }
         }
 
-        static void Companions(Party party, string[] args, Func<string, Job> find)
+        static void Members(Party party, string[] args, Func<string, Job> find, Reporter to)
         {
             if (!party.Supported) throw new PlayerException("This server is too old for a party. Update it first.");
-            Companion Who() => party.All.FirstOrDefault(c => c.Name == args[1]) ?? throw new PlayerException("There is no companion " + args[1] + ".");
+            int place = args.Length > 1 ? int.Parse(args[1]) : 0;
+            int Number(string job) => job == "none" ? 0 : find(job).id;
             switch (args.FirstOrDefault())
             {
-                case "add": party.Save(new Companion { Name = args[1], Race = int.Parse(args[2]), Face = int.Parse(args[3]), Job = find(args[4]).id }); break;
-                case "job": var one = Who(); one.Job = find(args[2]).id; party.Save(one); break;
-                case "along": party.Move(Who(), true); break;
-                case "home": party.Move(Who(), false); break;
-                case "delete": party.Delete(Who()); break;
+                case "name": party.SetName(place, args[2]); break;
+                case "race": party.SetRace(place, int.Parse(args[2])); break;
+                case "job": party.SetJob(place, Number(args[2])); break;
+                case "support": party.SetSubJob(place, Number(args[2])); break;
+                case "make": Console.WriteLine($"place {party.MakePlayer(to)} character {party.Character}"); break;
             }
-            Console.WriteLine($"party {party.Along + 1} of {party.Size}");
-            foreach (var one in party.All) Console.WriteLine($"{one.Position} {one.Name} {Companion.Races[one.Race - 1]} {Companion.Faces[one.Face]} job {one.Job} character {one.Character}");
+            foreach (var one in party.Places) Console.WriteLine(one == null ? "nobody" : $"{one.Name} {Member.Races[one.Race - 1]} {Member.Faces[one.Face]} job {one.Job}/{one.SubJob} character {one.Character}");
         }
     }
 }

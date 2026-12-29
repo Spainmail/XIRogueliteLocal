@@ -11,7 +11,7 @@ namespace Roguelite
     /// <summary>Ashita: installing it, its boot file, its start-up script and its add-ons.</summary>
     public class Ashita
     {
-        public const string Boot = "roguelite.ini", Script = "roguelite.txt", RunWindow = "roguelite";
+        public const string Boot = "roguelite.ini", Script = "roguelite.txt", RunWindow = "roguelite", AutoLogin = "autologin";
         const string Begin = "# >>> launcher: the add-ons ticked on the ADD-ONS page. Lines between these marks are rewritten.", End = "# <<< launcher";
         readonly Install install;
         public Ashita(Install install) { this.install = install; }
@@ -108,7 +108,8 @@ namespace Roguelite
         }
 
         /// <summary>scripts\roguelite.txt: Ashita's default script (key bindings and so on) with our list of add-ons in it.</summary>
-        public void WriteScript()
+        /// <param name="place">Where the player's character is in the game's list, to go straight to it. -1: stop at the title screen.</param>
+        public void WriteScript(int place = -1)
         {
             CopyRunWindow();
             var path = At("scripts", Script);
@@ -130,7 +131,8 @@ namespace Roguelite
             var ours = new List<string> { Begin };
             ours.AddRange(Config.Plugins.Where(p => File.Exists(At("plugins", p + ".dll"))).Select(p => "/load " + p));
             if (FindMain(RunWindow) != null) ours.Add("/addon load " + RunWindow);
-            ours.AddRange(Config.Addons.Where(a => a != RunWindow && FindMain(a) != null).Select(a => "/addon load " + a));
+            ours.AddRange(Config.Addons.Where(a => a != RunWindow && (a != AutoLogin || place < 0) && FindMain(a) != null).Select(a => "/addon load " + a));
+            if (place >= 0 && FindMain(AutoLogin) != null) ours.Add($"/addon load {AutoLogin} {place}");
             ours.Add(End);
             lines.InsertRange(Math.Min(at, lines.Count), ours);
             Files.WriteSafely(path, string.Join("\r\n", lines) + "\r\n");
@@ -297,10 +299,10 @@ namespace Roguelite
         static readonly string[] GameNames = { "xiloader" };
         public static bool GameRunning => GameNames.Any(n => { var all = Process.GetProcessesByName(n); foreach (var p in all) p.Dispose(); return all.Length > 0; });
 
-        public void Launch(Reporter to)
+        public void Launch(Reporter to, int place)
         {
             WriteBoot();
-            WriteScript();
+            WriteScript(place);
             to.Say("Starting the game. Windows asks for permission for Ashita: choose Yes.");
             try { Process.Start(new ProcessStartInfo(At("Ashita-cli.exe"), Boot) { UseShellExecute = true, WorkingDirectory = install.Ashita })?.Dispose(); }
             catch (System.ComponentModel.Win32Exception e)

@@ -48,7 +48,7 @@ Everything belongs to an account, so all characters and companions share it. Upd
 | `roguelite_skills` | `accid`, `job`, `skill` (its name in the job file), `steps` bought |
 | `roguelite_abilities` | `accid`, `job`, `ability` (its name in the job file), `support`, `steps` bought |
 | `roguelite_upgrades` | `accid`, `upgrade` (the id in `rules.json`), `rank` |
-| `roguelite_party` | One row per companion: `accid`, `name`, `race`, `face`, `job`, `position` (0 stays home), `charid` (0 until the server has made the character) |
+| `roguelite_party` | One row per companion: `accid`, `name`, `race`, `face`, `job`, `subjob` (0 is none), `position` (0 waits for a place), `charid` (0 until the server has made the character) |
 
 - The launcher's **Reset progress** empties every `roguelite_*` table with an `accid` column for the account, except
   `roguelite_party`. A new table for lasting progress only needs that name and column.
@@ -57,10 +57,17 @@ Everything belongs to an account, so all characters and companions share it. Upd
 
 ## Party
 
-The launcher's PARTY page writes `roguelite_party`, only while the world is stopped. The party holds the
+The launcher's PLAY page writes `roguelite_party`, only while the world is stopped. The party holds the
 player and 2 companions, and 1 more for each rank of `party_size`. The server makes the missing characters
 and calls everyone with a `position` when the player logs in. Rows stay, so the launcher can show and change
-them. The launcher adds companions that were made in the game, and deletes a companion's character with its row.
+them. A companion with a new name or race gets a new character, so the launcher deletes the old one.
+
+The player's own character is not in this table. The launcher makes it anew before every start of the game, with the
+same `charid`, because the client keeps macros in a folder named after it. The character variable `[Run]Character`
+marks it, and the account's other characters are never touched. Nothing that should last may be kept on it.
+
+The launcher only gives support jobs to the player with the upgrade `support_job`, and to companions with
+`companion_support_jobs`.
 
 ## Paying rewards
 

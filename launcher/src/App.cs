@@ -72,6 +72,13 @@ namespace Roguelite
         public bool KeepWorldRunning, Animate = true, ItemTexts = true;
         public List<string> Addons = new List<string>(), Plugins = new List<string>();
         public bool ScriptMade;
+        // the player's character. It is made anew at every start of the game, see Party.MakePlayer
+        public string MyName = "";
+        public int MyRace = 1, MyFace, MySize = 1, MyJob = 1, MySubJob;
+        public bool StartRun = true;                      // PLAY goes past the title screen and into a run
+        public List<int> EmptyPlaces = new List<int>();   // places in the party that stay empty
+        public string MacroJob = "";                      // whose macros are in the game's folder now. Empty: all are kept
+        public long MacroCharacter;                       // the character whose folder that is
     }
 
     /// <summary>One installation: the folder the launcher lives in and everything below it.</summary>

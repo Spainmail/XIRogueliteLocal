@@ -26,11 +26,15 @@ namespace Roguelite
         string page;
 
         // PLAY
-        Button play; Label playText; Label playInfo; Scene scene;
+        Button play; Label playText; Label playInfo; Scene scene; PartyTable party;
         // SETUP
         TextBox gameFolder; RadioButton useCopy, useExisting; ComboBox serverFrom; Label steps, gameInfo; string serverZip = "";
         // UPGRADES
-        UpgradePage upgrades; PartyPage party; bool upgrading;
+        UpgradePage upgrades; bool upgrading;
+        // MACROS
+        MacroPage macros;
+        // OPTIONS
+        TextBox myName; ComboBox myRace, myFace, mySize; bool fillingOptions;
         // ADD-ONS
         DataGridView addons; TextBox filter;
 
@@ -45,7 +49,7 @@ namespace Roguelite
             DoubleBuffered = true;
             Controls.Add(banner); Controls.Add(menu); Controls.Add(status); Controls.Add(bar);
             menu.Picked += Show;
-            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("PARTY", (Action<Panel>)(panel => party = new PartyPage(world, panel, Upgrade))), Tuple.Create("UPGRADES", (Action<Panel>)(panel => upgrades = new UpgradePage(world, panel, Upgrade))), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
+            foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("UPGRADES", (Action<Panel>)(panel => upgrades = new UpgradePage(world, panel, Upgrade))), Tuple.Create("MACROS", (Action<Panel>)(panel => macros = new MacroPage(world, panel))), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
             {
                 var panel = tab.Item1 == "PLAY" ? scene = new Scene() : new Panel();
                 panel.Bounds = new Rectangle(PageLeft, PageTop, Look.Wide, 454); panel.BackColor = Look.Back; panel.Visible = false;
@@ -68,8 +72,10 @@ namespace Roguelite
             foreach (var pair in pages) pair.Value.Visible = pair.Key == name;
             Invalidate();
             Fresh();
-            if ((name == "UPGRADES" || name == "PARTY") && world.Ready) Upgrade(world.OpenProgress);
+            if (NeedsProgress && world.Ready) Upgrade(world.OpenProgress);
         }
+
+        bool NeedsProgress => page == "PLAY" || page == "UPGRADES" || page == "MACROS";
 
         protected override void OnPaintBackground(PaintEventArgs e)
         {
@@ -87,7 +93,8 @@ namespace Roguelite
             else if (page == "SETUP") FreshSetup();
             else if (page == "ADD-ONS") FreshAddons();
             else if (page == "UPGRADES") upgrades.Fresh();
-            else if (page == "PARTY") party.Fresh();
+            else if (page == "MACROS") macros.Fresh();
+            else if (page == "OPTIONS") FreshOptions();
         }
 
         // ---- running things ----
@@ -168,11 +175,12 @@ namespace Roguelite
         // ---- PLAY ----
         void BuildPlay(Panel panel)
         {
-            scene.Card = new Rectangle(4, 4, 430, 108);
-            playInfo = Look.Label("", 20, 18, 400, 100); playInfo.Font = Look.Mono;
-            play = Look.Button("PLAY", 480, 330, 360, (_, e) => PressPlay(), 64);
+            party = new PartyTable(world, panel, Upgrade);
+            scene.Card = new Rectangle(4, 246, 430, 74);
+            playInfo = Look.Label("", 20, 259, 400, 52); playInfo.Font = Look.Mono;
+            play = Look.Button("PLAY", 520, 338, 360, (_, e) => PressPlay(), 64);
             play.Font = Look.Big; play.ForeColor = Look.Bright;
-            playText = Look.Label("", 380, 402, 550, 20, Look.White); playText.TextAlign = ContentAlignment.MiddleCenter; playText.Font = Look.Bold;
+            playText = Look.Label("", 425, 410, 550, 20, Look.White); playText.TextAlign = ContentAlignment.MiddleCenter; playText.Font = Look.Bold;
             panel.Controls.AddRange(new Control[] { play, playText, playInfo });
         }
 
@@ -182,7 +190,7 @@ namespace Roguelite
             if (work != null) return;
             if (!world.Ready) { Show("SETUP"); return; }
             playing = true;
-            Do(world.Play, () => { if (page == "UPGRADES" || page == "PARTY") Show(page); });   // the run may have paid something
+            Do(world.Play, () => { if (NeedsProgress) Show(page); });   // the run may have paid something
         }
 
         void FreshPlay()
@@ -191,8 +199,12 @@ namespace Roguelite
             play.Text = playing ? "STOP" : ready ? "PLAY" : "SET UP";
             play.Enabled = playing || work == null;
             playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? "" : "Not installed yet.";
-            var modes = new Dictionary<int, string> { { 0, "full screen" }, { 1, "window" }, { 3, "borderless" } };
-            playInfo.Text = !ready ? "" : $"launcher    v{App.Version}\nserver      {world.Server.Version}\ngame        {(Config.UseCopy ? "separate copy" : "your installed game")}\nscreen      {Config.Width} x {Config.Height}, {(modes.TryGetValue(Config.WindowMode, out var mode) ? mode : "")}\nadd-ons     {Config.Addons.Count} on";
+            party.Fresh();
+            var mine = world.Progress;
+            scene.Bare = !ready || mine == null;
+            if (!ready || mine == null) { playInfo.Text = ""; return; }
+            var bought = mine.Rules.meritGroups.Where(g => g.nextRun).SelectMany(g => g.upgrades).Where(u => mine.Rank(u) > 0).Select(u => u.name).ToList();
+            playInfo.Text = $"merits      {mine.Merits:N0}\nchapter     1\nnext run    {(bought.Count == 0 ? "nothing extra purchased" : string.Join(", ", bought))}";
         }
 
         // ---- SETUP ----
@@ -205,7 +217,7 @@ namespace Roguelite
             serverFrom = Look.Drop(110, 126, 360, "Download the latest server", "Server package from this PC (.zip)...", "A server I built myself (folder)...");
             serverFrom.SelectedIndex = string.IsNullOrEmpty(Config.OwnServerDir) ? 0 : 2;
             serverFrom.SelectionChangeCommitted += (_, e) => PickServer();
-            steps = Look.Label("", 0, 166, 760, 112); steps.Font = Look.Mono;
+            steps = Look.Label("", 0, 166, 760, 126); steps.Font = Look.Mono;
             var go = Look.Button("INSTALL", 780, 166, 156, (_, e) => PressInstall(), 44);
             go.ForeColor = Look.Bright;
             var stop = Look.Button("Stop", 780, 214, 156, (_, e) => { if (!playing) work?.Cancel(); });
@@ -272,7 +284,7 @@ namespace Roguelite
         void FreshSetup()
         {
             GameInfo();
-            steps.Text = string.Join("\n", world.Status().Select(s => (s.Done ? "[x] " : "[ ] ") + s.Name.PadRight(22) + (s.State.Length > 80 ? s.State.Substring(0, 79) + "~" : s.State)));
+            steps.Text = string.Join("\n", world.Status().Select(s => (s.Done ? "[x] " : "[ ] ") + s.Name.PadRight(22) + (s.State.Length > 80 ? s.State.Substring(0, 79) + "~" : s.State))) + "\n    " + "Launcher".PadRight(22) + "v" + App.Version;
         }
 
         // ---- ADD-ONS ----
@@ -372,8 +384,16 @@ namespace Roguelite
             keep.CheckedChanged += (_, e) => { Config.KeepWorldRunning = keep.Checked; world.Install.Save(); };
             var move = Look.Check("Animate this window", 0, 136, 500, Config.Animate);
             move.CheckedChanged += (_, e) => { Config.Animate = banner.Moving = scene.Moving = move.Checked; world.Install.Save(); };
-            var texts = Look.Check("Show the growing defense of armor in its description (only in a separate copy of the game)", 0, 160, 800, Config.ItemTexts);
+            var texts = Look.Check("Show the growing defense of armor in its description (only in a separate copy of the game)", 0, 168, 800, Config.ItemTexts);
             texts.CheckedChanged += (_, e) => { Config.ItemTexts = texts.Checked; world.Install.Save(); };
+            var straight = Look.Check("PLAY goes straight into a run, past the title screen", 480, 136, 456, Config.StartRun);
+            straight.CheckedChanged += (_, e) => { Config.StartRun = straight.Checked; world.Install.Save(); };
+            myName = Look.Box(570, 24, 200); myName.MaxLength = 15;
+            myName.Leave += (_, e) => SaveMyName();
+            myName.KeyDown += (_, e) => { if (e.KeyCode != Keys.Enter) return; e.SuppressKeyPress = true; SaveMyName(); };
+            myRace = Look.Drop(570, 52, 200, Member.Races); myFace = Look.Drop(570, 80, 90, Member.Faces); mySize = Look.Drop(680, 80, 90, Member.Sizes);
+            foreach (var one in new[] { myRace, myFace, mySize })
+                one.SelectedIndexChanged += (_, e) => { if (fillingOptions) return; Config.MyRace = myRace.SelectedIndex + 1; Config.MyFace = myFace.SelectedIndex; Config.MySize = mySize.SelectedIndex; world.Install.Save(); };
             var backup = Look.Button("Back up now", 0, 224, 150, (_, e) => Do(world.Backup));
             var restore = Look.Button("Restore...", 158, 224, 150, (_, e) =>
             {
@@ -384,17 +404,34 @@ namespace Roguelite
             var give = Look.Button("Add test points", 328, 224, 150, (_, e) => Upgrade(to => { world.OpenProgress(to); world.Progress.Give(500, 5000); to.Say("Added 500 merits, and 5,000 job points for every job."); }));
             var reset = Look.Button("Reset progress", 486, 224, 150, (_, e) =>
             {
-                if (MessageBox.Show(this, "Start over? This removes all merits and job points, and every job and upgrade you unlocked or purchased with them.\n\nYour characters and companions stay. Companions with a job that is locked again become Warriors, and those who no longer fit in the party stay at home.\n\nThe launcher makes a backup first.", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                if (MessageBox.Show(this, "Start over? This removes all merits and job points, and every job and upgrade you unlocked or purchased with them.\n\nYour party stays. Those with a job that is locked again become Warriors, support jobs are taken off, and those who no longer fit in the party wait until there is room again.\n\nThe launcher makes a backup first.", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
                     Do(world.ResetProgress);
             });
             panel.Controls.AddRange(new Control[]
             {
+                Look.Label("Your character", 480, 0, 300, 18, Look.Bright), Look.Label("Name", 480, 28, 88), myName, Look.Label("Race", 480, 56, 88), myRace, Look.Label("Face, size", 480, 84, 88), myFace, mySize,
+                Look.Label("It is made anew every time you press PLAY.", 480, 112, 456, 18, Look.Dim), straight,
                 Look.Label("Lasting progress", 328, 200, 300, 18, Look.Bright), give, reset,
                 Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move, texts,
                 Look.Label("Characters and world", 0, 200, 300, 18, Look.Bright), backup, restore,
                 Look.Label("More", 0, 272, 300, 18, Look.Bright), account, Look.Button("Open folder", 158, 296, 150, (_, e) => Look.Open(world.Install.Root))
             });
             lockable.AddRange(new Control[] { backup, restore, give, reset });
+        }
+
+        void FreshOptions()
+        {
+            fillingOptions = true;
+            if (!myName.Focused) myName.Text = Config.MyName;
+            myRace.SelectedIndex = Config.MyRace - 1; myFace.SelectedIndex = Config.MyFace; mySize.SelectedIndex = Config.MySize;
+            fillingOptions = false;
+        }
+
+        void SaveMyName()
+        {
+            var name = myName.Text;
+            if (!world.Ready || name.Trim() == Config.MyName || work != null) return;
+            Upgrade(to => { if (world.Party == null) world.OpenProgress(to); world.Party.SetName(0, name); to.Say("Your character is named " + Config.MyName + " from now on."); });
         }
 
         // ---- LOG ----

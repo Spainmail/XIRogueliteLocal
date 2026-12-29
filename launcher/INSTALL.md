@@ -67,14 +67,19 @@ Square Enix only updates the game for accounts that can log in to it.
    may ask permission for Microsoft's C++ runtime: choose **Yes**.
 6. Press **PLAY**. Windows asks permission for Ashita every time: choose **Yes**. If the Windows firewall asks about a
    program named `xi_...`, you can press **Cancel**, because nothing outside your PC needs to reach it.
-7. The game opens at its title screen, already logged in. Make a character and play.
+7. The game opens and goes through its title screen by itself. Don't press anything until you stand in the world. The
+   first run starts a few seconds later.
 
 The server stops by itself when you close the game. The first start takes about half a minute.
 
 ## Playing a run
 
-A few seconds after you enter the game, a menu asks whether to start a run. It comes back after each run. A run has
-five zones for now. After each zone, touch the chest to pick a boon for your party, then the crystal to go on or
+On the **PLAY** page, choose your party. Your own character is the first row. Click a name, race, job or support job to
+change it. Support jobs and more places are on the **UPGRADES** page, under Merits. Then press **PLAY**: a run starts a
+few seconds after you enter the world. After it, a menu asks whether to run again or quit.
+
+Your own character is made anew every time you press PLAY, so nothing you leave on it stays. Merits, job points and
+upgrades do. Other characters you made before are not touched. A run has five zones for now. After each zone, touch the chest to pick a boon for your party, then the crystal to go on or
 to end the run.
 
 A window on the left shows the zone, its objectives, chests and your boons, which only last for this run. You can
@@ -83,23 +88,25 @@ also type these in the game's chat:
 
 | Command | What it does |
 | --- | --- |
-| `!run start` | Opens the start menu, if you closed it. A run takes your party along. Everyone's current job goes back to level 1 and stays there after the run |
+| `!run start` | Opens the menu to run again or quit, if you closed it |
 | `!run` | Tells you what to do in this zone, and lists the boons your party has |
 | `!run next` | Goes on after a completed zone. The crystal that appears does the same |
 | `!run end` | Ends the run and keeps what you earned |
 
 ## Using the launcher
 
-- **PARTY:** make companions and pick who comes along. They join you by themselves when you enter the world. The party
-  can only change while the game is closed. Once a companion has been in the world, only its job can change.
+- **PLAY:** your party. It can only change while the game is closed. To leave a place empty, choose *(nobody)* as its job.
+- **MACROS:** shows the macros of each job. Make them in the game as usual. Each job has its own: they are saved when you
+  close the game, and are back when you play that job again.
 - **UPGRADES:** spend merits on new jobs and general upgrades, and job points on each job's bonuses,
   skills and abilities. Pick one or more rows, then press **Purchase**. Runs pay for them.
   Most upgrades for merits already work in a run, and those for job points do not yet. To try the page, press
   **Add test points** on the OPTIONS page.
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
-- **OPTIONS:** screen size, window mode, backups of your characters, and restoring them. **Reset progress** removes all
-  merits, job points, unlocked jobs and upgrades, after making a backup.
+- **OPTIONS:** screen size, window mode, the name and looks of your character, backups, and restoring them. If you
+  would rather stop at the title screen and start runs from the menu, turn off **PLAY goes straight into a run**.
+  **Reset progress** removes all merits, job points, unlocked jobs and upgrades, after making a backup.
   With a separate copy of the game, the launcher also writes the growing defense of a run's armor into the item
   descriptions there. The last box under Screen turns that off, and the next PLAY puts the old texts back.
 - **SETUP:** **Update server** and **Update Ashita**. Nothing updates by itself. The launcher backs up your characters

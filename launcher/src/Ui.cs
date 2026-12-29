@@ -273,14 +273,17 @@ namespace Roguelite
         }
     }
 
-    /// <summary>The PLAY page: a turning wire globe on the open background, and a card with what is installed.</summary>
+    /// <summary>The PLAY page: the party, a turning wire globe on the open background, and a card with what the next run starts with.</summary>
     class Scene : Panel
     {
         readonly Timer timer = new Timer { Interval = 50 };
         double turn = 0.4;
         public Rectangle Card;
+        bool bare;
+        /// <summary>Without the card, while there is nothing to write on it.</summary>
+        public bool Bare { set { if (bare == value) return; bare = value; Invalidate(); } }
         public bool Moving { set { timer.Enabled = value; } }
-        Rectangle Globe => new Rectangle(Width * 55 / 100, Height * 10 / 100, Height * 62 / 100, Height * 62 / 100);
+        Rectangle Globe => new Rectangle(Width * 65 / 100, Height * 51 / 100, Height * 40 / 100, Height * 40 / 100);
 
         public Scene()
         {
@@ -292,7 +295,7 @@ namespace Roguelite
         {
             var g = e.Graphics;
             Sky.Draw(g, this);
-            Look.Fill(g, Card, 10, Color.FromArgb(214, 226, 233, 243), Color.FromArgb(190, 186, 199, 220), Color.FromArgb(236, 242, 250), 2);
+            if (!bare) Look.Fill(g, Card, 10, Color.FromArgb(214, 226, 233, 243), Color.FromArgb(190, 186, 199, 220), Color.FromArgb(236, 242, 250), 2);
             RectangleF area = Globe;
             float r = area.Width / 2, x = area.X + r, y = area.Y + r;
             g.SmoothingMode = SmoothingMode.AntiAlias;

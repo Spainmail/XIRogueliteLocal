@@ -13,7 +13,8 @@ namespace Roguelite
         public readonly Database Database;
         public readonly Server Server;
         public readonly Ashita Ashita;
-        public Progress Progress { get; private set; }        // null until the UPGRADES page is opened
+        public readonly Macros Macros;
+        public Progress Progress { get; private set; }        // null until a page or PLAY needs it
         public Party Party { get; private set; }
 
         public World(Install install)
@@ -22,6 +23,7 @@ namespace Roguelite
             Database = new Database(install);
             Server = new Server(install);
             Ashita = new Ashita(install);
+            Macros = new Macros(install);
         }
 
         Config Config => Install.Config;
@@ -131,7 +133,7 @@ namespace Roguelite
             OpenDatabase(to);
             var progress = new Progress(Database, rules);
             progress.Read();
-            var party = new Party(Database, progress, () => Server.AnyRunning || Ashita.GameRunning);
+            var party = new Party(Database, progress, Install, () => Server.AnyRunning || Ashita.GameRunning);
             party.Read();
             Progress = progress;
             Party = party;
@@ -151,7 +153,7 @@ namespace Roguelite
             OpenProgress(to);
             var file = Database.Backup("before-reset", to);
             Progress.Reset();
-            Party.Shrink();
+            Party.Read();
             to.Say("All progress is back at the start. " + Path.GetFileName(file) + " in the backups folder has the world from before.");
         }
 
@@ -208,9 +210,16 @@ namespace Roguelite
             var keep = false;
             try
             {
+                OpenProgress(to);
+                var place = -1;
+                if (Party.Supported)
+                {
+                    place = Party.MakePlayer(to);             // before the server starts, which gives numbers to new characters too
+                    Macros.Load(Party.Character, Progress.Rules.Jobs.First(j => j.id == Party.Player.Job).job, to);
+                }
                 StartWorld(to);
                 WriteItemTexts(to);
-                Ashita.Launch(to);
+                Ashita.Launch(to, Config.StartRun ? place : -1);
                 to.Say("The game is running. Have fun!");
                 var clock = Stopwatch.StartNew();
                 while (Ashita.GameRunning)
@@ -221,6 +230,7 @@ namespace Roguelite
                 }
                 if (clock.Elapsed.TotalSeconds < 45) to.Say("The game closed after a few seconds. The loader's log ends with:\n" + Ashita.LoaderLog());
                 else to.Say("The game was closed.");
+                if (Party.Supported) Macros.Keep(Party.Character, to);
                 keep = Config.KeepWorldRunning;
             }
             finally { if (!keep) StopWorld(to); }

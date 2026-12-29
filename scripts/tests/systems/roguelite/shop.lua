@@ -195,7 +195,10 @@ describe('Roguelite shop', function()
         assert(ring.item == xi.item.LEATHER_RING_P1 and ring.text == 'DEF:2', ring.text)
         assert(player:getGil() == 5000 - prices.upgradeToHQ, 'wrong price')
         assert(player:getEquipID(xi.slot.RING2) == ring.item and not player:hasItem(xi.item.LEATHER_RING), 'the player has the old one')
-        assert(companion:getEquipID(xi.slot.RING1) == ring.item and not companion:hasItem(xi.item.LEATHER_RING), 'the companion has the old one')
+
+        -- An enemy can have dropped another ring, which takes the first finger
+        local worn = set({ companion:getEquipID(xi.slot.RING1), companion:getEquipID(xi.slot.RING2) })
+        assert(worn[ring.item] and not companion:hasItem(xi.item.LEATHER_RING), 'the companion has the old one')
         assert(not xi.roguelite.upgradeFound(player, run, ring), 'twice')
         assert(not xi.roguelite.getHQVersion(run, findRing(xi.item.BOMB_RING)), 'has no HQ version')
     end)

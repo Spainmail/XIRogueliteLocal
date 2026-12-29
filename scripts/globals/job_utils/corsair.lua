@@ -903,6 +903,7 @@ xi.job_utils.corsair.checkQuickDraw = function(player, ability)
     end
 
     if
+        xi.settings.map.CONSUME_JOB_ITEMS and
         not player:hasItem(data.cardAmmo, xi.inv.INVENTORY) and
         not player:hasItem(xi.item.TRUMP_CARD, xi.inv.INVENTORY)
     then
@@ -1012,7 +1013,10 @@ xi.job_utils.corsair.useElementalShot = function(actor, target, ability, action)
     end
 
     -- Handle card consumption.
-    if not actor:delItem(data.cardAmmo, 1) then
+    if
+        xi.settings.map.CONSUME_JOB_ITEMS and
+        not actor:delItem(data.cardAmmo, 1)
+    then
         actor:delItem(xi.item.TRUMP_CARD, 1)
     end
 

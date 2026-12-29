@@ -5,6 +5,8 @@ describe('Repair', function()
     local syncTarget
 
     before_each(function()
+        xi.test.world:setSetting('map.CONSUME_JOB_ITEMS', true)
+
         player = xi.test.world:spawnPlayer(
             {
                 job   = xi.job.PUP,

@@ -121,7 +121,7 @@ namespace Roguelite
             if (after == number || Find(text, Wave, after) == after) return false;
 
             var fresh = text.Take(number).Concat(Encoding.ASCII.GetBytes(line.Low.ToString())).Concat(Wave).Concat(Encoding.ASCII.GetBytes(line.High.ToString())).Concat(text.Skip(after)).ToList();
-            var best = Encoding.ASCII.GetBytes($"\nBest at Lv.{line.First}-{line.Last}");
+            var best = Encoding.ASCII.GetBytes($"\nOptimal Lv.{line.First}-{line.Last}");
             if (english >= 0 && letters + fresh.Count + best.Length < TextEnd) fresh.AddRange(best);
             if (letters + fresh.Count >= TextEnd) return false;
 

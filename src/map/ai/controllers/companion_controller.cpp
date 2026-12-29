@@ -358,7 +358,9 @@ void CCompanionController::restTick(const timer::time_point tick)
         return;
     }
 
-    if (resting || !POwner->CanRest() || POwner->StatusEffectContainer->HasPreventActionEffect() || tick - m_masterMoved < kRestAfter)
+    // At once when the player rests, otherwise when nobody has moved for a while
+    const bool playerRests = GetMaster()->animation == xi::Animation::Healing;
+    if (resting || !POwner->CanRest() || POwner->StatusEffectContainer->HasPreventActionEffect() || (!playerRests && tick - m_masterMoved < kRestAfter))
     {
         return;
     }

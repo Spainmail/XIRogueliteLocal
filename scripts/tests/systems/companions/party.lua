@@ -366,6 +366,25 @@ describe('Companion party', function()
         end
     end)
 
+    it('rests as soon as the player does, and both keep their TP', function()
+        local member = call(make('Mira', xi.job.WAR, 30))
+        member:setHP(10)
+        player:setHP(10)
+        member:setTP(1000)
+        player:setTP(1000)
+        player:addStatusEffect(xi.effect.HEALING, { duration = 0, tick = 10, origin = player })
+        xi.test.world:tick()
+        xi.test.world:tick()
+        expectEqual(xi.animation.HEALING, member:getAnimation(), 'animation')
+
+        assert(pass(40, function()
+            return member:getHP() > 10 and player:getHP() > 10
+        end), 'did not recover')
+
+        expectEqual(1000, member:getTP(), 'TP')
+        expectEqual(1000, player:getTP(), 'TP of the player')
+    end)
+
     it('takes on a gained level at once', function()
         local member = call(make('Mira', xi.job.WAR, 14))
         local skill  = member:getSkillLevel(xi.skill.GREAT_AXE)

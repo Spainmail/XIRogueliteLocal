@@ -7,6 +7,7 @@ local imgui     = require('imgui');
 local protocol  = require('protocol');
 
 local window = {
+    font        = nil,
     minimized   = false,
     position    = { 20, 160 },
     size        = { 0, 0 },
@@ -74,9 +75,10 @@ local function draw_panel()
     list:AddRect({ x, y }, { x + w, y + h }, imgui.GetColorU32(colors.border), 0, 0, 1);
 end
 
--- In letters, so that it fits every font size
-local function get_width()
-    return math.floor(imgui.GetTextLineHeight() * 22);
+-- So many digits wide, so that it fits every font
+local function get_width(digits)
+    local width = imgui.CalcTextSize('0');
+    return math.floor(width * (digits or 38));
 end
 
 local function center_next(offset)
@@ -452,8 +454,8 @@ local function render_equipment_window(state, get_icon, send, now)
         draw_panel();
 
         local line      = imgui.GetTextLineHeight();
-        local cell      = math.max(36, math.floor(line * 2.8)); -- The icons have 32 pixels
-        local side      = math.floor(line * 14);
+        local cell      = math.max(36, get_width(6)); -- The icons have 32 pixels
+        local side      = get_width(25);
         local width     = cell * 4 + 10 + side;
 
         -- Three names on a line
@@ -694,6 +696,8 @@ end
 function window.render(state, send, get_icon, now)
     place(imgui.GetIO().DisplaySize);
 
+    -- Bigger on a big screen
+    imgui.PushFont(window.font, math.max(15, math.floor(imgui.GetIO().DisplaySize.y / 64)));
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { padding, 8 });
     imgui.PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 4);
@@ -747,6 +751,7 @@ function window.render(state, send, get_icon, now)
 
     imgui.PopStyleColor(4);
     imgui.PopStyleVar(4);
+    imgui.PopFont();
     return changed;
 end
 

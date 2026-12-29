@@ -5,6 +5,7 @@
 *.lib binary
 *.dat binary
 *.ico binary
+*.ttf binary
 
 # Files that should have LF line endings
 *.lua text eol=lf

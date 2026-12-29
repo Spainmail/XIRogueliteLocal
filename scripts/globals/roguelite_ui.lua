@@ -111,7 +111,24 @@ local function describeCompanion(add, run, member)
     end
 end
 
--- The marker of the wide scan, on the map and the compass of the game
+local function send(player, text)
+    local pieces = math.ceil(#text / pieceSize)
+    serial       = (serial + 1) % 256
+
+    for piece = 1, pieces do
+        local part = string.sub(text, (piece - 1) * pieceSize + 1, piece * pieceSize)
+        part       = part .. string.rep('\0', -#part % 4) -- The size counts in fours
+
+        local packet = { bit.band(packetId, 0xFF), bit.bor((#part + 8) / 2, bit.rshift(packetId, 8)), 0, 0, version, serial, piece, pieces }
+        for i = 1, #part do
+            table.insert(packet, string.byte(part, i))
+        end
+
+        player:sendDebugPacket(packet)
+    end
+end
+
+-- The marker of the wide scan, on the map and the compass of the game. The add-on also draws an arrow of its own.
 local function sendMarker(player, markerState, mob)
     local pos    = mob and mob:getPos() or { x = 0, y = 0, z = 0 }
     local bytes  = ffi.cast('const uint8_t*', ffi.new('float[3]', pos.x, pos.y, pos.z))
@@ -145,10 +162,13 @@ local function updateMarker(player, run, left)
     end
 
     if nearest then
+        local pos = nearest:getPos()
         sendMarker(player, trackingState.START, nearest)
+        send(player, string.format('mark\t%.1f\t%.1f\t%.1f', pos.x, pos.y, pos.z))
     else
         run.tracked = nil
         sendMarker(player, trackingState.STOP)
+        send(player, 'mark')
     end
 end
 
@@ -245,23 +265,6 @@ local function describeParty(player)
     return string.format('idle\t%s\t%d', table.concat(names, ', '), starting)
 end
 
-local function send(player, text)
-    local pieces = math.ceil(#text / pieceSize)
-    serial       = (serial + 1) % 256
-
-    for piece = 1, pieces do
-        local part = string.sub(text, (piece - 1) * pieceSize + 1, piece * pieceSize)
-        part       = part .. string.rep('\0', -#part % 4) -- The size counts in fours
-
-        local packet = { bit.band(packetId, 0xFF), bit.bor((#part + 8) / 2, bit.rshift(packetId, 8)), 0, 0, version, serial, piece, pieces }
-        for i = 1, #part do
-            table.insert(packet, string.byte(part, i))
-        end
-
-        player:sendDebugPacket(packet)
-    end
-end
-
 -- Big words above the player's head
 ---@param player CBaseEntity
 ---@param text string
@@ -307,6 +310,7 @@ xi.roguelite.trackObjective = function(player, objectiveId)
     then
         run.tracked = nil
         sendMarker(player, trackingState.STOP)
+        send(player, 'mark')
     else
         run.tracked = { id = objectiveId, visit = run.visit }
     end

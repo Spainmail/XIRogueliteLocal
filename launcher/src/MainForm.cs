@@ -419,7 +419,7 @@ namespace Roguelite
             {
                 Look.Label("Your character", 480, 0, 300, 18, Look.Bright), Look.Label("Name", 480, 28, 88), myName, Look.Label("Race", 480, 56, 88), myRace, Look.Label("Face, size", 480, 84, 88), myFace, mySize,
                 Look.Label("It is made anew every time you press PLAY.", 480, 112, 456, 18, Look.Dim), straight,
-                Look.Label("Volume", 480, 272, 300, 18, Look.Bright), Look.Label("Music", 480, 297, 88), music, Look.Label("Effects", 480, 325, 88), effects,
+                Look.Label("Volume", 480, 272, 300, 18, Look.Bright), Look.Label("BGM", 480, 297, 88), music, Look.Label("SFX", 480, 325, 88), effects,
                 Look.Label("Set at every start of the game. You can still change it in the game's menu while you play.", 480, 350, 456, 34, Look.Dim),
                 Look.Label("Lasting progress", 328, 200, 300, 18, Look.Bright), give, reset,
                 Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move, texts,

@@ -140,6 +140,7 @@ namespace Roguelite
     {
         readonly Database database;
         public readonly Rules Rules;
+        public Action<string> Bought = _ => { };              // told about each purchase
         public long Merits { get; private set; }
         readonly Dictionary<int, long> points = new Dictionary<int, long>();
         readonly HashSet<int> unlocked = new HashSet<int>();
@@ -228,6 +229,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             var record = string.Concat(list.Select(b => $"INSERT INTO roguelite_bonuses (accid, job, level, support) SELECT {Me}, {job.id}, {b.level}, {(support ? 1 : 0)} FROM DUAL WHERE @paid = 1;"));
             PayPoints(job, price, record);
             Read();
+            foreach (var bonus in list) Bought($"{job.name} Lv.{bonus.level}{(support ? " as support job" : "")}: {bonus.Text}");
         }
 
         public void Buy(Job job, Job.Skill skill)
@@ -238,6 +240,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             if (steps >= skill.steps.Count) throw new PlayerException(skill.name + " is already at its highest rank for " + job.name + ".");
             PayPoints(job, skill.steps[steps].price, $"INSERT INTO roguelite_skills (accid, job, skill, steps) SELECT {Me}, {job.id}, {Database.Text(skill.name)}, 1 FROM DUAL WHERE @paid = 1 ON DUPLICATE KEY UPDATE steps = {steps + 1};");
             Read();
+            Bought($"{job.name}: {skill.name}, rank {skill.steps[steps].rank}");
         }
 
         /// <summary>Why the next step of this ability cannot be bought, apart from its price. Null: it can.</summary>
@@ -259,6 +262,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             var steps = Steps(job, ability, support);
             PayPoints(job, ability.steps[steps].price, $"INSERT INTO roguelite_abilities (accid, job, ability, support, steps) SELECT {Me}, {job.id}, {Database.Text(ability.name)}, {(support ? 1 : 0)}, 1 FROM DUAL WHERE @paid = 1 ON DUPLICATE KEY UPDATE steps = {steps + 1};");
             Read();
+            Bought($"{job.name}{(support ? " as support job" : "")}: {ability.name} from level {ability.After(steps + 1)}");
         }
 
         public void Unlock(Job job)
@@ -267,6 +271,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             if (Unlocked(job)) throw new PlayerException(job.name + " is already unlocked.");
             PayMerits(NewJobPrice, $"INSERT INTO roguelite_jobs (accid, job, unlocked) SELECT {Me}, {job.id}, 1 FROM DUAL WHERE @paid = 1 ON DUPLICATE KEY UPDATE unlocked = 1;");
             Read();
+            Bought("new job " + job.name);
         }
 
         /// <summary>Why the next rank cannot be bought, apart from its price. Null: it can.</summary>
@@ -284,6 +289,7 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
             var rank = Rank(upgrade);
             PayMerits(upgrade.prices[rank], $"INSERT INTO roguelite_upgrades (accid, `upgrade`, `rank`) SELECT {Me}, {Database.Text(upgrade.id)}, 1 FROM DUAL WHERE @paid = 1 ON DUPLICATE KEY UPDATE `rank` = {rank + 1};");
             Read();
+            Bought(upgrade.name + (upgrade.prices.Count > 1 ? " " + (rank + 1) : ""));
         }
 
         // ---- for trying things out, until runs pay rewards ----

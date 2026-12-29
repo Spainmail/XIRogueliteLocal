@@ -329,6 +329,7 @@ namespace Roguelite
         {
             WriteBoot();
             WriteScript(place);
+            try { File.Delete(News); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             // Ashita writes it with higher rights, so it may not be ours to delete
             try { File.Delete(GameReport); reported = false; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { reported = true; to.Say("The report of the last game could not be removed: " + e.Message); }
@@ -346,6 +347,16 @@ namespace Roguelite
                 to.Cancel.WaitHandle.WaitOne(250);
                 to.Cancel.ThrowIfCancellationRequested();
             }
+        }
+
+        // What the player buys while the game runs, a line each. The run window's add-on shows them in the chat.
+        string News => At("addons", RunWindow, "news.txt");
+
+        public void Announce(string purchase)
+        {
+            if (!GameRunning) return;
+            try { File.AppendAllText(News, "Purchased " + purchase + ". It counts from your next run.\r\n"); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }     // the purchase itself is done
         }
 
         /// <summary>What the loader wrote last, for when the game closes right after starting.</summary>

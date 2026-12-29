@@ -17,8 +17,10 @@ require('common');
 
 local imgui     = require('imgui');
 local settings  = require('settings');
+local chat      = require('chat');
 local banner    = require('banner');
 local items     = require('items');
+local news      = require('news');
 local protocol  = require('protocol');
 local volume    = require('volume');
 local report    = require('report');
@@ -71,6 +73,7 @@ ashita.events.register('load', 'load_cb', function (e)
     -- Loaded with: /addon load roguelite <music> <effects>
     local args = e and e:args() or {};
     volume.load(tonumber(args[4]), tonumber(args[5]));
+    news.load(addon.path:append('\\news.txt'));
     pcall(report.write, addon.path:append('\\game.txt'));
     ask_again();
 end);
@@ -146,6 +149,9 @@ ashita.events.register('d3d_present', 'present_cb', function ()
 
     local now = os.clock();
     volume.tick(now);
+    for _, text in ipairs(news.tick(now)) do
+        print(chat.header(addon.name):append(chat.message(text)));
+    end
     if (roguelite.tries > 0 and now >= roguelite.next_try) then
         roguelite.tries     = roguelite.tries - 1;
         roguelite.next_try  = now + try_delay;

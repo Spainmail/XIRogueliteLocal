@@ -135,6 +135,7 @@ namespace Roguelite
             progress.Read();
             var party = new Party(Database, progress, Install, () => Server.AnyRunning || Ashita.GameRunning);
             party.Read();
+            progress.Bought = Ashita.Announce;
             Progress = progress;
             Party = party;
         }

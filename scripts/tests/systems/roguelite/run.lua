@@ -10,6 +10,7 @@ describe('Roguelite run', function()
     local player
     local companions
     local startMenu
+    local bonusObjectives = xi.roguelite.bonusObjectives
 
     local function getRun()
         return xi.roguelite.runs[player:getID()]
@@ -129,11 +130,23 @@ describe('Roguelite run', function()
         startMenu = stub('xi.roguelite.openStartMenu')
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
+        xi.roguelite.bonusObjectives = {} -- Only where a test is about them
     end)
 
     after_each(function()
         xi.roguelite.runs[player:getID()] = nil
+        xi.roguelite.wakeZone(player:getID())
+        xi.roguelite.bonusObjectives = bonusObjectives
     end)
+
+    -- Every room has this one
+    local function useBonus(id)
+        for _, bonus in ipairs(bonusObjectives) do
+            if bonus.id == id then
+                xi.roguelite.bonusObjectives = { bonus }
+            end
+        end
+    end
 
     it('starts at level 1 with companions and enemies', function()
         start()
@@ -144,7 +157,7 @@ describe('Roguelite run', function()
             assert(companion.mainLevel == 1, 'a companion is not level 1')
         end
 
-        assert(#getEnemies() == xi.roguelite.rooms[1].enemies, string.format('%d enemies', #getEnemies()))
+        assert(#getEnemies() == xi.roguelite.rooms[1].enemies + xi.roguelite.spareEnemies, string.format('%d enemies', #getEnemies()))
         player.assert:hasLocalVar('RogueliteRoom', 1)
     end)
 
@@ -164,13 +177,181 @@ describe('Roguelite run', function()
         wait(20)
 
         assert(player:getRogueliteMerits() == merits + room.merits, 'wrong merits')
-        assert(getRun().points == room.points + room.enemies, string.format('%d job points', getRun().points))
-        assert(player:getMainLvl() == room.levelAfter, string.format('level %d', player:getMainLvl()))
+        assert(getRun().points == room.points + room.enemies + xi.roguelite.spareEnemies, string.format('%d job points', getRun().points))
+        assert(player:getMainLvl() >= room.levelAfter, string.format('level %d', player:getMainLvl()))
 
         for _, member in ipairs(player:getPartyWithTrusts()) do
             assert(member:getHPP() == 100, string.format('%s has %d%% HP', member:getName(), member:getHPP()))
-            assert(member:getMainLvl() == player:getMainLvl(), string.format('%s is level %d', member:getName(), member:getMainLvl()))
+            assert(member:getMainLvl() >= room.levelAfter, string.format('%s is level %d', member:getName(), member:getMainLvl()))
         end
+    end)
+
+    it('asks for fewer enemies than there are, and the others leave the party alone', function()
+        start()
+        local enemies = getEnemies()
+        local room    = xi.roguelite.rooms[1]
+        for _, mob in ipairs(enemies) do
+            mob:setMobMod(xi.mobMod.NO_AGGRO, 0)
+        end
+
+        for i = 1, room.enemies - 1 do
+            enemies[i]:setHP(0)
+        end
+
+        wait(3)
+        assert(getRun().state == 2 and getRun().objectives[1].needed == 1, 'done too early')
+        enemies[room.enemies]:setHP(0)
+        wait(3)
+        assert(getRun().state == 3, 'not done')
+
+        enemies = getEnemies()
+        assert(#enemies == xi.roguelite.spareEnemies, string.format('%d enemies', #enemies))
+        for _, mob in ipairs(enemies) do
+            assert(mob:getMobMod(xi.mobMod.NO_AGGRO) == 1, 'still attacks')
+        end
+    end)
+
+    it('gives EXP for a completed room to everyone, also above its lowest level', function()
+        start()
+        player:setLevel(10)
+        kill(getEnemies())
+        wait(20)
+        assert(player:getMainLvl() >= 10, 'lost levels')
+        assert(getRun().expPaid and not getRun().expOwed, 'no EXP')
+    end)
+
+    it('has nothing of the zone itself, until the player is gone', function()
+        start()
+        useSmallArea(function(area)
+            return not area.instance
+        end)
+
+        local zone = player:getZone()
+        local maw
+        for _, npc in pairs(zone:getNPCs()) do
+            if npc:getName() == 'Seed_Afterglow' then
+                maw = npc
+            end
+        end
+
+        assert(maw:getStatus() == xi.status.DISAPPEAR, 'still there')
+
+        -- They come back after some minutes, but not during a run
+        local function countOwn()
+            local count = 0
+            for _, mob in pairs(zone:getMobs()) do
+                if mob:isSpawned() and mob:isAlive() and mob:getLocalVar('RogueliteRun') == 0 then
+                    count = count + 1
+                end
+            end
+
+            return count
+        end
+
+        wait(5)
+        xi.test.world:skipTime(3600)
+        xi.test.world:tick()
+        assert(countOwn() == 0, string.format('%d enemies of the zone', countOwn()))
+
+        xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
+        wait(10)
+        assert(maw:getStatus() == xi.status.NORMAL, 'did not come back')
+    end)
+
+    it('shows the results at home after a defeat', function()
+        start()
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            member:setHP(0)
+        end
+
+        wait(12)
+        local results = getRun().results
+        assert(results and not results.won and results.cleared == 0 and results.zones == #xi.roguelite.rooms, 'wrong results')
+        assert(player:isAlive() and player:hasStatusEffect(xi.effect.BIND), 'can walk')
+        assert(player:getCharVar('[Run]Room') == 0, 'not safe to leave')
+
+        assert(xi.roguelite.confirmResults(player), 'no way out')
+        wait(8)
+        assert(not getRun() and not player:hasStatusEffect(xi.effect.BIND), 'still there')
+        startMenu:called(1)
+    end)
+
+    it('has a bonus objective that fails when someone falls', function()
+        useBonus('nobody_falls')
+        start()
+        local bonus  = getRun().objectives[5]
+        local points = getRun().points
+        assert(bonus.text == 'Nobody falls', bonus.text)
+
+        kill(getEnemies())
+        wait(20)
+        assert(bonus.done, 'not done')
+        assert(getRun().points == points + 8 + 20 + 5, string.format('%d job points', getRun().points))
+        assert(#getRun().chests == 1 and #getRun().chests[1].options == xi.roguelite.chestOptions + 1, 'no extra option')
+
+        getRun().lastBonus = nil -- Or it isn't picked again
+        assert(xi.roguelite.nextRoom(player))
+        wait(12)
+        bonus = getRun().objectives[5]
+        player:getPartyWithTrusts()[2]:setHP(0)
+        wait(2)
+        assert(bonus.failed and not bonus.done, 'did not fail')
+    end)
+
+    it('hides a chest for a bonus objective', function()
+        useBonus('secret_chest')
+        start()
+        local bonus = getRun().objectives[5]
+        assert(#getRun().chests == 0, 'not a secret')
+
+        local pos = bonus.chest.npc:getPos()
+        player:setPos(pos.x + 12, pos.y, pos.z, 0)
+        wait(2)
+        assert(string.find(bonus.text, '15 yalms'), bonus.text)
+        player:setPos(pos.x + 2, pos.y, pos.z, 0)
+        wait(2)
+        assert(bonus.done and getRun().chests[1] == bonus.chest, 'not found')
+        assert(getRun().state == 2, 'the room was completed')
+    end)
+
+    it('asks for a skillchain that the party can make', function()
+        useBonus('skillchain')
+        goToRoom(2)
+        local bonus = assert(getRun().objectives[5], 'no skillchain')
+        assert(bonus.text == 'Detonation: Combo, then Raging Axe', bonus.text)
+
+        local mob = getEnemies()[1]
+        mob:setMaxHP(5000)
+        mob:setHP(5000)
+        local monk
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            monk = member:getMainJob() == xi.job.MNK and member or monk
+        end
+
+        mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.DETONATION, tier = 0, duration = 10, origin = player })
+        xi.roguelite.checkSkillchain(getRun(), mob)
+        wait(1)
+        assert(not bonus.done, 'done by the first weapon skill')
+        mob:delStatusEffect(xi.effect.SKILLCHAIN)
+
+        -- The real thing
+        local pos = mob:getPos()
+        player:setPos(pos.x + 2, pos.y, pos.z, 128)
+        wait(3)
+        mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.IMPACTION, tier = 0, duration = 60, origin = monk })
+        player:addMod(xi.mod.ACC, 500)
+        player.actions:engage(mob)
+        for _ = 1, 20 do
+            wait(1)
+            if not bonus.done then
+                player:setHP(player:getMaxHP())
+                player:setTP(3000)
+                player.actions:useWeaponskill(mob, xi.weaponskill.RAGING_AXE)
+            end
+        end
+
+        assert(bonus.done, 'not seen')
     end)
 
     it('takes the party made in the launcher along', function()
@@ -222,6 +403,7 @@ describe('Roguelite run', function()
         start()
         startMenu:called(0)
         xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
         wait(8)
         player.assert:inZone(xi.zone.EAST_RONFAURE)
         startMenu:called(1)
@@ -242,6 +424,7 @@ describe('Roguelite run', function()
         player.assert:inZone(getRun().plans[1].area.zone)
 
         xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
         wait(12)
         assert(not getRun(), 'started another run')
         startMenu:called(1)
@@ -280,7 +463,14 @@ describe('Roguelite run', function()
         menu:called(0)
 
         for _, name in ipairs({ 'DE_Run_Chest', 'DE_Run_Crystal' }) do
-            local npc = assert(player:getZone():queryEntitiesByName(name)[1], string.format('no %s', name))
+            local npc -- An earlier run may have left another one
+            for _, other in ipairs(player:getZone():queryEntitiesByName(name)) do
+                if not npc or player:checkDistance(other) < player:checkDistance(npc) then
+                    npc = other
+                end
+            end
+
+            assert(npc, string.format('no %s', name))
             assert(player:getZone():isNavigablePoint(npc:getPos()), string.format('%s is in a wall', name))
             assert(player:checkDistance(npc) < 5, string.format('%s is far away', name))
         end
@@ -390,6 +580,7 @@ describe('Roguelite run', function()
 
         local party = player:getPartyWithTrusts()
         xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
         for _, member in ipairs(party) do
             for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
                 if piece.item ~= xi.item.BRONZE_AXE then
@@ -633,6 +824,7 @@ describe('Roguelite run', function()
 
         local members = xi.roguelite.getMembers(player)
         xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
         for _, member in ipairs(members) do
             local own = member:getID() == player:getID() and 1 or 0
             assert(member:getItemCount(vest.item) == own, string.format('%s has %d', member:getName(), member:getItemCount(vest.item)))
@@ -708,6 +900,10 @@ describe('Roguelite run', function()
             wait(12)
         end
 
+        assert(getRun().results.won, 'not won')
+        assert(player:hasStatusEffect(xi.effect.BIND), 'can walk')
+        assert(xi.roguelite.confirmResults(player), 'no results')
+        wait(12)
         assert(not getRun(), 'the run did not end')
         player.assert:inZone(xi.zone.WEST_RONFAURE)
     end)
@@ -731,8 +927,8 @@ describe('Roguelite run', function()
             member:setHP(0)
         end
 
-        wait(8)
-        assert(not getRun(), 'still going')
+        wait(12)
+        assert(getRun().results, 'still going')
         assert(player:isAlive(), 'the player is still down')
         assert(player:getCharVar('[Run]Room') == 0)
     end)
@@ -762,7 +958,7 @@ describe('Roguelite run', function()
         player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
         wait(20)
         player.assert:inZone(getRun().plans[1].area.zone)
-        assert(#getEnemies() == xi.roguelite.rooms[1].enemies, string.format('%d enemies', #getEnemies()))
+        assert(#getEnemies() == xi.roguelite.rooms[1].enemies + xi.roguelite.spareEnemies, string.format('%d enemies', #getEnemies()))
     end)
 
     it('keeps enemies and the player out of closed passages', function()
@@ -1018,6 +1214,7 @@ describe('Roguelite run', function()
         wait(3)
         expectBanners('OBJECTIVE COMPLETE!')
         xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
         wait(3)
         expectBanners('')
     end)
@@ -1065,6 +1262,10 @@ describe('Roguelite run', function()
                 local spots = { unpack(area.spots) }
                 if area.start then
                     table.insert(spots, area.start)
+                end
+
+                for _, spot in ipairs(area.secrets or {}) do
+                    table.insert(spots, spot)
                 end
 
                 for _, entrance in ipairs(area.entrances or {}) do

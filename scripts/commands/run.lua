@@ -17,6 +17,7 @@ local usage =
     '!run start: opens the menu that starts a run',
     '!run next: goes on once a zone is completed',
     '!run gear: changes who wears what of the gear you found',
+    '!run traits: tells the traits of your party, with their ranks',
     '!run end: gives up, and shows what you earned',
     '!run finish: leaves the results',
 }
@@ -36,6 +37,8 @@ commandObj.onTrigger = function(player, action, first, second, third)
         end
     elseif action == 'gear' then
         xi.roguelite.openGear(player)
+    elseif action == 'traits' then
+        xi.roguelite.printTraits(player)
     elseif action == 'end' then
         xi.roguelite.endRun(player)
     elseif action == 'finish' then

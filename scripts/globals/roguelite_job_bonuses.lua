@@ -281,9 +281,19 @@ local rankAboveAPlus =
     ['S+'] = { { 1, 3 }, { 30, 7 }, { 50, 10 }, { 75, 24 } },
 }
 
+-- The game only knows whether someone has a trait, and has a name for a higher rank of these. The list of traits in the
+-- game shows them, and the run window and !run traits tell the rank of every trait.
+local higherRanks =
+{
+    [xi.trait.TREASURE_HUNTER] = { xi.trait.TREASURE_HUNTER_II, xi.trait.TREASURE_HUNTER_III },
+    [xi.trait.MAX_HP_BOOST]    = { xi.trait.MAX_HP_BOOST_II },
+}
+
 -- Everything that is active, as { [name] = total }. An entry of the support job needs its own purchase.
+-- Each bought entry with a trait is one rank of it.
 local function getTotals(member, bonuses)
     local totals = {}
+    local ranks  = {}
     for _, bonus in ipairs(bonuses) do
         local level = 0
         if bonus.support and bonus.job == member:getSubJob() then
@@ -293,13 +303,23 @@ local function getTotals(member, bonuses)
         end
 
         if bonus.level <= level then
+            local traits = {}
             for name, value in pairs(bonus.effects) do
                 totals[name] = (totals[name] or 0) + value
+
+                local effect = xi.roguelite.jobEffects[name]
+                if effect and effect.trait then
+                    traits[effect.trait] = true
+                end
+            end
+
+            for trait in pairs(traits) do
+                ranks[trait] = (ranks[trait] or 0) + 1
             end
         end
     end
 
-    return totals
+    return totals, ranks
 end
 
 local function getRankCap(rank, level)
@@ -385,7 +405,17 @@ xi.roguelite.updateJobBonuses = function(member, run)
         wideScan  = 0,
     }
 
-    for name, total in pairs(getTotals(member, run.bonuses)) do
+    local totals, ranks = getTotals(member, run.bonuses)
+    for trait, rank in pairs(ranks) do
+        table.insert(bonuses.traits, trait)
+        for i, higher in ipairs(higherRanks[trait] or {}) do
+            if rank > i then
+                table.insert(bonuses.traits, higher)
+            end
+        end
+    end
+
+    for name, total in pairs(totals) do
         local effect = xi.roguelite.jobEffects[name]
         if effect and (not effect.skill or effect.skill == weapon) then
             for mod, factor in pairs(effect.mods or {}) do
@@ -398,10 +428,6 @@ xi.roguelite.updateJobBonuses = function(member, run)
 
             if effect.var then
                 member:setLocalVar(effect.var, total * (effect.factor or 1))
-            end
-
-            if effect.trait then
-                table.insert(bonuses.traits, effect.trait)
             end
 
             if effect.ability then
@@ -422,7 +448,49 @@ xi.roguelite.updateJobBonuses = function(member, run)
         member:addMod(mod, value)
     end
 
-    run.jobBonuses[member:getID()] = { key = key, mods = mods }
+    run.jobBonuses[member:getID()] = { key = key, mods = mods, ranks = ranks }
     member:setRunBonuses(bonuses)
     member:updateHealth()
+end
+
+local numerals = { '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X' }
+
+-- With the rank of each, such as Defense Bonus II, in the order of the game
+---@param member CBaseEntity
+---@param run table
+---@return string[]
+xi.roguelite.describeTraits = function(member, run)
+    local ranks = (run.jobBonuses[member:getID()] or {}).ranks or {}
+    local known = {}
+    for name, trait in pairs(xi.trait) do
+        if ranks[trait] then
+            local text = string.gsub(string.lower(string.gsub(name, '_', ' ')), '%f[%a]%a', string.upper)
+            text       = string.gsub(string.gsub(text, '%f[%a]Hp%f[%A]', 'HP'), '%f[%a][MT]p%f[%A]', string.upper)
+            table.insert(known, { trait = trait, text = string.format('%s%s', text, numerals[ranks[trait]] or string.format(' %d', ranks[trait])) })
+        end
+    end
+
+    table.sort(known, function(a, b)
+        return a.trait < b.trait
+    end)
+
+    local texts = {}
+    for _, entry in ipairs(known) do
+        table.insert(texts, entry.text)
+    end
+
+    return texts
+end
+
+---@param player CBaseEntity
+xi.roguelite.printTraits = function(player)
+    local run = xi.roguelite.runs[player:getID()]
+    for _, member in ipairs(run and xi.roguelite.getMembers(player) or {}) do
+        local texts = xi.roguelite.describeTraits(member, run)
+        player:printToPlayer(string.format('%s: %s', member:getName(), #texts > 0 and table.concat(texts, ', ') or 'no traits yet'), xi.msg.channel.SYSTEM_3)
+    end
+
+    if not run then
+        player:printToPlayer('Traits that you bought count during a run.', xi.msg.channel.SYSTEM_3)
+    end
 end

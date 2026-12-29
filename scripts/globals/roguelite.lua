@@ -222,6 +222,25 @@ local function findPlace(mob, enemy)
     return { x = x, y = y, z = z }
 end
 
+-- What the party has and what waits in a chest, because each accessory is found once
+local function getKnownGear(run)
+    local known = { unpack(run.found) }
+    for _, chest in ipairs(run.gearChests) do
+        for _, entry in ipairs(chest.visit == run.visit and not chest.taken and chest.pieces or {}) do
+            table.insert(known, entry)
+        end
+    end
+
+    return known
+end
+
+-- Everyone gets it with the next tick, or after the fight
+local function findGear(player, run, entry)
+    entry.visit = run.visit
+    table.insert(run.found, entry)
+    player:printToPlayer(string.format('Your party finds %s.', xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+end
+
 local function spawnEnemy(player, enemy)
     local room    = player:getInstance() or player:getZone()
     local x, y, z = unpack(enemy.spot)
@@ -284,6 +303,12 @@ local function spawnEnemy(player, enemy)
         run.kills = run.kills + 1
         payPoints(owner, run, xi.roguelite.pointsPerKill)
 
+        local isLucky = enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.enemyAccessoryChance
+        local dropped = isLucky and xi.roguelite.rollAccessory(getMembers(owner), getKnownGear(run))
+        if dropped then
+            findGear(owner, run, dropped)
+        end
+
         local objective = run.objectives[enemy.group]
         if objective and objective.needed then
             objective.needed = objective.needed - 1
@@ -326,6 +351,7 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
 
     return spawnEnemy(player,
     {
+        canDrop  = true,
         area     = area,
         zone     = kind.zone,
         template = kind.template,
@@ -1391,9 +1417,7 @@ xi.roguelite.openGearChest = function(player, chest)
     chest.npc:setStatus(xi.status.DISAPPEAR)
 
     for _, entry in ipairs(chest.pieces) do
-        entry.visit = run.visit
-        table.insert(run.found, entry)
-        player:printToPlayer(string.format('Your party finds %s.', xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+        findGear(player, run, entry)
     end
 
     xi.roguelite.rateFound(player, run)
@@ -1419,14 +1443,7 @@ local function placeGearChest(player, run, spot, armor, accessories)
         return false
     end
 
-    -- Each accessory is there once, so those in other chests count too
-    local known = { unpack(run.found) }
-    for _, other in ipairs(run.gearChests) do
-        for _, entry in ipairs(other.visit == run.visit and not other.taken and other.pieces or {}) do
-            table.insert(known, entry)
-        end
-    end
-
+    local known = getKnownGear(run)
     for _ = 1, accessories do
         local entry = xi.roguelite.rollAccessory(members, known)
         if entry then

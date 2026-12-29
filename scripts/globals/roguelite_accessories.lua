@@ -8,9 +8,10 @@ require('scripts/globals/roguelite_augments')
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
 
-xi.roguelite.hqChance          = 25 -- Of the HQ version when a piece has one, in percent
-xi.roguelite.sideAccessoryOdds = 33 -- Of an accessory in place of armor from a side objective, in percent
-xi.roguelite.levelsAhead       = 5  -- Pieces up to this far above the level of a member can be found
+xi.roguelite.enemyAccessoryChance = 3  -- Of an accessory from each ordinary enemy, in percent
+xi.roguelite.sideAccessoryOdds    = 33 -- Of an accessory in place of armor from a side objective, in percent
+xi.roguelite.hqChance             = 25 -- Of the HQ version when a piece has one, in percent
+xi.roguelite.levelsAhead          = 5  -- Pieces up to this far above the level of a member can be found
 
 local neck  = { xi.slot.NECK }
 local waist = { xi.slot.WAIST }

@@ -70,7 +70,7 @@ end
 * Turns the text into a table for the window. Lines that a newer server may add are left out.
 --]]
 function protocol.parse(text)
-    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {} };
+    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {} };
 
     local add = {
         quit = function (f)
@@ -126,6 +126,9 @@ function protocol.parse(text)
         end,
         bought = function (f)
             table.insert(state.bought, f[2]);
+        end,
+        trait = function (f)
+            table.insert(state.traits, f[2]);
         end,
     };
 

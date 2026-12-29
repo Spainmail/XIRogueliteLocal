@@ -577,6 +577,12 @@ local function render_effects(state, width)
         heading('Permanent boons', width);
         wrapped_text(colors.text, table.concat(state.bought, ', '), width);
     end
+
+    -- With their ranks, which the list of the game can't show
+    if (#state.traits > 0) then
+        heading('Traits', width);
+        wrapped_text(colors.text, table.concat(state.traits, ', '), width);
+    end
 end
 
 --[[

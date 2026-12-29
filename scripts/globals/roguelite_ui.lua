@@ -228,6 +228,10 @@ local function describeRun(player, run, left)
         end
     end
 
+    for _, trait in ipairs(xi.roguelite.describeTraits(player, run)) do
+        add('trait', trait)
+    end
+
     return table.concat(lines, '\n')
 end
 

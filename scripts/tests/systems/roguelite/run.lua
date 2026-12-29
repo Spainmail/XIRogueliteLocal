@@ -747,6 +747,78 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('counts each bought bonus of a trait as a rank', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, { 3, 6, 14, 27 }, false)
+        start()
+        player:setLevel(13)
+        wait(2)
+        local text = table.concat(xi.roguelite.describeTraits(player, getRun()), ', ')
+        assert(player:hasTrait(xi.trait.DEFENSE_BONUS), 'not in the list of the game')
+        assert(string.find(text, 'Defense Bonus', 1, true) and not string.find(text, 'Defense Bonus I', 1, true), text)
+
+        sendFromWindow('!run ui 1')
+        player:setLevel(27)
+        wait(2)
+        assert(player:getMod(xi.mod.DEF) > 0)
+        local state = assert(readWindow(), 'no news')
+        text        = table.concat(state.traits, ', ')
+        assert(string.find(text, 'Defense Bonus III', 1, true), text)
+    end)
+
+    it('lets an ordinary enemy drop an accessory, seldom', function()
+        start()
+        local lucky = false
+        stub('math.randomInt', function(low, high)
+            return lucky and high and low or high or low
+        end)
+
+        kill({ getEnemies()[1] })
+        wait(2)
+        assert(#getRun().found == 0, 'a drop without luck')
+
+        lucky = true
+        kill({ getEnemies()[1] })
+        wait(2)
+        local entry = assert(getRun().found[1], 'no drop')
+        assert(xi.roguelite.getAccessoryOfItem()[entry.item], entry.name)
+    end)
+
+    it('has enemies that attack first only if their family does', function()
+        goToRoom(3)
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            if member:getID() ~= player:getID() then
+                member:setHP(0)
+            end
+        end
+
+        player:setLevel(75)
+        wait(6) -- Enemies attack nobody at first
+
+        local gentle, orcs, angryOrcs = 0, 0, 0
+        for _, mob in ipairs(getEnemies(0)) do
+            local name     = mob:getName()
+            local isOrc    = string.find(name, 'Orcish') ~= nil
+            local isGentle = string.find(name, 'Hare') or string.find(name, 'Sheep') or string.find(name, 'Sapling') or string.find(name, 'Wasp')
+            if (isOrc and orcs < 3) or (isGentle and gentle < 3) then
+                for _ = 1, 4 do
+                    local pos   = mob:getPos()
+                    local angle = pos.rot * math.pi / 128
+                    player:setHP(player:getMaxHP())
+                    player.actions:move(pos.x + 2 * math.cos(angle), pos.y, pos.z - 2 * math.sin(angle))
+                    wait(1)
+                end
+
+                orcs      = orcs + (isOrc and 1 or 0)
+                angryOrcs = angryOrcs + (isOrc and mob:isEngaged() and 1 or 0)
+                gentle    = gentle + (isGentle and 1 or 0)
+                assert(isOrc or not mob:isEngaged(), string.format('%s attacks', name))
+            end
+        end
+
+        assert(gentle > 0 and orcs > 0, string.format('%d gentle and %d orcs', gentle, orcs))
+        assert(angryOrcs > 0, 'no orc attacks')
+    end)
+
     it('needs its own purchase for a support job', function()
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.THF, { 5, 8 }, true)
         player:changesJob(xi.job.THF)

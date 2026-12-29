@@ -15,6 +15,7 @@ close the game. Only `!run start` opens it at other times.
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run gear` | Changes what companions wear of the gear you found. The crystal offers it too |
+| `!run traits` | Tells the traits of the party with their ranks. Each bought bonus of a trait is a rank. The game itself can only list the names |
 | `!run end` | Ends the run and shows the results. The crystal offers this too, with everything earned kept |
 | `!run finish` | Leaves the results |
 
@@ -24,7 +25,8 @@ close the game. Only `!run start` opens it at other times.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
 - Enemies of the second and the fourth room have more HP, so that a skillchain is possible, and hit less hard in return.
-- No enemy is too weak to attack, however low its level is. Only those of the first room never attack first.
+- Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
+  Nobody is too strong for them, however low their level is. Those of the first room never attack first.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
 - Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
@@ -150,6 +152,7 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
   still empty on someone come first.
 - Each is found once in a run. A quarter are the HQ version if there is one. After the normal version the HQ one can
   still appear, but not the other way round. In the list, an HQ version always comes with its normal version.
+- Each ordinary enemy has a small chance to drop one (`enemyAccessoryChance`), straight into the gear of the party.
 - `lastLevel` is the highest level in the party at which a piece is still found, so that weak ones don't come up late.
   Pieces that stay good leave it out. What was found before can still be worn.
 - They have no augments to tell them from what somebody owned before, so a character variable remembers each that was

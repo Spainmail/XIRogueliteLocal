@@ -1104,7 +1104,9 @@ void CalculateJugPetStats(CBattleEntity* PMaster, CPetEntity* PPet)
     highestLvl    = std::min(highestLvl, capLevel);
 
     // Randomize: 0-2 lvls lower, less Monster Gloves(+1/+2) bonus
-    highestLvl -= xirand::GetRandomNumber(3 - std::clamp<int16>(PChar->getMod(xi::Mod::JUG_LEVEL_RANGE), 0, 2));
+    const int32 levelsBelow = xirand::GetRandomNumber(3 - std::clamp<int16>(PChar->getMod(xi::Mod::JUG_LEVEL_RANGE), 0, 2));
+
+    highestLvl = static_cast<uint8>(std::max(highestLvl - levelsBelow, 1));
 
     PPet->SetMLevel(std::min(PPet->getSpawnLevel(), highestLvl));
     LoadJugStats(PPet, PPetData); // follow monster calcs (w/o SJ)

@@ -11,7 +11,7 @@ namespace Roguelite
     {
         enum Column { Name, Race, Job, SubJob }
 
-        const string Nobody = "(nobody)", None = "none";
+        const string Nobody = "(empty)", None = "none";
         readonly World world;
         readonly Action<Action<Reporter>> run;                // does the work in the background, then calls Fresh
         readonly DataGridView list = Look.Grid(0, 0, Look.Wide, 100);
@@ -94,7 +94,7 @@ namespace Roguelite
             if (place >= places.Count) return;
             if (Party.Locked) { hint.Text = "Close the game to change your party."; return; }
             var one = places[place];
-            if (one == null && what != Column.Job) { hint.Text = "Nobody is in this place. Choose a job to bring somebody."; return; }
+            if (one == null && what != Column.Job) { hint.Text = "This place is empty. Choose a job to bring somebody."; return; }
             row = place; column = what;
             var cell = list.GetCellDisplayRectangle((int)what, place, false);
             var area = new Rectangle(list.Left + cell.Left, list.Top + cell.Top + 3, cell.Width - 2, cell.Height);

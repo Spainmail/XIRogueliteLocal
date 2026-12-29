@@ -95,7 +95,7 @@ also type these in the game's chat:
 
 ## Using the launcher
 
-- **PLAY:** your party. It can only change while the game is closed. To leave a place empty, choose *(nobody)* as its job.
+- **PLAY:** your party. It can only change while the game is closed. To leave a place empty, choose *(empty)* as its job.
 - **MACROS:** shows the macros of each job. Make them in the game as usual. Each job has its own: they are saved when you
   close the game, and are back when you play that job again.
 - **UPGRADES:** spend merits on new jobs and general upgrades, and job points on each job's bonuses,

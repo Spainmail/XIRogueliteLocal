@@ -30,7 +30,10 @@ local function listSkillchains(player)
     local chains = {}
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
-        if member:isCompanion() and not xi.companion.tactics.backLineJobs[member:getMainJob()] then
+        if
+            member:isCompanion() and
+            not xi.companion.tactics.backLineJobs[member:getMainJob()]
+        then
             for _, chain in ipairs(player:getSkillchainsWith(member)) do
                 table.insert(chains, chain)
             end

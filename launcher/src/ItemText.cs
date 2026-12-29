@@ -52,7 +52,7 @@ namespace Roguelite
             try
             {
                 var restored = 0;
-                foreach (var rel in Armor)
+                foreach (var rel in Armor.Concat(TraitText.All))
                 {
                     string file = Files.Inside(ffxi, rel), saved = Files.Inside(backup, rel);
                     if (!File.Exists(saved)) continue;
@@ -77,10 +77,7 @@ namespace Roguelite
 
         static int ApplyTo(string file, string saved, Dictionary<int, Line> lines, ref int found, Reporter to)
         {
-            var now = File.ReadAllBytes(file);
-            var marks = File.Exists(saved) ? Marks(saved) : new List<string>();
-            var ours = marks.Contains(Hash(now));          // Otherwise it is an original, perhaps from a game update
-            var original = ours ? File.ReadAllBytes(saved) : now;
+            var original = Original(file, saved);
             var made = (byte[])original.Clone();
             if (made.Length % Record != 0) { to.Say(Failed + file + " is not laid out as expected."); return 0; }
 
@@ -96,9 +93,25 @@ namespace Roguelite
             }
             found += done + odd;
             if (done + odd == 0) return 0;
-            var same = made.SequenceEqual(now);
+            var same = made.SequenceEqual(File.ReadAllBytes(file));
             to.Say($"  {file.Substring(file.IndexOf("ROM", StringComparison.Ordinal))}: {done} show the run's defense{(same ? " already" : "")}, {odd} could not be changed.{(why == null ? "" : " The first one: " + why)}");
             if (done == 0 || same) return 0;
+            Store(file, saved, original, made);
+            return done;
+        }
+
+        /// <summary>The file as the game had it: from the backup if we made this one, or as it is, perhaps from a game update.</summary>
+        internal static byte[] Original(string file, string saved)
+        {
+            var now = File.ReadAllBytes(file);
+            return File.Exists(saved) && Marks(saved).Contains(Hash(now)) ? File.ReadAllBytes(saved) : now;
+        }
+
+        /// <summary>Puts a changed file into the game, and the original into the backup.</summary>
+        internal static void Store(string file, string saved, byte[] original, byte[] made)
+        {
+            var marks = File.Exists(saved) ? Marks(saved) : new List<string>();
+            var ours = marks.Contains(Hash(File.ReadAllBytes(file)));
 
             // In this order, a crash at any point leaves a file that the next start recognizes
             Directory.CreateDirectory(Path.GetDirectoryName(saved));
@@ -106,7 +119,6 @@ namespace Roguelite
             marks.Add(Hash(made));
             Files.WriteSafely(MarkFile(saved), string.Join("\r\n", marks.Distinct()));
             Swap(file, made);
-            return done;
         }
 
         /// <summary>Changes the description of the item that starts there, or nothing if it doesn't look as expected. Returns what is wrong, or null.</summary>

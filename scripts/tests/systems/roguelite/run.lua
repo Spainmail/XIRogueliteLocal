@@ -91,12 +91,13 @@ describe('Roguelite run', function()
     end
 
     -- What the run window does with the packets since the last call. Returns the newest state, the
-    -- big words, and the chest whose boon window opened.
+    -- big words, the chest whose boon window opened, and the place of the arrow.
     local function readWindow()
         local read = protocol.new_reader()
         local banners = {}
         local state
         local chestIndex
+        local mark
         for _, packet in ipairs(player.packets:getIncoming()) do
             if packet.type == protocol.packet_id then
                 local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
@@ -105,6 +106,8 @@ describe('Roguelite run', function()
                     table.insert(banners, news.banner)
                 elseif news and news.show then
                     chestIndex = news.show
+                elseif news and news.mark then
+                    mark = news.mark
                 else
                     state = news or state
                 end
@@ -113,7 +116,7 @@ describe('Roguelite run', function()
 
         player.packets:clear()
 
-        return state, table.concat(banners, ' '), chestIndex
+        return state, table.concat(banners, ' '), chestIndex, mark
     end
 
     local function sendFromWindow(command)
@@ -1452,6 +1455,32 @@ describe('Roguelite run', function()
         assert(assert(getMarker(), 'not taken away')[20] == 3, 'still there')
         wait(2)
         assert(not getMarker(), 'came back')
+    end)
+
+    it('tells the window where the enemy of an objective is', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        local _, _, _, mark = readWindow()
+        assert(not mark, 'an arrow that nobody asked for')
+
+        sendFromWindow('!run track 1')
+        wait(2)
+        _, _, _, mark = readWindow()
+        assert(mark and mark[3], 'no place')
+
+        local isNear = false
+        for _, enemy in ipairs(getEnemies()) do
+            isNear = isNear or math.abs(mark[1] - enemy:getXPos()) < 5 and math.abs(mark[3] - enemy:getZPos()) < 5
+        end
+
+        assert(isNear, 'no enemy there')
+
+        -- Gone when the objective is done
+        kill(getEnemies())
+        wait(3)
+        _, _, _, mark = readWindow()
+        assert(mark and not mark[1], 'the arrow stayed')
     end)
 
     it('shows big words for what was achieved', function()

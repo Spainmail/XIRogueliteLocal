@@ -79,6 +79,10 @@ function protocol.parse(text)
         banner = function (f)
             state.banner = tostring(f[2]);
         end,
+        -- Where the enemy is that the player wants to find, or nothing
+        mark = function (f)
+            state.mark = { f[2], f[3], f[4] };
+        end,
         show = function (f)
             state.show = f[2];
         end,

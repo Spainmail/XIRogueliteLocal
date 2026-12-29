@@ -4,11 +4,8 @@
 
 require('common');
 
-local d3d   = require('d3d8');
-local ffi   = require('ffi');
-local imgui = require('imgui');
-
-local device = d3d.get_device();
+local camera    = require('camera');
+local imgui     = require('imgui');
 
 local banner = {
     font    = nil,
@@ -30,34 +27,17 @@ function banner.add(text)
     table.insert(banner.queue, text);
 end
 
---[[
-* Where a place above the player is on the screen, as parts of its width and height. Returns nil if it can't be seen.
---]]
+-- Above the player, or nil if that can't be seen
 local function get_position()
-    local _, view           = device:GetTransform(ffi.C.D3DTS_VIEW);
-    local _, projection     = device:GetTransform(ffi.C.D3DTS_PROJECTION);
-    local player            = GetPlayerEntity();
-    if (view == nil or projection == nil or player == nil) then
+    local player = GetPlayerEntity();
+    if (player == nil) then
         return nil;
     end
 
     -- Ashita calls the height Z, and it gets smaller upwards
-    local position  = player.Movement.LocalPosition;
-    local point     = { position.X, position.Z - above_head, position.Y, 1 };
-    for _, matrix in ipairs({ view, projection }) do
-        local moved = {};
-        for column = 0, 3 do
-            moved[column + 1] = point[1] * matrix.m[0][column] + point[2] * matrix.m[1][column] + point[3] * matrix.m[2][column] + point[4] * matrix.m[3][column];
-        end
-        point = moved;
-    end
-
-    if (point[4] <= 0.1) then
-        return nil;
-    end
-
-    local x, y = 0.5 + point[1] / point[4] / 2, 0.5 - point[2] / point[4] / 2;
-    if (x >= 0.05 and x <= 0.95 and y >= 0.05 and y <= 0.95) then
+    local position      = player.Movement.LocalPosition;
+    local x, y, ahead   = camera.project(position.X, position.Z - above_head, position.Y);
+    if (ahead and x >= 0.05 and x <= 0.95 and y >= 0.05 and y <= 0.95) then
         return x, y;
     end
     return nil;

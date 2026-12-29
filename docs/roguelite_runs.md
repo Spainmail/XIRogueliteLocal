@@ -204,9 +204,10 @@ Each chest has a window of its own for its boons. It opens by itself, and again 
 (`xi.roguelite.showChest`). Several can be open at once, and each can be made small to choose later. Chests that are left behind are lost, and the window warns about them before it leaves the zone. "Permanent
 boons" are the merit upgrades from the launcher.
 
-"Party Equipment" opens a window with what each companion wears, laid out like the equipment menu of the game and with
+"Party Equipment" opens a window with what the player and each companion wear, laid out like the equipment menu of the game and with
 its icons. A click on a slot lists what was found for it and fits, and a click on a piece puts it on. The
-player's own armor is in the menu of the game. "Found armor" in the run window only has the pieces from this zone.
+player changes gear in the menu of the game. Below is what was bought for the job in the launcher and is active at the
+current level (`xi.roguelite.describeJobBonuses`). "Found armor" in the run window only has the pieces from this zone.
 
 "Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on
 it. The server also sends the marker of the wide scan, for the map and the compass of the game. Only one objective is
@@ -218,6 +219,7 @@ resembles the menus of the game, whose own letters are small pictures. It was sl
 set closer together.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
+How far away the objectives are is a small message of its own, twice a second (`xi.roguelite.updateDistances`).
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on
 keeps the packets from the game. When you change what is sent, change `scripts/globals/roguelite_ui.lua` and
 `launcher/addons/roguelite/protocol.lua` together.

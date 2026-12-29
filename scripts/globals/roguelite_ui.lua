@@ -23,6 +23,10 @@ local trackingState = { START = 1, STOP = 3 }
 ---@type table<integer, string>
 local sent = {}
 
+-- The same for the distances
+---@type table<integer, string>
+local sentNear = {}
+
 -- Counts the messages, so that pieces of two are never mixed
 local serial = 0
 
@@ -83,8 +87,30 @@ local function getJobName(jobId)
     end
 end
 
--- What they wear, and which of the found armor they can wear
-local function describeCompanion(add, run, member)
+-- Which piece of the found armor someone wears there, or 0
+local function getFoundIndex(member, run, slot)
+    local worn  = xi.roguelite.getWornFound(member, run, slot)
+    local found = 0
+    for index, entry in ipairs(run.found) do
+        if worn == entry then
+            return index
+        end
+
+        -- Nobody writes down what the player puts on. Two of the same can't be told apart.
+        if not member:isCompanion() and entry.item == member:getEquipID(slot) then
+            if found > 0 then
+                return 0
+            end
+
+            found = index
+        end
+    end
+
+    return found
+end
+
+-- What they wear, and which of the found armor they can wear. The player is first.
+local function describeMember(add, run, member)
     local fitting = {}
     for index, entry in ipairs(run.found) do
         if member:canEquipItem(entry.item, true) then
@@ -93,20 +119,13 @@ local function describeCompanion(add, run, member)
     end
 
     local canChange = member:isAlive() and not member:isEngaged()
-    add('companion', member:getID(), member:getName(), canChange and 1 or 0, table.concat(fitting, ','), getJobName(member:getMainJob()), member:getMainLvl())
+    add(member:isCompanion() and 'companion' or 'player', member:getID(), member:getName(), canChange and 1 or 0, table.concat(fitting, ','), getJobName(member:getMainJob()), member:getMainLvl())
 
     for slot = xi.slot.MAIN, xi.slot.BACK do
         local item  = member:getEquippedItem(slot)
         local name  = item and string.gsub(string.gsub(item:getName(), '_', ' '), '%f[%a]%a', string.upper) or ''
-        local found = 0
-        for index, entry in ipairs(run.found) do
-            if xi.roguelite.getWornFound(member, run, slot) == entry then
-                found = index
-            end
-        end
-
         if item then
-            add('worn', slot, item:getID(), name, found)
+            add('worn', slot, item:getID(), name, getFoundIndex(member, run, slot))
         end
     end
 end
@@ -172,14 +191,13 @@ local function updateMarker(player, run, left)
     end
 end
 
-local function describeObjectives(add, player, run, left)
+local function describeObjectives(add, run, left)
     for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
         local objective = run.objectives[id]
         if objective then
-            local amount          = objective.needed or left[id] and #left[id] or 0
-            local isTracked       = run.tracked and run.tracked.visit == run.visit and run.tracked.id == id
-            local distance, point = xi.roguelite.findNearest(player, left[id])
-            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, distance or 0, point or '', id, isTracked and 1 or 0, objective.failed and 1 or 0)
+            local amount    = objective.needed or left[id] and #left[id] or 0
+            local isTracked = run.tracked and run.tracked.visit == run.visit and run.tracked.id == id
+            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, id, isTracked and 1 or 0, objective.failed and 1 or 0)
         end
     end
 end
@@ -205,11 +223,8 @@ local function describeLoot(add, player, run)
         add('armor', entry.name, xi.roguelite.describeStats(entry), entry.slot, entry.item, entry.visit == run.visit and 1 or 0)
     end
 
-    -- The player wears armor with the menu of the game
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
-        if member:isCompanion() then
-            describeCompanion(add, run, member)
-        end
+        describeMember(add, run, member)
 
         for _, text in ipairs(xi.roguelite.describeJobBonuses(member, run)) do
             add('upgrade', member:getName(), text)
@@ -235,7 +250,7 @@ local function describeRun(player, run, left)
     add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
     add('earned', run.points, run.merits, exp, player:getGil())
 
-    describeObjectives(add, player, run, left)
+    describeObjectives(add, run, left)
     describeLoot(add, player, run)
 
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
@@ -324,6 +339,32 @@ xi.roguelite.trackObjective = function(player, objectiveId)
     end
 end
 
+-- How far away the objectives are. This changes all the time, so it isn't in the big message.
+---@param player CBaseEntity
+---@param run table
+---@param left table<integer, CBaseEntity[]> The enemies of each group
+xi.roguelite.updateDistances = function(player, run, left)
+    if player:getLocalVar(windowVar) == 0 then
+        return
+    end
+
+    local lines = { 'near' }
+    for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
+        local distance, point = xi.roguelite.findNearest(player, left[id])
+        if distance then
+            table.insert(lines, string.format('near\t%d\t%d\t%s', id, distance, point))
+        end
+    end
+
+    local text = table.concat(lines, '\n')
+    if sentNear[player:getID()] ~= text then
+        sentNear[player:getID()] = text
+        send(player, text)
+    end
+
+    updateMarker(player, run, left)
+end
+
 -- Only sends what the window doesn't show yet
 ---@param player CBaseEntity
 ---@param run table?
@@ -351,7 +392,7 @@ xi.roguelite.updateWindow = function(player, run, left)
     end
 
     if run then
-        updateMarker(player, run, left)
+        xi.roguelite.updateDistances(player, run, left)
     end
 end
 
@@ -359,7 +400,8 @@ end
 ---@param player CBaseEntity
 ---@param isThere boolean
 xi.roguelite.connectWindow = function(player, isThere)
-    sent[player:getID()] = nil
+    sent[player:getID()]     = nil
+    sentNear[player:getID()] = nil
     player:setLocalVar(windowVar, isThere and 1 or 0)
 
     -- During a run the next tick does it

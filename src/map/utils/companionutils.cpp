@@ -26,6 +26,7 @@
 #include "common/settings.h"
 #include "common/utils.h"
 
+#include "ability.h"
 #include "ai/ai_container.h"
 #include "ai/controllers/companion_controller.h"
 #include "ai/helpers/gambits_container.h"
@@ -45,6 +46,7 @@
 #include "packets/c2s/0x00a_login.h"
 #include "packets/c2s/0x100_myroom_job.h"
 #include "party.h"
+#include "petutils.h"
 #include "spell.h"
 #include "status_effect_container.h"
 #include "weapon_skill.h"
@@ -103,6 +105,19 @@ constexpr auto kJobColumns = std::to_array<const char*>({
     "sch",
     "geo",
     "run",
+});
+
+// A summoner learns these without the fights that a player has them from
+constexpr auto kAvatars = std::to_array<std::pair<uint8, xi::Spell>>({
+    { 1, xi::Spell::Carbuncle },
+    { 20, xi::Spell::Ifrit },
+    { 20, xi::Spell::Titan },
+    { 20, xi::Spell::Leviathan },
+    { 20, xi::Spell::Garuda },
+    { 20, xi::Spell::Shiva },
+    { 20, xi::Spell::Ramuh },
+    { 65, xi::Spell::Fenrir },
+    { 65, xi::Spell::Diabolos },
 });
 
 struct CalledCompanion
@@ -341,6 +356,16 @@ auto logIn(CalledCompanion& called, CCharEntity* PMaster) -> CCharEntity*
     PChar->loc.zone->onEntityMoved(PChar);
     PChar->ReloadPartyInc();
 
+    if (PChar->loc.zone->CanUseMisc(xi::ZoneMisc::Pet))
+    {
+        if (PChar->shouldPetPersistThroughZoning())
+        {
+            petutils::SpawnPet(PChar, PChar->petZoningInfo.petID, true);
+        }
+
+        PChar->resetPetZoningInfo();
+    }
+
     return PChar;
 }
 
@@ -521,14 +546,12 @@ void capSkills(CCharEntity* PChar)
 // as the best one, so the spells go in the order they are learned.
 void learnSpells(CCharEntity* PChar, CMobSpellContainer& spells)
 {
-    // These need Tabula Rasa or an addendum, which the gambits don't use
-    constexpr auto kBook = xi::SpellRequirement::TabulaRasa | xi::SpellRequirement::AddendumBlack | xi::SpellRequirement::AddendumWhite;
-
+    // Companions don't use Tabula Rasa
     const auto levelNeeded = [&](CSpell* PSpell, const xi::Job job, const uint8 level) -> Maybe<uint8>
     {
-        const auto required  = PSpell->getJob(job);
-        const auto needsBook = job == xi::Job::SCH && (PSpell->getRequirements() & kBook) != xi::SpellRequirement::None;
-        if (job == xi::Job::NONE || needsBook || required == 0 || required > level)
+        const auto required         = PSpell->getJob(job);
+        const auto needsTwoHourMode = job == xi::Job::SCH && (PSpell->getRequirements() & xi::SpellRequirement::TabulaRasa) != xi::SpellRequirement::None;
+        if (job == xi::Job::NONE || needsTwoHourMode || required == 0 || required > level)
         {
             return std::nullopt;
         }
@@ -582,6 +605,36 @@ void learnSpells(CCharEntity* PChar, CMobSpellContainer& spells)
         charutils::addSpell(PChar, static_cast<uint16>(spellId));
         spells.AddSpell(spellId);
     }
+
+    if (PChar->GetMJob() == xi::Job::SMN)
+    {
+        for (const auto& [level, spellId] : kAvatars)
+        {
+            if (PChar->GetMLevel() >= level)
+            {
+                charutils::addSpell(PChar, static_cast<uint16>(spellId));
+            }
+        }
+    }
+}
+
+// The rolls that a corsair has from dice
+void learnRolls(CCharEntity* PChar)
+{
+    if (PChar->GetMJob() != xi::Job::COR && PChar->GetSJob() != xi::Job::COR)
+    {
+        return;
+    }
+
+    for (const auto* PAbility : ability::GetAbilities(xi::Job::COR))
+    {
+        if (PAbility != nullptr && PAbility->hasAddType(xi::AbilityAddType::Learned))
+        {
+            charutils::addLearnedAbility(PChar, std::to_underlying(PAbility->getID()));
+        }
+    }
+
+    charutils::BuildingCharAbilityTable(PChar);
 }
 
 void chooseWeaponSkills(CCharEntity* PChar, gambits::CGambitsContainer& gambitsContainer)
@@ -1189,6 +1242,7 @@ void companionutils::Prepare(CCharEntity* PChar, CCompanionController& controlle
 {
     capSkills(PChar);
     learnSpells(PChar, *controller.GetSpells());
+    learnRolls(PChar);
 
     auto& gambitsContainer = *controller.GetGambits();
     gambitsContainer.RemoveAllGambits();

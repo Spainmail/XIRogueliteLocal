@@ -599,6 +599,7 @@ public:
     auto canLearnSpell(uint16 spellID) -> uint32;
     void delSpell(uint16 spellID, const sol::optional<sol::table>& paramTable);
     auto getSetBlueSpells() -> sol::table;
+    void setBlueSpells(const sol::table& spells) const;
 
     void recalculateSkillsTable();
     void recalculateAbilitiesTable();

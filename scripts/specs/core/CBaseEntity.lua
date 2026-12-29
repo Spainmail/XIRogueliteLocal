@@ -2441,6 +2441,11 @@ end
 function CBaseEntity:knowsAbility(abilityID)
 end
 
+---@param spells table
+---@return nil
+function CBaseEntity:setBlueSpells(spells)
+end
+
 ---@param abilityID integer
 ---@return nil
 function CBaseEntity:addLearnedAbility(abilityID)

@@ -148,6 +148,8 @@ local function getBaseMPCost(player, ability)
     return baseMPCost
 end
 
+xi.job_utils.summoner.getBaseMPCost = getBaseMPCost
+
 local function getMPCost(baseMPCost, player, petskill)
     local mpCost = baseMPCost
 

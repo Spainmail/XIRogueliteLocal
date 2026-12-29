@@ -25,6 +25,7 @@ local marker    = require('marker');
 local protocol  = require('protocol');
 local volume    = require('volume');
 local report    = require('report');
+local traits    = require('traits');
 local window    = require('window');
 
 local default_settings = T{
@@ -110,6 +111,11 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         return;
     end
 
+    if (e.id == traits.packet_id and not e.injected) then
+        traits.received(e.data);
+        return;
+    end
+
     if (e.id == protocol.packet_id) then
         e.blocked = true;
         roguelite.tries = 0;
@@ -137,6 +143,12 @@ end);
 ashita.events.register('command', 'command_cb', function (e)
     local args = e.command:args();
     if (#args == 0 or args[1] ~= '/roguelite') then
+        return;
+    end
+
+    if (args[2] == 'traits') then
+        e.blocked = true;
+        print(chat.header(addon.name):append(chat.message(traits.toggle())));
         return;
     end
 

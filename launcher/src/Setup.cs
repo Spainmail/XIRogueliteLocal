@@ -243,7 +243,7 @@ namespace Roguelite
         {
             if (!Config.UseCopy) { if (Config.ItemTexts) to.Say("Item descriptions show the usual defense, because the game is not a separate copy (SETUP page)."); return; }
             var backup = Install.At("item-texts");
-            if (Config.ItemTexts) ItemText.Apply(Config.FfxiDir, Install.Server, backup, to);
+            if (Config.ItemTexts) { ItemText.Apply(Config.FfxiDir, Install.Server, backup, to); TraitText.Apply(Config.FfxiDir, backup, to); }
             else if (Directory.Exists(backup)) { ItemText.Restore(Config.FfxiDir, backup, to); Files.DeleteFolder(backup); }
         }
 

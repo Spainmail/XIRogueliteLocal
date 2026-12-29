@@ -37,6 +37,7 @@ local preparedVar = 'RoguelitePrepared'
 local basePartySize    = 3 -- With the player
 local firstRunMerits   = 10
 local tickMs           = 1000
+local halfTickMs       = 500 -- The run window shows new distances twice a second
 local sideObjectives   = 3
 local packDistance     = 12 -- Of a pack from its spot, so that two at the same spot are fought one after the other
 local wallDistance     = 2 -- Of an enemy from walls and ledges, so that it can be reached with a sword
@@ -1761,6 +1762,17 @@ local function tick(player, visit)
 
     player:timer(tickMs, function(playerArg)
         tick(playerArg, visit)
+    end)
+
+    player:timer(halfTickMs, function(playerArg)
+        if
+            run.visit == visit and
+            run.state == state.FIGHT and
+            run.arriving == 0 and
+            xi.roguelite.runs[playerArg:getID()] == run
+        then
+            xi.roguelite.updateDistances(playerArg, run, sweep(playerArg))
+        end
     end)
 
     -- Someone who is changing zones counts as dead

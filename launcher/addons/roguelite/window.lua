@@ -69,6 +69,7 @@ local grid = {
 };
 
 local padding   = 10;
+local max_lines = 12; -- Of job upgrades, before they become one text
 local edge      = 20; -- Between a window on the right and the edge of the screen
 
 local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoResize, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoSavedSettings,
@@ -415,11 +416,11 @@ local function render_gear(state, width, items, send, now)
         end
         imgui.SetCursorScreenPos({ left, top });
         imgui.Dummy({ width, math.ceil(#found / columns) * cell });
-    elseif (#state.companions > 0) then
+    elseif (state.player ~= nil) then
         heading('Gear', width);
     end
 
-    if (#state.companions > 0 and button('Party Equipment', { width, 0 }, now)) then
+    if (state.player ~= nil and button('Party Equipment', { width, 0 }, now)) then
         window.equipment = not window.equipment;
     end
 end
@@ -496,17 +497,51 @@ local function render_choices(state, companion, width, items, send, now)
     end
 end
 
+-- What was bought for the job in the launcher and is active at this level
+local function render_upgrades(texts, width)
+    heading('Active job upgrades', width);
+    if (#texts == 0) then
+        imgui.TextColored(colors.dim, 'None at this level');
+        return;
+    end
+
+    -- A line for each, while there is space for that
+    if (#texts > max_lines) then
+        wrapped_text(colors.text, table.concat(texts, ', '), width);
+        return;
+    end
+
+    for _, text in ipairs(texts) do
+        local name, value = text:match('^(.-) ([+-]%d.*)$');
+        if (name == nil) then
+            name, value = text:match('^(.-): (.+)$');
+        end
+
+        if (name == nil or imgui.CalcTextSize(name .. value) + 12 > width) then
+            wrapped_text(colors.text, text, width);
+        else
+            imgui.TextColored(colors.text, name);
+            right_text(colors.good, value, width);
+        end
+    end
+end
+
 --[[
-* What the companions wear. The player's own armor is not here, because the game has a menu for it.
+* What everyone wears, and what was bought for their job. The player changes armor in the menu of the game.
 --]]
 local function render_equipment_window(state, items, send, now)
-    if (not window.equipment or #state.companions == 0) then
+    local members = { state.player };
+    for _, companion in ipairs(state.companions) do
+        table.insert(members, companion);
+    end
+
+    if (not window.equipment or #members == 0) then
         window.equipment = false;
         return;
     end
 
-    local companion = state.companions[1];
-    for _, other in ipairs(state.companions) do
+    local companion = members[1];
+    for _, other in ipairs(members) do
         if (other.id == window.companion) then
             companion = other;
         end
@@ -522,7 +557,7 @@ local function render_equipment_window(state, items, send, now)
 
         -- Three names on a line
         local each = math.floor((width - 12) / 3);
-        for number, other in ipairs(state.companions) do
+        for number, other in ipairs(members) do
             if (number % 3 ~= 1) then
                 imgui.SameLine(0, 6);
             end
@@ -539,13 +574,18 @@ local function render_equipment_window(state, items, send, now)
         render_grid(state, companion, cell, items);
         imgui.SameLine(0, 10);
         imgui.BeginGroup();
-        render_choices(state, companion, side, items, send, now);
+        if (companion.is_player) then
+            wrapped_text(colors.dim, 'Change your own gear in the equipment menu of the game.', cell * 4 + 10 + side);
+        else
+            render_choices(state, companion, side, items, send, now);
+        end
         imgui.EndGroup();
 
+        render_upgrades(state.upgrades[companion.name] or {}, width);
         imgui.Dummy({ width, 2 });
-        if (not companion.can_change) then
+        if (not companion.is_player and not companion.can_change) then
             wrapped_text(colors.warning, ('%s can\'t change gear during a fight.'):format(companion.name), width);
-        else
+        elseif (not companion.is_player) then
             wrapped_text(colors.dim, 'Click a slot, then a piece on the right to put it on.', width);
         end
 

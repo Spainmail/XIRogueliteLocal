@@ -91,13 +91,14 @@ describe('Roguelite run', function()
     end
 
     -- What the run window does with the packets since the last call. Returns the newest state, the
-    -- big words, the chest whose boon window opened, and the place of the arrow.
+    -- big words, the chest whose boon window opened, the place of the arrow, and how far away the objectives are.
     local function readWindow()
         local read = protocol.new_reader()
         local banners = {}
         local state
         local chestIndex
         local mark
+        local near = {}
         for _, packet in ipairs(player.packets:getIncoming()) do
             if packet.type == protocol.packet_id then
                 local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
@@ -108,6 +109,8 @@ describe('Roguelite run', function()
                     chestIndex = news.show
                 elseif news and news.mark then
                     mark = news.mark
+                elseif news and news.near then
+                    near = news.near
                 else
                     state = news or state
                 end
@@ -116,7 +119,7 @@ describe('Roguelite run', function()
 
         player.packets:clear()
 
-        return state, table.concat(banners, ' '), chestIndex, mark
+        return state, table.concat(banners, ' '), chestIndex, mark, near
     end
 
     local function sendFromWindow(command)
@@ -1585,21 +1588,21 @@ describe('Roguelite run', function()
         player.packets:clear()
         getRun().upgrades          = { max_hp = 3, exp = 2 }
         getRun().copies.vigor      = 2
-        getRun().bonuses           = { { job = player:getMainJob(), level = 1, support = false, effects = { ['Max HP'] = 20 }, units = {} } }
         getRun().copies.quickening = 1
         wait(2)
 
-        state = assert(readWindow(), 'no answer in a run')
+        local near
+        state, _, _, _, near = readWindow()
+        assert(state, 'no answer in a run')
         assert(string.gsub(state.zone, ' ', '_') == player:getZoneName(), state.zone)
         assert(state.room == 1 and state.rooms == #xi.roguelite.rooms, 'wrong room')
         assert(state.state == protocol.state.FIGHT, 'not in a fight')
         assert(state.objectives[1].left == xi.roguelite.rooms[1].enemies, string.format('%s left', state.objectives[1].left))
-        assert(state.objectives[1].point ~= '', 'no direction')
+        assert(near[1] and near[1].distance >= 0 and near[1].point ~= '', 'no direction')
         assert(#state.effects == 2, string.format('%d effects', #state.effects))
         assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
         assert(state.bought[1] == 'Max HP +30', state.bought[1])
         assert(state.bought[#state.bought] == 'EXP +6%' and state.exp == 0, string.format('%s, %s%% EXP', state.bought[#state.bought], state.exp))
-        assert(state.upgrades[player:getName()][1] == 'Max HP +20', 'the upgrade is not listed')
     end)
 
     it('takes an upgrade and goes on from the window', function()
@@ -1787,6 +1790,67 @@ describe('Roguelite run', function()
         assert(assert(getMarker(), 'not taken away')[20] == 3, 'still there')
         wait(2)
         assert(not getMarker(), 'came back')
+    end)
+
+    it('tells the window what was bought for each job and is active', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, { 1, 2, 3, 50 }, false)
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local bonuses = player:getRogueliteBonuses()
+        local active  = {}
+        for _, bonus in ipairs(bonuses) do
+            for name in pairs(bonus.effects) do
+                active[name] = active[name] or bonus.level <= player:getMainLvl()
+            end
+        end
+
+        local function expectActive(state)
+            assert(state.player.name == player:getName() and state.player.level == player:getMainLvl(), 'not the player')
+            local shown = {}
+            for _, text in ipairs(state.upgrades[player:getName()] or {}) do
+                shown[string.match(text, '^(.-) [+-]%d') or text] = text
+            end
+
+            for name, isActive in pairs(active) do
+                assert((shown[name] ~= nil) == isActive, string.format('%s is %s', name, shown[name] or 'not shown'))
+            end
+
+            return shown
+        end
+
+        expectActive(assert(readWindow(), 'no answer'))
+
+        player:setLevel(3)
+        wait(3)
+        for _, bonus in ipairs(bonuses) do
+            for name in pairs(bonus.effects) do
+                active[name] = active[name] or bonus.level <= 3
+            end
+        end
+
+        local shown = expectActive(assert(readWindow(), 'no news after a level'))
+        assert(next(shown), 'nothing is active')
+    end)
+
+    it('tells the window how far away the enemies are twice a second', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        local state = readWindow()
+        assert(state, 'no answer')
+
+        -- A tick has two updates, and moving doesn't send everything again
+        local updates = spy('xi.roguelite.updateDistances')
+        local mob     = getEnemies()[1]
+        player:setPos(mob:getXPos() + 5, mob:getYPos(), mob:getZPos())
+        wait(4)
+        assert(#updates.calls >= 7, string.format('%d updates in 4 seconds', #updates.calls))
+
+        local news, _, _, _, near = readWindow()
+        assert(not news, 'everything was sent for a distance')
+        assert(near[1], 'no distance')
     end)
 
     it('tells the window where the enemy of an objective is', function()

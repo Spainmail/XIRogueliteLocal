@@ -71,6 +71,7 @@ end
 --]]
 function protocol.parse(text)
     local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {}, upgrades = {} };
+    local member; -- Of the party, for the lines after theirs
 
     local add = {
         quit = function (f)
@@ -100,7 +101,14 @@ function protocol.parse(text)
             state.points, state.merits, state.exp, state.gil = f[2], f[3], f[4], f[5] or 0;
         end,
         objective = function (f)
-            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7], id = f[8], tracked = f[9] == 1, failed = f[10] == 1 });
+            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], id = f[6], tracked = f[7] == 1, failed = f[8] == 1, distance = 0, point = '' });
+        end,
+        -- A message of its own, for how far away the objectives are. The first line has no fields.
+        near = function (f)
+            state.near = state.near or {};
+            if (f[2] ~= nil) then
+                state.near[f[2]] = { distance = f[3], point = f[4] };
+            end
         end,
         chest = function (f)
             table.insert(state.chests, { index = f[2], options = {} });
@@ -119,14 +127,19 @@ function protocol.parse(text)
             for index in tostring(f[5]):gmatch('%d+') do
                 fits[tonumber(index)] = true;
             end
-            table.insert(state.companions, { id = f[2], name = f[3], can_change = f[4] == 1, fits = fits, job = f[6], level = f[7], worn = {} });
+            member = { id = f[2], name = f[3], can_change = f[4] == 1, fits = fits, job = f[6], level = f[7], worn = {} };
+            table.insert(state.companions, member);
+        end,
+        player = function (f)
+            member = { id = f[2], name = f[3], is_player = true, fits = {}, job = f[6], level = f[7], worn = {} };
+            state.player = member;
         end,
         worn = function (f)
             -- found is the number of the piece in armor, or 0 for their own
-            state.companions[#state.companions].worn[f[2]] = { item = f[3], name = f[4], found = f[5] };
+            member.worn[f[2]] = { item = f[3], name = f[4], found = f[5] };
         end,
         upgrade = function (f)
-            -- the job point upgrades that work right now, by the name of the companion or the player
+            -- The job point upgrades that work right now, by the name of the companion or the player
             state.upgrades[f[2]] = state.upgrades[f[2]] or {};
             table.insert(state.upgrades[f[2]], f[3]);
         end,

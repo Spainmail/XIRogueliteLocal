@@ -29,13 +29,14 @@ xi.roguelite.rooms =
     { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 800 },
 }
 
-xi.roguelite.pointsPerKill  = 1
-xi.roguelite.spareEnemies   = 2 -- In small rooms, so that nobody has to search for the last ones
-xi.roguelite.enemyExp       = 400 -- More EXP from each enemy, in percent
-xi.roguelite.expPerRoom     = 3 -- More EXP for each cleared room, in percent
-xi.roguelite.gearPerChest   = 3 -- Armor pieces, until there are weapons and accessories to find
-xi.roguelite.sideGearChance = 20 -- Of a gear chest for all side objectives, in percent
-xi.roguelite.bossHPPerExtra = 0.25 -- For each party member beyond three
+xi.roguelite.pointsPerKill   = 1
+xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
+xi.roguelite.enemyExp        = 400 -- More EXP from each enemy, in percent
+xi.roguelite.expPerRoom      = 3 -- More EXP for each cleared room, in percent
+xi.roguelite.gearPerChest    = 3 -- Armor pieces, until there are weapons and accessories to find
+xi.roguelite.gearPerSide     = 1 -- In the gear chest of each side objective
+xi.roguelite.sideChestChance = 15 -- Of a boon chest for each side objective, in percent
+xi.roguelite.bossHPPerExtra  = 0.25 -- For each party member beyond three
 
 -- Enemies are names from the mobs.yaml of the zone, or from another one with zone and template. They can have any level.
 xi.roguelite.areas =

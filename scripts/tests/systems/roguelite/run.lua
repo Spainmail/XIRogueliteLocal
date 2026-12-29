@@ -689,15 +689,32 @@ describe('Roguelite run', function()
         assert(#getEnemies() > 0, 'no enemies')
     end)
 
-    it('leaves a chest for all side objectives, but not for some', function()
+    it('leaves gear for each side objective, and seldom a boon chest', function()
         goToRoom(3)
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            member:setLevel(math.max(7, member:getMainLvl()))
+        end
+
+        local lucky = false
+        stub('math.randomInt', function(low, high)
+            if lucky then
+                return high and low or 1
+            end
+
+            return high or low
+        end)
+
         kill(getEnemies(2))
+        wait(3)
+        assert(#getRun().gearChests == 1, string.format('%d gear chests', #getRun().gearChests))
+        assert(#getRun().gearChests[1].pieces == xi.roguelite.gearPerSide, 'the wrong number of pieces')
+        assert(#getRun().chests == 0, 'a boon chest without luck')
+
+        lucky = true
         kill(getEnemies(3))
         wait(3)
-        assert(#getRun().chests == 0, 'a chest too early')
-        kill(getEnemies(4))
-        wait(5)
-        assert(#getRun().chests == 1, string.format('%d chests', #getRun().chests))
+        assert(#getRun().gearChests == 2, string.format('%d gear chests after two', #getRun().gearChests))
+        assert(#getRun().chests == 1, 'no boon chest with luck')
     end)
 
     it('never leaves a treasure casket', function()

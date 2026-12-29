@@ -28,7 +28,7 @@ xi.roguelite.chestOdds =
     [roomType.MINI_BOSS] = { rare = 37, legendary = 8 },
 }
 
--- For finishing all side objectives of an open area
+-- For side objectives of an open area
 xi.roguelite.sideChestOdds = { rare = 24, legendary = 4 }
 
 -- mods are for each copy. most is how many copies have an effect, and needsMP hides it from a party without MP.

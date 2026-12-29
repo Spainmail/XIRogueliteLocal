@@ -70,7 +70,7 @@ the job points of the room and adds one option to its chest. Most can be finishe
 
 A chest offers three different upgrades, up to five with merits, and the player picks one. It counts for the
 whole party until the run is over, and copies stack. `!run` lists what the party has. There is one chest for
-each cleared room, one more for finishing every side objective of an open area, and one before the first room
+each cleared room, a 15% chance of one more for each side objective of an open area, and one before the first room
 with the early chest upgrade. Chests don't stay when the player leaves the room.
 
 Not built yet: the choice of gil in place of an upgrade, Haggler, and the legendary upgrades Second Wind,
@@ -98,7 +98,7 @@ numbers, run the tests of `roguelite.run`: they rewrite that file and fail once.
 ## Found armor
 
 The gear chest of a cleared room holds three pieces. It appears once someone can wear the first sets, at level 7, and
-not after the last room. Finishing every side objective of an open area has a 20% chance of one more. The pieces come
+not after the last room. Each side objective of an open area leaves one with a single piece. The pieces come
 from the best set that each member can wear, and those that the party doesn't have yet come first.
 
 Each piece rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in

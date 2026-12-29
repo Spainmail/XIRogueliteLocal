@@ -1363,8 +1363,8 @@ xi.roguelite.openGearChestAt = function(player, chestIndex)
     end
 end
 
-local function placeGearChest(player, run, spot)
-    local pieces = xi.roguelite.rollGear(getMembers(player), run.found, xi.roguelite.gearPerChest)
+local function placeGearChest(player, run, spot, amount)
+    local pieces = xi.roguelite.rollGear(getMembers(player), run.found, amount)
     if #pieces == 0 then
         return false
     end
@@ -1388,8 +1388,7 @@ end
 local function startRoom(player, run)
     local plan = run.plans[run.room]
 
-    run.state     = state.FIGHT
-    run.sidesLeft = nil
+    run.state = state.FIGHT
     spawnRoom[plan.room.type](player, run, plan)
     xi.roguelite.addBonus(player, run, plan)
     xi.roguelite.printStatus(player)
@@ -1462,7 +1461,7 @@ local function payExp(player, run)
     -- Nothing opens by itself, because players are still pressing buttons from the fight
     local isLast  = run.room >= #run.plans
     local spots   = getSpots(player, 3)
-    local hasGear = not isLast and placeGearChest(player, run, spots[3])
+    local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.gearPerChest)
     run.roomChest = placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
     if run.extraOption == run.visit then
         addOption(player, run, run.roomChest)
@@ -1549,40 +1548,17 @@ local function checkObjectives(player, run, left)
                 end
 
                 player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+
+                local spots = getSpots(player, 2)
+                if placeGearChest(player, run, spots[1], xi.roguelite.gearPerSide) then
+                    player:printToPlayer('A gear chest appears beside you.', xi.msg.channel.SYSTEM_3)
+                end
+
+                if math.randomInt(1, 100) <= xi.roguelite.sideChestChance then
+                    placeChest(player, run, xi.roguelite.sideChestOdds, spots[2])
+                    player:printToPlayer('There is a boon chest as well!', xi.msg.channel.SYSTEM_3)
+                end
             end
-        end
-    end
-
-    -- One more chest for all side objectives, where the last one was finished
-    local sidesLeft = 0
-    local sides     = 0
-    for _, objective in pairs(run.objectives) do
-        if objective.points and not objective.bonus then
-            sides = sides + 1
-            if not objective.done then
-                sidesLeft = sidesLeft + 1
-            end
-        end
-    end
-
-    if sidesLeft > 0 and sidesLeft < (run.sidesLeft or sides) then
-        player:printToPlayer(string.format('A boon chest appears after %d more side objective%s.', sidesLeft, sidesLeft > 1 and 's' or ''), xi.msg.channel.SYSTEM_3)
-    end
-
-    run.sidesLeft = sidesLeft
-
-    if sides > 0 and sidesLeft == 0 and run.sideChest ~= run.visit then
-        run.sideChest = run.visit
-
-        local spots = getSpots(player, 2)
-        placeChest(player, run, xi.roguelite.sideChestOdds, spots[1])
-        player:printToPlayer('Every side objective is done. A boon chest appears beside you.', xi.msg.channel.SYSTEM_3)
-
-        if
-            math.randomInt(1, 100) <= xi.roguelite.sideGearChance and
-            placeGearChest(player, run, spots[2])
-        then
-            player:printToPlayer('There is a gear chest as well!', xi.msg.channel.SYSTEM_3)
         end
     end
 end

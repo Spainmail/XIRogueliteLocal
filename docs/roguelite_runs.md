@@ -21,8 +21,10 @@ close the game. Only `!run start` opens it at other times.
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
-- Most EXP comes from enemies, which give five times the usual amount, and from side objectives. Clearing a room gives
+- Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
+- Enemies of the second and the fourth room have more HP, so that a skillchain is possible, and hit less hard in return.
+- No enemy is too weak to attack, however low its level is. Only those of the first room never attack first.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
 - Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
@@ -35,7 +37,8 @@ close the game. Only `!run start` opens it at other times.
 - Weapons and accessories can't be found yet, so everyone takes less damage in its place (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
-- Exits are closed.
+- Exits are closed. Whoever falls through a hole that has no way back up is put back at the entrance of the room.
+- Everyone is level 1 again as soon as they are home.
 
 ## Rewards
 
@@ -47,7 +50,7 @@ had merits is topped up to 10 at the end of its first run.
 
 A run is over once the last room is left, the player ends it, or everyone is down. Then the state is `RESULTS`: the
 player can't walk, no enemy is left, and the run window shows the results. Its button sends `!run finish`, which takes
-back the gear and brings the player home. Without the window a menu does the same. After a defeat this happens at the
+back the gear and brings the player home. A completed run has its own music until then (`xi.roguelite.victoryMusic`). Without the window a menu does the same. After a defeat this happens at the
 home point. Everything earned is already saved by then, so leaving the game loses nothing.
 
 ## Bonus objectives
@@ -58,7 +61,7 @@ the job points of the room and adds one option to its chest. Most can be finishe
 | Objective | Done when |
 | --- | --- |
 | Nobody falls | Nobody was down until the room was cleared |
-| Find the secret chest | The player is next to it. It is a chest with boons, which is the whole reward. Small rooms only |
+| Find the Hidden Coffer | The player is next to it. It is a chest with boons, which is the whole reward. Small rooms only |
 | Perform a skillchain | The party made the one that is named. From the second room, if the player and a companion can make one. How to make it is never shown |
 | Land a magic burst | Anyone bursts a nuke on a skillchain. From the fourth room, if the party can make a skillchain and someone knows a spell for it |
 | Defeat the bounty | The enemy with a name fell. It is two levels above the others, with twice the HP, and doesn't attack first. Small rooms from the second on |

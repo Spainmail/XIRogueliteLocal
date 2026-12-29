@@ -10,7 +10,7 @@ xi.roguelite = xi.roguelite or {}
 local roomType = xi.roguelite.roomType
 
 local bonusShare = 0.25 -- Of the job points of the room
-local findRange  = 6    -- Yalms from the secret chest
+local findRange  = 6    -- Yalms from the Hidden Coffer
 local hintRanges = { 15, 30 }
 
 local bountyLevels = 2 -- Above the other enemies
@@ -133,7 +133,7 @@ xi.roguelite.bonusObjectives =
             local spots = plan.area.secrets
             return
             {
-                text     = 'Find the secret chest',
+                text     = 'Find the Hidden Coffer',
                 isReward = true, -- The chest is all there is
                 chest    = xi.roguelite.placeSecretChest(player, run, spots[math.randomInt(1, #spots)]),
             }
@@ -142,16 +142,16 @@ xi.roguelite.bonusObjectives =
         update = function(player, run, objective)
             local distance = player:checkDistance(objective.chest.npc)
             if distance <= findRange or not objective.chest.isSecret then
-                objective.text = 'Find the secret chest'
+                objective.text = 'Find the Hidden Coffer'
                 xi.roguelite.revealChest(run, objective.chest)
                 xi.roguelite.completeBonus(player, run, objective)
                 return
             end
 
-            objective.text = 'Find the secret chest'
+            objective.text = 'Find the Hidden Coffer'
             for _, range in ipairs(hintRanges) do
                 if distance <= range then
-                    objective.text = string.format('Find the secret chest (within %d yalms)', range)
+                    objective.text = string.format('Find the Hidden Coffer (within %d yalms)', range)
                     return
                 end
             end

@@ -18,24 +18,26 @@ local roomType = xi.roguelite.roomType
 -- Rooms in order. points are job points for each job in the party, optional is for each side objective.
 -- levels is what ordinary enemies have. Clearing the room gives exp (sideExp for a side objective), and brings everyone to levelAfter who is still
 -- below. enemies is how many have to fall in a small room, some more are there. mainDamage is in percent.
--- Small rooms have packs of packSize. calm enemies don't attack first.
+-- Small rooms have packs of packSize. enemyHP and enemyAttack are in percent. Enemies live long enough for a skillchain,
+-- and hit less hard in return. calm enemies don't attack first.
 -- hard adds the harder enemies of a small room.
 xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, calm = true },
-    { type = roomType.SMALL,     levels = {  3,  5 }, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2 },
+    { type = roomType.SMALL,     levels = {  3,  5 }, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -30 },
     { type = roomType.OPEN,      levels = {  6,  8 }, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 112, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000 },
-    { type = roomType.SMALL,     levels = { 10, 12 }, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 12, packSize = 2, hard = true },
+    { type = roomType.SMALL,     levels = { 10, 12 }, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -30, hard = true },
     { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 800 },
 }
 
 xi.roguelite.pointsPerKill   = 1
 xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
-xi.roguelite.enemyExp        = 400 -- More EXP from each enemy, in percent
+xi.roguelite.enemyExp        = 150 -- More EXP from each enemy, in percent
 xi.roguelite.expPerRoom      = 3 -- More EXP for each cleared room, in percent
 xi.roguelite.gearPerChest    = 3 -- Armor pieces, until there are weapons and accessories to find
 xi.roguelite.gearPerSide     = 1 -- In the gear chest of each side objective
 xi.roguelite.sideChestChance = 15 -- Of a boon chest for each side objective, in percent
+xi.roguelite.victoryMusic    = 108 -- Vana'diel March, during the results of a completed run
 xi.roguelite.bossHPPerExtra  = 0.25 -- For each party member beyond three
 
 -- Enemies are names from the mobs.yaml of the zone, or from another one with zone and template. They can have any level.
@@ -43,6 +45,7 @@ xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
     -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
+    -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
     [roomType.SMALL] =
     {
@@ -69,6 +72,7 @@ xi.roguelite.areas =
             zone     = xi.zone.LEUJAOAM_SANCTUM,
             map      = xi.keyItem.MAP_OF_LEUJAOAM_SANCTUM,
             instance = 'roguelite_room',
+            bottom   = -20,
             spots    = { { -378, -28, 178 }, { -434, -24.5, 237 }, { -372, -28, 219 } },
             secrets  = { { -456, -28.8, 143 }, { -342, -27.9, 179 }, { -311, -27.9, 160 }, { -327, -28.4, 244 }, { -308, -30, 247 } },
             hard     = { 'Imp', 'Frozen_Bones', 'Gelid_Bhoot', 'Kudagitsune' },

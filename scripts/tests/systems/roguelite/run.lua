@@ -1242,6 +1242,109 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('brings back a player who fell through a hole', function()
+        start()
+        local area = useSmallArea(function(other)
+            return other.bottom
+        end)
+
+        local entrance = getRun().entrance
+        assert(entrance.y < area.bottom, 'the entrance is too deep')
+        for _, spot in ipairs(area.spots) do
+            assert(spot[2] < area.bottom, 'an enemy is too deep')
+        end
+
+        player:setPos(-336, -2, 184)
+        wait(2)
+        assert(math.abs(player:getYPos() - entrance.y) < 2, string.format('still at %.1f', player:getYPos()))
+    end)
+
+    it('has enemies that live longer and hit less hard in the second small room', function()
+        goToRoom(2)
+        local room = xi.roguelite.rooms[2]
+        for _, enemy in ipairs(getEnemies()) do
+            local maxHP = enemy:getMaxHP()
+            assert(enemy:getMod(xi.mod.ATTP) == room.enemyAttack, string.format('%d%% attack', enemy:getMod(xi.mod.ATTP)))
+            enemy:setMobLevel(enemy:getMainLvl()) -- Back to its usual HP
+            assert(maxHP > enemy:getMaxHP() * 1.4, string.format('%d HP instead of %d', maxHP, enemy:getMaxHP()))
+        end
+    end)
+
+    it('is attacked by enemies far below its level', function()
+        start()
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
+            if area.zone == xi.zone.MIDDLE_DELKFUTTS_TOWER then
+                getRun().plans[2].area  = area
+                getRun().plans[2].start = area.start
+            end
+        end
+
+        if player:getZoneID() == xi.zone.MIDDLE_DELKFUTTS_TOWER then
+            return -- Two rooms are never in the same zone
+        end
+
+        getRun().state = 3 -- Cleared
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(12)
+
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            if member:getID() ~= player:getID() then
+                member:setHP(0)
+            end
+        end
+
+        player:setLevel(75)
+        wait(6) -- Enemies attack nobody at first
+        local enemy = assert(getEnemies()[1], 'no enemies')
+        local pos   = enemy:getPos()
+        for _ = 1, 6 do
+            player.actions:move(pos.x + 3, pos.y, pos.z)
+            wait(1)
+        end
+
+        for _, mob in ipairs(getEnemies()) do
+            if mob:isEngaged() then
+                return
+            end
+        end
+
+        assert(false, 'nobody attacked')
+    end)
+
+    it('plays music for a completed run, and everyone is level 1 after it', function()
+        start()
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            member:setLevel(12)
+        end
+
+        getRun().cleared = #getRun().plans
+        player.packets:clear()
+        xi.roguelite.endRun(player)
+        assert(getRun().results.won, 'not won')
+
+        local slots = 0
+        for _, packet in ipairs(player.packets:getIncoming()) do
+            if
+                packet.type == 0x05F and
+                packet.data[6] + 256 * packet.data[7] == xi.roguelite.victoryMusic
+            then
+                slots = slots + 1
+            end
+        end
+
+        assert(slots == 4, string.format('music in %d slots', slots))
+        assert(player:getMainLvl() == 12, 'too early')
+
+        assert(xi.roguelite.confirmResults(player), 'no way out')
+        wait(12)
+        player.assert:inZone(xi.zone.WEST_RONFAURE)
+        local members = player:getPartyWithTrusts()
+        assert(#members == 3, string.format('%d members', #members))
+        for _, member in ipairs(members) do
+            assert(member:getMainLvl() == 1, string.format('%s is level %d', member:getName(), member:getMainLvl()))
+        end
+    end)
+
     it('shows the run in the window, only once something changes', function()
         sendFromWindow('!run ui 1')
         local state = assert(readWindow(), 'no answer without a run')

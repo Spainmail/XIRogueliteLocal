@@ -78,7 +78,6 @@ namespace Roguelite
         public List<Ability> abilities;                       // learned for free at their level
         public List<Bonus> bonuses;
 
-
         public class Skill
         {
             public class Step { public string rank; public int price; }

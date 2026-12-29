@@ -274,6 +274,32 @@ describe('Roguelite shop', function()
         assert(listed == 6, string.format('%d of 6 in the lists', listed))
     end)
 
+    it('is not the only source: enemies drop accessories and food', function()
+        local chances = { xi.roguelite.enemyAccessoryChance, xi.roguelite.gil.foodChance }
+        xi.roguelite.enemyAccessoryChance = 100
+        xi.roguelite.gil.foodChance       = 100
+        assert(xi.roguelite.start(player, companions))
+        wait(12)
+        local before = #getRun().found
+        killAll()
+        wait(2)
+        xi.roguelite.enemyAccessoryChance = chances[1]
+        xi.roguelite.gil.foodChance       = chances[2]
+
+        local accessories = 0
+        for _, entry in ipairs(getRun().found) do
+            accessories = accessories + (xi.roguelite.getAccessoryOfItem()[entry.item] and 1 or 0)
+        end
+
+        local food = 0
+        for _, itemId in ipairs({ xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item.APPLE_PIE }) do
+            food = food + player:getItemCount(itemId)
+        end
+
+        assert(#getRun().found > before and accessories > 0, 'no accessory')
+        assert(food > 0, 'no food')
+    end)
+
     it('is there after each zone, and its menus go on', function()
         goToShop()
         local run = getRun()

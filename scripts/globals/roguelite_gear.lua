@@ -1,7 +1,11 @@
 -----------------------------------
--- Starting gear of roguelite runs
--- Everyone starts in the clothes of their race, with a weapon for their job. It belongs to the run only.
+-- Gear of roguelite runs
+-- Everyone starts in the clothes of their race, with a weapon for their job. Armor that is found belongs to the
+-- whole party: whoever puts it on gets a copy, and gives it back for something else. All of it belongs to the run only.
 -- See docs/roguelite_runs.md
+-----------------------------------
+require('scripts/globals/roguelite_armor')
+require('scripts/globals/roguelite_augments')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -10,6 +14,12 @@ xi.roguelite = xi.roguelite or {}
 -- They outlive a server restart, so that a kit is always taken back.
 local kitJobVar   = '[Run]KitJob'
 local kitItemsVar = '[Run]KitItems'
+
+-- The found armor that they wear, one for each slot
+local foundVar = '[Run]Found%d'
+
+local armorSlots = { xi.slot.HEAD, xi.slot.BODY, xi.slot.HANDS, xi.slot.LEGS, xi.slot.FEET } -- In the order of the items of a set
+local pageSize   = 5 -- The game only has room for a short menu
 
 -- By job. Other jobs only get clothes for now.
 xi.roguelite.startingWeapons =
@@ -77,9 +87,37 @@ xi.roguelite.getKit = function(race, job)
     return kit
 end
 
+-- Takes back the found armor of a slot. A piece of their own has no augments, so it stays.
+---@param member CBaseEntity
+---@param slot xi.slot
+xi.roguelite.takeFound = function(member, slot)
+    local varName = string.format(foundVar, slot)
+    local itemId  = member:getCharVar(varName)
+    if itemId == 0 then
+        return
+    end
+
+    if member:getEquipID(slot) == itemId then
+        member:unequipItem(slot)
+    end
+
+    for _, item in ipairs(member:findItems(itemId, xi.inv.INVENTORY)) do
+        if item:getAugment(0)[1] > 0 then
+            member:delItemAt(itemId, 1, xi.inv.INVENTORY, item:getSlotID())
+            break
+        end
+    end
+
+    member:setCharVar(varName, 0)
+end
+
 -- Takes back what was given. What they owned before stays.
 ---@param member CBaseEntity
 xi.roguelite.takeKit = function(member)
+    for _, slot in ipairs(armorSlots) do
+        xi.roguelite.takeFound(member, slot)
+    end
+
     local items = member:getCharVar(kitItemsVar)
     if items == 0 then
         return
@@ -130,4 +168,300 @@ xi.roguelite.giveKit = function(member)
     member:setCharVar(kitItemsVar, items)
 
     return complete
+end
+
+-----------------------------------
+-- Found armor
+-----------------------------------
+
+---@param entry table From run.found
+---@return string
+xi.roguelite.describeFound = function(entry)
+    return string.format('%s (%s)', entry.name, xi.roguelite.describeAugments(entry.augments))
+end
+
+-- What this member wears of the party's armor
+---@param member CBaseEntity
+---@param run table
+---@param slot xi.slot
+---@return table? entry
+xi.roguelite.getWornFound = function(member, run, slot)
+    local entry = (run.worn[member:getID()] or {})[slot]
+
+    return entry and member:getEquipID(slot) == entry.item and entry or nil
+end
+
+-- How good a piece is for this member at this level, where a point of defense is 1
+---@param member CBaseEntity
+---@param itemId integer
+---@param augments { name: string, value: integer }[]
+---@return number
+xi.roguelite.getWorth = function(member, itemId, augments)
+    local item = GetReadOnlyItem(itemId)
+    if itemId == 0 or not item then
+        return 0
+    end
+
+    local job   = member:getMainJob()
+    local worth = item:getMod(xi.mod.DEF)
+    local entry = xi.roguelite.getSetOfItem()[itemId]
+    local full  = entry and xi.roguelite.getSetDefense(entry.set, job, member:getMainLvl())
+    if full then
+        worth = worth * full / entry.own
+    end
+
+    -- Only those that suit the job
+    local lists  = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+    local useful = { HASTE = true }
+    for _, name in ipairs(lists.basic) do
+        useful[name] = true
+    end
+
+    for _, name in ipairs(lists.special) do
+        useful[name] = true
+    end
+
+    for _, found in ipairs(augments) do
+        local augment = xi.roguelite.augments[found.name]
+        if useful[found.name] and (not augment.jobs or augment.jobs[job]) then
+            worth = worth + augment.worth * found.value
+        end
+    end
+
+    return worth
+end
+
+-- Different pieces that someone in the party can wear now, from the best set they can find
+---@param members CBaseEntity[]
+---@param found table[] What the party has
+---@param amount integer
+---@return table[] entries
+xi.roguelite.rollGear = function(members, found, amount)
+    local have = {}
+    for _, entry in ipairs(found) do
+        have[entry.item] = true
+    end
+
+    local new, again = {}, {}
+    local listed     = {}
+    for _, member in ipairs(members) do
+        local best
+        for _, set in ipairs(xi.roguelite.armorSets) do
+            if
+                set.levels[1] <= member:getMainLvl() and
+                (not best or set.levels[1] > best.levels[1]) and
+                utils.contains(xi.roguelite.archetypeOfJob[member:getMainJob()], set.wearers) and
+                member:canEquipItem(set.items[1], true)
+            then
+                best = set
+            end
+        end
+
+        for i, itemId in ipairs(best and best.items or {}) do
+            if member:canEquipItem(itemId, true) and not listed[itemId] then
+                listed[itemId] = true
+                table.insert(have[itemId] and again or new, { item = itemId, slot = armorSlots[i], level = best.levels[1] })
+            end
+        end
+    end
+
+    local entries = {}
+    for _ = 1, amount do
+        local pool = #new > 0 and new or again
+        if #pool == 0 then
+            break
+        end
+
+        local entry   = table.remove(pool, math.randomInt(1, #pool))
+        local wearers = {}
+        for _, member in ipairs(members) do
+            if member:canEquipItem(entry.item, true) then
+                table.insert(wearers, member)
+            end
+        end
+
+        -- The augments suit one of those who can wear it
+        entry.augments = xi.roguelite.rollAugments(wearers[math.randomInt(1, #wearers)], entry.slot, entry.level)
+        entry.rated    = {}
+        entry.name     = string.gsub(GetReadOnlyItem(entry.item):getName(), '_', ' ')
+        entry.name     = string.gsub(entry.name, '%f[%a]%a', string.upper)
+        table.insert(entries, entry)
+    end
+
+    return entries
+end
+
+-- Gives them a copy, and takes back what they wore of the party's armor in that slot
+---@param member CBaseEntity
+---@param run table
+---@param entry table
+---@return boolean success
+xi.roguelite.wearFound = function(member, run, entry)
+    if
+        not member:canEquipItem(entry.item, true) or
+        member:isEngaged() or
+        member:isDead()
+    then
+        return false
+    end
+
+    local before = xi.roguelite.getWornFound(member, run, entry.slot)
+    if before == entry then
+        return true
+    end
+
+    xi.roguelite.takeFound(member, entry.slot)
+
+    local exdata = xi.roguelite.packAugments(entry.augments)
+    if member:addItem({ id = entry.item, silent = true, exdata = exdata }) then
+        member:setCharVar(string.format(foundVar, entry.slot), entry.item)
+        member:equipItem(entry.item, xi.inv.INVENTORY, entry.slot)
+    end
+
+    -- With the same piece of their own in the bag, that one is put on
+    local worn = member:getEquippedItem(entry.slot)
+    if
+        not worn or
+        worn:getID() ~= entry.item or
+        worn:getAugment(0)[1] ~= exdata.augments[1].id
+    then
+        xi.roguelite.takeFound(member, entry.slot)
+        if before then
+            run.worn[member:getID()][entry.slot] = nil
+            xi.roguelite.wearFound(member, run, before)
+        end
+
+        return false
+    end
+
+    run.worn[member:getID()]             = run.worn[member:getID()] or {}
+    run.worn[member:getID()][entry.slot] = entry
+    xi.roguelite.updateArmor(member)
+
+    return true
+end
+
+-- Each companion looks at each piece once, as soon as they can wear it and don't fight. What the player chooses later
+-- stays on.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.rateFound = function(player, run)
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        for _, entry in ipairs(run.found) do
+            if
+                member:isCompanion() and
+                not entry.rated[member:getID()] and
+                not member:isEngaged() and
+                member:isAlive() and
+                member:canEquipItem(entry.item, true)
+            then
+                entry.rated[member:getID()] = true
+
+                local worn     = xi.roguelite.getWornFound(member, run, entry.slot)
+                local wornItem = member:getEquipID(entry.slot)
+                if
+                    xi.roguelite.getWorth(member, entry.item, entry.augments) > xi.roguelite.getWorth(member, wornItem, worn and worn.augments or {}) and
+                    xi.roguelite.wearFound(member, run, entry)
+                then
+                    player:printToPlayer(string.format('%s puts on %s.', member:getName(), xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+                end
+            end
+        end
+    end
+end
+
+-- The game closes a menu after its option has run, so the next one waits a moment
+local function openLater(player, menu)
+    player:timer(50, function(playerArg)
+        playerArg:customMenu(menu)
+    end)
+end
+
+local close =
+{
+    'Close',
+    function()
+    end,
+}
+
+-- The pieces that this member can wear, the newest first
+local function openPieces(player, run, memberId, page)
+    local member = GetPlayerByID(memberId)
+    if not member or xi.roguelite.runs[player:getID()] ~= run then
+        return
+    end
+
+    local fitting = {}
+    for i = #run.found, 1, -1 do
+        local entry = run.found[i]
+        if member:canEquipItem(entry.item, true) then
+            table.insert(fitting, entry)
+        end
+    end
+
+    local options = { close }
+    local first   = (page - 1) * pageSize
+    for i = first + 1, math.min(first + pageSize, #fitting) do
+        local entry  = fitting[i]
+        local isWorn = xi.roguelite.getWornFound(member, run, entry.slot) == entry
+        player:printToPlayer(string.format('%d: %s%s', i, xi.roguelite.describeFound(entry), isWorn and ', worn now' or ''), xi.msg.channel.SYSTEM_3)
+
+        -- Names in a menu have to differ, and the same piece can be there twice
+        if not isWorn then
+            table.insert(options,
+            {
+                string.format('%d: %s', i, entry.name),
+                function(playerArg)
+                    local memberArg = GetPlayerByID(memberId)
+                    if
+                        not memberArg or
+                        xi.roguelite.runs[playerArg:getID()] ~= run or
+                        not xi.roguelite.wearFound(memberArg, run, entry)
+                    then
+                        playerArg:printToPlayer('That can\'t be put on now. It needs a free place in the bag, without a piece of the same name, and nobody can change during a fight.', xi.msg.channel.SYSTEM_3)
+                        return
+                    end
+
+                    playerArg:printToPlayer(string.format('%s puts on %s.', memberArg:getName(), xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+                    openPieces(playerArg, run, memberId, page)
+                end,
+            })
+        end
+    end
+
+    if #fitting > first + pageSize then
+        table.insert(options,
+        {
+            'Older pieces',
+            function(playerArg)
+                openPieces(playerArg, run, memberId, page + 1)
+            end,
+        })
+    end
+
+    openLater(player, { title = string.format('Armor for %s', member:getName()), options = options })
+end
+
+-- Lets the player choose for everyone
+---@param player CBaseEntity
+xi.roguelite.openGear = function(player)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or #run.found == 0 then
+        player:printToPlayer('Your party has not found any armor yet.', xi.msg.channel.SYSTEM_3)
+        return
+    end
+
+    local options = { close }
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        local memberId = member:getID()
+        table.insert(options,
+        {
+            member:getName(),
+            function(playerArg)
+                openPieces(playerArg, run, memberId, 1)
+            end,
+        })
+    end
+
+    openLater(player, { title = 'Whose armor?', options = options })
 end

@@ -48,25 +48,30 @@ xi.roguelite.levelsPerLateDefense = 5 -- After its best levels, a full set gains
 
 -- levels are the best ones of a set. defense is that of the full set at the first and at the last of them.
 -- Where several archetypes share a set, the job of the wearer decides which numbers count.
+-- wearers are those who find it in a run. Others may still be able to wear it. items are head, body, hands, legs and feet.
 xi.roguelite.armorSets =
 {
     -- From level 7, 8 or 10
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.FACEGUARD, xi.item.SCALE_MAIL, xi.item.SCALE_FINGER_GAUNTLETS, xi.item.SCALE_CUISSES, xi.item.SCALE_GREAVES },
         levels  = { 10, 14 },
         defense = { 30, 37 },
     },
     {
+        wearers = { archetype.MARTIAL },
         items   = { xi.item.HACHIMAKI, xi.item.KENPOGI, xi.item.TEKKO, xi.item.SITABAKI, xi.item.KYAHAN },
         levels  = { 8, 14 },
         defense = { 21, 32 },
     },
     {
+        wearers = { archetype.SCOUT, archetype.HEAVY },
         items   = { xi.item.LEATHER_BANDANA, xi.item.LEATHER_VEST, xi.item.LEATHER_GLOVES, xi.item.LEATHER_TROUSERS, xi.item.LEATHER_HIGHBOOTS },
         levels  = { 7, 14 },
         defense = { 19, 30 },
     },
     {
+        wearers = { archetype.HEALER, archetype.CASTER },
         items   = { xi.item.CIRCLET, xi.item.ROBE, xi.item.CUFFS, xi.item.SLOPS, xi.item.ASH_CLOGS },
         levels  = { 7, 14 },
         defense = { 17, 24 },
@@ -74,26 +79,31 @@ xi.roguelite.armorSets =
 
     -- Level 15
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.ENYOS_MASK, xi.item.ENYOS_BREASTPLATE, xi.item.ENYOS_GAUNTLETS, xi.item.ENYOS_CUISSES, xi.item.ENYOS_LEGGINGS },
         levels  = { 15, 24 },
         defense = { 39, 64 },
     },
     {
+        wearers = { archetype.MARTIAL },
         items   = { xi.item.HOSHIKAZU_HACHIMAKI, xi.item.HOSHIKAZU_GI, xi.item.HOSHIKAZU_TEKKO, xi.item.HOSHIKAZU_HAKAMA, xi.item.HOSHIKAZU_KYAHAN },
         levels  = { 15, 24 },
         defense = { 33, 54 },
     },
     {
+        wearers = { archetype.SCOUT },
         items   = { xi.item.NJORDS_MASK, xi.item.NJORDS_JERKIN, xi.item.NJORDS_GLOVES, xi.item.NJORDS_TROUSERS, xi.item.NJORDS_LEDELSENS },
         levels  = { 15, 24 },
         defense = { 31, 51 },
     },
     {
+        wearers = { archetype.HEALER },
         items   = { xi.item.ANUS_TIARA, xi.item.ANUS_DOUBLET, xi.item.ANUS_GAGES, xi.item.ANUS_BRAIS, xi.item.ANUS_GAITERS },
         levels  = { 15, 24 },
         defense = { 26, 45 },
     },
     {
+        wearers = { archetype.CASTER },
         items   = { xi.item.NEMAINS_CROWN, xi.item.NEMAINS_ROBE, xi.item.NEMAINS_CUFFS, xi.item.NEMAINS_SLOPS, xi.item.NEMAINS_SABOTS },
         levels  = { 15, 24 },
         defense = { 25, 42 },
@@ -101,26 +111,31 @@ xi.roguelite.armorSets =
 
     -- Level 25
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.PHOBOSS_MASK, xi.item.PHOBOSS_CUIRASS, xi.item.PHOBOSS_GAUNTLETS, xi.item.PHOBOSS_CUISSES, xi.item.PHOBOSS_SABATONS },
         levels  = { 25, 34 },
         defense = { 66, 78 },
     },
     {
+        wearers = { archetype.MARTIAL },
         items   = { xi.item.TSUKIKAZU_JINPACHI, xi.item.TSUKIKAZU_TOGI, xi.item.TSUKIKAZU_GOTE, xi.item.TSUKIKAZU_HAIDATE, xi.item.TSUKIKAZU_SUNE_ATE },
         levels  = { 25, 34 },
         defense = { 56, 67 },
     },
     {
+        wearers = { archetype.SCOUT },
         items   = { xi.item.FREYRS_MASK, xi.item.FREYRS_JERKIN, xi.item.FREYRS_GLOVES, xi.item.FREYRS_TROUSERS, xi.item.FREYRS_LEDELSENS },
         levels  = { 25, 34 },
         defense = { 53, 62 },
     },
     {
+        wearers = { archetype.HEALER },
         items   = { xi.item.EAS_TIARA, xi.item.EAS_DOUBLET, xi.item.EAS_DASTANAS, xi.item.EAS_BRAIS, xi.item.EAS_CRACKOWS },
         levels  = { 25, 34 },
         defense = { 47, 56 },
     },
     {
+        wearers = { archetype.CASTER },
         items   = { xi.item.BODBS_CROWN, xi.item.BODBS_ROBE, xi.item.BODBS_CUFFS, xi.item.BODBS_SLOPS, xi.item.BODBS_PIGACHES },
         levels  = { 25, 34 },
         defense = { 44, 53 },
@@ -128,26 +143,31 @@ xi.roguelite.armorSets =
 
     -- Level 35
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.DEIMOSS_MASK, xi.item.DEIMOSS_CUIRASS, xi.item.DEIMOSS_GAUNTLETS, xi.item.DEIMOSS_CUISSES, xi.item.DEIMOSS_LEGGINGS },
         levels  = { 35, 44 },
         defense = { 80, 110 },
     },
     {
+        wearers = { archetype.MARTIAL },
         items   = { xi.item.HIKAZU_KABUTO, xi.item.HIKAZU_HARA_ATE, xi.item.HIKAZU_GOTE, xi.item.HIKAZU_HAKAMA, xi.item.HIKAZU_SUNE_ATE },
         levels  = { 35, 44 },
         defense = { 68, 95 },
     },
     {
+        wearers = { archetype.SCOUT },
         items   = { xi.item.FREYAS_MASK, xi.item.FREYAS_JERKIN, xi.item.FREYAS_GLOVES, xi.item.FREYAS_TROUSERS, xi.item.FREYAS_LEDELSENS },
         levels  = { 35, 44 },
         defense = { 64, 88 },
     },
     {
+        wearers = { archetype.HEALER },
         items   = { xi.item.ENLILS_TIARA, xi.item.ENLILS_GAMBISON, xi.item.ENLILS_KOLLUKS, xi.item.ENLILS_BRAYETTES, xi.item.ENLILS_CRACKOWS },
         levels  = { 35, 44 },
         defense = { 58, 84 },
     },
     {
+        wearers = { archetype.CASTER },
         items   = { xi.item.MACHAS_CROWN, xi.item.MACHAS_COAT, xi.item.MACHAS_CUFFS, xi.item.MACHAS_SLOPS, xi.item.MACHAS_PIGACHES },
         levels  = { 35, 44 },
         defense = { 55, 84 },
@@ -155,26 +175,31 @@ xi.roguelite.armorSets =
 
     -- Level 45
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.ATES_MASK, xi.item.ATES_CUIRASS, xi.item.ATES_GAUNTLETS, xi.item.ATES_FLANCHARD, xi.item.ATES_SOLLERETS },
         levels  = { 45, 54 },
         defense = { 114, 116 },
     },
     {
+        wearers = { archetype.MARTIAL },
         items   = { xi.item.GENTA_KABUTO, xi.item.GENTA_HARA_ATE, xi.item.GENTA_GOTE, xi.item.GENTA_NO_HAKAMA, xi.item.GENTA_SUNE_ATE },
         levels  = { 45, 54 },
         defense = { 97, 102 },
     },
     {
+        wearers = { archetype.SCOUT },
         items   = { xi.item.IDIS_MASK, xi.item.IDIS_JERKIN, xi.item.IDIS_GLOVES, xi.item.IDIS_TROUSERS, xi.item.IDIS_LEDELSENS },
         levels  = { 45, 54 },
         defense = { 91, 92 },
     },
     {
+        wearers = { archetype.HEALER },
         items   = { xi.item.NAMRUS_TIARA, xi.item.NAMRUS_JUBBAH, xi.item.NAMRUS_DASTANAS, xi.item.NAMRUS_SHALWAR, xi.item.NAMRUS_CRACKOWS },
         levels  = { 45, 54 },
         defense = { 86, 91 },
     },
     {
+        wearers = { archetype.CASTER },
         items   = { xi.item.NEITS_CROWN, xi.item.NEITS_COAT, xi.item.NEITS_CUFFS, xi.item.NEITS_SLOPS, xi.item.NEITS_PIGACHES },
         levels  = { 45, 54 },
         defense = { 86, 91 },
@@ -182,11 +207,13 @@ xi.roguelite.armorSets =
 
     -- Level 55
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.FOURTH_DIVISION_ARMET, xi.item.FOURTH_DIVISION_CUIRASS, xi.item.FOURTH_DIVISION_GAUNTLETS, xi.item.FOURTH_DIVISION_CUISSES, xi.item.FOURTH_DIVISION_SABATONS },
         levels  = { 55, 67 },
         defense = { 117, 131 },
     },
     {
+        wearers = { archetype.MARTIAL, archetype.SCOUT, archetype.HEALER, archetype.CASTER },
         items   = { xi.item.COBRA_UNIT_HAT, xi.item.COBRA_UNIT_COAT, xi.item.COBRA_UNIT_CUFFS, xi.item.COBRA_UNIT_SLOPS, xi.item.COBRA_UNIT_PIGACHES },
         levels  = { 55, 67 },
 
@@ -201,11 +228,13 @@ xi.roguelite.armorSets =
 
     -- Level 68
     {
+        wearers = { archetype.HEAVY },
         items   = { xi.item.FOURTH_DIVISION_HAUBE, xi.item.FOURTH_DIVISION_BRUNNE, xi.item.FOURTH_DIVISION_HENTZES, xi.item.FOURTH_DIVISION_SCHOSS, xi.item.FOURTH_DIVISION_SCHUHS },
         levels  = { 68, 71 },
         defense = { 132, 140 },
     },
     {
+        wearers = { archetype.MARTIAL, archetype.SCOUT },
         items   = { xi.item.COBRA_UNIT_CAP, xi.item.COBRA_UNIT_HARNESS, xi.item.COBRA_UNIT_MITTENS, xi.item.COBRA_UNIT_SUBLIGAR, xi.item.COBRA_UNIT_LEGGINGS },
         levels  = { 68, 71 },
 
@@ -216,6 +245,7 @@ xi.roguelite.armorSets =
         },
     },
     {
+        wearers = { archetype.HEALER, archetype.CASTER },
         items   = { xi.item.COBRA_UNIT_CLOCHE, xi.item.COBRA_UNIT_ROBE, xi.item.COBRA_UNIT_GLOVES, xi.item.COBRA_UNIT_TREWS, xi.item.COBRA_UNIT_CRACKOWS },
         levels  = { 68, 71 },
         defense = { 97, 108 },

@@ -16,6 +16,7 @@ local usage =
     '!run: tells what to do and where',
     '!run start: opens the menu that starts a run',
     '!run next: goes on once a room is cleared',
+    '!run gear: changes who wears what of the armor you found',
     '!run end: gives up',
 }
 
@@ -32,6 +33,8 @@ commandObj.onTrigger = function(player, action, first, second)
         if not xi.roguelite.nextRoom(player) then
             player:printToPlayer('You can go on once the room is cleared.')
         end
+    elseif action == 'gear' then
+        xi.roguelite.openGear(player)
     elseif action == 'end' then
         xi.roguelite.endRun(player)
     elseif action == 'ui' then

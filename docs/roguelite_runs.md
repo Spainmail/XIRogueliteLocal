@@ -13,18 +13,19 @@ opens it at other times.
 | `!run start` | Opens the start menu. The party is made on the PARTY page of the launcher |
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
+| `!run gear` | Changes who wears what of the armor you found. The crystal offers it too |
 | `!run end` | Ends the run. The crystal offers this too, with everything earned kept |
 
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Clearing a room gets everyone up, heals them and brings them to the level that the next room is made for.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
-- A cleared room leaves an upgrade chest and a crystal beside the player. Neither opens by itself.
+- A cleared room leaves an upgrade chest, a gear chest and a crystal beside the player. None of them opens by itself.
 - Small areas give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
   ends. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
-- Runs give no other gear yet, so everyone takes less damage in its place (`xi.roguelite.gearMods`).
+- Weapons and accessories can't be found yet, so everyone takes less damage in its place (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
 - Exits are closed.
@@ -64,6 +65,21 @@ The sets and their numbers are in `scripts/globals/roguelite_armor.lua`. The lau
 defense of each piece into the item descriptions of the game, from `launcher/item_text.txt`. After a change to the
 numbers, run the tests of `roguelite.run`: they rewrite that file and fail once. Commit it with the change.
 
+## Found armor
+
+The gear chest of a cleared room holds three pieces. It appears once someone can wear the first sets, at level 7, and
+not after the last room. Finishing every side objective of an open area has a 20% chance of one more. The pieces come
+from the best set that each member can wear, and those that the party doesn't have yet come first.
+
+Each piece rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
+`scripts/globals/roguelite_augments.lua`. A basic augment can appear twice on a piece, a special one once.
+
+A piece belongs to the whole party until the run ends, and several members can wear it. Whoever puts it on gets a copy,
+and gives it back for another one. Each companion looks at a new piece once, and puts it on when it is worth more to
+them (`getWorth`) than what they wear. What the player chooses for them later stays on. The player's own character
+never changes by itself. Nobody can change during a fight. A member with a piece of the same name of their own in the
+bag can't wear the found one.
+
 ## The run window
 
 The launcher loads an Ashita add-on with the game, which shows the room, its objectives, upgrade chests and what
@@ -81,7 +97,8 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
-| `scripts/globals/roguelite_gear.lua` | Starting gear |
+| `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found armor |
+| `scripts/globals/roguelite_augments.lua` | Random augments, their numbers and odds |
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |
 | `scripts/globals/roguelite.lua` | The run |
 | `scripts/globals/roguelite_ui.lua` | What the run window is told |

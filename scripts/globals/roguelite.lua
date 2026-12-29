@@ -37,6 +37,7 @@ local offerMs          = 5000 -- After entering a zone, so that the game has loa
 local arrivalTicks     = 4 -- Companions follow a little after the player
 local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
+local gearChestLook    = 966 -- A treasure coffer
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
 local maxTP            = 3000
@@ -71,7 +72,9 @@ local expToNextLevel =
 local compass = { 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' }
 
 -- The party members in this room, with the player
-local function getMembers(player)
+---@param player CBaseEntity
+---@return CBaseEntity[]
+xi.roguelite.getMembers = function(player)
     local members = {}
     for _, member in ipairs(player:getPartyWithTrusts()) do
         if
@@ -84,6 +87,8 @@ local function getMembers(player)
 
     return members
 end
+
+local getMembers = xi.roguelite.getMembers
 
 -- Everyone who takes part earns points for their job, also while knocked out
 local function payPoints(player, run, points)
@@ -664,6 +669,17 @@ xi.roguelite.openMenu = function(player)
         }
     end
 
+    if #run.found > 0 then
+        table.insert(options, { 'Change armor', xi.roguelite.openGear })
+    end
+
+    for _, chest in ipairs(run.gearChests) do
+        if chest.visit == run.visit and not chest.taken then
+            player:printToPlayer('There is still a gear chest here.', xi.msg.channel.SYSTEM_3)
+            break
+        end
+    end
+
     for _, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
             player:printToPlayer('There is still an upgrade chest here.', xi.msg.channel.SYSTEM_3)
@@ -955,6 +971,49 @@ local function placeChest(player, run, odds, spot)
     }, spot)
 end
 
+-- What is in a gear chest is for everyone
+---@param player CBaseEntity
+---@param chest table
+xi.roguelite.openGearChest = function(player, chest)
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or run.visit ~= chest.visit or chest.taken then
+        return
+    end
+
+    chest.taken = true
+    chest.npc:setStatus(xi.status.DISAPPEAR)
+
+    for _, entry in ipairs(chest.pieces) do
+        table.insert(run.found, entry)
+        player:printToPlayer(string.format('Your party finds %s.', xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+    end
+
+    xi.roguelite.rateFound(player, run)
+    xi.roguelite.openGear(player)
+end
+
+local function placeGearChest(player, run, spot)
+    local pieces = xi.roguelite.rollGear(getMembers(player), run.found, xi.roguelite.gearPerChest)
+    if #pieces == 0 then
+        return false
+    end
+
+    local chest = { visit = run.visit, taken = false, pieces = pieces }
+
+    table.insert(run.gearChests, chest)
+    chest.npc = placeNpc(player,
+    {
+        name       = 'Run_Gear_Chest',
+        packetName = 'Gear Chest',
+        look       = gearChestLook,
+        onTrigger  = function(playerArg)
+            xi.roguelite.openGearChest(playerArg, chest)
+        end,
+    }, spot)
+
+    return true
+end
+
 local function startRoom(player, run)
     local plan = run.plans[run.room]
 
@@ -1019,7 +1078,9 @@ local function payExp(player, run)
     end
 
     -- Nothing opens by itself, because players are still pressing buttons from the fight
-    local spots = getSpots(player, 2)
+    local isLast  = run.room >= #run.plans
+    local spots   = getSpots(player, 3)
+    local hasGear = not isLast and placeGearChest(player, run, spots[3])
     placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
     placeNpc(player,
     {
@@ -1030,7 +1091,7 @@ local function payExp(player, run)
             xi.roguelite.openMenu(playerArg)
         end,
     }, spots[2])
-    player:printToPlayer('An upgrade chest and a crystal appear beside you. Touch the crystal when you are ready to leave.', xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('%s appear beside you. Touch the crystal when you are ready to leave.', hasGear and 'An upgrade chest, a gear chest and a crystal' or 'An upgrade chest and a crystal'), xi.msg.channel.SYSTEM_3)
 end
 
 -- Whoever enters a passage out of the room is put back
@@ -1103,8 +1164,17 @@ local function checkObjectives(player, run, left)
 
     if sides > 0 and sidesLeft == 0 and run.sideChest ~= run.visit then
         run.sideChest = run.visit
-        placeChest(player, run, xi.roguelite.sideChestOdds, getSpots(player, 1)[1])
+
+        local spots = getSpots(player, 2)
+        placeChest(player, run, xi.roguelite.sideChestOdds, spots[1])
         player:printToPlayer('Every side objective is done. An upgrade chest appears beside you.', xi.msg.channel.SYSTEM_3)
+
+        if
+            math.randomInt(1, 100) <= xi.roguelite.sideGearChance and
+            placeGearChest(player, run, spots[2])
+        then
+            player:printToPlayer('There is a gear chest as well!', xi.msg.channel.SYSTEM_3)
+        end
     end
 end
 
@@ -1151,6 +1221,8 @@ local function tick(player, visit)
 
         xi.roguelite.updateArmor(member)
     end
+
+    xi.roguelite.rateFound(player, run)
 
     if run.arriving > 0 then
         xi.roguelite.updateWindow(player, run, left)
@@ -1247,6 +1319,9 @@ xi.roguelite.start = function(player, companions)
         copies     = {}, -- Of the upgrades from chests, by id
         chests     = {},
         kits       = {}, -- Who has their starting gear, by character id
+        gearChests = {},
+        found      = {}, -- Armor for the whole party, see roguelite_gear.lua
+        worn       = {}, -- Which of it they wear, by character id and slot
         ticks      = 0,
         firstRun   = player:getRogueliteMerits() == nil,
         points     = 0,

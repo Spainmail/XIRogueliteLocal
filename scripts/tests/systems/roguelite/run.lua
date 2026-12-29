@@ -63,6 +63,17 @@ describe('Roguelite run', function()
         player.assert:inZone(getRun().plans[room].area.zone)
     end
 
+    -- The other companions can't wear the same as the player
+    local function bringThief()
+        xi.companion.create(player, 'Rilo', xi.race.HUME_M, xi.job.THF, 1)
+        for i, companion in ipairs(player:getCompanions()) do
+            if companion.name == 'Rilo' then
+                companions = { companion, companions[i == 1 and 2 or 1] }
+                return
+            end
+        end
+    end
+
     -- Goes to the first small area that fits, in place of a random one
     local function useSmallArea(fits)
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
@@ -427,6 +438,185 @@ describe('Roguelite run', function()
         player:unequipItem(xi.slot.BODY)
         xi.roguelite.updateArmor(player)
         assert(player:getMod(xi.mod.DEF) == bare + 9 - 5, string.format('%d more defense without the body', player:getMod(xi.mod.DEF) - bare))
+    end)
+
+    it('has augments that do what their text says, also twice', function()
+        local mods =
+        {
+            STR                 = xi.mod.STR,
+            DEX                 = xi.mod.DEX,
+            VIT                 = xi.mod.VIT,
+            AGI                 = xi.mod.AGI,
+            INT                 = xi.mod.INT,
+            MND                 = xi.mod.MND,
+            HP                  = xi.mod.HP,
+            MP                  = xi.mod.MP,
+            ACCURACY            = xi.mod.ACC,
+            RANGED_ACCURACY     = xi.mod.RACC,
+            EVASION             = xi.mod.EVA,
+            MAGIC_EVASION       = xi.mod.MEVA,
+            ATTACK              = xi.mod.ATT,
+            RANGED_ATTACK       = xi.mod.RATT,
+            MAGIC_ACCURACY      = xi.mod.MACC,
+            MAGIC_ATTACK        = xi.mod.MATT,
+            DOUBLE_ATTACK       = xi.mod.DOUBLE_ATTACK,
+            TRIPLE_ATTACK       = xi.mod.TRIPLE_ATTACK,
+            CRITICAL_HIT_RATE   = xi.mod.CRITHITRATE,
+            CRITICAL_HIT_DAMAGE = xi.mod.CRIT_DMG_INCREASE,
+            WEAPON_SKILL_DAMAGE = xi.mod.ALL_WSDMG_ALL_HITS,
+            DUAL_WIELD          = xi.mod.DUAL_WIELD,
+            COUNTER             = xi.mod.COUNTER,
+            KICK_ATTACKS        = xi.mod.KICK_ATTACK_RATE,
+            MARTIAL_ARTS        = xi.mod.MARTIAL_ARTS,
+            STORE_TP            = xi.mod.STORETP,
+            SUBTLE_BLOW         = xi.mod.SUBTLE_BLOW,
+            PHYSICAL_DAMAGE     = xi.mod.DMGPHYS,
+            ENMITY_UP           = xi.mod.ENMITY,
+            ENMITY_DOWN         = xi.mod.ENMITY,
+            SNAPSHOT            = xi.mod.SNAPSHOT,
+            RAPID_SHOT          = xi.mod.RAPID_SHOT,
+            BARRAGE             = xi.mod.BARRAGE_COUNT,
+            CURE_POTENCY        = xi.mod.CURE_POTENCY,
+            CURE_CASTING_TIME   = xi.mod.CURE_CAST_TIME,
+            FAST_CAST           = xi.mod.FASTCAST,
+            CONSERVE_MP         = xi.mod.CONSERVE_MP,
+            REFRESH             = xi.mod.REFRESH,
+            MAGIC_BURST_DAMAGE  = xi.mod.MAGIC_BURST_BONUS_CAPPED,
+            DRAIN_POTENCY       = xi.mod.ENH_DRAIN_ASPIR,
+            HASTE               = xi.mod.HASTE_GEAR,
+        }
+
+        local steps = { PHYSICAL_DAMAGE = -100, ENMITY_DOWN = -1, HASTE = 100 }
+        local item  = xi.item.LEATHER_VEST
+        player:setLevel(10)
+        for name, augment in pairs(xi.roguelite.augments) do
+            local mod    = assert(mods[name], string.format('no modifier for %s', name))
+            local before = player:getMod(mod)
+            local second = augment.next and 45 or 1
+
+            assert(player:addItem({ id = item, silent = true, exdata = xi.roguelite.packAugments({ { name = name, value = 3 }, { name = name, value = second } }) }))
+            player:equipItem(item, xi.inv.INVENTORY, xi.slot.BODY)
+            local change = player:getMod(mod) - before
+            assert(change == (3 + second) * (steps[name] or 1), string.format('%s changes by %d', name, change))
+            player:unequipItem(xi.slot.BODY)
+            player:delItem(item, 1)
+        end
+    end)
+
+    it('rolls augments within the rules', function()
+        local setLevels = { [7] = 1, [15] = 2, [25] = 2, [35] = 2, [45] = 3, [55] = 3, [68] = 4 }
+        for job in pairs(xi.roguelite.startingWeapons) do
+            player:changeJob(job)
+            player:setLevel(10)
+            local lists = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+            for setLevel, amount in pairs(setLevels) do
+                for _ = 1, 30 do
+                    local augments = xi.roguelite.rollAugments(player, xi.slot.BODY, setLevel)
+                    assert(#augments == amount, string.format('%d augments at level %d', #augments, setLevel))
+
+                    local times   = {}
+                    local special = 0
+                    for _, entry in ipairs(augments) do
+                        local isBasic      = utils.contains(entry.name, lists.basic)
+                        times[entry.name]  = (times[entry.name] or 0) + 1
+                        special            = special + (isBasic and 0 or 1)
+                        assert(times[entry.name] <= (isBasic and 2 or 1), string.format('%s is there too often', entry.name))
+                        assert(isBasic or entry.name == 'HASTE' or utils.contains(entry.name, lists.special), string.format('%s does not suit the job', entry.name))
+                    end
+
+                    assert(special <= (setLevel >= 68 and 2 or setLevel >= 15 and 1 or 0), 'too many special augments')
+                    assert(setLevel < 45 or special >= 1, 'no special augment')
+                    assert(setLevel >= 55 or not times.HASTE, 'Haste too early')
+                    assert(xi.roguelite.describeAugments(augments) ~= '', 'no text')
+                end
+            end
+        end
+    end)
+
+    it('gives armor to the whole party from a gear chest', function()
+        bringThief()
+        goToRoom(2)
+        assert(#getRun().gearChests == 0, 'a gear chest too early')
+        kill(getEnemies())
+        wait(20)
+
+        local run   = getRun()
+        local chest = assert(run.gearChests[1], 'no gear chest')
+        assert(#chest.pieces == xi.roguelite.gearPerChest, string.format('%d pieces', #chest.pieces))
+        assert(player:getZone():queryEntitiesByName('DE_Run_Gear_Chest')[1] or player:getInstance(), 'nothing to open')
+
+        -- The same piece for everyone who can wear it
+        local vest = { item = xi.item.LEATHER_VEST, slot = xi.slot.BODY, name = 'Leather Vest', rated = {}, augments = { { name = 'HP', value = 5 } } }
+        chest.pieces = { vest }
+        xi.roguelite.openGearChest(player, chest)
+        xi.roguelite.openGearChest(player, chest)
+        assert(#run.found == 1, string.format('found %d', #run.found))
+        assert(player:getEquipID(xi.slot.BODY) ~= vest.item, 'the player decides for themselves')
+
+        local wearers = 0
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            if member:isCompanion() and member:canEquipItem(vest.item, true) then
+                assert(member:getEquipID(xi.slot.BODY) == vest.item, string.format('%s does not wear it', member:getName()))
+                wearers = wearers + 1
+            end
+        end
+
+        assert(wearers > 0, 'nobody can wear it')
+
+        local maxHP = player:getMaxHP()
+        assert(xi.roguelite.wearFound(player, run, vest), 'could not put it on')
+        assert(player:getMaxHP() == maxHP + 5, string.format('%d more HP', player:getMaxHP() - maxHP))
+
+        -- Another one of the same name takes its place, and nothing is left over
+        local better = { item = vest.item, slot = vest.slot, name = vest.name, rated = {}, augments = { { name = 'HP', value = 8 } } }
+        assert(xi.roguelite.wearFound(player, run, better), 'could not change')
+        assert(player:getMaxHP() == maxHP + 8 and player:getItemCount(vest.item) == 1, 'the old one is still there')
+
+        -- What the player chose for a companion stays, and it is still there in the next room
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(12)
+        assert(player:getEquipID(xi.slot.BODY) == vest.item, 'lost on the way')
+        assert(xi.roguelite.getWornFound(player, run, xi.slot.BODY) == better, 'forgotten on the way')
+
+        local members = xi.roguelite.getMembers(player)
+        xi.roguelite.endRun(player)
+        for _, member in ipairs(members) do
+            assert(member:getItemCount(vest.item) == 0, string.format('%s kept it', member:getName()))
+        end
+    end)
+
+    it('lets a companion swap once for something better, and keeps the choice of the player', function()
+        bringThief()
+        goToRoom(2)
+        local run = getRun()
+        local companion
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            member:setLevel(7)
+            if member:isCompanion() and member:canEquipItem(xi.item.LEATHER_VEST, true) then
+                companion = member
+            end
+        end
+
+        kill(getEnemies())
+        wait(20)
+        run.found = {}
+
+        local function find(value)
+            local entry = { item = xi.item.LEATHER_VEST, slot = xi.slot.BODY, name = 'Leather Vest', rated = {}, augments = { { name = 'HP', value = value } } }
+            table.insert(run.found, entry)
+            wait(2)
+
+            return entry
+        end
+
+        local first  = find(8)
+        local worse  = find(4)
+        local better = find(16)
+        assert(xi.roguelite.getWornFound(companion, run, xi.slot.BODY) == better, 'does not wear the best')
+        assert(xi.roguelite.wearFound(companion, run, worse), 'could not choose')
+        wait(3)
+        assert(xi.roguelite.getWornFound(companion, run, xi.slot.BODY) == worse, 'did not keep the choice')
+        assert(first.rated[companion:getID()], 'did not look at it')
     end)
 
     it('goes through every room and back', function()

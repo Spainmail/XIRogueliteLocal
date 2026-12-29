@@ -30,6 +30,8 @@ xi.roguelite.rooms =
 
 xi.roguelite.pointsPerKill  = 1
 xi.roguelite.expPerRoom     = 3 -- More EXP for each cleared room, in percent
+xi.roguelite.gearPerChest   = 3 -- Armor pieces, until there are weapons and accessories to find
+xi.roguelite.sideGearChance = 20 -- Of a gear chest for all side objectives, in percent
 xi.roguelite.bossHPPerExtra = 0.25 -- For each party member beyond three
 
 -- Enemies are names from the mobs.yaml of the zone. They can have any level.

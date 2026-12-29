@@ -8,7 +8,7 @@ local itemObject = {}
 
 itemObject.onItemAdditionalEffect = function(actor, target, baseAttackDamage, item)
     -- TODO: does Dragon Affinity cover this?
-    if not target:isMob() and target:getEcosystem() ~= xi.ecosystem.DRAGON then
+    if not target:isMob() or target:getEcosystem() ~= xi.ecosystem.DRAGON then
         return 0, 0, 0
     end
 

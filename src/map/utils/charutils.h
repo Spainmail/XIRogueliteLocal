@@ -291,6 +291,7 @@ auto FetchCharVar(uint32 charId, const std::string& var) -> std::pair<int32, uin
 void PersistCharVar(uint32 charId, const std::string& var, int32 value, uint32 expiry = 0);
 
 auto getWideScanRange(xi::Job job, uint8 level) -> uint16;
+// Companions share theirs with the player
 auto getWideScanRange(CCharEntity* PChar) -> uint16;
 
 void SendTimerPacket(CCharEntity* PChar, uint32 seconds);

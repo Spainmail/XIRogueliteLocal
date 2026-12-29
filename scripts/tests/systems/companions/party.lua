@@ -2,7 +2,17 @@
 -- Companions in the party: calling, stats, fighting and experience
 -----------------------------------
 
+local ffi    = require('ffi')
 local zoning = require('scripts.tests.helpers.zoning')
+
+ffi.cdef [[
+    #pragma pack(push, 1)
+    typedef struct {
+        uint8_t  header[4];
+        uint32_t SendFlg;
+    } GP_CLI_COMMAND_TRACKING_LIST;
+    #pragma pack(pop)
+]]
 
 describe('Companion party', function()
     ---@type CClientEntityPair
@@ -291,6 +301,41 @@ describe('Companion party', function()
         player:setPos(-100, -60, 270, 0)
         pass(3)
         assert(member:checkDistance(player) < 10, string.format('is %d yalms away', member:checkDistance(player)))
+    end)
+
+    it('shares its Wide Scan with the player', function()
+        local member = call(make('Mira', xi.job.RNG, 30))
+
+        local function scan()
+            -- The server only takes one a second
+            pass(2)
+            local packet   = ffi.new('GP_CLI_COMMAND_TRACKING_LIST')
+            packet.SendFlg = 1
+            player.packets:clear()
+            player.packets:send(0x0F4, packet, assert(ffi.sizeof(packet)))
+
+            local found = 0
+            for _, received in ipairs(player.packets:getIncoming()) do
+                if received.type == 0x0F4 then
+                    found = found + 1
+                end
+            end
+
+            return found
+        end
+
+        -- Off the enemy it stands on, which would be in range even then
+        player:setPos(mob:getXPos() + 5, mob:getYPos(), mob:getZPos())
+        player:setRunBonuses({})
+        member:setRunBonuses({})
+        expectEqual(0, scan(), 'enemies without Wide Scan')
+
+        member:setRunBonuses({ wideScan = 150 })
+        assert(scan() > 0, 'found nothing')
+
+        player:dismissCompanion(member:getID())
+        pass(3)
+        expectEqual(0, scan(), 'enemies without the companion')
     end)
 
     it('runs as fast as the player', function()

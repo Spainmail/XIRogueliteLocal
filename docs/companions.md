@@ -54,6 +54,8 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 
 - They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and
   farthest for longbows. An enemy that is after a ranger still follows it.
+- Wide Scan of a companion in the same zone also works for the player, with the longer range of the two. The list is
+  centered on the player. In a run the companion's job needs its own purchase.
 
 ## Knockouts
 

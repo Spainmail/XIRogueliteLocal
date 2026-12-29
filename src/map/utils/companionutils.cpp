@@ -1143,6 +1143,26 @@ auto companionutils::IsCompanion(const CBaseEntity* PEntity) -> bool
     return PEntity != nullptr && PEntity->objtype == TYPE_PC && PEntity->PAI != nullptr && dynamic_cast<CCompanionController*>(PEntity->PAI->GetController()) != nullptr;
 }
 
+auto companionutils::ListedZone(const uint32 charId, const xi::ZoneId zone) -> xi::ZoneId
+{
+    for (const auto& [masterId, companions] : calledByMaster)
+    {
+        if (!isLoggedIn(masterId, charId))
+        {
+            continue;
+        }
+
+        if (const auto* PMaster = zoneutils::GetChar(masterId))
+        {
+            return PMaster->getZone();
+        }
+
+        return zone;
+    }
+
+    return zone;
+}
+
 auto companionutils::GetCalled(const uint32 masterId) -> std::vector<CCharEntity*>
 {
     std::vector<CCharEntity*> companions;

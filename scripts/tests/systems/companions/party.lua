@@ -294,22 +294,31 @@ describe('Companion party', function()
     end)
 
     it('runs as fast as the player', function()
+        -- Always over the same ground
+        local start = { x = -278, y = -50, z = 283 }
+        player:setPos(start.x, start.y, start.z, 0)
+
         local member = call(make('Mira', xi.job.WAR, 30))
-        local start  = player:getPos()
         local last   = member:getPos()
         local ran    = 0
+        local slow   = {}
         for step = 1, 40 do
             -- A client moves 5 yalms per second, and the server runs every 0.4 seconds
             player:setPos(start.x + step * 2, start.y, start.z, 0)
             xi.test.world:tick()
 
-            local pos = member:getPos()
-            ran  = ran + math.sqrt((pos.x - last.x) ^ 2 + (pos.z - last.z) ^ 2)
+            local pos   = member:getPos()
+            local moved = math.sqrt((pos.x - last.x) ^ 2 + (pos.z - last.z) ^ 2)
+            if moved < 1.5 then
+                table.insert(slow, string.format('%d (%.1f %.1f %.1f, animation %d)', step, pos.x, pos.y, pos.z, member:getAnimation()))
+            end
+
+            ran  = ran + moved
             last = pos
         end
 
         -- It may have to run around things that the player was put through
-        assert(ran > 68, string.format('ran %.1f of 80 yalms', ran))
+        assert(ran > 68, string.format('ran %.1f of 80 yalms, slow in steps %s', ran, table.concat(slow, ', ')))
     end)
 
     it('is in the party list again once the client has settled in', function()
@@ -340,6 +349,49 @@ describe('Companion party', function()
         end
 
         assert(lists >= 2, string.format('%d members listed', lists))
+    end)
+
+    it('is never listed in the last zone', function()
+        local memberId = call(make('Mira', xi.job.WAR, 30)):getID()
+        player.network:drain()
+        for _, zoneId in ipairs({ xi.zone.RULUDE_GARDENS, xi.zone.LA_THEINE_PLATEAU }) do
+            zoning.zoneOut(player, zoneId)
+            player.network:clearReceived()
+            player.network:zoneIn()
+            for _ = 1, 10 do
+                xi.test.world:tick()
+                player.network:drain()
+            end
+
+            local lists = 0
+            for _, packet in ipairs(player.network:received()) do
+                if packet.type == 0x0DD and packet.entityId == memberId then
+                    lists = lists + 1
+                    expectEqual(0, packet.zoneId, 'listed zone')
+                end
+            end
+
+            assert(lists >= 2, string.format('listed %d times', lists))
+        end
+    end)
+
+    it('rests as soon as the player does, and both keep their TP', function()
+        local member = call(make('Mira', xi.job.WAR, 30))
+        member:setHP(10)
+        player:setHP(10)
+        member:setTP(1000)
+        player:setTP(1000)
+        player:addStatusEffect(xi.effect.HEALING, { duration = 0, tick = 10, origin = player })
+        xi.test.world:tick()
+        xi.test.world:tick()
+        expectEqual(xi.animation.HEALING, member:getAnimation(), 'animation')
+
+        assert(pass(40, function()
+            return member:getHP() > 10 and player:getHP() > 10
+        end), 'did not recover')
+
+        expectEqual(1000, member:getTP(), 'TP')
+        expectEqual(1000, player:getTP(), 'TP of the player')
     end)
 
     it('takes on a gained level at once', function()

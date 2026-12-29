@@ -225,6 +225,7 @@ namespace Roguelite
                 while (Ashita.GameRunning)
                 {
                     Server.CheckAlive();
+                    Ashita.SayGame(to);
                     to.Cancel.WaitHandle.WaitOne(1000);
                     if (to.Cancel.IsCancellationRequested) return;
                 }

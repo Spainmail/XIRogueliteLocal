@@ -27,6 +27,7 @@
 #include "entities/char_entity.h"
 #include "entities/trust_entity.h"
 #include "enums/party_kind.h"
+#include "utils/companionutils.h"
 #include "utils/zoneutils.h"
 
 GP_SERV_COMMAND_GROUP_TBL::GP_SERV_COMMAND_GROUP_TBL(CParty* PParty, const bool loadTrust)
@@ -61,6 +62,7 @@ GP_SERV_COMMAND_GROUP_TBL::GP_SERV_COMMAND_GROUP_TBL(CParty* PParty, const bool 
             }
 
             const auto pos_zone   = rset->getOrDefault<uint16>("pos_zone", 0);
+            const auto savedZone  = static_cast<xi::ZoneId>(pos_zone ? pos_zone : rset->get<uint16>("pos_prevzone"));
             const auto partyFlags = rset->get<uint32>("partyflag");
 
             packet.GroupTbl[i].UniqueNo          = rset->get<uint32>("charid");
@@ -72,7 +74,7 @@ GP_SERV_COMMAND_GROUP_TBL::GP_SERV_COMMAND_GROUP_TBL(CParty* PParty, const bool 
             packet.GroupTbl[i].AllianceRFlg      = (partyFlags >> 5) & 0x01; // Bit 5
             packet.GroupTbl[i].unknown06         = (partyFlags >> 6) & 0x01; // Bit 6
             packet.GroupTbl[i].unknown07         = (partyFlags >> 7) & 0x01; // Bit 7
-            packet.GroupTbl[i].ZoneNo            = pos_zone ? pos_zone : rset->get<uint16>("pos_prevzone");
+            packet.GroupTbl[i].ZoneNo            = static_cast<uint16>(companionutils::ListedZone(rset->get<uint32>("charid"), savedZone));
             i++;
         }
 

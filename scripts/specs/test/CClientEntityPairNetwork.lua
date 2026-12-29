@@ -12,6 +12,7 @@ local CClientEntityPairNetwork = {}
 ---@field datagramSeq integer Seq of the datagram that carried it
 ---@field entityId integer The u32 at offset 4, the entity in 0x00D and 0x00E
 ---@field updateMask integer The byte at offset 0x0A, the update mask in 0x00D and 0x00E
+---@field zoneId integer The member's zone in 0x0DD, zero for the player's own zone
 ---@field datagram integer Count of datagrams the client has read, from 1
 ---@field accepted boolean False when the client dropped it
 ---@field reason string Why the client dropped it, empty when accepted

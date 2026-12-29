@@ -52,6 +52,7 @@ public:
         uint16      datagramSeq{};
         uint32      entityId{};   // the u32 at offset 4, the entity in 0x00D and 0x00E
         uint8       updateMask{}; // the byte at offset 0x0A, the update mask in 0x00D and 0x00E
+        uint16      zoneId{};     // the member's zone in 0x0DD, zero for the player's own zone
         uint32      datagram{};   // count of datagrams the client has processed, from 1
         bool        accepted{};
         std::string reason{}; // why the client dropped it, empty when accepted

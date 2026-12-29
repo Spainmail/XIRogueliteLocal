@@ -303,6 +303,25 @@ namespace Roguelite
         }
 
         // ---- starting the game ----
+        /// <summary>What the run window's add-on says about the game it is in: its folder, and the description of one piece of armor.</summary>
+        string GameReport => At("addons", RunWindow, "game.txt");
+        bool reported;
+
+        /// <summary>Called while the game runs. Says once whether it is the game that was set up, because a change of its files does nothing otherwise.</summary>
+        public void SayGame(Reporter to)
+        {
+            if (reported || !File.Exists(GameReport)) return;
+            string[] lines;
+            try { lines = File.ReadAllLines(GameReport, Encoding.Default); } catch (IOException) { return; }   // still being written
+            if (lines.Length < 2) return;
+            reported = true;
+            var folder = Path.GetDirectoryName(lines[0]);
+            to.Say("The game runs from " + folder + ".");
+            if (!Path.GetFullPath(folder).TrimEnd('\\', '/').Equals(Path.GetFullPath(Config.FfxiDir).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                to.Say("That is not the folder that was set up: " + Config.FfxiDir + ". Please report this, with this page.");
+            to.Say("Its description of the Hume Tunic: " + (lines[1] == "" ? "not found" : lines[1]));
+        }
+
         static readonly string[] GameNames = { "xiloader" };
         public static bool GameRunning => GameNames.Any(n => { var all = Process.GetProcessesByName(n); foreach (var p in all) p.Dispose(); return all.Length > 0; });
 
@@ -310,6 +329,9 @@ namespace Roguelite
         {
             WriteBoot();
             WriteScript(place);
+            // Ashita writes it with higher rights, so it may not be ours to delete
+            try { File.Delete(GameReport); reported = false; }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { reported = true; to.Say("The report of the last game could not be removed: " + e.Message); }
             to.Say("Starting the game. Windows asks for permission for Ashita: choose Yes.");
             try { Process.Start(new ProcessStartInfo(At("Ashita-cli.exe"), Boot) { UseShellExecute = true, WorkingDirectory = install.Ashita })?.Dispose(); }
             catch (System.ComponentModel.Win32Exception e)

@@ -218,7 +218,7 @@ DELETE FROM accounts WHERE id = @accid AND login LIKE 'CMP\_%';";
             var id = found != "" ? long.Parse(found) : long.Parse(database.Query("SELECT COALESCE(MAX(charid), 0) + 1 FROM chars;"));
             var unlocked = Jobs.ToList();
             var bits = unlocked.Aggregate(Support(true) ? 1 : 0, (all, j) => all | 1 << j.id);
-            const string Home = "243, 0, -6, 3, 0";           // Ru'Lude Gardens, in front of a home point
+            const string Home = "243, 192, 0, 2, 50";         // Ru'Lude Gardens, in front of the palace, away from the home points
             database.Query($@"START TRANSACTION;
 DELETE FROM accounts_sessions WHERE charid = {id};
 DELETE FROM chars WHERE charid = {id} AND accid = {Me};

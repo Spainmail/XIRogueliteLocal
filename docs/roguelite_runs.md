@@ -91,9 +91,9 @@ mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run o
 the armor of companions. It works beside the menus of the crystal and the chest. It can be made small with its button
 or `/roguelite`, but not closed or moved off the screen.
 
-Each chest has a window of its own for its boons, and several can be open at once. Chests that are left behind are
-lost, and the window warns about them before it leaves the zone. "Permanent boons" are the merit upgrades from the
-launcher.
+Each chest has a window of its own for its boons. Several can be open at once, and each can be made small to choose
+later. Chests that are left behind are lost, and the window warns about them before it leaves the zone. "Permanent
+boons" are the merit upgrades from the launcher.
 
 "Party Equipment" opens a window with what each companion wears, laid out like the equipment menu of the game and with
 its icons. A click on a slot for armor lists what was found for it and fits, and a click on a piece puts it on. The

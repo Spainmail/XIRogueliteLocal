@@ -14,6 +14,7 @@ local window = {
     chosen      = {},       -- The option that was clicked in each chest, and waits for the second click
     confirm     = nil,      -- The command that waits for an answer in the confirmation
     boons       = {},       -- Which chests have their window open, by index
+    small       = {},       -- Which of these windows are only a title
     equipment   = false,    -- The window for the armor of companions is open
     companion   = nil,      -- Whose armor it shows, by id
     slot        = 5,        -- The slot that was clicked in it. The body at first.
@@ -123,18 +124,14 @@ local function use(command, send, now)
 end
 
 --[[
-* The title, and the button that makes the window small or big again.
+* The title, and the button that makes the window small or big again. Returns true if it was pressed.
 --]]
-local function render_header(text, color, width)
+local function render_header(text, color, width, is_small)
     imgui.AlignTextToFramePadding();
     imgui.TextColored(color, text);
     local side = imgui.GetFrameHeight();
     imgui.SameLine(padding + width - side);
-    if (imgui.Button(window.minimized and '+##size' or '-##size', { side, side })) then
-        window.minimized = not window.minimized;
-        return true;
-    end
-    return false;
+    return imgui.Button(is_small and '+##size' or '-##size', { side, side });
 end
 
 local function render_progress(state, width)
@@ -222,9 +219,29 @@ local function render_rewards(state, width, now)
         if (button(('Choose a boon##boon%d'):format(chest.index), { width, 0 }, now)) then
             window.boons[chest.index] = not window.boons[chest.index] or nil;
             window.chosen[chest.index] = nil;
+            window.small[chest.index] = nil;
         end
         imgui.PopStyleColor(1);
     end
+end
+
+local function render_boon_choice(chest, width, send, now)
+    imgui.Dummy({ width, 2 });
+    for number, option in ipairs(chest.options) do
+        render_option(chest, number, option, width);
+    end
+    imgui.Dummy({ width, 2 });
+
+    local option = chest.options[window.chosen[chest.index]];
+    if (option ~= nil and button(('Obtain %s##obtain%d'):format(option.name, chest.index), { width, 0 }, now)) then
+        use(('!run pick %d %d'):format(chest.index, window.chosen[chest.index]), send, now);
+        window.boons[chest.index] = nil;
+    end
+    if (button(('Decide later##later%d'):format(chest.index), { width, 0 }, now)) then
+        window.boons[chest.index] = nil;
+        window.chosen[chest.index] = nil;
+    end
+    imgui.TextColored(colors.dim, 'Lost when you leave this zone.');
 end
 
 --[[
@@ -232,13 +249,15 @@ end
 --]]
 local function render_boon_windows(state, send, now)
     -- Those of the last zone are gone
-    local boons, chosen = {}, {};
+    local boons, chosen, small = {}, {}, {};
     for _, chest in ipairs(state.chests) do
         boons[chest.index]  = window.boons[chest.index];
         chosen[chest.index] = window.chosen[chest.index];
+        small[chest.index]  = window.small[chest.index];
     end
     window.boons    = boons;
     window.chosen   = chosen;
+    window.small    = small;
 
     -- Side by side, and closer together when the screen is too small for that
     local width = get_width();
@@ -253,23 +272,13 @@ local function render_boon_windows(state, send, now)
             center_next((number - (count + 1) / 2) * step);
             if (imgui.Begin(('Boon Reward##%d'):format(chest.index), { true }, flags)) then
                 draw_panel();
-                imgui.TextColored(colors.title, 'Boon Reward: Choose one');
-                imgui.Dummy({ width, 2 });
-                for option_number, option in ipairs(chest.options) do
-                    render_option(chest, option_number, option, width);
+                local is_small = window.small[chest.index];
+                if (render_header(is_small and 'Boon Reward' or 'Boon Reward: Choose one', colors.title, width, is_small)) then
+                    window.small[chest.index] = not is_small or nil;
                 end
-                imgui.Dummy({ width, 2 });
-
-                local option = chest.options[window.chosen[chest.index]];
-                if (option ~= nil and button(('Obtain %s##obtain%d'):format(option.name, chest.index), { width, 0 }, now)) then
-                    use(('!run pick %d %d'):format(chest.index, window.chosen[chest.index]), send, now);
-                    window.boons[chest.index] = nil;
+                if (not is_small) then
+                    render_boon_choice(chest, width, send, now);
                 end
-                if (button(('Decide later##later%d'):format(chest.index), { width, 0 }, now)) then
-                    window.boons[chest.index] = nil;
-                    window.chosen[chest.index] = nil;
-                end
-                imgui.TextColored(colors.dim, 'Lost when you leave this zone.');
             end
             imgui.End();
         end
@@ -706,18 +715,26 @@ function window.render(state, send, get_icon, now)
             changed = true;
         end
 
-        local width = get_width();
+        local width         = get_width();
+        local text, color   = 'Roguelite', colors.title;
         if (window.minimized) then
-            local text, color = summarize(state);
-            changed = render_header(text, color, width) or changed;
+            text, color = summarize(state);
+        elseif (state ~= nil) then
+            text = state.idle and 'No run' or ('Zone %d of %d'):format(state.room, state.rooms);
+        end
+
+        local is_small = window.minimized;
+        if (render_header(text, color, width, is_small)) then
+            window.minimized = not is_small;
+            changed = true;
+        end
+        if (is_small) then
+            -- Only the title
         elseif (state == nil) then
-            changed = render_header('Roguelite', colors.title, width) or changed;
             imgui.TextColored(colors.dim, 'Waiting for the server...');
         elseif (state.idle) then
-            changed = render_header('No run', colors.title, width) or changed;
             render_idle(state, width, send, now);
         else
-            changed = render_header(('Zone %d of %d'):format(state.room, state.rooms), colors.title, width) or changed;
             render_run(state, width, send, now);
         end
     end

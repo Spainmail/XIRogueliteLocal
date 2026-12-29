@@ -89,17 +89,21 @@ describe('Roguelite run', function()
         end
     end
 
-    -- What the run window does with the packets since the last call. Returns the newest state.
+    -- What the run window does with the packets since the last call. Returns the newest state, the
+    -- big words, and the chest whose boon window opened.
     local function readWindow()
         local read = protocol.new_reader()
         local banners = {}
         local state
+        local chestIndex
         for _, packet in ipairs(player.packets:getIncoming()) do
             if packet.type == protocol.packet_id then
                 local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
                 local news = text and protocol.parse(text)
                 if news and news.banner then
                     table.insert(banners, news.banner)
+                elseif news and news.show then
+                    chestIndex = news.show
                 else
                     state = news or state
                 end
@@ -108,7 +112,7 @@ describe('Roguelite run', function()
 
         player.packets:clear()
 
-        return state, table.concat(banners, ' ')
+        return state, table.concat(banners, ' '), chestIndex
     end
 
     local function sendFromWindow(command)
@@ -834,8 +838,8 @@ describe('Roguelite run', function()
     end)
 
     it('opens a gear chest from the window, and changes the armor of a companion', function()
-        goToRoom(2) -- Nobody can wear a set after the first room
-        kill(getEnemies())
+        goToRoom(3) -- Nobody can wear a set before
+        kill(getEnemies(1))
         wait(20)
         sendFromWindow('!run ui 1')
         wait(2)
@@ -852,6 +856,7 @@ describe('Roguelite run', function()
         state = assert(readWindow(), 'no news')
         assert(#state.gear_chests == 0, 'the chest is still there')
         assert(#state.armor == 3, string.format('%d pieces', #state.armor))
+        assert(state.armor[1].is_new, 'not from this zone')
 
         local piece = getRun().found[1]
         assert(state.armor[1].name == piece.name and state.armor[1].text ~= '', state.armor[1].name)
@@ -885,6 +890,67 @@ describe('Roguelite run', function()
         state = assert(readWindow(), 'no news')
         local worn = state.companions[1].worn[other.slot]
         assert(worn.found == #getRun().found and worn.item == other.item, string.format('wears %s, %s', worn.found, worn.name))
+
+        -- The window lists only the armor of this zone
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(15)
+        sendFromWindow('!run ui 1') -- The window does this after each zone
+        wait(2)
+        state = assert(readWindow(), 'nothing from the next zone')
+        assert(#state.armor >= 3 and not state.armor[1].is_new, 'still new')
+    end)
+
+    it('opens the boon window from the chest', function()
+        start()
+        kill(getEnemies())
+        wait(20)
+        local chest = getRun().chests[1]
+        assert(not xi.roguelite.showChest(player, getRun(), chest), 'opened without a window')
+
+        sendFromWindow('!run ui 1')
+        wait(2)
+        readWindow()
+        xi.roguelite.openChest(player, chest)
+        local _, _, chestIndex = readWindow()
+        assert(chestIndex == 1, 'the window did not open')
+        assert(not chest.taken, 'took something')
+    end)
+
+    it('shows the results until the player is done', function()
+        start()
+        sendFromWindow('!run ui 1')
+        kill(getEnemies())
+        wait(20)
+        sendFromWindow('!run finish')
+        assert(getRun(), 'finished without results')
+
+        xi.roguelite.endRun(player)
+        wait(30)
+        local run     = getRun()
+        local state   = assert(readWindow(), 'no news')
+        local results = assert(state.results, 'no results')
+        assert(state.state == protocol.state.RESULTS and not results.won, 'wrong state')
+        assert(results.cleared == 1 and results.zones == #run.plans, string.format('%d of %d zones', results.cleared, results.zones))
+        assert(results.points == run.points and results.merits == run.merits and results.kills == run.kills, 'wrong numbers')
+        player.assert:hasEffect(xi.effect.BIND)
+
+        sendFromWindow('!run finish')
+        wait(10)
+        assert(not getRun(), 'still going')
+        assert(not player:hasStatusEffect(xi.effect.BIND), 'still bound')
+        player.assert:inZone(xi.zone.WEST_RONFAURE)
+    end)
+
+    it('shows an objective that failed', function()
+        start()
+        getRun().objectives[5] = { text = 'Nobody falls', points = 10, done = false, failed = true }
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local objectives = assert(readWindow(), 'no answer').objectives
+        local objective  = objectives[#objectives]
+        assert(objective.id == 5 and objective.failed, 'not failed')
+        assert(not objectives[1].failed, 'the wrong one failed')
     end)
 
     it('shows an objective on the map', function()

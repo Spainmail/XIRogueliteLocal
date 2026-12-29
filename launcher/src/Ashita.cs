@@ -130,7 +130,7 @@ namespace Roguelite
             }
             var ours = new List<string> { Begin };
             ours.AddRange(Config.Plugins.Where(p => File.Exists(At("plugins", p + ".dll"))).Select(p => "/load " + p));
-            if (FindMain(RunWindow) != null) ours.Add("/addon load " + RunWindow);
+            if (FindMain(RunWindow) != null) ours.Add($"/addon load {RunWindow} {Config.Music} {Config.Effects}");
             ours.AddRange(Config.Addons.Where(a => a != RunWindow && (a != AutoLogin || place < 0) && FindMain(a) != null).Select(a => "/addon load " + a));
             if (place >= 0 && FindMain(AutoLogin) != null) ours.Add($"/addon load {AutoLogin} {place}");
             ours.Add(End);

@@ -68,6 +68,7 @@ namespace Roguelite
         public string AshitaVersion = "", LoaderVersion = "";
         // options
         public int Width = 1280, Height = 720, Background = 2048;
+        public int Music = 50, Effects = 50;              // volume in percent, set by the run window's add-on
         public int WindowMode = 1;                        // 0 full screen, 1 window, 3 borderless
         public bool KeepWorldRunning, Animate = true, ItemTexts = true;
         public List<string> Addons = new List<string>(), Plugins = new List<string>();

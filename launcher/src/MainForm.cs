@@ -394,6 +394,14 @@ namespace Roguelite
             myRace = Look.Drop(570, 52, 200, Member.Races); myFace = Look.Drop(570, 80, 90, Member.Faces); mySize = Look.Drop(680, 80, 90, Member.Sizes);
             foreach (var one in new[] { myRace, myFace, mySize })
                 one.SelectedIndexChanged += (_, e) => { if (fillingOptions) return; Config.MyRace = myRace.SelectedIndex + 1; Config.MyFace = myFace.SelectedIndex; Config.MySize = mySize.SelectedIndex; world.Install.Save(); };
+            Slider Volume(int y, int value, Action<int> save)
+            {
+                var slider = new Slider { Bounds = new Rectangle(570, y, 240, 22), Value = value };
+                slider.Changed += () => { save(slider.Value); world.Install.Save(); };
+                return slider;
+            }
+            var music = Volume(294, Config.Music, v => Config.Music = v);
+            var effects = Volume(322, Config.Effects, v => Config.Effects = v);
             var backup = Look.Button("Back up now", 0, 224, 150, (_, e) => Do(world.Backup));
             var restore = Look.Button("Restore...", 158, 224, 150, (_, e) =>
             {
@@ -411,6 +419,8 @@ namespace Roguelite
             {
                 Look.Label("Your character", 480, 0, 300, 18, Look.Bright), Look.Label("Name", 480, 28, 88), myName, Look.Label("Race", 480, 56, 88), myRace, Look.Label("Face, size", 480, 84, 88), myFace, mySize,
                 Look.Label("It is made anew every time you press PLAY.", 480, 112, 456, 18, Look.Dim), straight,
+                Look.Label("Volume", 480, 272, 300, 18, Look.Bright), Look.Label("Music", 480, 297, 88), music, Look.Label("Effects", 480, 325, 88), effects,
+                Look.Label("Set at every start of the game. You can still change it in the game's menu while you play.", 480, 350, 456, 34, Look.Dim),
                 Look.Label("Lasting progress", 328, 200, 300, 18, Look.Bright), give, reset,
                 Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move, texts,
                 Look.Label("Characters and world", 0, 200, 300, 18, Look.Bright), backup, restore,

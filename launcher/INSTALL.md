@@ -104,8 +104,8 @@ also type these in the game's chat:
   **Add test points** on the OPTIONS page.
 - **ADD-ONS:** click the box to turn an add-on on or off, or **INSTALL** to download one from the list. You can also
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
-- **OPTIONS:** screen size, window mode, the name and looks of your character, backups, and restoring them. If you
-  would rather stop at the title screen and start runs from the menu, turn off **PLAY goes straight into a run**.
+- **OPTIONS:** screen size, window mode, the volume of music and sound effects, the name and looks of your character,
+  backups, and restoring them. If you would rather stop at the title screen and start runs from the menu, turn off **PLAY goes straight into a run**.
   **Reset progress** removes all merits, job points, unlocked jobs and upgrades, after making a backup.
   With a separate copy of the game, the launcher also writes the growing defense of a run's armor into the item
   descriptions there. The last box under Screen turns that off, and the next PLAY puts the old texts back.

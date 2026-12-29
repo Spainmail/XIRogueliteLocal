@@ -318,6 +318,47 @@ namespace Roguelite
         protected override void Dispose(bool all) { if (all) timer.Dispose(); base.Dispose(all); }
     }
 
+    /// <summary>0 to 100 in steps of 5, with the number behind it.</summary>
+    class Slider : Control
+    {
+        const int Step = 5, Number = 44, Knob = 12;
+        int value;
+        public event Action Changed;                          // by the player, once they let go
+        public int Value { get => value; set { this.value = Math.Max(0, Math.Min(100, value)); Invalidate(); } }
+        int Way => Width - Number - Knob;
+
+        public Slider()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.Selectable, true);
+            TabStop = true; Cursor = Cursors.Hand; BackColor = Look.Back;
+        }
+
+        void Drag(MouseEventArgs e) { if (e.Button == MouseButtons.Left) Value = (int)Math.Round((e.X - Knob / 2) * 100.0 / Way / Step) * Step; }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); Focus(); Drag(e); }
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); Drag(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); Changed?.Invoke(); }
+        protected override bool IsInputKey(Keys key) => key == Keys.Left || key == Keys.Right || base.IsInputKey(key);
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            if (e.KeyCode != Keys.Left && e.KeyCode != Keys.Right) return;
+            Value += e.KeyCode == Keys.Right ? Step : -Step;
+            Changed?.Invoke();
+        }
+        protected override void OnGotFocus(EventArgs e) { base.OnGotFocus(e); Invalidate(); }
+        protected override void OnLostFocus(EventArgs e) { base.OnLostFocus(e); Invalidate(); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            float middle = Height / 2f, at = Way * value / 100f;
+            Look.Fill(g, new RectangleF(1, middle - 3, Way + Knob - 2, 6), 3, Look.Panel, Look.Panel, Look.Line);
+            if (value > 0) Look.Fill(g, new RectangleF(1, middle - 3, at + Knob / 2f, 6), 3, Color.FromArgb(112, 142, 204), Color.FromArgb(42, 70, 144), Look.Navy);
+            Look.Fill(g, new RectangleF(at, middle - 9, Knob - 1, 18), 4, Color.FromArgb(226, 244, 255), Color.FromArgb(96, 164, 220), Focused ? Look.Bright : Look.Navy, Focused ? 2 : 1);
+            TextRenderer.DrawText(g, value + "%", Look.Normal, new Rectangle(Width - Number + 4, 0, Number - 4, Height), Look.Text, TextFormatFlags.VerticalCenter);
+        }
+    }
+
     class Bar : Control
     {
         double value;

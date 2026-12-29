@@ -18,6 +18,7 @@ require('common');
 local settings  = require('settings');
 local icons     = require('icons');
 local protocol  = require('protocol');
+local volume    = require('volume');
 local window    = require('window');
 
 local default_settings = T{
@@ -59,8 +60,12 @@ settings.register('settings', 'settings_update', apply_settings);
 * event: load
 * desc : Event called when the addon is being loaded.
 --]]
-ashita.events.register('load', 'load_cb', function ()
+ashita.events.register('load', 'load_cb', function (e)
     apply_settings();
+
+    -- Loaded with: /addon load roguelite <music> <effects>
+    local args = e and e:args() or {};
+    volume.load(tonumber(args[4]), tonumber(args[5]));
     ask_again();
 end);
 
@@ -130,6 +135,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     end
 
     local now = os.clock();
+    volume.tick(now);
     if (roguelite.tries > 0 and now >= roguelite.next_try) then
         roguelite.tries     = roguelite.tries - 1;
         roguelite.next_try  = now + try_delay;

@@ -74,17 +74,17 @@ The server stops by itself when you close the game. The first start takes about 
 ## Playing a run
 
 A few seconds after you enter the game, a menu asks whether to start a run. It comes back after each run. A run has
-five zones for now. After each zone, touch the chest to pick an upgrade for your party, then the crystal to go on or
+five zones for now. After each zone, touch the chest to pick a boon for your party, then the crystal to go on or
 to end the run.
 
-A window on the left shows the zone, its objectives, chests and your boons, which are the upgrades of this run. You can
+A window on the left shows the zone, its objectives, chests and your boons, which only last for this run. You can
 choose boons and go on there too. Drag it where you like. The **-** button or `/roguelite` makes it small, and it can't be closed. You can
 also type these in the game's chat:
 
 | Command | What it does |
 | --- | --- |
 | `!run start` | Opens the start menu, if you closed it. A run takes your party along. Everyone's current job goes back to level 1 and stays there after the run |
-| `!run` | Tells you what to do in this zone, and lists the upgrades your party has |
+| `!run` | Tells you what to do in this zone, and lists the boons your party has |
 | `!run next` | Goes on after a completed zone. The crystal that appears does the same |
 | `!run end` | Ends the run and keeps what you earned |
 

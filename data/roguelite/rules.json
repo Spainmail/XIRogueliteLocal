@@ -73,8 +73,8 @@
         },
         {
           "id": "chest_options",
-          "name": "Upgrade chest options",
-          "effect": "Chest options ",
+          "name": "Boon choices",
+          "effect": "Boon choices ",
           "perRank": 1,
           "start": 3,
           "prices": [100, 250]
@@ -389,7 +389,7 @@
         {
           "id": "early_chest",
           "name": "Early chest",
-          "text": "An upgrade chest before the first zone.",
+          "text": "A chest with a boon before the first zone.",
           "prices": [60]
         }
       ]

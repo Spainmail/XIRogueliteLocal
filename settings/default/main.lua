@@ -198,7 +198,7 @@ xi.settings.main =
 
     ENABLE_HELM_WAIT        = false, -- Enforces a 3 second wait between HELM gathering attempts.
 
-    HEALING_TP_CHANGE       = -100, -- Change in TP for each healing tick. Default is -100
+    HEALING_TP_CHANGE       = 0, -- Change in TP for each healing tick. Retail is -100
 
     -- SE implemented coffer/chest illusion time in order to prevent coffer farming. No-one in the same area can open a chest or coffer for loot (gil, gems & items)
     -- till a random time between MIN_ILLSION_TIME and MAX_ILLUSION_TIME. During this time players can loot keyitem and item related to quests (AF, maps... etc.)

@@ -83,6 +83,7 @@ namespace Roguelite
         public bool KeepWorldRunning, Animate = true, ItemTexts = true;
         public List<string> Addons = new List<string>(), Plugins = new List<string>();
         public bool ScriptMade;
+        public List<string> Offered = new List<string>(); // add-ons of Ashita that were switched on once. After that it's up to the player
         // the player's character. It is made anew at every start of the game, see Party.MakePlayer
         public string MyName = "";
         public int MyRace = 1, MyFace, MySize = 1, MyJob = 1, MySubJob;

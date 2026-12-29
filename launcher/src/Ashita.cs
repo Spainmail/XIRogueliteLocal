@@ -96,6 +96,7 @@ namespace Roguelite
         }
 
         // ---- the start-up script ----
+        static readonly string[] SwitchedOnOnce = { "recast" };
         static readonly Regex Load = new Regex(@"^\s*/(?:(addon)\s+)?load\s+(\S+)", RegexOptions.IgnoreCase);
 
         /// <summary>The run window comes with the server, so that the two always fit together. Servers before it have none.</summary>
@@ -128,6 +129,12 @@ namespace Roguelite
                 lines.RemoveAll(l => Load.IsMatch(l));
                 if (at < 0) at = 0;
             }
+            foreach (var name in SwitchedOnOnce.Where(n => !Config.Offered.Contains(n) && FindMain(n) != null))
+            {
+                Switch(name, false, true);
+                Config.Offered.Add(name);
+            }
+
             var ours = new List<string> { Begin };
             ours.AddRange(Config.Plugins.Where(p => File.Exists(At("plugins", p + ".dll"))).Select(p => "/load " + p));
             if (FindMain(RunWindow) != null) ours.Add($"/addon load {RunWindow} {Config.Music} {Config.Effects}");

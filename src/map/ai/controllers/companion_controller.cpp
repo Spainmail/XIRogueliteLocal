@@ -58,11 +58,10 @@ constexpr float kWarpRange     = 30.0f;
 constexpr float kSpacing       = 1.5f; // Between two companions in a fight
 
 // xi.trust.movementType. Anything above 0 is a distance.
-constexpr int16 kStandStill       = -1;
-constexpr int16 kMelee            = 0;
+constexpr float kStandStill       = -1.0f;
+constexpr float kMelee            = 0.0f;
 constexpr float kStandStillRange  = 9.0f; // Where it goes from out of casting range
-constexpr float kRangeTolerance   = 2.5f;
-constexpr uint8 kMaxRetreats      = 3; // An enemy that is after it follows anyway
+constexpr uint8 kMaxRetreats      = 3;    // An enemy that is after it follows anyway
 constexpr auto  kRepositionPeriod = 3s;
 
 // Straight away from the enemy first, then further and further to the sides
@@ -544,9 +543,9 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
 
 void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::time_point tick)
 {
-    const auto wanted = static_cast<float>(m_combatDistance);
+    const auto wanted = m_combatDistance + POwner->modelHitboxSize + PTarget->modelHitboxSize;
     const auto apart  = distance(POwner->loc.p, PTarget->loc.p);
-    if (apart > wanted + kRangeTolerance)
+    if (apart > wanted + m_combatTolerance)
     {
         moveInRange(PTarget, wanted, tick);
         return;
@@ -557,7 +556,7 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
         m_failedRetreats = 0;
     }
 
-    if (apart >= wanted - kRangeTolerance || m_failedRetreats >= kMaxRetreats || tick - m_lastReposition < kRepositionPeriod)
+    if (apart >= wanted - m_combatTolerance || m_failedRetreats >= kMaxRetreats || tick - m_lastReposition < kRepositionPeriod)
     {
         return;
     }
@@ -748,7 +747,8 @@ auto CCompanionController::GetSpells() const -> CMobSpellContainer*
     return m_spells.get();
 }
 
-void CCompanionController::SetCombatDistance(const int16 combatDistance)
+void CCompanionController::SetCombatDistance(const float combatDistance, const float tolerance)
 {
-    m_combatDistance = combatDistance;
+    m_combatDistance  = combatDistance;
+    m_combatTolerance = tolerance;
 }

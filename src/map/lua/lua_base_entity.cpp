@@ -16590,11 +16590,12 @@ auto CLuaBaseEntity::dismissCompanion(uint32 companionId) const -> bool
 /************************************************************************
  *  Function: setCompanionDistance()
  *  Purpose : Sets how far from the enemy a companion fights
- *  Example : member:setCompanionDistance(xi.trust.movementType.LONG_RANGE)
- *  Notes   :
+ *  Example : member:setCompanionDistance(5.2, 1.2)
+ *  Notes   : Takes xi.trust.movementType.MELEE and NO_MOVE, or a distance between the edges of both,
+ *            and how much nearer or farther is as good
  ************************************************************************/
 
-void CLuaBaseEntity::setCompanionDistance(int16 combatDistance) const
+void CLuaBaseEntity::setCompanionDistance(const float combatDistance, const sol::optional<float>& tolerance) const
 {
     if (!companionutils::IsCompanion(m_PBaseEntity))
     {
@@ -16602,7 +16603,7 @@ void CLuaBaseEntity::setCompanionDistance(int16 combatDistance) const
         return;
     }
 
-    static_cast<CCompanionController*>(m_PBaseEntity->PAI->GetController())->SetCombatDistance(combatDistance);
+    static_cast<CCompanionController*>(m_PBaseEntity->PAI->GetController())->SetCombatDistance(combatDistance, tolerance.value_or(0.0f));
 }
 
 /************************************************************************

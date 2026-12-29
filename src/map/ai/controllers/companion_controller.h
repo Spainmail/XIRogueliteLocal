@@ -50,8 +50,9 @@ public:
     auto GetFallenMembers() const -> std::vector<CBattleEntity*> override;
     auto GetSpells() const -> CMobSpellContainer* override;
 
-    // In a fight. Takes the values of xi.trust.movementType.
-    void SetCombatDistance(int16 combatDistance);
+    // In a fight. Takes the values of xi.trust.movementType, or a distance between the edges of both,
+    // and how much nearer or farther is as good.
+    void SetCombatDistance(float combatDistance, float tolerance);
 
 private:
     // What decides its skills, spells and tactics
@@ -97,7 +98,8 @@ private:
     std::unique_ptr<gambits::CGambitsContainer> m_gambits;
     std::unique_ptr<CMobSpellContainer>         m_spells;
 
-    int16 m_combatDistance{};
+    float m_combatDistance{};
+    float m_combatTolerance{};
     bool  m_fightsAlone{ false }; // From the player's defeat until the player fights again or nothing attacks the party
 
     timer::time_point m_lastRangedAttack{};

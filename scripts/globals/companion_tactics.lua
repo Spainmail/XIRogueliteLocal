@@ -292,7 +292,10 @@ xi.companion.tactics.set = function(member)
         if mainJob == xi.job.RNG then
             member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 })
             member:setAutoAttackEnabled(false)
-            member:setCompanionDistance(xi.trust.movementType.LONG_RANGE)
+
+            -- In the middle of where the weapon has no penalty for the distance
+            local sweetSpot = xi.combat.ranged.getSweetSpotByAttacker(member)
+            member:setCompanionDistance((sweetSpot[1] + sweetSpot[2]) / 2, (sweetSpot[2] - sweetSpot[1]) / 2)
         elseif mainJob == xi.job.COR then
             member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 }, 10)
         end

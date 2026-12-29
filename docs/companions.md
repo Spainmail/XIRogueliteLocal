@@ -50,6 +50,11 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 | `!companion delete (name)` | Removes them for good. They can't hold gear |
 | `!companion level (name) (level)` | GM only |
 
+## Rangers
+
+- They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and
+  farthest for longbows. An enemy that is after a ranger still follows it.
+
 ## Knockouts
 
 - When the player is knocked out, companions fight on. They finish the enemy, turn on others that attack

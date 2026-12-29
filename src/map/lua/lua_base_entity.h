@@ -834,7 +834,7 @@ public:
     auto stripCompanion(uint32 companionId) const -> uint8;
     auto callCompanion(uint32 companionId) const -> CBaseEntity*;
     auto dismissCompanion(uint32 companionId) const -> bool;
-    void setCompanionDistance(int16 combatDistance) const;
+    void setCompanionDistance(float combatDistance, const sol::optional<float>& tolerance) const;
 
     void addRogueliteJobPoints(uint8 job, uint32 points) const;
     void addRogueliteMerits(uint32 merits) const;

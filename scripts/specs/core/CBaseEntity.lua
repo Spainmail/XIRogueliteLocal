@@ -3579,8 +3579,9 @@ end
 function CBaseEntity:dismissCompanion(companionId)
 end
 
----@param combatDistance xi.trust.movementType | integer
-function CBaseEntity:setCompanionDistance(combatDistance)
+---@param combatDistance xi.trust.movementType | number
+---@param tolerance number?
+function CBaseEntity:setCompanionDistance(combatDistance, tolerance)
 end
 
 ---@param job xi.job

@@ -454,6 +454,41 @@ describe('Companion party', function()
         assert(farthest > 5, 'did not keep its distance')
     end)
 
+    local rangedWeapons =
+    {
+        { name = 'shortbow', weapon = xi.item.SHORTBOW,       ammo = xi.item.WOODEN_ARROW  },
+        { name = 'longbow',  weapon = xi.item.LONGBOW,        ammo = xi.item.WOODEN_ARROW  },
+        { name = 'crossbow', weapon = xi.item.LIGHT_CROSSBOW, ammo = xi.item.CROSSBOW_BOLT },
+        { name = 'gun',      weapon = xi.item.TANEGASHIMA,    ammo = xi.item.BULLET        },
+    }
+
+    for _, ranged in ipairs(rangedWeapons) do
+        it(string.format('shoots from the sweet spot of a %s', ranged.name), function()
+            local companion = make('Mira', xi.job.RNG, 30)
+            local member    = call(companion)
+            equip(companion, xi.slot.RANGED, ranged.weapon)
+            equip(companion, xi.slot.AMMO, ranged.ammo)
+
+            local shots     = 0
+            local penalties = 0
+            member:addListener('RANGE_STATE_EXIT', 'TEST_RANGED', function()
+                shots = shots + 1
+                if xi.combat.ranged.attackDistancePenalty(member, mob) > 0 then
+                    penalties = penalties + 1
+                end
+            end)
+
+            -- The player keeps the enemy, or it would follow the companion around
+            for _ = 1, 12 do
+                mob:addEnmity(player, 5000, 5000)
+                fight(5)
+            end
+
+            assert(shots > 3, string.format('shot %d times', shots))
+            assert(penalties <= shots / 4, string.format('%d of %d shots from a bad distance, now at %.1f', penalties, shots, member:checkDistance(mob)))
+        end)
+    end
+
     it('uses up ammunition when the settings say so', function()
         xi.test.world:setSetting('map.CONSUME_AMMO', true)
         local companion = make('Mira', xi.job.RNG, 10)

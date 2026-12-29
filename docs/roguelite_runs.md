@@ -60,7 +60,7 @@ the first one. They are in `scripts/globals/roguelite_bonus.lua`.
 | --- | --- |
 | Nobody falls | Nobody was down until the room was cleared |
 | Find the secret chest | The player is next to it. It is a chest with boons, which is the whole reward. Small rooms only |
-| A skillchain | The party made the one that is named. From the second room, if the player and a companion can make one |
+| Perform a skillchain | The party made the one that is named. From the second room, if the player and a companion can make one. How to make it is never shown |
 
 ## Upgrade chests
 

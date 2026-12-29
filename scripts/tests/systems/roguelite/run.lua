@@ -319,7 +319,7 @@ describe('Roguelite run', function()
         useBonus('skillchain')
         goToRoom(2)
         local bonus = assert(getRun().objectives[5], 'no skillchain')
-        assert(bonus.text == 'Detonation: Combo, then Raging Axe', bonus.text)
+        assert(bonus.text == 'Perform a Detonation skillchain', bonus.text)
 
         local mob = getEnemies()[1]
         mob:setMaxHP(5000)

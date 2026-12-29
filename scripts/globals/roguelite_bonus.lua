@@ -13,18 +13,6 @@ local bonusShare = 0.25 -- Of the job points of the room
 local findRange  = 6    -- Yalms from the secret chest
 local hintRanges = { 15, 30 }
 
--- RAGING_AXE is shown as Raging Axe
-local function getName(enum, value)
-    for key, other in pairs(enum) do
-        if other == value then
-            local name = string.gsub(string.lower(key), '_', ' ')
-            name       = string.gsub(name, '%f[%a]%a', string.upper)
-
-            return name
-        end
-    end
-end
-
 -- What the player and one companion can make together, in either order. Mages stay back and don't use weapon skills.
 local function listSkillchains(player)
     local chains = {}
@@ -119,10 +107,18 @@ xi.roguelite.bonusObjectives =
                 return
             end
 
+            -- How to make it is for the player to find out
             local chain = chains[math.randomInt(1, #chains)]
+            local name
+            for key, value in pairs(xi.skillchainType) do
+                if value == chain.type then
+                    name = key
+                end
+            end
+
             return
             {
-                text       = string.format('%s: %s, then %s', getName(xi.skillchainType, chain.type), getName(xi.weaponskill, chain.opener), getName(xi.weaponskill, chain.closer)),
+                text       = string.format('Perform %s %s skillchain', string.find(name, '^[AEIOU]') and 'an' or 'a', (string.gsub(string.lower(name), '^%l', string.upper))),
                 skillchain = chain.type,
             }
         end,

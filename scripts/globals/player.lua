@@ -26,16 +26,6 @@ local startingNationInfo =
     [xi.nation.WINDURST] = { ring = xi.item.WINDURSTIAN_RING, map = xi.keyItem.MAP_OF_THE_WINDURST_AREA,  fameArea = xi.fameArea.WINDURST },
 }
 
-local startingJobGear =
-{
-    [xi.job.WAR] = { xi.item.ONION_SWORD                               },
-    [xi.job.MNK] = { xi.item.WHITE_BELT                                },
-    [xi.job.WHM] = { xi.item.ONION_ROD,    xi.item.SCROLL_OF_CURE_EX  },
-    [xi.job.BLM] = { xi.item.ONION_STAFF,  xi.item.SCROLL_OF_STONE_EX },
-    [xi.job.RDM] = { xi.item.ONION_DAGGER, xi.item.SCROLL_OF_DIA_EX   },
-    [xi.job.THF] = { xi.item.ONION_KNIFE                               },
-}
-
 -----------------------------------
 -- public functions
 -----------------------------------
@@ -58,12 +48,7 @@ xi.player.charCreate = function(player)
         end
     end
 
-    -- add job-specific starting gear
-    for _, v in pairs(startingJobGear[player:getMainJob()]) do
-        if not player:hasItem(v) then
-            player:addItem(v)
-        end
-    end
+    -- Weapons come with each run, see scripts/globals/roguelite_gear.lua
 
     -- add nation-specific map
     player:addKeyItem(nationInfo.map)

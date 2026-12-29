@@ -330,7 +330,7 @@ describe('Roguelite run', function()
         end
 
         mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.DETONATION, tier = 0, duration = 10, origin = player })
-        xi.roguelite.checkSkillchain(getRun(), mob)
+        xi.roguelite.checkWeaponskill(getRun(), mob)
         wait(1)
         assert(not bonus.done, 'done by the first weapon skill')
         mob:delStatusEffect(xi.effect.SKILLCHAIN)
@@ -352,6 +352,173 @@ describe('Roguelite run', function()
         end
 
         assert(bonus.done, 'not seen')
+    end)
+
+    it('has a bounty and a room without enemies as bonus objectives', function()
+        useBonus('bounty')
+        goToRoom(2)
+        local bonus  = getRun().objectives[5]
+        local bounty = getEnemies(5)
+        local room   = xi.roguelite.rooms[2]
+        assert(#bounty == 1 and bounty[1]:getMainLvl() == room.levels[2] + 2, 'no bounty')
+        assert(bonus.text == string.format('Defeat the bounty: %s', bounty[1]:getPacketName()), bonus.text)
+        kill(bounty)
+        wait(3)
+        assert(bonus.done and getRun().state == 2, 'not paid')
+
+        useBonus('none_standing')
+        kill(getEnemies())
+        wait(20)
+        assert(xi.roguelite.nextRoom(player))
+        getRun().room = 1
+        player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+        wait(20)
+        bonus = getRun().objectives[5]
+        for i, mob in ipairs(getEnemies()) do
+            if i > 1 then
+                mob:setHP(0)
+            end
+        end
+
+        wait(3)
+        assert(getRun().state == 3 and not bonus.done and bonus.needed == 1, 'done too early')
+        kill(getEnemies())
+        wait(3)
+        assert(bonus.done, 'not done')
+    end)
+
+    it('asks for a magic burst only when someone can', function()
+        useBonus('magic_burst')
+        goToRoom(4)
+        assert(not getRun().objectives[5], 'nobody here can cast')
+
+        xi.roguelite.runs[player:getID()] = nil
+        xi.roguelite.wakeZone(player:getID())
+        xi.companion.create(player, 'Vivi', xi.race.TARU_M, xi.job.BLM, 1)
+        for _, companion in ipairs(player:getCompanions()) do
+            if companion.mainJob == xi.job.WHM then
+                player:dismissCompanion(companion.id)
+            end
+        end
+
+        companions = {}
+        for _, companion in ipairs(player:getCompanions()) do
+            if companion.mainJob ~= xi.job.WHM then
+                table.insert(companions, companion)
+            end
+        end
+
+        player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+        wait(5)
+        start()
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            member:setLevel(12) -- Aero comes at level 9
+        end
+
+        wait(3)
+        getRun().room  = 3
+        getRun().state = 3
+        assert(xi.roguelite.nextRoom(player))
+        wait(10)
+        local bonus = assert(getRun().objectives[5], 'nothing for a black mage')
+
+        local mob = getEnemies()[1]
+        mob:setMaxHP(5000)
+        mob:setHP(5000)
+        player:addSpell(xi.magic.spell.AERO)
+        local function cast(skillType, element)
+            xi.roguelite.checkSpell(getRun(), mob, player, {
+                getElement = function()
+                    return element
+                end,
+
+                getSkillType = function()
+                    return skillType
+                end,
+            })
+            wait(1)
+        end
+
+        cast(xi.skill.ELEMENTAL_MAGIC, xi.element.WIND)
+        assert(not bonus.done, 'no skillchain yet')
+        mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.DETONATION, tier = 1, duration = 60, subPower = 1, origin = player })
+        cast(xi.skill.ELEMENTAL_MAGIC, xi.element.FIRE)
+        cast(xi.skill.ENFEEBLING_MAGIC, xi.element.WIND)
+        assert(not bonus.done, 'the wrong spell')
+        cast(xi.skill.ELEMENTAL_MAGIC, xi.element.WIND)
+        assert(bonus.done, 'not seen')
+    end)
+
+    it('has bonus objectives for bosses', function()
+        local last = #xi.roguelite.rooms
+        start()
+        getRun().plans[last].boss = 2 -- Shiva
+        useBonus('finish')
+        getRun().room  = last - 1
+        getRun().state = 3
+        assert(xi.roguelite.nextRoom(player))
+        wait(10)
+
+        local bonus = assert(getRun().objectives[5], 'no objective')
+        local boss  = getEnemies(1)[1]
+        local pos   = boss:getPos()
+        player:setLevel(15)
+        player:setPos(pos.x + 2, pos.y, pos.z, 128)
+        player:addMod(xi.mod.ACC, 500)
+        boss:setMod(xi.mod.UDMGPHYS, 0)
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            if member:isCompanion() then
+                member:setAutoAttackEnabled(false)
+            end
+        end
+
+        boss:setHP(5)
+        player.actions:engage(boss)
+        for _ = 1, 20 do
+            wait(1)
+            boss = getEnemies(1)[1]
+            if boss and boss:getHP() > 0 then
+                player:setHP(player:getMaxHP())
+                player:setTP(3000)
+                player.actions:useWeaponskill(boss, xi.weaponskill.RAGING_AXE)
+            end
+        end
+
+        assert(getRun().state == 3, 'the boss still stands')
+        assert(bonus.done, 'not in style')
+    end)
+
+    it('counts what an avatar is weak to', function()
+        local last = #xi.roguelite.rooms
+        useBonus('weakness')
+        start()
+        player:addSpell(xi.magic.spell.FIRE)
+        getRun().plans[last].boss = 2 -- Shiva
+        getRun().room  = last - 1
+        getRun().state = 3
+        assert(xi.roguelite.nextRoom(player))
+        wait(10)
+
+        local bonus = assert(getRun().objectives[5], 'no objective')
+        local boss  = getEnemies(1)[1]
+        local fire  =
+        {
+            getElement = function()
+                return xi.element.FIRE
+            end,
+
+            getSkillType = function()
+                return xi.skill.ELEMENTAL_MAGIC
+            end,
+        }
+
+        for i = 1, 3 do
+            assert(not bonus.done, 'done too early')
+            xi.roguelite.checkSpell(getRun(), boss, player, fire)
+            wait(1)
+        end
+
+        assert(bonus.done, 'not done')
     end)
 
     it('takes the party made in the launcher along', function()

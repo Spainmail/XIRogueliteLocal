@@ -53,14 +53,18 @@ home point. Everything earned is already saved by then, so leaving the game lose
 ## Bonus objectives
 
 Each small room and boss arena has one bonus objective at random, never the same twice in a row. It pays a quarter of
-the job points of the room and adds one option to its chest. It can be finished until the player leaves, except for
-the first one. They are in `scripts/globals/roguelite_bonus.lua`.
+the job points of the room and adds one option to its chest. Most can be finished until the player leaves. They are in `scripts/globals/roguelite_bonus.lua`.
 
 | Objective | Done when |
 | --- | --- |
 | Nobody falls | Nobody was down until the room was cleared |
 | Find the secret chest | The player is next to it. It is a chest with boons, which is the whole reward. Small rooms only |
 | Perform a skillchain | The party made the one that is named. From the second room, if the player and a companion can make one. How to make it is never shown |
+| Land a magic burst | Anyone bursts a nuke on a skillchain. From the fourth room, if the party can make a skillchain and someone knows a spell for it |
+| Defeat the bounty | The enemy with a name fell. It is two levels above the others, with twice the HP, and doesn't attack first. Small rooms from the second on |
+| Leave none standing | Every enemy fell, also the ones that weren't asked for. Small rooms only |
+| Hit the boss with its weakness | The player hit the avatar three times with the element it is weak to, if they know a spell for it |
+| Finish the boss with a weapon skill | The last hit was a weapon skill. Not for Maat, who gives up before that |
 
 ## Upgrade chests
 

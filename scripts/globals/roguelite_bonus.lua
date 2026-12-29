@@ -13,6 +13,48 @@ local bonusShare = 0.25 -- Of the job points of the room
 local findRange  = 6    -- Yalms from the secret chest
 local hintRanges = { 15, 30 }
 
+local bountyLevels = 2 -- Above the other enemies
+local bountyHP     = 2 -- Times that of the others
+local bountyNames  = { 'Grim Ossa', 'Scarred Brakk', 'Bloody Tibb', 'Howling Vesk', 'One-eyed Korr', 'Old Gnasher', 'Mad Mirelle', 'Silent Dorn' }
+
+local weaknessHits = 3
+
+-- The first spells of each element that burst. Knowing one is enough.
+local nukes =
+{
+    [xi.element.FIRE   ] = { xi.magic.spell.FIRE,     xi.magic.spell.FIRE_II     },
+    [xi.element.ICE    ] = { xi.magic.spell.BLIZZARD, xi.magic.spell.BLIZZARD_II },
+    [xi.element.WIND   ] = { xi.magic.spell.AERO,     xi.magic.spell.AERO_II     },
+    [xi.element.EARTH  ] = { xi.magic.spell.STONE,    xi.magic.spell.STONE_II    },
+    [xi.element.THUNDER] = { xi.magic.spell.THUNDER,  xi.magic.spell.THUNDER_II  },
+    [xi.element.WATER  ] = { xi.magic.spell.WATER,    xi.magic.spell.WATER_II    },
+    [xi.element.LIGHT  ] = { xi.magic.spell.BANISH,   xi.magic.spell.BANISH_II   },
+}
+
+-- What each avatar is weak to, by its own element
+local weaknesses =
+{
+    [xi.element.FIRE   ] = xi.element.WATER,
+    [xi.element.ICE    ] = xi.element.FIRE,
+    [xi.element.WIND   ] = xi.element.ICE,
+    [xi.element.EARTH  ] = xi.element.WIND,
+    [xi.element.THUNDER] = xi.element.EARTH,
+    [xi.element.WATER  ] = xi.element.THUNDER,
+}
+
+-- Companions with these jobs cast on a skillchain by themselves, see scripts/globals/companion_tactics.lua
+local burstJobs = { xi.job.BLM, xi.job.RDM, xi.job.SCH, xi.job.GEO }
+
+local function knowsNuke(member, element)
+    for _, spell in ipairs(nukes[element]) do
+        if member:hasSpell(spell) then
+            return true
+        end
+    end
+
+    return false
+end
+
 -- What the player and one companion can make together, in either order. Mages stay back and don't use weapon skills.
 local function listSkillchains(player)
     local chains = {}
@@ -33,6 +75,26 @@ local function listSkillchains(player)
     end
 
     return chains
+end
+
+-- The party has to make a skillchain, and someone has to know a spell for it
+local function canBurst(player)
+    for _, chain in ipairs(listSkillchains(player)) do
+        for element in pairs(nukes) do
+            if xi.data.element.skillchainElementTable[element][chain.type] > 0 then
+                for _, member in ipairs(xi.roguelite.getMembers(player)) do
+                    if
+                        (not member:isCompanion() or utils.contains(member:getMainJob(), burstJobs)) and
+                        knowsNuke(member, element)
+                    then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+
+    return false
 end
 
 -- make returns the objective, or nothing if this party can't do it here. update runs each second until it is done or failed.
@@ -129,6 +191,106 @@ xi.roguelite.bonusObjectives =
             end
         end,
     },
+
+    {
+        id       = 'magic_burst',
+        types    = { roomType.SMALL, roomType.MINI_BOSS },
+        fromRoom = 4,
+
+        make = function(player, run, plan)
+            if canBurst(player) then
+                return { text = 'Land a magic burst', wantsBurst = true }
+            end
+        end,
+
+        update = function(player, run, objective)
+            if objective.made then
+                xi.roguelite.completeBonus(player, run, objective)
+            end
+        end,
+    },
+
+    {
+        id       = 'bounty',
+        types    = { roomType.SMALL },
+        fromRoom = 2,
+
+        make = function(player, run, plan)
+            local name = bountyNames[math.randomInt(1, #bountyNames)]
+            if xi.roguelite.spawnBounty(player, plan, name, bountyLevels, bountyHP) then
+                return { text = string.format('Defeat the bounty: %s', name) }
+            end
+        end,
+
+        update = function(player, run, objective, left)
+            if not left[xi.roguelite.group.BONUS] then
+                xi.roguelite.completeBonus(player, run, objective)
+            end
+        end,
+    },
+
+    {
+        id       = 'none_standing',
+        types    = { roomType.SMALL },
+        fromRoom = 1,
+
+        make = function(player, run, plan)
+            return { text = 'Leave none standing' }
+        end,
+
+        update = function(player, run, objective, left)
+            local enemies = left[xi.roguelite.group.MAIN]
+            if not enemies then
+                xi.roguelite.completeBonus(player, run, objective)
+                return
+            end
+
+            objective.needed = #enemies
+        end,
+    },
+
+    {
+        id       = 'weakness',
+        types    = { roomType.MINI_BOSS },
+        fromRoom = 1,
+
+        make = function(player, run, plan)
+            local avatar  = xi.roguelite.avatars[plan.boss]
+            local element = avatar and weaknesses[avatar.element]
+            if element and knowsNuke(player, element) then
+                return { text = string.format('Hit %s with its weakness', avatar.name), element = element, needed = weaknessHits }
+            end
+        end,
+
+        update = function(player, run, objective)
+            if objective.needed <= 0 then
+                xi.roguelite.completeBonus(player, run, objective)
+            elseif run.state == xi.roguelite.state.CLEARED then
+                objective.failed = true
+            end
+        end,
+    },
+
+    {
+        id       = 'finish',
+        types    = { roomType.MINI_BOSS },
+        fromRoom = 1,
+
+        make = function(player, run, plan)
+            -- Maat stops the fight before he is beaten
+            if xi.roguelite.avatars[plan.boss] then
+                return { text = 'Finish the boss with a weapon skill', wantsFinish = true }
+            end
+        end,
+
+        update = function(player, run, objective)
+            if objective.made then
+                xi.roguelite.completeBonus(player, run, objective)
+            elseif run.state == xi.roguelite.state.CLEARED then
+                objective.failed = true
+            end
+        end,
+    },
 }
 
 -- Picks one for the room, but not the same twice in a row
@@ -162,26 +324,61 @@ end
 
 ---@param player CBaseEntity
 ---@param run table
-xi.roguelite.updateBonus = function(player, run)
+---@param left table<integer, CBaseEntity[]> The enemies of each group
+xi.roguelite.updateBonus = function(player, run, left)
     local objective = run.objectives[xi.roguelite.group.BONUS]
     if objective and not objective.done and not objective.failed then
-        objective.bonus.update(player, run, objective)
+        objective.bonus.update(player, run, objective, left)
     end
 end
 
 -- A weapon skill landed on an enemy. Only the first one of a skillchain leaves an effect without a tier.
 ---@param run table
 ---@param target CBaseEntity
-xi.roguelite.checkSkillchain = function(run, target)
+xi.roguelite.checkWeaponskill = function(run, target)
     local objective = run.objectives[xi.roguelite.group.BONUS]
-    local effect    = target:getStatusEffect(xi.effect.SKILLCHAIN)
+    if not objective then
+        return
+    end
+
+    if objective.wantsFinish and target:getHP() <= 0 then
+        objective.made = true
+    end
+
+    local effect = target:getStatusEffect(xi.effect.SKILLCHAIN)
     if
-        objective and
         objective.skillchain and
         effect and
         effect:getTier() > 0 and
         effect:getPower() == objective.skillchain
     then
         objective.made = true
+    end
+end
+
+-- A spell landed on an enemy
+---@param run table
+---@param target CBaseEntity
+---@param caster CBaseEntity
+---@param spell CSpell
+xi.roguelite.checkSpell = function(run, target, caster, spell)
+    local objective = run.objectives[xi.roguelite.group.BONUS]
+    local element   = spell:getElement()
+    if
+        not objective or
+        not caster:isPC() or
+        not nukes[element] or
+        not utils.contains(spell:getSkillType(), { xi.skill.ELEMENTAL_MAGIC, xi.skill.DIVINE_MAGIC })
+    then
+        return
+    end
+
+    if
+        objective.wantsBurst and
+        xi.combat.magicBurst.getMagicBurstTier(target, element) > 0
+    then
+        objective.made = true
+    elseif objective.element == element and not caster:isCompanion() then
+        objective.needed = objective.needed - 1
     end
 end

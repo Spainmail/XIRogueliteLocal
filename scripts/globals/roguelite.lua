@@ -291,7 +291,14 @@ local function spawnEnemy(player, enemy)
     mob:addListener('WEAPONSKILL_TAKE', 'ROGUELITE_WEAPONSKILL', function(user, target)
         local run = xi.roguelite.runs[playerId]
         if run then
-            xi.roguelite.checkSkillchain(run, target)
+            xi.roguelite.checkWeaponskill(run, target)
+        end
+    end)
+
+    mob:addListener('MAGIC_TAKE', 'ROGUELITE_MAGIC', function(target, caster, spell)
+        local run = xi.roguelite.runs[playerId]
+        if run then
+            xi.roguelite.checkSpell(run, target, caster, spell)
         end
     end)
 
@@ -299,7 +306,7 @@ local function spawnEnemy(player, enemy)
 end
 
 -- An ordinary enemy of the zone, some steps away from a spot
-local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup)
+local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, changes)
     local area  = plan.area
     local names = area.easy
 
@@ -320,12 +327,34 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup)
         area     = area,
         zone     = kind.zone,
         template = kind.template,
+        name     = changes and changes.name,
         spot     = spot,
         distance = distance,
         angle    = angle,
-        levels   = plan.room.levels,
+        levels   = changes and changes.levels or plan.room.levels,
         group    = enemyGroup,
     })
+end
+
+-- A stronger enemy with a name, for a bonus objective. It waits until someone attacks it.
+---@param player CBaseEntity
+---@param plan table
+---@param name string
+---@param levelsAbove integer
+---@param hpFactor number
+---@return CBaseEntity?
+xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
+    local level   = plan.room.levels[2] + levelsAbove
+    local spot    = plan.area.spots[math.randomInt(1, #plan.area.spots)]
+    local changes = { name = name, levels = { level, level } }
+    local mob     = spawnOrdinary(player, plan, spot, packDistance, math.randomFloat(0, 2 * math.pi), group.BONUS, changes)
+    if mob then
+        mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
+        mob:setMaxHP(math.floor(mob:getMaxHP() * hpFactor))
+        mob:setHP(mob:getMaxHP())
+    end
+
+    return mob
 end
 
 -- Like in the Trial Size quests, but not as hard on a party without mages
@@ -872,7 +901,7 @@ xi.roguelite.printStatus = function(player)
 
     local bonus = run.objectives[group.BONUS]
     if bonus then
-        player:printToPlayer(string.format('Bonus objective: %s', describe(player, bonus)), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer(string.format('Bonus objective: %s', describe(player, bonus, left[group.BONUS])), xi.msg.channel.SYSTEM_3)
     end
 
     if run.state == state.CLEARED then
@@ -1628,7 +1657,7 @@ local function tick(player, visit)
     end
 
     checkObjectives(player, run, left)
-    xi.roguelite.updateBonus(player, run)
+    xi.roguelite.updateBonus(player, run, left)
 
     run.ticks = run.ticks + 1
     if run.copies.renewal and run.ticks % renewalTicks == 0 then

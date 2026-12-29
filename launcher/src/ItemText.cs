@@ -30,17 +30,18 @@ namespace Roguelite
             try
             {
                 var list = Path.Combine(server, "launcher", "item_text.txt");
-                if (!File.Exists(list)) return;
+                if (!File.Exists(list)) { to.Say(Failed + list + " is missing."); return; }
                 var lines = Read(list);
+                to.Say("Item descriptions of the game in " + ffxi + ":");
                 int changed = 0, found = 0;
                 foreach (var rel in Armor)
                 {
                     var file = Files.Inside(ffxi, rel);
-                    if (File.Exists(file)) changed += ApplyTo(file, Files.Inside(backup, rel), lines, ref found, to);
+                    if (!File.Exists(file)) to.Say($"  {rel} is missing.");
+                    else changed += ApplyTo(file, Files.Inside(backup, rel), lines, ref found, to);
                 }
                 if (changed > 0) to.Say($"Updated {changed} item descriptions in the game.");
                 else if (found == 0) to.Say(Failed + "The armor was not found in the game's files.");
-                else to.Say($"The item descriptions were already changed ({found} found).");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is PlayerException) { to.Say(Failed + e.Message); }
         }
@@ -84,15 +85,20 @@ namespace Roguelite
             if (made.Length % Record != 0) { to.Say(Failed + file + " is not laid out as expected."); return 0; }
 
             int done = 0, odd = 0;
+            string why = null;
             for (var at = 0; at < made.Length; at += Record)
             {
                 var id = Turn(made[at], 5) | Turn(made[at + 1], 5) << 8;
                 if (!lines.TryGetValue(id, out var line)) continue;
-                if (Change(made, at, line)) done++; else odd++;
+                var problem = Change(made, at, line);
+                if (problem == null) done++;
+                else { odd++; why = why ?? $"item {id}, {problem}"; }
             }
             found += done + odd;
-            if (odd > 0) to.Say($"{odd} item descriptions in {file} are not laid out as expected, so they still show the usual defense.");
-            if (done == 0 || made.SequenceEqual(now)) return 0;
+            if (done + odd == 0) return 0;
+            var same = made.SequenceEqual(now);
+            to.Say($"  {file.Substring(file.IndexOf("ROM", StringComparison.Ordinal))}: {done} show the run's defense{(same ? " already" : "")}, {odd} could not be changed.{(why == null ? "" : " The first one: " + why)}");
+            if (done == 0 || same) return 0;
 
             // In this order, a crash at any point leaves a file that the next start recognizes
             if (!ours) { marks.Clear(); File.Delete(MarkFile(saved)); Write(saved, original); }
@@ -102,33 +108,34 @@ namespace Roguelite
             return done;
         }
 
-        /// <summary>Changes the description of the item that starts there, or nothing if it doesn't look as expected.</summary>
-        static bool Change(byte[] data, int start, Line line)
+        /// <summary>Changes the description of the item that starts there, or nothing if it doesn't look as expected. Returns what is wrong, or null.</summary>
+        static string Change(byte[] data, int start, Line line)
         {
             var item = new byte[TextEnd];
             for (var i = 0; i < TextEnd; i++) item[i] = Turn(data[start + i], 5);
 
             var letters = FindDescription(item);
-            if (letters < 0) return false;
+            if (letters < 0) return "no description found";
             var end = Array.IndexOf(item, (byte)0, letters);
-            if (end < 0 || item.Skip(end).Any(b => b != 0)) return false;          // It has to be the last text, to have room to grow
+            if (end < 0 || item.Skip(end).Any(b => b != 0)) return "something follows the description";          // It has to be the last text, to have room to grow
 
             var text = item.Skip(letters).Take(end - letters).ToArray();
             var english = Find(text, English);
             var number = english >= 0 ? english + English.Length : Find(text, Japanese) + Japanese.Length;
-            if (english < 0 && number < Japanese.Length) return false;
+            var shown = "its description is: " + Encoding.ASCII.GetString(text).Replace('\n', ' ');
+            if (english < 0 && number < Japanese.Length) return shown;
             var after = number;
             while (after < text.Length && text[after] >= '0' && text[after] <= '9') after++;
-            if (after == number || Find(text, Wave, after) == after) return false;
+            if (after == number || Find(text, Wave, after) == after) return shown;
 
             var fresh = text.Take(number).Concat(Encoding.ASCII.GetBytes(line.Low.ToString())).Concat(Wave).Concat(Encoding.ASCII.GetBytes(line.High.ToString())).Concat(text.Skip(after)).ToList();
             var best = Encoding.ASCII.GetBytes($"\nOptimal Lv.{line.First}-{line.Last}");
             if (english >= 0 && letters + fresh.Count + best.Length < TextEnd) fresh.AddRange(best);
-            if (letters + fresh.Count >= TextEnd) return false;
+            if (letters + fresh.Count >= TextEnd) return "no room";
 
             fresh.CopyTo(item, letters);
             for (var i = letters; i < TextEnd; i++) data[start + i] = Turn(item[i], 3);
-            return true;
+            return null;
         }
 
         /// <summary>Where the letters of the last text begin. The table of texts has their number (English 5, Japanese 2), then the place and kind of each.</summary>

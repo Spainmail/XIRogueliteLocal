@@ -21,6 +21,7 @@ local banner    = require('banner');
 local icons     = require('icons');
 local protocol  = require('protocol');
 local volume    = require('volume');
+local report    = require('report');
 local window    = require('window');
 
 local default_settings = T{
@@ -70,6 +71,7 @@ ashita.events.register('load', 'load_cb', function (e)
     -- Loaded with: /addon load roguelite <music> <effects>
     local args = e and e:args() or {};
     volume.load(tonumber(args[4]), tonumber(args[5]));
+    pcall(report.write, addon.path:append('\\game.txt'));
     ask_again();
 end);
 

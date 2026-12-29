@@ -36,6 +36,7 @@ namespace
 {
 
 using Effects = HashMap<std::string, int32>;
+using Units   = HashMap<std::string, std::string>;
 
 // What a job sells in steps: a skill or an ability
 struct Steps
@@ -49,9 +50,32 @@ struct Steps
 struct JobData
 {
     HashMap<uint8, Effects>     levels;    // What the entry of each level does
+    Units                       units;     // By name, for those that have one
     HashMap<std::string, Steps> skills;    // By name
     HashMap<std::string, Steps> abilities; // By name
 };
+
+auto readUnits(const nlohmann::json& bonuses) -> Units
+{
+    Units units;
+    for (const auto& bonus : bonuses)
+    {
+        if (!bonus.contains("effects"))
+        {
+            continue;
+        }
+
+        for (const auto& effect : bonus["effects"])
+        {
+            if (effect.contains("unit"))
+            {
+                units[effect["name"].get<std::string>()] = effect["unit"].get<std::string>();
+            }
+        }
+    }
+
+    return units;
+}
 
 auto readLevels(const nlohmann::json& bonuses) -> HashMap<uint8, Effects>
 {
@@ -131,6 +155,7 @@ auto loadJobs() -> HashMap<uint8, JobData>
         if (has("bonuses"))
         {
             data.levels = readLevels(job["bonuses"]);
+            data.units  = readUnits(job["bonuses"]);
         }
 
         if (has("skills"))
@@ -219,7 +244,8 @@ auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonu
         const auto job   = rset->get<uint8>("job");
         const auto level = rset->get<uint8>("level");
 
-        const auto& levels  = jobData(job).levels;
+        const auto& data    = jobData(job);
+        const auto& levels  = data.levels;
         const auto  effects = levels.find(level);
         if (effects == levels.end())
         {
@@ -231,6 +257,7 @@ auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonu
             .level   = level,
             .support = rset->get<uint8>("support") != 0,
             .effects = effects->second,
+            .units   = data.units,
         });
     }
 

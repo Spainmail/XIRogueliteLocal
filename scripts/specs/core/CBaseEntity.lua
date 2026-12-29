@@ -3610,6 +3610,7 @@ end
 ---@field level integer
 ---@field support boolean # Bought for use as a support job
 ---@field effects table<string, integer> # Value by name. Something without a number has 1
+---@field units table<string, string>? # Such as %, by name. Not everything has one
 
 ---@nodiscard
 ---@return TRogueliteBonus[]

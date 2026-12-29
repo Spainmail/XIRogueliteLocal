@@ -70,7 +70,7 @@ end
 * Turns the text into a table for the window. Lines that a newer server may add are left out.
 --]]
 function protocol.parse(text)
-    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {} };
+    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {}, upgrades = {} };
 
     local add = {
         quit = function (f)
@@ -124,6 +124,11 @@ function protocol.parse(text)
         worn = function (f)
             -- found is the number of the piece in armor, or 0 for their own
             state.companions[#state.companions].worn[f[2]] = { item = f[3], name = f[4], found = f[5] };
+        end,
+        upgrade = function (f)
+            -- the job point upgrades that work right now, by the name of the companion or the player
+            state.upgrades[f[2]] = state.upgrades[f[2]] or {};
+            table.insert(state.upgrades[f[2]], f[3]);
         end,
         effect = function (f)
             table.insert(state.effects, { name = f[2], text = f[3], rarity = f[4], copies = f[5] });

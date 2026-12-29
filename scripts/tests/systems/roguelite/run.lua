@@ -140,6 +140,7 @@ describe('Roguelite run', function()
         xi.roguelite.runs[player:getID()] = nil
         xi.roguelite.wakeZone(player:getID())
         xi.roguelite.bonusObjectives = bonusObjectives
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, {}, false) -- Later tests can get the same account
     end)
 
     -- Every room has this one
@@ -1573,6 +1574,7 @@ describe('Roguelite run', function()
         assert(state.room == 1 and state.rooms == #xi.roguelite.rooms, 'wrong room')
         assert(state.state == protocol.state.FIGHT, 'not in a fight')
         assert(state.objectives[1].left == xi.roguelite.rooms[1].enemies, string.format('%s left', state.objectives[1].left))
+        getRun().bonuses           = { { job = player:getMainJob(), level = 1, support = false, effects = { ['Max HP'] = 20 }, units = {} } }
         assert(state.objectives[1].point ~= '', 'no direction')
         assert(#state.effects == 2, string.format('%d effects', #state.effects))
         assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
@@ -1586,6 +1588,7 @@ describe('Roguelite run', function()
         wait(20)
         sendFromWindow('!run ui 1')
         wait(2)
+        assert(state.upgrades[player:getName()][1] == 'Max HP +20', 'the upgrade is not listed')
 
         local state = assert(readWindow(), 'no answer')
         assert(state.state == protocol.state.CLEARED and not state.busy, 'not cleared')

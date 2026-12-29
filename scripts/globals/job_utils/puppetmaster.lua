@@ -96,11 +96,31 @@ end
 -- https://www.bg-wiki.com/ffxi/Maintenance
 xi.job_utils.puppetmaster.oilData =
 {
-    [xi.item.CAN_OF_AUTOMATON_OIL   ] = { initialHealPercent = 0.1, statusesRemoved = 1, regen = 20, duration = 15 },
-    [xi.item.CAN_OF_AUTOMATON_OIL_P1] = { initialHealPercent = 0.2, statusesRemoved = 2, regen = 40, duration = 30 },
-    [xi.item.CAN_OF_AUTOMATON_OIL_P2] = { initialHealPercent = 0.3, statusesRemoved = 3, regen = 60, duration = 45 },
-    [xi.item.CAN_OF_AUTOMATON_OIL_P3] = { initialHealPercent = 0.4, statusesRemoved = 4, regen = 80, duration = 60 },
+    [xi.item.CAN_OF_AUTOMATON_OIL   ] = { level = 15, initialHealPercent = 0.1, statusesRemoved = 1, regen = 20, duration = 15 },
+    [xi.item.CAN_OF_AUTOMATON_OIL_P1] = { level = 30, initialHealPercent = 0.2, statusesRemoved = 2, regen = 40, duration = 30 },
+    [xi.item.CAN_OF_AUTOMATON_OIL_P2] = { level = 50, initialHealPercent = 0.3, statusesRemoved = 3, regen = 60, duration = 45 },
+    [xi.item.CAN_OF_AUTOMATON_OIL_P3] = { level = 80, initialHealPercent = 0.4, statusesRemoved = 4, regen = 80, duration = 60 },
 }
+
+-- What Repair and Maintenance use. Oil is needed, unless CONSUME_JOB_ITEMS is off.
+local getOil = function(player)
+    local equipped = xi.job_utils.puppetmaster.oilData[xi.equipment.getUsableEquipID(player, xi.slot.AMMO)]
+    if equipped or xi.settings.map.CONSUME_JOB_ITEMS then
+        return equipped
+    end
+
+    local best = nil
+    for _, oil in pairs(xi.job_utils.puppetmaster.oilData) do
+        if
+            oil.level <= math.max(player:getMainLvl(), 15) and
+            (not best or oil.level > best.level)
+        then
+            best = oil
+        end
+    end
+
+    return best
+end
 
 -----------------------------------
 -- Overdrive - Augments the fighting ability of your automaton to its maximum level.
@@ -219,9 +239,7 @@ xi.job_utils.puppetmaster.onAbilityCheckRepair = function(player, target, abilit
     elseif pet:checkDistance(player) > 20.0 + player:getHitboxSize() + pet:getHitboxSize() then
         return xi.msg.basic.TOO_FAR_AWAY_2, 0
     else
-        local id = xi.equipment.getUsableEquipID(player, xi.slot.AMMO)
-
-        if xi.job_utils.puppetmaster.oilData[id] then
+        if getOil(player) then
             return 0, 0
         else
             return xi.msg.basic.UNABLE_TO_USE_JA, 0
@@ -243,7 +261,7 @@ xi.job_utils.puppetmaster.onAbilityUseRepair = function(player, target, ability,
 
     -- Need to start to calculate the HP to restore to the pet.
     -- Ref: https://www.bg-wiki.com/ffxi/Repair
-    local oilEquipped  = xi.job_utils.puppetmaster.oilData[player:getEquipID(xi.slot.AMMO)]
+    local oilEquipped  = getOil(player)
     local regenAmount  = oilEquipped.regen
     local totalHealing = oilEquipped.initialHealPercent * petMaxHP
     local regenTime    = oilEquipped.duration
@@ -262,7 +280,10 @@ xi.job_utils.puppetmaster.onAbilityUseRepair = function(player, target, ability,
 
     pet:delStatusEffect(xi.effect.REGEN)
     pet:addStatusEffect(xi.effect.REGEN, { power = regenAmount, duration = regenTime, origin = player, tick = 3 }) -- 3 = tick, each 3 seconds.
-    player:removeAmmo(1)
+    if xi.settings.map.CONSUME_JOB_ITEMS then
+        player:removeAmmo(1)
+    end
+
     return totalHealing
 end
 
@@ -278,8 +299,7 @@ xi.job_utils.puppetmaster.onAbilityCheckMaintenance = function(player, target, a
     elseif not pet:isAutomaton() then
         return xi.msg.basic.NO_EFFECT_ON_PET, 0
     else
-        local id = xi.equipment.getUsableEquipID(player, xi.slot.AMMO)
-        if xi.job_utils.puppetmaster.oilData[id] then
+        if getOil(player) then
             return 0, 0
         else
             return xi.msg.basic.UNABLE_TO_USE_JA, 0
@@ -290,7 +310,7 @@ end
 -- On Ability Use Maintenance
 xi.job_utils.puppetmaster.onAbilityUseMaintenance = function(player, target, ability, action)
     local pet            = player:getPet()
-    local oilEquipped    = xi.job_utils.puppetmaster.oilData[player:getEquipID(xi.slot.AMMO)]
+    local oilEquipped    = getOil(player)
     local effectsRemoved = removeStatusEffects(pet, oilEquipped.statusesRemoved)
 
     -- Self-cast ability but reports on pet
@@ -300,7 +320,9 @@ xi.job_utils.puppetmaster.onAbilityUseMaintenance = function(player, target, abi
         ability:setMsg(xi.msg.basic.JA_NO_EFFECT_2)
     end
 
-    player:removeAmmo(1)
+    if xi.settings.map.CONSUME_JOB_ITEMS then
+        player:removeAmmo(1)
+    end
 
     return effectsRemoved
 end

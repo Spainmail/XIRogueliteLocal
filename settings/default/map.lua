@@ -87,6 +87,11 @@ xi.settings.map =
     -- Whether shots and throws use up ammunition, as on retail
     CONSUME_AMMO = false,
 
+    -- Whether ninja tools, Quick Draw cards, pet jugs, pet food and automaton oil are needed and used up, as on
+    -- retail. Without this, an equipped jug, food or oil still decides what happens. With none equipped, it is
+    -- the best one for the level.
+    CONSUME_JOB_ITEMS = false,
+
     -- Minimum level at which experience points can be lost
     EXP_LOSS_LEVEL = 31,
 

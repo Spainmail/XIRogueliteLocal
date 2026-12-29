@@ -11684,6 +11684,48 @@ void CLuaBaseEntity::delSpell(uint16 spellID, const sol::optional<sol::table>& p
 }
 
 /************************************************************************
+ *  Function: setBlueSpells()
+ *  Purpose : Teaches the character blue magic and sets it in place of what it had set
+ *  Example : member:setBlueSpells({ xi.magic.spell.POLLEN, xi.magic.spell.COCOON })
+ *  Notes   : Leaves out what its level, slots or set points don't allow
+ ************************************************************************/
+
+void CLuaBaseEntity::setBlueSpells(const sol::table& spells) const
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr || PChar->GetMJob() != xi::Job::BLU)
+    {
+        ShowWarning("Invalid entity calling function (%s).", m_PBaseEntity->getName());
+        return;
+    }
+
+    blueutils::UnequipAllBlueSpells(PChar);
+
+    uint8 slot = 0;
+    for (std::size_t index = 1; index <= spells.size(); ++index)
+    {
+        const auto spellId = spells.get<uint16>(index);
+        auto*      PSpell  = dynamic_cast<CBlueSpell*>(spell::GetSpell(static_cast<xi::Spell>(spellId)));
+        if (PSpell == nullptr || PSpell->getJob(xi::Job::BLU) == 0 || PSpell->getJob(xi::Job::BLU) > PChar->GetMLevel() || slot >= blueutils::GetTotalSlots(PChar))
+        {
+            continue;
+        }
+
+        charutils::addSpell(PChar, spellId);
+        if (!blueutils::HasEnoughSetPoints(PChar, PSpell, slot))
+        {
+            continue;
+        }
+
+        blueutils::SetBlueSpell(PChar, PSpell, slot, true);
+        ++slot;
+    }
+
+    charutils::BuildingCharTraitsTable(PChar);
+    PChar->UpdateHealth();
+}
+
+/************************************************************************
  *  Function: getSetBlueSpells()
  *  Purpose : Retrieves a players set BLU spell list (in the form of IDs)
  *  Example : local spells = player:getSetBlueSpells()
@@ -21700,6 +21742,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("canLearnSpell", CLuaBaseEntity::canLearnSpell);
     SOL_REGISTER("delSpell", CLuaBaseEntity::delSpell);
     SOL_REGISTER("getSetBlueSpells", CLuaBaseEntity::getSetBlueSpells);
+    SOL_REGISTER("setBlueSpells", CLuaBaseEntity::setBlueSpells);
 
     SOL_REGISTER("recalculateSkillsTable", CLuaBaseEntity::recalculateSkillsTable);
     SOL_REGISTER("recalculateAbilitiesTable", CLuaBaseEntity::recalculateAbilitiesTable);

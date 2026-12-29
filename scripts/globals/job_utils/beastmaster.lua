@@ -13,19 +13,52 @@ xi.job_utils.beastmaster = xi.job_utils.beastmaster or {}
 
 xi.job_utils.beastmaster.petFoodData =
 {
-    [xi.item.PET_FOOD_ALPHA_BISCUIT]   = { minHealing =   50, regen =  1, mndMult = 2, mndThreshold = 10 },
-    [xi.item.PET_FOOD_BETA_BISCUIT]    = { minHealing =  180, regen =  3, mndMult = 1, mndThreshold = 33 },
-    [xi.item.PET_FOOD_GAMMA_BISCUIT]   = { minHealing =  300, regen =  5, mndMult = 1, mndThreshold = 35 }, -- TO BE VERIFIED.
-    [xi.item.PET_FOOD_DELTA_BISCUIT]   = { minHealing =  530, regen =  8, mndMult = 2, mndThreshold = 40 }, -- TO BE VERIFIED.
-    [xi.item.PET_FOOD_EPSILON_BISCUIT] = { minHealing =  750, regen = 11, mndMult = 2, mndThreshold = 45 },
-    [xi.item.PET_FOOD_ZETA_BISCUIT]    = { minHealing =  900, regen = 14, mndMult = 3, mndThreshold = 45 },
-    [xi.item.PET_FOOD_ETA_BISCUIT]     = { minHealing = 1200, regen = 17, mndMult = 4, mndThreshold = 50 },
-    [xi.item.PET_FOOD_THETA_BISCUIT]   = { minHealing = 1600, regen = 20, mndMult = 4, mndThreshold = 55 },
+    [xi.item.PET_FOOD_ALPHA_BISCUIT]   = { level = 12, minHealing =   50, regen =  1, mndMult = 2, mndThreshold = 10 },
+    [xi.item.PET_FOOD_BETA_BISCUIT]    = { level = 24, minHealing =  180, regen =  3, mndMult = 1, mndThreshold = 33 },
+    [xi.item.PET_FOOD_GAMMA_BISCUIT]   = { level = 36, minHealing =  300, regen =  5, mndMult = 1, mndThreshold = 35 }, -- TO BE VERIFIED.
+    [xi.item.PET_FOOD_DELTA_BISCUIT]   = { level = 48, minHealing =  530, regen =  8, mndMult = 2, mndThreshold = 40 }, -- TO BE VERIFIED.
+    [xi.item.PET_FOOD_EPSILON_BISCUIT] = { level = 60, minHealing =  750, regen = 11, mndMult = 2, mndThreshold = 45 },
+    [xi.item.PET_FOOD_ZETA_BISCUIT]    = { level = 72, minHealing =  900, regen = 14, mndMult = 3, mndThreshold = 45 },
+    [xi.item.PET_FOOD_ETA_BISCUIT]     = { level = 84, minHealing = 1200, regen = 17, mndMult = 4, mndThreshold = 50 },
+    [xi.item.PET_FOOD_THETA_BISCUIT]   = { level = 96, minHealing = 1600, regen = 20, mndMult = 4, mndThreshold = 55 },
+}
+
+-- The jug pets that come without a jug, see CONSUME_JOB_ITEMS in settings/default/map.lua
+local jugPets =
+{
+    { level = 23, petId = xi.petId.COURIER_CARRIE    },
+    { level = 28, petId = xi.petId.TIGER_FAMILIAR    },
+    { level = 33, petId = xi.petId.LIZARD_FAMILIAR   },
+    { level = 38, petId = xi.petId.ANTLION_FAMILIAR  },
+    { level = 43, petId = xi.petId.KEENEARED_STEFFI  },
+    { level = 51, petId = xi.petId.SABER_SIRAVARDE   },
+    { level = 63, petId = xi.petId.LIFEDRINKER_LARS  },
+    { level = 76, petId = xi.petId.CHOPSUEY_CHUCKY   },
 }
 
 -----------------------------------
 -- Helper Functions
 -----------------------------------
+
+-- What Reward uses. Pet food is needed, unless CONSUME_JOB_ITEMS is off.
+local getPetFood = function(player)
+    local equipped = xi.job_utils.beastmaster.petFoodData[xi.equipment.getUsableEquipID(player, xi.slot.AMMO)]
+    if equipped or xi.settings.map.CONSUME_JOB_ITEMS then
+        return equipped
+    end
+
+    local best = nil
+    for _, food in pairs(xi.job_utils.beastmaster.petFoodData) do
+        if
+            food.level <= math.max(player:getMainLvl(), 12) and
+            (not best or food.level > best.level)
+        then
+            best = food
+        end
+    end
+
+    return best
+end
 
 local function getCharmDuration(charmer, target)
     local charmDuration = 0
@@ -82,7 +115,18 @@ local getValidJugPetID = function(player)
         return petId
     end
 
-    return nil
+    if xi.settings.map.CONSUME_JOB_ITEMS then
+        return nil
+    end
+
+    local best = nil
+    for _, jugPet in ipairs(jugPets) do
+        if player:getMainLvl() >= jugPet.level then
+            best = jugPet.petId
+        end
+    end
+
+    return best
 end
 
 local function doSic(mob)
@@ -287,11 +331,7 @@ xi.job_utils.beastmaster.checkReward = function(player, target, ability)
     then
         return xi.msg.basic.NO_EFFECT_ON_PET, 0
     else
-        local id = xi.equipment.getUsableEquipID(player, xi.slot.AMMO)
-        if
-            id >= xi.item.PET_FOOD_ALPHA_BISCUIT and
-            id <= xi.item.PET_FOOD_THETA_BISCUIT
-        then
+        if getPetFood(player) then
             return 0, 0
         else
             return xi.msg.basic.MUST_HAVE_FOOD, 0
@@ -399,7 +439,9 @@ xi.job_utils.beastmaster.useCallBeast = function(player, target, ability)
     end
 
     xi.pet.spawnPet(player, petId)
-    player:removeAmmo(1)
+    if xi.settings.map.CONSUME_JOB_ITEMS then
+        player:removeAmmo(1)
+    end
 
     -- Briefly put the recastId for READY/SIC (102) into a recast state to
     -- toggle charges accumulating. 102 is the shared recast id for all jug
@@ -524,8 +566,6 @@ xi.job_utils.beastmaster.useTame = function(player, target, ability)
 end
 
 xi.job_utils.beastmaster.useReward = function(player, target, ability, action)
-    -- 1st need to get the pet food is equipped in the range slot.
-    local rangeObj         = xi.equipment.getUsableEquipID(player, xi.slot.AMMO)
     local minimumHealing   = 0
     local totalHealing     = 0
     local playerMnd        = player:getStat(xi.mod.MND)
@@ -543,7 +583,7 @@ xi.job_utils.beastmaster.useReward = function(player, target, ability, action)
     -- Please note that I used this as base for the calculations:
     -- http://wiki.ffxiclopedia.org/wiki/Reward
 
-    local foodData = xi.job_utils.beastmaster.petFoodData[rangeObj]
+    local foodData = getPetFood(player)
     if foodData then
         minimumHealing = foodData.minHealing
         regenAmount    = foodData.regen
@@ -611,7 +651,9 @@ xi.job_utils.beastmaster.useReward = function(player, target, ability, action)
 
     pet:delStatusEffect(xi.effect.REGEN)
     pet:addStatusEffect(xi.effect.REGEN, { power = regenAmount, duration = regenTime, origin = player, tick = 3 }) -- 3 = tick, each 3 seconds.
-    player:removeAmmo(1)
+    if xi.settings.map.CONSUME_JOB_ITEMS then
+        player:removeAmmo(1)
+    end
 
     return totalHealing
 end

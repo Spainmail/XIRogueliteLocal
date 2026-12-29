@@ -992,6 +992,17 @@ xi.roguelite.openGearChest = function(player, chest)
     xi.roguelite.openGear(player)
 end
 
+-- What the run window does with its button for a gear chest
+---@param player CBaseEntity
+---@param chestIndex integer
+xi.roguelite.openGearChestAt = function(player, chestIndex)
+    local run   = xi.roguelite.runs[player:getID()]
+    local chest = run and run.gearChests[chestIndex]
+    if chest then
+        xi.roguelite.openGearChest(player, chest)
+    end
+end
+
 local function placeGearChest(player, run, spot)
     local pieces = xi.roguelite.rollGear(getMembers(player), run.found, xi.roguelite.gearPerChest)
     if #pieces == 0 then

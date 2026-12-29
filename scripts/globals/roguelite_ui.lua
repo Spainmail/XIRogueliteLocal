@@ -99,6 +99,24 @@ local function describeRun(player, run, left)
         end
     end
 
+    for index, chest in ipairs(run.gearChests) do
+        if chest.visit == run.visit and not chest.taken then
+            add('gearchest', index, #chest.pieces)
+        end
+    end
+
+    local members = xi.roguelite.getMembers(player)
+    for _, entry in ipairs(run.found) do
+        local wearers = {}
+        for _, member in ipairs(members) do
+            if xi.roguelite.getWornFound(member, run, entry.slot) == entry then
+                table.insert(wearers, member:getName())
+            end
+        end
+
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), table.concat(wearers, ', '))
+    end
+
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
         local copies = run.copies[upgrade.id]
         if copies then

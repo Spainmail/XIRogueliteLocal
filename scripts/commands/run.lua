@@ -20,7 +20,7 @@ local usage =
     '!run end: gives up',
 }
 
--- The run window uses ui and pick, see scripts/globals/roguelite_ui.lua
+-- The run window uses ui, pick and open, see scripts/globals/roguelite_ui.lua
 commandObj.onTrigger = function(player, action, first, second)
     if not action then
         xi.roguelite.printStatus(player)
@@ -39,6 +39,8 @@ commandObj.onTrigger = function(player, action, first, second)
         xi.roguelite.endRun(player)
     elseif action == 'ui' then
         xi.roguelite.connectWindow(player, first == 1)
+    elseif action == 'open' then
+        xi.roguelite.openGearChestAt(player, first or 0)
     elseif action == 'pick' then
         if not xi.roguelite.pickUpgrade(player, first or 0, second or 0) then
             player:printToPlayer('That upgrade is not here any more.')

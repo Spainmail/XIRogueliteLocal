@@ -761,6 +761,38 @@ describe('Roguelite run', function()
         assert(getRun().room == 2, 'did not go on')
     end)
 
+    it('opens a gear chest from the window, and shows who wears the armor', function()
+        local menu = stub('xi.roguelite.openGear') -- Needs a game client
+        goToRoom(2) -- Nobody can wear a set after the first room
+        kill(getEnemies())
+        wait(20)
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local state = assert(readWindow(), 'no answer')
+        assert(#state.gear_chests == 1 and state.gear_chests[1].pieces == 3, 'no gear chest')
+        assert(#state.armor == 0, 'armor before the chest was opened')
+
+        sendFromWindow('!run open 9')
+        assert(#getRun().found == 0, 'opened a chest that is not there')
+        sendFromWindow('!run open 1')
+        menu:called(1)
+        wait(2)
+
+        state = assert(readWindow(), 'no news')
+        assert(#state.gear_chests == 0, 'the chest is still there')
+        assert(#state.armor == 3, string.format('%d pieces', #state.armor))
+
+        local piece = getRun().found[1]
+        assert(state.armor[1].name == piece.name and state.armor[1].text ~= '', state.armor[1].name)
+        for i, entry in ipairs(getRun().found) do
+            for _, member in ipairs(player:getPartyWithTrusts()) do
+                local wears = xi.roguelite.getWornFound(member, getRun(), entry.slot) == entry
+                assert(wears == (string.find(state.armor[i].wearers, member:getName(), 1, true) ~= nil), 'wrong wearers')
+            end
+        end
+    end)
+
     it('sends nothing to a game without the window', function()
         start()
         assert(not readWindow(), 'sent without a window')

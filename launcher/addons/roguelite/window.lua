@@ -191,6 +191,48 @@ local function render_chests(state, width, send, now)
     end
 end
 
+local function render_gear(state, width, send, now)
+    for _, chest in ipairs(state.gear_chests) do
+        heading('Gear chest', width);
+        imgui.TextColored(colors.text, ('%d pieces of armor for the party'):format(chest.pieces));
+        if (button(('Open it##gear%d'):format(chest.index), { width, 0 }, now)) then
+            use(('!run open %d'):format(chest.index), send, now);
+        end
+    end
+
+    if (#state.armor == 0) then
+        return;
+    end
+
+    -- The augments are only shown under the mouse, because a run finds a lot of armor
+    heading('Found armor', width);
+    local spare = 0;
+    for _, piece in ipairs(state.armor) do
+        if (piece.wearers == '') then
+            spare = spare + 1;
+        else
+            imgui.TextColored(colors.text, piece.name);
+            if (imgui.IsItemHovered()) then
+                imgui.SetTooltip(piece.text);
+            end
+
+            local name_size = imgui.CalcTextSize(piece.name);
+            local text_size = imgui.CalcTextSize(piece.wearers);
+            if (name_size + text_size + 12 <= width) then
+                right_text(colors.dim, piece.wearers, width);
+            else
+                wrapped_text(colors.dim, '  ' .. piece.wearers, width);
+            end
+        end
+    end
+    if (spare > 0) then
+        imgui.TextColored(colors.dim, ('%d not worn'):format(spare));
+    end
+    if (button('Change armor', { width, 0 }, now)) then
+        use('!run gear', send, now);
+    end
+end
+
 local function render_effects(state, width)
     heading('Run effects', width);
     if (#state.effects == 0 and #state.bought == 0 and state.exp == 0) then
@@ -229,14 +271,15 @@ local function render_leaving(state, width, send, now)
         window.confirm = nil;
         return;
     end
-    if (window.confirm == '!run next' and #state.chests == 0) then
+    local chests = #state.chests + #state.gear_chests;
+    if (window.confirm == '!run next' and chests == 0) then
         window.confirm = nil;
     end
 
     if (window.confirm ~= nil) then
         local text = 'End the run and keep what it earned?';
         if (window.confirm == '!run next') then
-            text = 'There is still an upgrade chest here. Leave it?';
+            text = 'There is still a chest here. Leave it?';
         end
         wrapped_text(colors.warning, text, width);
         local half = (width - 6) / 2;
@@ -252,7 +295,7 @@ local function render_leaving(state, width, send, now)
 
     local is_last = state.room >= state.rooms;
     if (button(is_last and 'Finish the run' or 'Next room', { width, 0 }, now)) then
-        if (#state.chests > 0) then
+        if (chests > 0) then
             window.confirm = '!run next';
         else
             use('!run next', send, now);
@@ -269,6 +312,7 @@ local function render_run(state, width, send, now)
     right_text(colors.dim, state.kind, width);
     render_objectives(state, width);
     render_chests(state, width, send, now);
+    render_gear(state, width, send, now);
     render_effects(state, width);
     heading('Earned', width);
     imgui.TextColored(colors.text, ('%d job points for each job'):format(state.points));
@@ -293,8 +337,8 @@ local function summarize(state)
         return 'Roguelite', colors.dim;
     elseif (state.idle) then
         return 'No run', colors.dim;
-    elseif (#state.chests > 0) then
-        return ('Room %d/%d: upgrade chest'):format(state.room, state.rooms), colors.title;
+    elseif (#state.chests + #state.gear_chests > 0) then
+        return ('Room %d/%d: unopened chest'):format(state.room, state.rooms), colors.title;
     elseif (state.state == protocol.state.CLEARED) then
         return ('Room %d/%d: cleared'):format(state.room, state.rooms), colors.good;
     end

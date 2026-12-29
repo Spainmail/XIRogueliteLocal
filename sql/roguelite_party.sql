@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS `roguelite_party` (
   `race` tinyint(2) unsigned NOT NULL,
   `face` tinyint(2) unsigned NOT NULL DEFAULT 0,
   `job` tinyint(2) unsigned NOT NULL,
+  `subjob` tinyint(2) unsigned NOT NULL DEFAULT 0 COMMENT '0 is none',
   `position` tinyint(2) unsigned NOT NULL DEFAULT 0 COMMENT '0 stays home, 1 to 5 is the order in the party',
   `charid` int(10) unsigned NOT NULL DEFAULT 0 COMMENT '0 until the server has made the character',
   PRIMARY KEY (`id`),

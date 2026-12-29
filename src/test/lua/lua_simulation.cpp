@@ -269,11 +269,12 @@ void CLuaSimulation::saveLauncherParty(const uint32 playerId, const sol::table& 
     for (const auto& [_, value] : party)
     {
         const auto row = value.as<sol::table>();
-        if (!db::preparedStmt("INSERT INTO roguelite_party (accid, name, race, face, job, position) SELECT accid, ?, ?, ?, ?, ? FROM chars WHERE charid = ?",
+        if (!db::preparedStmt("INSERT INTO roguelite_party (accid, name, race, face, job, subjob, position) SELECT accid, ?, ?, ?, ?, ?, ? FROM chars WHERE charid = ?",
                               row.get<std::string>("name"),
                               row.get_or<uint8>("race", 1),
                               row.get_or<uint8>("face", 0),
                               row.get<uint8>("job"),
+                              row.get_or<uint8>("subJob", 0),
                               row.get<uint8>("position"),
                               playerId))
         {

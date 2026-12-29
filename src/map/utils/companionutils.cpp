@@ -120,6 +120,7 @@ struct ChosenCompanion
     uint8       race{};
     uint8       face{};
     xi::Job     job{ xi::Job::NONE };
+    xi::Job     subJob{ xi::Job::NONE };
     bool        inParty{};
 };
 
@@ -652,7 +653,7 @@ auto partyLimit(const CCharEntity* PMaster) -> uint8
     return kStartingCompanions;
 }
 
-// Makes the companion if needed, and changes its job
+// Makes the companion if needed, and changes its jobs
 auto readyChosen(const CCharEntity* PMaster, const ChosenCompanion& chosen) -> std::optional<Companion>
 {
     const auto findChosen = [&]() -> std::optional<Companion>
@@ -686,21 +687,12 @@ auto readyChosen(const CCharEntity* PMaster, const ChosenCompanion& chosen) -> s
         db::preparedStmt("UPDATE roguelite_party SET charid = ? WHERE id = ?", companion->id, chosen.rowId);
     }
 
-    if (companion->mainJob != chosen.job && !isLoggedIn(PMaster->id, companion->id))
+    const bool otherJobs = companion->mainJob != chosen.job || companion->subJob != chosen.subJob;
+    if (otherJobs && !isLoggedIn(PMaster->id, companion->id))
     {
-        const auto subJob = [&]
+        if (const auto result = companionutils::SetJobs(PMaster, companion->id, chosen.job, chosen.subJob); result != Result::Ok)
         {
-            if (companion->subJob == chosen.job)
-            {
-                return xi::Job::NONE;
-            }
-
-            return companion->subJob;
-        }();
-
-        if (const auto result = companionutils::SetJobs(PMaster, companion->id, chosen.job, subJob); result != Result::Ok)
-        {
-            ShowWarningFmt("companionutils: could not change the job of {} (result {})", companion->name, static_cast<uint8>(result));
+            ShowWarningFmt("companionutils: could not change the jobs of {} (result {})", companion->name, static_cast<uint8>(result));
         }
     }
 
@@ -712,7 +704,7 @@ void applyChosenParty(const CCharEntity* PMaster)
 {
     std::vector<ChosenCompanion> party;
 
-    const auto rset = db::preparedStmt("SELECT r.id, r.name, r.race, r.face, r.job, r.position, r.charid FROM roguelite_party AS r "
+    const auto rset = db::preparedStmt("SELECT r.id, r.name, r.race, r.face, r.job, r.subjob, r.position, r.charid FROM roguelite_party AS r "
                                        "INNER JOIN chars AS c ON c.accid = r.accid "
                                        "WHERE c.charid = ? ORDER BY r.position, r.id",
                                        PMaster->id);
@@ -725,6 +717,7 @@ void applyChosenParty(const CCharEntity* PMaster)
             .race        = rset->get<uint8>("race"),
             .face        = rset->get<uint8>("face"),
             .job         = static_cast<xi::Job>(rset->get<uint8>("job")),
+            .subJob      = static_cast<xi::Job>(rset->get<uint8>("subjob")),
             .inParty     = rset->get<uint8>("position") > 0,
         });
     }

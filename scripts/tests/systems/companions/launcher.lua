@@ -89,6 +89,23 @@ describe('Companion party from the launcher', function()
         expectEqual(2, #player:getCompanions(), 'companions made')
     end)
 
+    it('takes a support job along, and leaves it at home again', function()
+        choose({ { name = 'Mira', job = xi.job.WAR, subJob = xi.job.WHM, position = 1 } })
+        enterZone(xi.zone.EAST_RONFAURE)
+        expectEqual(xi.job.WAR, members().Mira:getMainJob(), 'job')
+        expectEqual(xi.job.WHM, members().Mira:getSubJob(), 'support job')
+
+        player:dismissCompanion(members().Mira:getID())
+        for _ = 1, 3 do
+            xi.test.world:skipTime(1)
+        end
+
+        choose({ { name = 'Mira', job = xi.job.WHM, position = 1 } })
+        enterZone(xi.zone.WEST_RONFAURE)
+        expectEqual(xi.job.WHM, members().Mira:getMainJob(), 'job')
+        expectEqual(xi.job.NONE, members().Mira:getSubJob(), 'support job')
+    end)
+
     it('is as large as the party size upgrade allows', function()
         local party = {}
         for index, name in ipairs({ 'Mira', 'Tolo', 'Bren', 'Sella', 'Garo' }) do

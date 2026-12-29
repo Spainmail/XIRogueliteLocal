@@ -6,11 +6,11 @@ for every job and a set of gear for every main job. "Companion" is a working nam
 
 ## The party
 
-The party is made on the PARTY page of the launcher, which saves it in `roguelite_party` for the whole
+The party is made on the PLAY page of the launcher, which saves it in `roguelite_party` for the whole
 account. Nobody needs a command to play. Whenever the player logs in or enters a zone, the server:
 
 - makes a character for each companion that doesn't have one yet,
-- changes the job of those that got another one,
+- changes the job and support job of those that got others,
 - calls everyone who is in the party and missing, in order, and sends the others home.
 
 It calls 2 companions, and one more for each rank of the party size upgrade. It doesn't call anyone in a mog

@@ -1035,7 +1035,7 @@ xi.job_utils.corsair.useElementalShot = function(actor, target, ability, action)
         magicalElement = data.element,
         actorStat      = xi.mod.AGI,
         targetStat     = xi.mod.AGI,
-        bonusAcc       = 75 + actor:getMerit(xi.merit.QUICK_DRAW_ACCURACY) + actor:getMod(xi.mod.QUICK_DRAW_MACC),
+        bonusMacc      = 75 + actor:getMerit(xi.merit.QUICK_DRAW_ACCURACY) + actor:getMod(xi.mod.QUICK_DRAW_MACC),
     }
     local resist   = xi.combat.magicHitRate.calculateResistRate(actor, target, params)
 

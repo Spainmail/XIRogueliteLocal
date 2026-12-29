@@ -485,6 +485,11 @@ void TestNetworkClient::onSubPacket(const uint8* data, const uint16 sync, const 
         .accepted    = true,
     };
 
+    if (type == 0x0DD)
+    {
+        entry.zoneId = ref<uint16>(data, 0x20);
+    }
+
     if (mode_ == Mode::Hung)
     {
         entry.accepted = false;

@@ -262,7 +262,7 @@ auto CLuaClientEntityPairNetwork::hangReason() const -> std::string
  *  Function: received()
  *  Purpose : Every S2C sub-packet the client read, accepted or dropped
  *  Example : for _, pkt in ipairs(player.network:received()) do ... end
- *  Notes   : Each entry has type, sync, datagramSeq, entityId, updateMask,
+ *  Notes   : Each entry has type, sync, datagramSeq, entityId, updateMask, zoneId,
  *            datagram, accepted and reason. A dropped datagram has type 0.
  ************************************************************************/
 
@@ -279,6 +279,7 @@ auto CLuaClientEntityPairNetwork::received() const -> sol::table
         row["datagramSeq"] = entry.datagramSeq;
         row["entityId"]    = entry.entityId;
         row["updateMask"]  = entry.updateMask;
+        row["zoneId"]      = entry.zoneId;
         row["datagram"]    = entry.datagram;
         row["accepted"]    = entry.accepted;
         row["reason"]      = entry.reason;

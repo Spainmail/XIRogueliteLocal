@@ -25,6 +25,7 @@
 #include "entities/char_entity.h"
 #include "entities/trust_entity.h"
 #include "party.h"
+#include "utils/companionutils.h"
 
 GP_SERV_COMMAND_GROUP_LIST::GP_SERV_COMMAND_GROUP_LIST(const CCharEntity* PChar, const uint8_t MemberNumber, const uint16_t memberflags, const xi::ZoneId ZoneID)
 {
@@ -47,19 +48,25 @@ GP_SERV_COMMAND_GROUP_LIST::GP_SERV_COMMAND_GROUP_LIST(const CCharEntity* PChar,
     packet.GAttr.LevelSyncFlg      = (memberflags >> 8) & 0x01; // Bit 8: LevelSyncFlg
     packet.MoghouseFlg             = (memberflags & PARTY_MOGHOUSE) != 0;
 
-    if (PChar->getZone() != ZoneID)
+    const auto listedZone = companionutils::ListedZone(PChar->id, PChar->getZone());
+    if (listedZone != ZoneID)
     {
-        packet.ZoneNo = static_cast<uint16>(PChar->getZone());
+        packet.ZoneNo = static_cast<uint16>(listedZone);
     }
     else
     {
         packet.Hp           = PChar->health.hp;
         packet.Mp           = PChar->health.mp;
         packet.Tp           = PChar->health.tp;
-        packet.ActIndex     = PChar->targid;
         packet.MemberNumber = MemberNumber;
         packet.Hpp          = PChar->GetHPP();
         packet.Mpp          = PChar->GetMPP();
+
+        // A companion that is still on its way has no index here yet
+        if (PChar->getZone() == ZoneID)
+        {
+            packet.ActIndex = PChar->targid;
+        }
 
         if (!PChar->isAnon())
         {
@@ -125,7 +132,7 @@ GP_SERV_COMMAND_GROUP_LIST::GP_SERV_COMMAND_GROUP_LIST(const uint32_t id, const 
     packet.GAttr.unknown07         = (memberFlags >> 7) & 0x01; // Bit 7: SubMasterComFlg
     packet.GAttr.LevelSyncFlg      = (memberFlags >> 8) & 0x01; // Bit 8: LevelSyncFlg
     packet.MoghouseFlg             = (memberFlags & PARTY_MOGHOUSE) != 0;
-    packet.ZoneNo                  = static_cast<uint16>(ZoneID);
+    packet.ZoneNo                  = static_cast<uint16>(companionutils::ListedZone(id, ZoneID));
 
     const auto nameSize       = std::min<size_t>(name.size(), sizeof(packet.Name));
     const auto packetNameSize = roundUpToNearestFour(static_cast<uint32_t>(nameSize)) + 4; // Always 4 bytes of padding after name

@@ -342,6 +342,30 @@ describe('Companion party', function()
         assert(lists >= 2, string.format('%d members listed', lists))
     end)
 
+    it('is never listed in the last zone', function()
+        local memberId = call(make('Mira', xi.job.WAR, 30)):getID()
+        player.network:drain()
+        for _, zoneId in ipairs({ xi.zone.RULUDE_GARDENS, xi.zone.LA_THEINE_PLATEAU }) do
+            zoning.zoneOut(player, zoneId)
+            player.network:clearReceived()
+            player.network:zoneIn()
+            for _ = 1, 10 do
+                xi.test.world:tick()
+                player.network:drain()
+            end
+
+            local lists = 0
+            for _, packet in ipairs(player.network:received()) do
+                if packet.type == 0x0DD and packet.entityId == memberId then
+                    lists = lists + 1
+                    expectEqual(0, packet.zoneId, 'listed zone')
+                end
+            end
+
+            assert(lists >= 2, string.format('listed %d times', lists))
+        end
+    end)
+
     it('takes on a gained level at once', function()
         local member = call(make('Mira', xi.job.WAR, 14))
         local skill  = member:getSkillLevel(xi.skill.GREAT_AXE)

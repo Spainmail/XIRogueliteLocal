@@ -101,6 +101,9 @@ auto Dismiss(const CCharEntity* PMaster, uint32 companionId) -> bool;
 
 auto IsCompanion(const CBaseEntity* PEntity) -> bool;
 
+// The zone the party list shows. A companion on its way counts as being where the player is.
+auto ListedZone(uint32 charId, xi::ZoneId zone) -> xi::ZoneId;
+
 // In the order they were called. One that is changing zones is in no zone.
 auto GetCalled(uint32 masterId) -> std::vector<CCharEntity*>;
 

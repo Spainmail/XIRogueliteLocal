@@ -198,6 +198,15 @@ local function send(player, text)
     end
 end
 
+-- Big words above the player's head
+---@param player CBaseEntity
+---@param text string
+xi.roguelite.showBanner = function(player, text)
+    if player:getLocalVar(windowVar) == 1 then
+        send(player, string.format('banner\t%s', text))
+    end
+end
+
 -- Only sends what the window doesn't show yet
 ---@param player CBaseEntity
 ---@param run table?
@@ -211,6 +220,17 @@ xi.roguelite.updateWindow = function(player, run, left)
     if sent[player:getID()] ~= text then
         sent[player:getID()] = text
         send(player, text)
+    end
+
+    -- Here, because the window only connects some time after the first zone was loaded
+    if
+        run and
+        run.room == 1 and
+        run.state == xi.roguelite.state.FIGHT and
+        not run.announced
+    then
+        run.announced = true
+        xi.roguelite.showBanner(player, 'RUN STARTED!')
     end
 end
 

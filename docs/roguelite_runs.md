@@ -101,6 +101,10 @@ boons" are the merit upgrades from the launcher.
 its icons. A click on a slot for armor lists what was found for it and fits, and a click on a piece puts it on. The
 player's own armor is in the menu of the game.
 
+Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
+completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It
+resembles the menus of the game, whose own letters are small pictures. Its lines were set closer together.
+
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on
 keeps the packets from the game. When you change what is sent, change `scripts/globals/roguelite_ui.lua` and

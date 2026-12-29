@@ -15,7 +15,9 @@ addon.link      = 'https://github.com/Spainmail/XIRogueliteLocal';
 
 require('common');
 
+local imgui     = require('imgui');
 local settings  = require('settings');
+local banner    = require('banner');
 local icons     = require('icons');
 local protocol  = require('protocol');
 local volume    = require('volume');
@@ -62,6 +64,8 @@ settings.register('settings', 'settings_update', apply_settings);
 --]]
 ashita.events.register('load', 'load_cb', function (e)
     apply_settings();
+    window.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-medium.ttf'), 20);
+    banner.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-extrabold.ttf'), 60);
 
     -- Loaded with: /addon load roguelite <music> <effects>
     local args = e and e:args() or {};
@@ -101,6 +105,8 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         local state = text and protocol.parse(text);
         if (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
+        elseif (state and state.banner) then
+            banner.add(state.banner);
         elseif (state) then
             roguelite.state = state;
         end
@@ -142,6 +148,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
         send('!run ui 1');
     end
 
+    banner.render(now);
     if (window.render(roguelite.state, send, icons.get, now)) then
         roguelite.settings.minimized    = window.minimized;
         roguelite.settings.x            = window.position[1];

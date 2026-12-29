@@ -773,6 +773,10 @@ local function clearRoom(player, run)
     player:addRogueliteMerits(room.merits)
     payPoints(player, run, room.points)
 
+    if run.room >= #run.plans then
+        xi.roguelite.showBanner(player, 'RUN COMPLETE!')
+    end
+
     player:printToPlayer(string.format('Zone %d of %d is completed! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
 end
 
@@ -1163,6 +1167,9 @@ local function checkObjectives(player, run, left)
     for id, objective in pairs(run.objectives) do
         if not objective.done and not left[id] then
             objective.done = true
+
+            local isBoss = id == group.MAIN and run.plans[run.room].room.type == xi.roguelite.roomType.MINI_BOSS
+            xi.roguelite.showBanner(player, isBoss and 'BOSS DEFEATED!' or 'OBJECTIVE COMPLETE!')
 
             if id == group.MAIN then
                 clearRoom(player, run)

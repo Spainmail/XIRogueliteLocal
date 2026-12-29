@@ -76,6 +76,9 @@ function protocol.parse(text)
         quit = function (f)
             state.quit = true;
         end,
+        banner = function (f)
+            state.banner = tostring(f[2]);
+        end,
         idle = function (f)
             state.idle, state.party = true, tostring(f[2]);
         end,

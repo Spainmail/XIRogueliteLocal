@@ -92,17 +92,23 @@ describe('Roguelite run', function()
     -- What the run window does with the packets since the last call. Returns the newest state.
     local function readWindow()
         local read = protocol.new_reader()
+        local banners = {}
         local state
         for _, packet in ipairs(player.packets:getIncoming()) do
             if packet.type == protocol.packet_id then
                 local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
-                state      = text and protocol.parse(text) or state
+                local news = text and protocol.parse(text)
+                if news and news.banner then
+                    table.insert(banners, news.banner)
+                else
+                    state = news or state
+                end
             end
         end
 
         player.packets:clear()
 
-        return state
+        return state, table.concat(banners, ' ')
     end
 
     local function sendFromWindow(command)
@@ -878,6 +884,51 @@ describe('Roguelite run', function()
         state = assert(readWindow(), 'no news')
         local worn = state.companions[1].worn[entry.slot]
         assert(worn.found == #getRun().found and worn.item == entry.item, string.format('wears %s, %s', worn.found, worn.name))
+    end)
+
+    it('shows big words for what was achieved', function()
+        local function expectBanners(expected)
+            local _, banners = readWindow()
+            assert(banners == expected, string.format('"%s" in place of "%s"', banners, expected))
+        end
+
+        start()
+        wait(3)
+        expectBanners('')
+
+        -- Only once, also when the window asks again
+        sendFromWindow('!run ui 1')
+        wait(2)
+        expectBanners('RUN STARTED!')
+        sendFromWindow('!run ui 1')
+        wait(2)
+        expectBanners('')
+
+        kill(getEnemies())
+        wait(3)
+        expectBanners('OBJECTIVE COMPLETE!')
+        xi.roguelite.endRun(player)
+        wait(3)
+        expectBanners('')
+    end)
+
+    it('shows big words for the boss at the end', function()
+        local last = #xi.roguelite.rooms
+        assert(xi.roguelite.rooms[last].type == xi.roguelite.roomType.MINI_BOSS, 'the last room has no boss')
+        goToRoom(last)
+        sendFromWindow('!run ui 1')
+        wait(2)
+        readWindow()
+
+        for _, boss in ipairs(getEnemies()) do
+            boss:setHP(1)
+        end
+
+        wait(2)
+        kill(getEnemies())
+        wait(3)
+        local _, banners = readWindow()
+        assert(banners == 'BOSS DEFEATED! RUN COMPLETE!', banners)
     end)
 
     it('sends nothing to a game without the window', function()

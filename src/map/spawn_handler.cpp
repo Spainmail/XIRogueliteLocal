@@ -199,8 +199,18 @@ auto SpawnHandler::getRemainingRespawnTime(CMobEntity* PMob) const -> Maybe<time
 // - AND all spawn conditions are met (TOTD, Weather...)
 // - AND the lua did not decide to cancel the spawn
 // Mobs not meeting ANY of the above conditions will be considered again on the next wave.
+void SpawnHandler::setPaused(const bool paused)
+{
+    paused_ = paused;
+}
+
 void SpawnHandler::Tick(const timer::time_point now)
 {
+    if (paused_)
+    {
+        return;
+    }
+
     const timer::time_point spawnThreshold = now + spawnWindow_;
 
     std::vector<CMobEntity*> mobsToSpawn;

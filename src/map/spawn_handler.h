@@ -68,6 +68,7 @@ public:
     auto getSpawnSlot(uint32_t slotId) const -> SpawnSlot*;
 
     void Tick(timer::time_point now);
+    void setPaused(bool paused); // Nothing respawns until it is lifted. What was due comes back then.
     void registerForRespawn(CMobEntity* PMob, Maybe<timer::duration> respawnTime = std::nullopt);
     void unregister(CMobEntity* PMob);
     auto isRegistered(CMobEntity* PMob) const -> bool;
@@ -78,6 +79,7 @@ public:
 
 private:
     CZone* zone_;
+    bool   paused_{ false };
 
     timer::duration                                spawnWindow_{ kSpawnHandlerWindow };
     FlatHashMap<uint64, PendingRespawn>            pendingRespawns_;     // Non-slotted mobs: respawn key -> respawn info

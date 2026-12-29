@@ -114,6 +114,11 @@ end
 function CZone:isNavigablePoint(position)
 end
 
+---@param paused boolean
+---@return nil
+function CZone:pauseRespawns(paused)
+end
+
 ---@nodiscard
 ---@param position table
 ---@return xi.terrain

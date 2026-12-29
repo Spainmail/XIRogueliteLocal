@@ -29,6 +29,7 @@
 #include "lua/lua_base_entity.h"
 #include "lua_base_entity.h"
 #include "luautils.h"
+#include "spawn_handler.h"
 #include "trigger_area.h"
 #include "ximesh/ximesh.h"
 #include "zone.h"
@@ -294,6 +295,12 @@ auto CLuaZone::isNavigablePoint(const sol::table& point) -> bool
     return m_pLuaZone->navMesh()->validPosition(position);
 }
 
+// While paused, none of the zone's own mobs come back
+void CLuaZone::pauseRespawns(const bool paused)
+{
+    m_pLuaZone->spawnHandler().setPaused(paused);
+}
+
 auto CLuaZone::insertDynamicEntity(sol::table table) -> CBaseEntity*
 {
     return luautils::GenerateDynamicEntity(m_pLuaZone, nullptr, std::move(table));
@@ -435,6 +442,7 @@ void CLuaZone::Register()
     SOL_REGISTER("reloadNavmesh", CLuaZone::reloadNavmesh);
     SOL_REGISTER("rebuildNavmesh", CLuaZone::rebuildNavmesh);
     SOL_REGISTER("isNavigablePoint", CLuaZone::isNavigablePoint);
+    SOL_REGISTER("pauseRespawns", CLuaZone::pauseRespawns);
     SOL_REGISTER("getTerrainType", CLuaZone::getTerrainType);
     SOL_REGISTER("getFloorId", CLuaZone::getFloorId);
     SOL_REGISTER("insertDynamicEntity", CLuaZone::insertDynamicEntity);

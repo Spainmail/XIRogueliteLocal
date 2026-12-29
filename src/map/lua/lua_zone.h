@@ -69,6 +69,7 @@ public:
     void reloadNavmesh();
     void rebuildNavmesh(const sol::table& table);
     auto isNavigablePoint(const sol::table& position) -> bool;
+    void pauseRespawns(bool paused);
     auto getTerrainType(const sol::table& position) -> xi::TerrainType;
     auto getFloorId(const sol::table& position) -> uint8;
     auto insertDynamicEntity(sol::table table) -> CBaseEntity*;

@@ -1485,16 +1485,16 @@ describe('Roguelite run', function()
 
         player:setLevel(75)
         wait(6) -- Enemies attack nobody at first
-        local enemy = assert(getEnemies()[1], 'no enemies')
-        local pos   = enemy:getPos()
-        for _ = 1, 6 do
-            player.actions:move(pos.x + 3, pos.y, pos.z)
-            wait(1)
-        end
-
         for _, mob in ipairs(getEnemies()) do
-            if mob:isEngaged() then
-                return
+            for _ = 1, 4 do
+                -- Goblins only see what is in front of them
+                local pos   = mob:getPos()
+                local angle = pos.rot * math.pi / 128
+                player.actions:move(pos.x + 2 * math.cos(angle), pos.y, pos.z - 2 * math.sin(angle))
+                wait(1)
+                if mob:isEngaged() then
+                    return
+                end
             end
         end
 
@@ -1569,7 +1569,7 @@ describe('Roguelite run', function()
 
         local state = assert(readWindow(), 'no answer')
         assert(state.state == protocol.state.CLEARED and not state.busy, 'not cleared')
-        assert(#state.chests == 1 and #state.chests[1].options == 3, 'no chest')
+        assert(#state.chests == 1 and #state.chests[1].options == 4, 'no chest') -- Three boons, or gil
 
         sendFromWindow('!run pick 1 9')
         assert(not getRun().chests[1].taken, 'took an option that is not there')

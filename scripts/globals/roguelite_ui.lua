@@ -169,7 +169,7 @@ local function describeLoot(add, player, run)
     for index, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
             add('chest', index)
-            for _, upgrade in ipairs(chest.options) do
+            for _, upgrade in ipairs(xi.roguelite.getOptions(run, chest)) do
                 add('option', upgrade.name, upgrade.text, upgrade.rarity, run.copies[upgrade.id] or 0)
             end
         end
@@ -209,7 +209,7 @@ local function describeRun(player, run, left)
     local exp      = xi.roguelite.expPerRoom * (run.room - 1)
 
     add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
-    add('earned', run.points, run.merits, exp)
+    add('earned', run.points, run.merits, exp, xi.roguelite.getGil(run))
 
     describeObjectives(add, player, run, left)
     describeLoot(add, player, run)

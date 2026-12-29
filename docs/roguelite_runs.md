@@ -31,7 +31,8 @@ close the game. Only `!run start` opens it at other times.
 - Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
   player has left. Doors stay.
-- A cleared room leaves an upgrade chest, a gear chest and a crystal beside the player. None of them opens by itself.
+- A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
+  None of them opens by itself.
 - Small areas give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
   ends. What they wore before comes off at the start, and stays in the bag.
@@ -158,6 +159,21 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
 - They have no augments to tell them from what somebody owned before, so a character variable remembers each that was
   given. Nobody gets a second one of what they own.
 
+## Gil
+
+Gil is kept in `run.gil`, a purse that belongs to the run. Nobody's own gil is touched, and what is left at the end is
+lost. All numbers are in one table, `xi.roguelite.gil` in `scripts/globals/roguelite_shop.lua`.
+
+- Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
+  starts the run with 1,000. The last room pays nothing, because there is no shop after it.
+- Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once. Both go to the purse.
+- Each boon chest offers gil in place of a boon, except after the last room.
+- **The gear seller** has new stock after every room: armor with its augments, accessories, a Potion, an Ether and a meal
+  for the party. Potions that are left are taken back after the run. The meal stays on through later rooms. The seller
+  buys found gear back for a tenth of its price, from everyone who has it.
+- **The gear smith** rolls all augments of a piece of armor again, for twice as much each time for the same piece. An
+  accessory can become its HQ version. Everyone who wears the piece gets the new one.
+
 ## The run window
 
 The launcher loads an Ashita add-on with the game, which shows the zone, its objectives, chests and boons.
@@ -194,6 +210,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
+| `scripts/globals/roguelite_shop.lua` | Gil, prices and the shopkeepers |
 | `scripts/globals/roguelite_accessories.lua` | Accessories, and how they are found |
 | `scripts/globals/roguelite_augments.lua` | Random augments, their numbers and odds |
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |

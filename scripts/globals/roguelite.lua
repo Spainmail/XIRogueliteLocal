@@ -1976,6 +1976,9 @@ end
 ---@param player CBaseEntity
 ---@param zoning boolean
 xi.roguelite.onGameIn = function(player, zoning)
+    -- Without this, everyone has the question mark of a new adventurer next to their name
+    player:setNewPlayer(false)
+
     if player:isCompanion() then
         return
     end

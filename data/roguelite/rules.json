@@ -389,7 +389,7 @@
         {
           "id": "early_chest",
           "name": "Early chest",
-          "text": "An upgrade chest before the first room.",
+          "text": "An upgrade chest before the first zone.",
           "prices": [60]
         }
       ]

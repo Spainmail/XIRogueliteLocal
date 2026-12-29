@@ -22,9 +22,9 @@ local serial = 0
 
 local roomNames =
 {
-    [xi.roguelite.roomType.SMALL]     = 'Small area',
-    [xi.roguelite.roomType.OPEN]      = 'Open area',
-    [xi.roguelite.roomType.MINI_BOSS] = 'Mini-boss',
+    [xi.roguelite.roomType.SMALL]     = 'Mission',
+    [xi.roguelite.roomType.OPEN]      = 'Adventure',
+    [xi.roguelite.roomType.MINI_BOSS] = 'Boss',
 }
 
 -- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods. EXP is shown with that of the rooms.

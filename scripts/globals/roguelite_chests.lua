@@ -56,7 +56,7 @@ xi.roguelite.chestUpgrades =
     { id = 'spellburst',     name = 'Spellburst',     rarity = rarity.RARE,      text = 'Magic burst damage +10%',         mods = { [xi.mod.MAGIC_BURST_BONUS_UNCAPPED] = 10 }, needsMP = true },
     { id = 'bulwark',        name = 'Bulwark',        rarity = rarity.RARE,      text = 'Damage taken -3%',                mods = { [xi.mod.DMG] = -300 },             most = 10 },
 
-    { id = 'encore',         name = 'Encore',         rarity = rarity.LEGENDARY, text = 'Every ability is ready again at once, two-hour abilities too'                       },
-    { id = 'flying_start',   name = 'Flying Start',   rarity = rarity.LEGENDARY, text = 'Everyone enters each room with 1,000 TP',                                 most = 3  },
+    { id = 'encore',         name = 'Encore',         rarity = rarity.LEGENDARY, text = 'Reset all ability timers immediately'                                                },
+    { id = 'flying_start',   name = 'Flying Start',   rarity = rarity.LEGENDARY, text = 'Everyone enters each zone with 1,000 TP',                                 most = 3  },
     { id = 'treasure_sense', name = 'Treasure Sense', rarity = rarity.LEGENDARY, text = 'Every later chest shows one more option',                                 most = 3  },
 }

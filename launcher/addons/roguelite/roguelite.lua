@@ -10,7 +10,7 @@
 addon.name      = 'roguelite';
 addon.author    = 'FFXI Roguelite';
 addon.version   = '1.0';
-addon.desc      = 'Shows the room, chests and effects of your run. Always on.';
+addon.desc      = 'Shows the zone, chests and boons of your run. Always on.';
 addon.link      = 'https://github.com/Spainmail/XIRogueliteLocal';
 
 require('common');

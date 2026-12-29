@@ -504,7 +504,7 @@ local function finishRun(player, run)
 end
 
 local function loseRun(player, run)
-    player:printToPlayer(string.format('Your party was defeated in room %d of %d. The run is over.', run.room, #run.plans), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Your party was defeated in zone %d of %d. The run is over.', run.room, #run.plans), xi.msg.channel.SYSTEM_3)
     finishRun(player, run)
 end
 
@@ -608,7 +608,7 @@ xi.roguelite.printStatus = function(player)
         return
     end
 
-    player:printToPlayer(string.format('Room %d of %d. This run earned %d job points for each job and %d merits.', run.room, #run.plans, run.points, run.merits), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Zone %d of %d. This run earned %d job points for each job and %d merits.', run.room, #run.plans, run.points, run.merits), xi.msg.channel.SYSTEM_3)
 
     local owned = {}
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
@@ -636,7 +636,7 @@ xi.roguelite.printStatus = function(player)
     end
 
     if run.state == state.CLEARED then
-        player:printToPlayer('This room is cleared. Touch the crystal, or type !run next to go on.', xi.msg.channel.SYSTEM_3)
+        player:printToPlayer('This zone is completed. Touch the crystal, or type !run next to go on.', xi.msg.channel.SYSTEM_3)
     end
 end
 
@@ -657,8 +657,8 @@ xi.roguelite.openMenu = function(player)
     local options =
     {
         stay,
-        { 'Continue to the next room', xi.roguelite.nextRoom },
-        { 'Bank everything and end the run', xi.roguelite.endRun },
+        { 'Continue to the next zone', xi.roguelite.nextRoom },
+        { 'End the run, and keep what it earned', xi.roguelite.endRun },
     }
 
     if run.room >= #run.plans then
@@ -689,7 +689,7 @@ xi.roguelite.openMenu = function(player)
 
     -- Staying is first, so that nobody leaves by pressing a button too often
     player:customMenu({
-        title   = string.format('Room %d of %d is cleared', run.room, #run.plans),
+        title   = string.format('Zone %d of %d is completed', run.room, #run.plans),
         options = options,
     })
 end
@@ -761,7 +761,7 @@ local function clearRoom(player, run)
     player:addRogueliteMerits(room.merits)
     payPoints(player, run, room.points)
 
-    player:printToPlayer(string.format('Room %d of %d is cleared! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Zone %d of %d is completed! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
 end
 
 -----------------------------------
@@ -1481,7 +1481,7 @@ xi.roguelite.onGameIn = function(player, zoning)
         end
 
         player:timer(3000, function(playerArg)
-            playerArg:printToPlayer('You can not leave a room during a run. Give up with !run end', xi.msg.channel.SYSTEM_3)
+            playerArg:printToPlayer('You can not leave a zone during a run. Give up with !run end', xi.msg.channel.SYSTEM_3)
             goToRoom(playerArg, run)
         end)
 

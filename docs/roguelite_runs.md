@@ -82,8 +82,8 @@ bag can't wear the found one.
 
 ## The run window
 
-The launcher loads an Ashita add-on with the game, which shows the room, its objectives, upgrade chests and what
-is in effect. Its buttons send the commands above, `!run pick` and `!run open` for chests, and it works beside the menus of the
+The launcher loads an Ashita add-on with the game, which shows the zone, its objectives, chests and boons.
+Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures and mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, and it works beside the menus of the
 crystal and the chest. It can be made small with its button or `/roguelite`, but not closed or moved off the screen.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.

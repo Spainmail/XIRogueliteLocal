@@ -339,6 +339,96 @@ describe('Roguelite run', function()
         assert(player:getItemCount(xi.item.BRONZE_AXE) == 1, 'took an axe that was there before')
     end)
 
+    it('has defense that is best within the levels of a set', function()
+        local clothes = { levels = { 1, 6 }, defense = { 6, 15 } }
+        local heavy   = xi.roguelite.armorSets[5]
+        for level, defense in pairs({ [1] = 6, [6] = 15, [10] = 15, [11] = 16, [75] = 28 }) do
+            assert(xi.roguelite.getSetDefense(clothes, xi.job.WAR, level) == defense, string.format('clothes at level %d', level))
+        end
+
+        assert(xi.roguelite.getSetDefense(heavy, xi.job.WAR, 24) == 64, 'the level 15 set at its best')
+
+        -- Each set grows, and all of its pieces are real armor
+        for _, set in ipairs(xi.roguelite.armorSets) do
+            for _, defense in pairs(set.defenseOf or { set.defense }) do
+                assert(defense[1] < defense[2], string.format('%d does not grow', set.items[1]))
+            end
+
+            local worn = {}
+            for _, itemId in ipairs(set.items) do
+                local item = GetReadOnlyItem(itemId)
+                assert(item and item:getMod(xi.mod.DEF) > 0, string.format('%d has no defense', itemId))
+                assert(not worn[itemId], string.format('%d is in a set twice', itemId))
+                worn[itemId] = true
+            end
+        end
+    end)
+
+    it('has the same defense in the item descriptions', function()
+        local lines =
+        {
+            '# Item, lowest and highest defense, first and last of its best levels. The launcher writes them into the game.',
+            '# Made by scripts/tests/systems/roguelite/run.lua from scripts/globals/roguelite_armor.lua. Do not edit.',
+        }
+
+        local itemIds = {}
+        for itemId in pairs(xi.roguelite.getSetOfItem()) do
+            table.insert(itemIds, itemId)
+        end
+
+        table.sort(itemIds)
+        assert(#itemIds > 150, string.format('only %d items', #itemIds))
+
+        for _, itemId in ipairs(itemIds) do
+            local entry     = xi.roguelite.getSetOfItem()[itemId]
+            local share     = GetReadOnlyItem(itemId):getMod(xi.mod.DEF) / entry.own
+            local low, high = math.huge, 0
+            for job in pairs(xi.roguelite.archetypeOfJob) do
+                local first = xi.roguelite.getSetDefense(entry.set, job, 1)
+                if first then
+                    low  = math.min(low, first * share)
+                    high = math.max(high, xi.roguelite.getSetDefense(entry.set, job, 75) * share)
+                end
+            end
+
+            table.insert(lines, table.concat({ itemId, math.floor(low + 0.5), math.floor(high + 0.5), entry.set.levels[1], entry.set.levels[2] }, ' '))
+        end
+
+        local path     = 'launcher/item_text.txt'
+        local expected = string.format('%s\n', table.concat(lines, '\n'))
+        local found    = ''
+        for line in io.lines(path) do
+            found = string.format('%s%s\n', found, line:gsub('\r', ''))
+        end
+
+        if found ~= expected then
+            io.output(path)
+            io.write(expected)
+            io.close()
+        end
+
+        assert(found == expected, string.format('%s was out of date. It is right now, so commit it.', path))
+    end)
+
+    it('raises the defense of worn armor with the level, and only once', function()
+        start()
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            local before = member:getMod(xi.mod.DEF)
+            xi.roguelite.updateArmor(member)
+            assert(member:getMod(xi.mod.DEF) == before, string.format('%s gained it twice', member:getName()))
+        end
+
+        -- The clothes give 6 defense at level 1
+        local bare = player:getMod(xi.mod.DEF)
+        player:setLevel(6)
+        xi.roguelite.updateArmor(player)
+        assert(player:getMod(xi.mod.DEF) == bare + 9, string.format('%d more defense at level 6', player:getMod(xi.mod.DEF) - bare))
+
+        player:unequipItem(xi.slot.BODY)
+        xi.roguelite.updateArmor(player)
+        assert(player:getMod(xi.mod.DEF) == bare + 9 - 5, string.format('%d more defense without the body', player:getMod(xi.mod.DEF) - bare))
+    end)
+
     it('goes through every room and back', function()
         start()
 

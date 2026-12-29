@@ -3,6 +3,7 @@
 -- A run is a fixed row of rooms for one player and their companions. The rooms are in roguelite_rooms.lua.
 -- See docs/roguelite_runs.md
 -----------------------------------
+require('scripts/globals/roguelite_armor')
 require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
@@ -1147,6 +1148,8 @@ local function tick(player, visit)
         if member:getLocalVar(preparedVar) == 0 then
             prepareMember(member, run)
         end
+
+        xi.roguelite.updateArmor(member)
     end
 
     if run.arriving > 0 then

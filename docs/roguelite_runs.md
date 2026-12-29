@@ -23,6 +23,7 @@ opens it at other times.
 - Small areas give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
   ends. What they wore before comes off at the start, and stays in the bag.
+- Armor has a defense that grows with the level of its wearer, see below.
 - Runs give no other gear yet, so everyone takes less damage in its place (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
@@ -52,6 +53,17 @@ early chest for the next run.
 The others, and everything bought for a job, do nothing yet. Next-run upgrades that do nothing yet are
 kept.
 
+## Armor
+
+Each armor set has its best levels. Its defense grows quickly there, and the full set gains only 1 for every 5 levels
+after them. Each piece has the same share of the set as in FFXI. Sets that several kinds of jobs share go by the job of
+the wearer. Gear that isn't in the list, which includes everything from level 72, keeps the defense it has. All of this
+only counts during a run.
+
+The sets and their numbers are in `scripts/globals/roguelite_armor.lua`. The launcher writes the lowest and highest
+defense of each piece into the item descriptions of the game, from `launcher/item_text.txt`. After a change to the
+numbers, run the tests of `roguelite.run`: they rewrite that file and fail once. Commit it with the change.
+
 ## The run window
 
 The launcher loads an Ashita add-on with the game, which shows the room, its objectives, upgrade chests and what
@@ -70,6 +82,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear |
+| `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |
 | `scripts/globals/roguelite.lua` | The run |
 | `scripts/globals/roguelite_ui.lua` | What the run window is told |
 | `scripts/commands/run.lua` | The command |

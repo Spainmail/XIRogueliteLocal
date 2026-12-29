@@ -1,0 +1,223 @@
+{
+  "job": "RNG",
+  "id": 11,
+  "name": "Ranger",
+  "starter": false,
+  "skills": [
+    {
+      "name": "Archery",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Marksmanship",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Dagger",
+      "rank": "B-",
+      "steps": [
+        { "rank": "B", "price": 100 },
+        { "rank": "B+", "price": 200 },
+        { "rank": "A", "price": 400 }
+      ]
+    },
+    {
+      "name": "Axe",
+      "rank": "B-",
+      "steps": [
+        { "rank": "B", "price": 100 },
+        { "rank": "B+", "price": 200 },
+        { "rank": "A", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Sharpshot", "level": 1, "steps": [] },
+    { "name": "Eagle Eye Shot", "level": 1, "steps": [] },
+    {
+      "name": "Camouflage",
+      "level": 20,
+      "steps": [
+        { "level": 14, "price": 100 },
+        { "level": 8, "price": 200 }
+      ]
+    },
+    {
+      "name": "Barrage",
+      "level": 30,
+      "steps": [
+        { "level": 21, "price": 200 },
+        { "level": 12, "price": 400 }
+      ]
+    },
+    {
+      "name": "Shadowbind",
+      "level": 40,
+      "steps": [
+        { "level": 28, "price": 300 },
+        { "level": 18, "price": 600 }
+      ]
+    },
+    {
+      "name": "Velocity Shot",
+      "level": 45,
+      "steps": [
+        { "level": 32, "price": 300 },
+        { "level": 20, "price": 600 }
+      ]
+    }
+  ],
+  "traits": [
+    { "name": "Alertness", "level": 5 },
+    { "name": "Accuracy Bonus", "level": 10 },
+    { "name": "Rapid Shot", "level": 15 },
+    { "name": "Recycle", "level": 20 },
+    { "name": "Resist Poison", "level": 20 },
+    { "name": "Accuracy Bonus II", "level": 30 },
+    { "name": "Damage Limit Plus", "level": 30 },
+    { "name": "Recycle II", "level": 35 },
+    { "name": "Resist Poison II", "level": 40 },
+    { "name": "Accuracy Bonus III", "level": 50 },
+    { "name": "Dead Aim", "level": 50 },
+    { "name": "Recycle III", "level": 50 },
+    { "name": "Damage Limit Plus II", "level": 60 },
+    { "name": "Dead Aim II", "level": 60 },
+    { "name": "Resist Poison III", "level": 60 },
+    { "name": "Accuracy Bonus IV", "level": 70 },
+    { "name": "Dead Aim III", "level": 70 },
+    { "name": "Rapid Shot II", "level": 71 }
+  ],
+  "about": {
+    "Wide Scan": "The first one gives a range of 150, and each further one adds 50.",
+    "Flashy Shot": "The first one ignores the penalty for fighting higher-level enemies, and each further one adds 5% ranged attack.",
+    "Stealth Shot": "Each one lowers enmity by 10.",
+    "Overkill": "Shares Eagle Eye Shot's one-hour recast time but has its own timer."
+  },
+  "bonuses": [
+    { "level": 1, "trait": "Wide Scan III", "rank": "Wide Scan" },
+    { "level": 2, "effects": [{ "name": "Snapshot", "value": 1, "unit": "%" }] },
+    { "level": 3, "effects": [{ "name": "Rapid Shot", "value": 5, "unit": "%" }] },
+    { "level": 4, "effects": [{ "name": "\"Sharpshot\": enmity", "value": -5 }] },
+    { "level": 5, "trait": "Alertness" },
+    { "level": 6, "effects": [{ "name": "Accuracy and Ranged Accuracy", "value": 10 }] },
+    { "level": 7, "effects": [{ "name": "Snapshot", "value": 1, "unit": "%" }] },
+    { "level": 8, "effects": [{ "name": "\"Sharpshot\": critical hit rate", "value": 3, "unit": "%" }] },
+    { "level": 9, "ability": "Decoy Shot" },
+    { "level": 10, "effects": [{ "name": "Accuracy and Ranged Accuracy", "value": 12 }] },
+    { "level": 11, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 5, "unit": "%" }], "support": false },
+    { "level": 12, "trait": "Stealth Shot I", "rank": "Stealth Shot" },
+    { "level": 13, "effects": [{ "name": "Snapshot", "value": 1, "unit": "%" }] },
+    { "level": 14, "effects": [{ "name": "\"Sharpshot\": enmity", "value": -5 }] },
+    { "level": 15, "effects": [{ "name": "Rapid Shot", "value": 10, "unit": "%" }] },
+    { "level": 16, "effects": [{ "name": "\"Sharpshot\": ranged accuracy", "value": 10 }] },
+    { "level": 17, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 5, "unit": "%" }], "support": false },
+    {
+      "level": 18,
+      "effects": [
+        { "name": "\"Decoy Shot\": volatile enmity limit", "value": 15 },
+        { "name": "\"Decoy Shot\": cumulative enmity limit", "value": 5 }
+      ],
+      "needs": 9
+    },
+    { "level": 19, "effects": [{ "name": "Snapshot", "value": 1, "unit": "%" }] },
+    { "level": 20, "effects": [{ "name": "\"Sharpshot\": enmity", "value": -5 }] },
+    { "level": 21, "trait": "Wide Scan IV", "rank": "Wide Scan" },
+    { "level": 22, "trait": "Stealth Shot II", "rank": "Stealth Shot" },
+    { "level": 23, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 10, "unit": "%" }], "support": false },
+    { "level": 24, "effects": [{ "name": "Snapshot", "value": 1, "unit": "%" }] },
+    { "level": 25, "trait": "Flashy Shot I", "rank": "Flashy Shot" },
+    {
+      "level": 26,
+      "effects": [
+        { "name": "\"Decoy Shot\": volatile enmity limit", "value": 15 },
+        { "name": "\"Decoy Shot\": cumulative enmity limit", "value": 5 }
+      ],
+      "needs": 9
+    },
+    { "level": 27, "effects": [{ "name": "Snapshot", "value": 2, "unit": "%" }] },
+    { "level": 28, "effects": [{ "name": "\"Sharpshot\": ranged accuracy", "value": 10 }] },
+    { "level": 29, "trait": "Bounty Shot" },
+    { "level": 30, "effects": [{ "name": "Accuracy and Ranged Accuracy", "value": 12 }] },
+    { "level": 31, "trait": "Stealth Shot III", "rank": "Stealth Shot" },
+    { "level": 32, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 10, "unit": "%" }], "support": false },
+    { "level": 33, "ability": "Hover Shot" },
+    { "level": 34, "effects": [{ "name": "Snapshot", "value": 2, "unit": "%" }] },
+    { "level": 35, "trait": "Flashy Shot II", "rank": "Flashy Shot" },
+    {
+      "level": 36,
+      "effects": [
+        { "name": "\"Decoy Shot\": volatile enmity limit", "value": 15 },
+        { "name": "\"Decoy Shot\": cumulative enmity limit", "value": 5 }
+      ],
+      "needs": 9
+    },
+    { "level": 37, "effects": [{ "name": "Dead Aim", "value": 10, "unit": "%" }] },
+    { "level": 38, "ability": "Overkill" },
+    { "level": 39, "trait": "Stealth Shot IV", "rank": "Stealth Shot" },
+    { "level": 40, "effects": [{ "name": "Accuracy and Ranged Accuracy", "value": 12 }] },
+    { "level": 41, "trait": "Wide Scan V", "rank": "Wide Scan" },
+    { "level": 42, "effects": [{ "name": "Dead Aim", "value": 10, "unit": "%" }] },
+    { "level": 43, "effects": [{ "name": "\"Sharpshot\": ranged accuracy", "value": 25 }] },
+    { "level": 44, "effects": [{ "name": "Snapshot", "value": 2, "unit": "%" }] },
+    { "level": 45, "effects": [{ "name": "\"Barrage\": shots", "value": 1 }] },
+    { "level": 46, "trait": "Flashy Shot III", "rank": "Flashy Shot" },
+    { "level": 47, "effects": [{ "name": "\"Shadowbind\": duration", "value": 15, "unit": " sec" }] },
+    {
+      "level": 48,
+      "effects": [
+        { "name": "\"Decoy Shot\": volatile enmity limit", "value": 15 },
+        { "name": "\"Decoy Shot\": cumulative enmity limit", "value": 5 }
+      ],
+      "needs": 9
+    },
+    { "level": 49, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 10, "unit": "%" }] },
+    { "level": 50, "effects": [{ "name": "Accuracy and Ranged Accuracy", "value": 15 }] },
+    { "level": 51, "effects": [{ "name": "Dead Aim", "value": 10, "unit": "%" }] },
+    { "level": 52, "effects": [{ "name": "\"Barrage\": accuracy", "value": 20 }] },
+    {
+      "level": 53,
+      "effects": [
+        { "name": "\"Velocity Shot\": aiming delay", "value": -5, "unit": "%" },
+        { "name": "\"Velocity Shot\": ranged attack", "value": 5, "unit": "%" }
+      ]
+    },
+    { "level": 54, "effects": [{ "name": "Snapshot", "value": 2, "unit": "%" }] },
+    { "level": 55, "trait": "Stealth Shot V", "rank": "Stealth Shot" },
+    { "level": 56, "effects": [{ "name": "True Shot", "value": 3, "unit": "%" }] },
+    { "level": 57, "effects": [{ "name": "Dead Aim", "value": 5, "unit": "%" }] },
+    { "level": 58, "trait": "Flashy Shot IV", "rank": "Flashy Shot" },
+    { "level": 59, "trait": "Wide Scan VI", "rank": "Wide Scan" },
+    { "level": 60, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 20, "unit": "%" }] },
+    { "level": 61, "ability": "Double Shot" },
+    { "level": 62, "effects": [{ "name": "Dead Aim", "value": 5, "unit": "%" }] },
+    {
+      "level": 63,
+      "effects": [
+        { "name": "\"Velocity Shot\": aiming delay", "value": -5, "unit": "%" },
+        { "name": "\"Velocity Shot\": ranged attack", "value": 5, "unit": "%" }
+      ]
+    },
+    { "level": 64, "effects": [{ "name": "Snapshot", "value": 2, "unit": "%" }] },
+    { "level": 65, "effects": [{ "name": "\"Barrage\": accuracy", "value": 30 }] },
+    { "level": 66, "effects": [{ "name": "True Shot", "value": 2, "unit": "%" }] },
+    { "level": 67, "trait": "Flashy Shot V", "rank": "Flashy Shot" },
+    { "level": 68, "effects": [{ "name": "\"Barrage\": shots", "value": 1 }] },
+    { "level": 69, "effects": [{ "name": "Dead Aim", "value": 5, "unit": "%" }] },
+    { "level": 70, "effects": [{ "name": "\"Eagle Eye Shot\": damage", "value": 20, "unit": "%" }] },
+    { "level": 71, "effects": [{ "name": "Rapid Shot", "value": 10, "unit": "%" }] },
+    { "level": 72, "effects": [{ "name": "\"Double Shot\": activation rate", "value": 20, "unit": "%" }], "needs": 61 },
+    { "level": 73, "effects": [{ "name": "Accuracy and Ranged Accuracy", "value": 20 }] },
+    { "level": 74, "effects": [{ "name": "True Shot", "value": 2, "unit": "%" }] },
+    { "level": 75, "effects": [{ "name": "Snapshot", "value": 5, "unit": "%" }] }
+  ]
+}

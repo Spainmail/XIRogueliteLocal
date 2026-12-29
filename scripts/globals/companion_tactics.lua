@@ -1,0 +1,280 @@
+-----------------------------------
+-- How companions fight
+-- Called by companionutils::Prepare whenever their jobs, levels or weapons change.
+-- Spells they can not cast are skipped by the gambit system. Job abilities are only added
+-- if their jobs and levels allow them.
+-----------------------------------
+require('scripts/globals/gambits')
+require('scripts/globals/trust')
+-----------------------------------
+xi = xi or {}
+xi.companion = xi.companion or {}
+xi.companion.tactics = xi.companion.tactics or {}
+
+local rollInterval = 60 -- Seconds between tries for the same roll
+
+-- Whether an ability comes with the main or support job at its current level
+local function knowsAbility(member, abilityId)
+    local ability = GetAbility(abilityId)
+    if not ability then
+        return false
+    end
+
+    if ability:getJob() == member:getMainJob() then
+        return member:getMainLvl() >= ability:getLevel()
+    end
+
+    return ability:getJob() == member:getSubJob() and member:getSubLvl() >= ability:getLevel()
+end
+
+local function addAbility(member, target, conditions, abilityId, retryDelay)
+    if knowsAbility(member, abilityId) then
+        member:addGambit(target, conditions, { ai.r.JA, ai.s.SPECIFIC, abilityId }, retryDelay)
+    end
+end
+
+-- Keeps an ability's own effect up while fighting
+local function addStance(member, abilityId, effectId)
+    addAbility(member, ai.t.SELF, { ai.c.NOT_STATUS, effectId }, abilityId)
+end
+
+local function addSpell(member, target, conditions, selector, spell, retryDelay)
+    member:addGambit(target, conditions, { ai.r.MA, selector, spell }, retryDelay)
+end
+
+-- Raises come between, once nobody left standing is in danger
+local function addCures(member, emergencyPercent, normalPercent)
+    addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, emergencyPercent }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.SLEEP_I }, ai.s.SPECIFIC, xi.magic.spell.CURE)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.SLEEP_II }, ai.s.SPECIFIC, xi.magic.spell.CURE)
+    addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+    addSpell(member, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
+    addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, normalPercent }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+end
+
+local function addNukes(member, delay)
+    addSpell(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, ai.s.MB_ELEMENT, xi.magic.spellFamily.NONE)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_SC_AVAILABLE, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.NONE, delay)
+end
+
+local function canShoot(member)
+    local weapon = member:getEquippedItem(xi.slot.RANGED)
+    local ammo   = member:getEquippedItem(xi.slot.AMMO)
+    if not weapon then
+        return ammo ~= nil and ammo:getSkillType() == xi.skill.THROWING
+    end
+
+    local skill = weapon:getSkillType()
+    if skill == xi.skill.THROWING then
+        return true
+    end
+
+    return ammo ~= nil and (skill == xi.skill.ARCHERY or skill == xi.skill.MARKSMANSHIP)
+end
+
+local profiles = {}
+
+profiles[xi.job.WAR] = function(member)
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_PT_HAS_TANK, 0 }, xi.jobAbility.PROVOKE)
+    addStance(member, xi.jobAbility.BERSERK, xi.effect.BERSERK)
+    addStance(member, xi.jobAbility.AGGRESSOR, xi.effect.AGGRESSOR)
+    addStance(member, xi.jobAbility.WARCRY, xi.effect.WARCRY)
+    addStance(member, xi.jobAbility.RETALIATION, xi.effect.RETALIATION)
+end
+
+profiles[xi.job.MNK] = function(member)
+    addAbility(member, ai.t.SELF, { ai.c.HPP_LT, 50 }, xi.jobAbility.CHAKRA)
+    addStance(member, xi.jobAbility.FOCUS, xi.effect.FOCUS)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.DODGE)
+    addStance(member, xi.jobAbility.IMPETUS, xi.effect.IMPETUS)
+end
+
+profiles[xi.job.WHM] = function(member)
+    addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 25 }, xi.jobAbility.DIVINE_SEAL)
+    addCures(member, 25, 75)
+
+    addStance(member, xi.jobAbility.AFFLATUS_SOLACE, xi.effect.AFFLATUS_SOLACE)
+
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.PETRIFICATION }, ai.s.SPECIFIC, xi.magic.spell.STONA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.SILENCE }, ai.s.SPECIFIC, xi.magic.spell.SILENA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.PARALYSIS }, ai.s.SPECIFIC, xi.magic.spell.PARALYNA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.CURSE_I }, ai.s.SPECIFIC, xi.magic.spell.CURSNA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.BLINDNESS }, ai.s.SPECIFIC, xi.magic.spell.BLINDNA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.POISON }, ai.s.SPECIFIC, xi.magic.spell.POISONA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS, xi.effect.DISEASE }, ai.s.SPECIFIC, xi.magic.spell.VIRUNA)
+    addSpell(member, ai.t.PARTY, { ai.c.STATUS_FLAG, xi.effectFlag.ERASABLE }, ai.s.SPECIFIC, xi.magic.spell.ERASE)
+
+    addSpell(member, ai.t.PARTY, { ai.c.NOT_STATUS, xi.effect.PROTECT }, ai.s.HIGHEST, xi.magic.spellFamily.PROTECTRA)
+    addSpell(member, ai.t.PARTY, { ai.c.NOT_STATUS, xi.effect.SHELL }, ai.s.HIGHEST, xi.magic.spellFamily.SHELLRA)
+    addSpell(member, ai.t.MELEE, { ai.c.NOT_STATUS, xi.effect.HASTE }, ai.s.HIGHEST, xi.magic.spellFamily.HASTE)
+
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, ai.s.HIGHEST, xi.magic.spellFamily.PARALYZE, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.SLOW }, ai.s.HIGHEST, xi.magic.spellFamily.SLOW, 60)
+end
+
+profiles[xi.job.BLM] = function(member)
+    addAbility(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, xi.jobAbility.ELEMENTAL_SEAL)
+    addNukes(member, 30)
+end
+
+profiles[xi.job.RDM] = function(member)
+    addAbility(member, ai.t.SELF, { { ai.c.MPP_LT, 20 }, { ai.c.HPP_GTE, 60 } }, xi.jobAbility.CONVERT)
+    addCures(member, 25, 60)
+
+    addStance(member, xi.jobAbility.COMPOSURE, xi.effect.COMPOSURE)
+
+    addSpell(member, ai.t.MASTER, { ai.c.NOT_STATUS, xi.effect.HASTE }, ai.s.HIGHEST, xi.magic.spellFamily.HASTE)
+    addSpell(member, ai.t.MELEE, { ai.c.NOT_STATUS, xi.effect.HASTE }, ai.s.HIGHEST, xi.magic.spellFamily.HASTE)
+    addSpell(member, ai.t.CASTER, { ai.c.NOT_STATUS, xi.effect.REFRESH }, ai.s.HIGHEST, xi.magic.spellFamily.REFRESH)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.REFRESH }, ai.s.HIGHEST, xi.magic.spellFamily.REFRESH)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PHALANX }, ai.s.HIGHEST, xi.magic.spellFamily.PHALANX)
+
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, ai.s.HIGHEST, xi.magic.spellFamily.PARALYZE, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.SLOW }, ai.s.HIGHEST, xi.magic.spellFamily.SLOW, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.DIA }, ai.s.HIGHEST, xi.magic.spellFamily.DIA, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, ai.s.MB_ELEMENT, xi.magic.spellFamily.NONE)
+end
+
+profiles[xi.job.THF] = function(member)
+    addAbility(member, ai.t.SELF, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.SNEAK_ATTACK)
+    addAbility(member, ai.t.SELF, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.TRICK_ATTACK)
+end
+
+profiles[xi.job.PLD] = function(member)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.SENTINEL)
+    addAbility(member, ai.t.SELF, { ai.c.HPP_LT, 50 }, xi.jobAbility.RAMPART)
+    addStance(member, xi.jobAbility.MAJESTY, xi.effect.MAJESTY)
+
+    if member:getShieldSize() > 0 then
+        addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.SHIELD_BASH)
+    end
+
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
+    addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+    addSpell(member, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PROTECT }, ai.s.HIGHEST, xi.magic.spellFamily.PROTECT)
+end
+
+profiles[xi.job.DRK] = function(member)
+    addStance(member, xi.jobAbility.LAST_RESORT, xi.effect.LAST_RESORT)
+    addAbility(member, ai.t.SELF, { { ai.c.NOT_STATUS, xi.effect.SOULEATER }, { ai.c.HPP_GTE, 75 } }, xi.jobAbility.SOULEATER)
+    addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.WEAPON_BASH)
+    addSpell(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, ai.s.SPECIFIC, xi.magic.spell.STUN)
+    addSpell(member, ai.t.SELF, { ai.c.HPP_LT, 60 }, ai.s.HIGHEST, xi.magic.spellFamily.DRAIN, 60)
+end
+
+profiles[xi.job.BRD] = function(member)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MARCH }, ai.s.HIGHEST, xi.magic.spellFamily.MARCH)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MINUET }, ai.s.HIGHEST, xi.magic.spellFamily.VALOR_MINUET)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.ELEGY }, ai.s.HIGHEST, xi.magic.spellFamily.ELEGY, 60)
+end
+
+profiles[xi.job.RNG] = function(member)
+    if canShoot(member) then
+        addStance(member, xi.jobAbility.SHARPSHOT, xi.effect.SHARPSHOT)
+        addStance(member, xi.jobAbility.VELOCITY_SHOT, xi.effect.VELOCITY_SHOT)
+        addStance(member, xi.jobAbility.DOUBLE_SHOT, xi.effect.DOUBLE_SHOT)
+        addStance(member, xi.jobAbility.BARRAGE, xi.effect.BARRAGE)
+    end
+end
+
+profiles[xi.job.SAM] = function(member)
+    local mainWeapon = member:getEquippedItem(xi.slot.MAIN)
+    if mainWeapon and mainWeapon:isTwoHanded() then
+        addStance(member, xi.jobAbility.HASSO, xi.effect.HASSO)
+    end
+
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.THIRD_EYE)
+    addAbility(member, ai.t.SELF, { ai.c.TP_LT, 1000 }, xi.jobAbility.MEDITATE)
+end
+
+profiles[xi.job.NIN] = function(member)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.COPY_IMAGE }, ai.s.HIGHEST, xi.magic.spellFamily.UTSUSEMI)
+    addStance(member, xi.jobAbility.INNIN, xi.effect.INNIN)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.SLOW }, ai.s.HIGHEST, xi.magic.spellFamily.HOJO, 60)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.BLINDNESS }, ai.s.HIGHEST, xi.magic.spellFamily.KURAYAMI, 60)
+end
+
+profiles[xi.job.DRG] = function(member)
+    addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.JUMP)
+    addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.HIGH_JUMP)
+end
+
+profiles[xi.job.COR] = function(member)
+    addAbility(member, ai.t.PARTY, { ai.c.NOT_STATUS, xi.effect.CORSAIRS_ROLL }, xi.jobAbility.CORSAIRS_ROLL, rollInterval)
+    addAbility(member, ai.t.PARTY, { ai.c.NOT_STATUS, xi.effect.CHAOS_ROLL }, xi.jobAbility.CHAOS_ROLL, rollInterval)
+end
+
+profiles[xi.job.DNC] = function(member)
+    -- These pick a rank by main level, so they are for a main dancer
+    if member:getMainJob() == xi.job.DNC then
+        if member:getMainLvl() >= GetAbility(xi.jobAbility.CURING_WALTZ):getLevel() then
+            member:addGambit(ai.t.PARTY, { ai.c.HPP_LT, 50 }, { ai.r.JA, ai.s.HIGHEST_WALTZ, xi.jobAbility.CURING_WALTZ })
+        end
+
+        if member:getMainLvl() >= GetAbility(xi.jobAbility.DRAIN_SAMBA):getLevel() then
+            member:addGambit(ai.t.SELF, { ai.c.NO_SAMBA, 0 }, { ai.r.JA, ai.s.BEST_SAMBA, xi.jobAbility.DRAIN_SAMBA })
+        end
+    end
+
+    addAbility(member, ai.t.SELF, { ai.c.STATUS_FLAG, xi.effectFlag.WALTZABLE }, xi.jobAbility.HEALING_WALTZ)
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.LETHARGIC_DAZE_5 }, xi.jobAbility.QUICKSTEP, 20)
+end
+
+profiles[xi.job.SCH] = function(member)
+    addStance(member, xi.jobAbility.LIGHT_ARTS, xi.effect.LIGHT_ARTS)
+    addCures(member, 25, 60)
+    addNukes(member, 45)
+end
+
+profiles[xi.job.GEO] = function(member)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.COLURE_ACTIVE }, ai.s.BEST_INDI, xi.magic.spellFamily.NONE)
+    addNukes(member, 45)
+end
+
+profiles[xi.job.RUN] = function(member)
+    if knowsAbility(member, xi.jobAbility.IGNIS) then
+        member:addGambit(ai.t.SELF, { ai.c.NO_MAX_RUNE, 0 }, { ai.r.JA, ai.s.RUNE_DAY, xi.jobAbility.IGNIS })
+    end
+
+    addAbility(member, ai.t.SELF, { { ai.c.HAS_RUNES, 0 }, { ai.c.HAS_TOP_ENMITY, 0 } }, xi.jobAbility.VALLATION)
+    addStance(member, xi.jobAbility.SWORDPLAY, xi.effect.SWORDPLAY)
+    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
+    addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PHALANX }, ai.s.HIGHEST, xi.magic.spellFamily.PHALANX)
+end
+
+local backLineJobs = set{ xi.job.WHM, xi.job.BLM, xi.job.SCH, xi.job.GEO }
+
+---@param member CBaseEntity
+xi.companion.tactics.set = function(member)
+    local mainJob = member:getMainJob()
+    local subJob  = member:getSubJob()
+
+    -- The main job goes first, so its actions win
+    if profiles[mainJob] then
+        profiles[mainJob](member)
+    end
+
+    if profiles[subJob] then
+        profiles[subJob](member)
+    end
+
+    member:setAutoAttackEnabled(true)
+    member:setCompanionDistance(xi.trust.movementType.MELEE)
+
+    if backLineJobs[mainJob] then
+        member:setAutoAttackEnabled(false)
+        member:setCompanionDistance(xi.trust.movementType.NO_MOVE)
+    elseif canShoot(member) then
+        if mainJob == xi.job.RNG then
+            member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 })
+            member:setAutoAttackEnabled(false)
+            member:setCompanionDistance(xi.trust.movementType.LONG_RANGE)
+        elseif mainJob == xi.job.COR then
+            member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 }, 10)
+        end
+    end
+
+    -- Waits a little for a skillchain to close
+    member:setTrustTPSkillSettings(ai.tp.CLOSER_UNTIL_TP, ai.s.HIGHEST, 1500)
+end

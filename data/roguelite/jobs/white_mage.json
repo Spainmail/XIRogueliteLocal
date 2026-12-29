@@ -1,0 +1,169 @@
+{
+  "job": "WHM",
+  "id": 3,
+  "name": "White Mage",
+  "starter": true,
+  "skills": [
+    {
+      "name": "Healing Magic",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Divine Magic",
+      "rank": "A",
+      "steps": [
+        { "rank": "A+", "price": 100 },
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 }
+      ]
+    },
+    {
+      "name": "Club",
+      "rank": "B+",
+      "steps": [
+        { "rank": "A", "price": 100 },
+        { "rank": "A+", "price": 200 }
+      ]
+    },
+    {
+      "name": "Enhancing Magic",
+      "rank": "C+",
+      "steps": [
+        { "rank": "B-", "price": 100 },
+        { "rank": "B", "price": 200 },
+        { "rank": "B+", "price": 400 }
+      ]
+    },
+    {
+      "name": "Enfeebling Magic",
+      "rank": "C",
+      "steps": [
+        { "rank": "C+", "price": 100 },
+        { "rank": "B-", "price": 200 },
+        { "rank": "B", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Benediction", "level": 1, "steps": [] },
+    {
+      "name": "Divine Seal",
+      "level": 15,
+      "steps": [
+        { "level": 10, "price": 100 },
+        { "level": 5, "price": 200 }
+      ]
+    },
+    {
+      "name": "Afflatus Solace and Misery",
+      "level": 40,
+      "steps": [
+        { "level": 28, "price": 300 },
+        { "level": 18, "price": 600 }
+      ]
+    }
+  ],
+  "traits": [
+    { "name": "Magic Defense Bonus", "level": 10 },
+    { "name": "Clear Mind", "level": 20 },
+    { "name": "Tranquil Heart", "level": 21 },
+    { "name": "Auto Regen", "level": 25 },
+    { "name": "Magic Defense Bonus II", "level": 30 },
+    { "name": "Clear Mind II", "level": 35 },
+    { "name": "Clear Mind III", "level": 50 },
+    { "name": "Divine Benison", "level": 50 },
+    { "name": "Divine Veil", "level": 50 },
+    { "name": "Magic Defense Bonus III", "level": 50 },
+    { "name": "Divine Benison II", "level": 60 },
+    { "name": "Clear Mind IV", "level": 65 },
+    { "name": "Divine Benison III", "level": 70 },
+    { "name": "Magic Defense Bonus IV", "level": 70 }
+  ],
+  "about": {
+    "Divine Benison": "Speeds up the spells that remove status ailments and lowers the enmity they cause.",
+    "Divine Veil": "Lets Divine Seal spread the spells that remove status ailments to the party.",
+    "Asylum": "Protects the party from harmful magic effects. One-hour recast on its own timer."
+  },
+  "bonuses": [
+    { "level": 1, "effects": [{ "name": "Max MP", "value": 10 }] },
+    { "level": 2, "effects": [{ "name": "Cure potency", "value": 2, "unit": "%" }] },
+    { "level": 3, "effects": [{ "name": "Cure casting time", "value": -5, "unit": "%" }] },
+    { "level": 4, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 5, "effects": [{ "name": "Magic Defense", "value": 5 }] },
+    { "level": 6, "effects": [{ "name": "Enmity", "value": -2 }] },
+    { "level": 7, "effects": [{ "name": "Regen (trait)", "value": 1, "unit": " HP per tick" }] },
+    { "level": 8, "effects": [{ "name": "Max MP", "value": 10 }] },
+    { "level": 9, "effects": [{ "name": "Cure potency", "value": 3, "unit": "%" }] },
+    { "level": 10, "effects": [{ "name": "Protect and Shell: duration", "value": 20, "unit": "%" }] },
+    { "level": 11, "effects": [{ "name": "Cure casting time", "value": -5, "unit": "%" }] },
+    { "level": 12, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 13, "effects": [{ "name": "Bar-element spells: resistance", "value": 5 }] },
+    { "level": 14, "effects": [{ "name": "Divine Benison", "value": 10, "unit": "%" }] },
+    { "level": 15, "effects": [{ "name": "\"Divine Seal\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 16, "effects": [{ "name": "Max MP", "value": 15 }] },
+    { "level": 17, "effects": [{ "name": "Cure potency", "value": 3, "unit": "%" }] },
+    { "level": 18, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 19, "effects": [{ "name": "Enmity", "value": -3 }] },
+    { "level": 20, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 21, "effects": [{ "name": "\"Regen\" (spell): potency", "value": 10, "unit": "%" }] },
+    { "level": 22, "effects": [{ "name": "Magic Defense", "value": 5 }] },
+    { "level": 23, "effects": [{ "name": "Cure casting time", "value": -5, "unit": "%" }] },
+    { "level": 24, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 25, "effects": [{ "name": "Regen (trait)", "value": 1, "unit": " HP per tick" }] },
+    { "level": 26, "effects": [{ "name": "Cure potency", "value": 4, "unit": "%" }] },
+    { "level": 27, "effects": [{ "name": "Max MP", "value": 20 }] },
+    { "level": 28, "effects": [{ "name": "Bar-element spells: resistance", "value": 5 }] },
+    { "level": 29, "effects": [{ "name": "Divine Benison", "value": 10, "unit": "%" }] },
+    { "level": 30, "effects": [{ "name": "\"Regen\" (spell): duration", "value": 15, "unit": " sec" }] },
+    { "level": 31, "effects": [{ "name": "Enmity", "value": -5 }] },
+    { "level": 32, "effects": [{ "name": "\"Divine Seal\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 33, "effects": [{ "name": "Magic Defense", "value": 4 }] },
+    { "level": 34, "effects": [{ "name": "Cure potency", "value": 3, "unit": "%" }] },
+    { "level": 35, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 36, "effects": [{ "name": "\"Regen\" (spell): potency", "value": 10, "unit": "%" }] },
+    { "level": 37, "effects": [{ "name": "Cure casting time", "value": -5, "unit": "%" }] },
+    { "level": 38, "ability": "Asylum" },
+    { "level": 39, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 40, "effects": [{ "name": "Refresh (trait)", "value": 1, "unit": " MP per tick" }] },
+    { "level": 41, "effects": [{ "name": "Max MP", "value": 25 }] },
+    { "level": 42, "trait": "Divine Veil" },
+    { "level": 43, "effects": [{ "name": "Cure potency", "value": 4, "unit": "%" }] },
+    { "level": 44, "ability": "Devotion" },
+    { "level": 45, "effects": [{ "name": "Bar-element spells: resistance", "value": 10 }] },
+    { "level": 46, "effects": [{ "name": "Divine Benison", "value": 10, "unit": "%" }] },
+    { "level": 47, "effects": [{ "name": "Regen (trait)", "value": 1, "unit": " HP per tick" }] },
+    { "level": 48, "effects": [{ "name": "Magic Defense", "value": 4 }] },
+    { "level": 49, "effects": [{ "name": "\"Divine Seal\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 50, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 51, "effects": [{ "name": "\"Regen\" (spell): potency", "value": 15, "unit": "%" }] },
+    { "level": 52, "effects": [{ "name": "Cure potency", "value": 3, "unit": "%" }] },
+    { "level": 53, "effects": [{ "name": "Cure casting time", "value": -5, "unit": "%" }] },
+    { "level": 54, "ability": "Martyr" },
+    { "level": 55, "effects": [{ "name": "Enmity", "value": -5 }] },
+    { "level": 56, "effects": [{ "name": "\"Devotion\": MP given", "value": 5, "unit": "%" }], "needs": 44 },
+    { "level": 57, "effects": [{ "name": "Max MP", "value": 30 }] },
+    { "level": 58, "effects": [{ "name": "\"Regen\" (spell): duration", "value": 15, "unit": " sec" }] },
+    { "level": 59, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 60, "effects": [{ "name": "Protect and Shell: duration", "value": 20, "unit": "%" }] },
+    { "level": 61, "effects": [{ "name": "Cure potency", "value": 4, "unit": "%" }] },
+    { "level": 62, "effects": [{ "name": "Divine Benison", "value": 10, "unit": "%" }] },
+    { "level": 63, "effects": [{ "name": "Magic Defense", "value": 4 }] },
+    { "level": 64, "ability": "Divine Caress" },
+    { "level": 65, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 66, "effects": [{ "name": "Cure casting time", "value": -5, "unit": "%" }] },
+    { "level": 67, "effects": [{ "name": "\"Devotion\": MP given", "value": 10, "unit": "%" }], "needs": 44 },
+    { "level": 68, "effects": [{ "name": "\"Martyr\": HP given", "value": 25, "unit": "%" }], "needs": 54 },
+    { "level": 69, "effects": [{ "name": "Cure potency", "value": 4, "unit": "%" }] },
+    { "level": 70, "effects": [{ "name": "\"Asylum\": duration", "value": 15, "unit": " sec" }], "needs": 38 },
+    { "level": 71, "effects": [{ "name": "Max MP", "value": 40 }] },
+    { "level": 72, "effects": [{ "name": "Refresh (trait)", "value": 1, "unit": " MP per tick" }] },
+    { "level": 73, "effects": [{ "name": "Fast Cast", "value": 5, "unit": "%" }] },
+    { "level": 74, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 75, "effects": [{ "name": "Cure potency", "value": 10, "unit": "%" }] }
+  ]
+}

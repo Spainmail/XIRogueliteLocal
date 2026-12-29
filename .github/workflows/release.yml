@@ -1,0 +1,128 @@
+name: Release
+
+# Pushing to the release branch builds the server and the launcher and puts them in a draft release, with a
+# version of its own: the first two numbers of the one in launcher/RogueliteLauncher.csproj, then the number of the run.
+# Only people with write access see a draft. Pressing "Publish release" on it makes it public. The newest three drafts
+# are kept. Published releases are never touched.
+# Starting it by hand builds the same files without a release. They are then under the run's artifacts.
+on:
+  push:
+    branches:
+      - release
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  Release:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
+    env:
+      SCCACHE_DIR: ${{ format('{0}/.sccache', github.workspace) }}
+      SCCACHE_CACHE_SIZE: 1500M
+      CPM_SOURCE_CACHE: ${{ format('{0}/.cpm-cache', github.workspace) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+          submodules: true
+
+      - name: Read version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(sed -n 's:.*<Version>\([0-9]*\.[0-9]*\)\..*</Version>.*:\1:p' launcher/RogueliteLauncher.csproj).$GITHUB_RUN_NUMBER"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [[ "$(gh release view "$version" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft || true)" == "false" ]]; then
+            echo "$version is already published. Push again to get a new number."
+            exit 1
+          fi
+
+      - name: Setup MSVC
+        uses: TheMrMilchmann/setup-msvc-dev@v4
+        with:
+          arch: x64
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14'
+
+      - name: Install Python codegen deps
+        run: python -m pip install jinja2 jsonschema ruamel.yaml
+
+      - name: Setup sccache
+        uses: mozilla-actions/sccache-action@v0.0.10
+
+      # A build from nothing takes about an hour. With the last build's results it only compiles what changed.
+      - name: Restore compiler cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            .sccache
+            .cpm-cache
+          key: release-${{ github.run_id }}
+          restore-keys: release-
+
+      - name: Build server
+        run: |
+          cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release -DPCH_ENABLE=OFF \
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded -DCACHE_OPTION=sccache
+          cmake --build build --target enum_codegen xi_connect xi_map xi_profile xi_search xi_world
+
+      - name: Stop sccache
+        if: ${{ !cancelled() }}
+        run: sccache --stop-server || true
+
+      # Saved after a failed build too, so that the next try does not start over
+      - name: Save compiler cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            .sccache
+            .cpm-cache
+          key: release-${{ github.run_id }}
+
+      - name: Build launcher
+        run: dotnet build launcher -c Release -o launcher/dist/build "-p:Version=${VERSION#v}"
+
+      - name: Pack server
+        env:
+          SOURCE_URL: ${{ format('{0}/{1}/tree/{2}', github.server_url, github.repository, github.sha) }}
+        run: |
+          python launcher/package_server.py "$VERSION"
+          mv launcher/dist/build/RogueliteLauncher.exe launcher/dist/
+          cp launcher/INSTALL.md launcher/dist/
+          rm -r launcher/dist/build
+
+      - name: Upload artifact
+        if: ${{ github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: roguelite-${{ env.VERSION }}
+          path: launcher/dist/*
+          retention-days: 7
+
+      - name: Create draft release
+        if: ${{ github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh release view "$VERSION" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft || true)" == "true" ]]; then
+            gh release delete "$VERSION" -R "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$VERSION" launcher/dist/* -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" \
+            --title "FFXI Roguelite $VERSION" \
+            --notes "Download RogueliteLauncher.exe and follow INSTALL.md. The launcher downloads the server by itself."
+          gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,createdAt \
+            --jq '[.[] | select(.isDraft)] | sort_by(.createdAt) | reverse | .[3:][].tagName' |
+            while read -r old; do gh release delete "$old" -R "$GITHUB_REPOSITORY" --yes; done

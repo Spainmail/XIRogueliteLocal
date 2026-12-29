@@ -1,0 +1,171 @@
+{
+  "job": "RDM",
+  "id": 5,
+  "name": "Red Mage",
+  "starter": true,
+  "skills": [
+    {
+      "name": "Enfeebling Magic",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Enhancing Magic",
+      "rank": "B+",
+      "steps": [
+        { "rank": "A", "price": 100 },
+        { "rank": "A+", "price": 200 }
+      ]
+    },
+    {
+      "name": "Sword",
+      "rank": "B",
+      "steps": [
+        { "rank": "B+", "price": 100 },
+        { "rank": "A", "price": 200 },
+        { "rank": "A+", "price": 400 }
+      ]
+    },
+    {
+      "name": "Dagger",
+      "rank": "B",
+      "steps": [
+        { "rank": "B+", "price": 100 },
+        { "rank": "A", "price": 200 },
+        { "rank": "A+", "price": 400 }
+      ]
+    },
+    {
+      "name": "Elemental Magic",
+      "rank": "C+",
+      "steps": [
+        { "rank": "B-", "price": 100 },
+        { "rank": "B", "price": 200 },
+        { "rank": "B+", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Chainspell", "level": 1, "steps": [] },
+    {
+      "name": "Convert",
+      "level": 40,
+      "steps": [
+        { "level": 28, "price": 300 },
+        { "level": 18, "price": 600 }
+      ]
+    },
+    {
+      "name": "Composure",
+      "level": 50,
+      "steps": [
+        { "level": 35, "price": 300 },
+        { "level": 22, "price": 600 }
+      ]
+    }
+  ],
+  "traits": [
+    { "name": "Resist Petrify", "level": 10 },
+    { "name": "Fast Cast", "level": 15 },
+    { "name": "Magic Attack Bonus", "level": 20 },
+    { "name": "Magic Defense Bonus", "level": 25 },
+    { "name": "Tranquil Heart", "level": 26 },
+    { "name": "Resist Petrify II", "level": 30 },
+    { "name": "Clear Mind", "level": 31 },
+    { "name": "Fast Cast II", "level": 35 },
+    { "name": "Magic Attack Bonus II", "level": 40 },
+    { "name": "Magic Defense Bonus II", "level": 45 },
+    { "name": "Resist Petrify III", "level": 50 },
+    { "name": "Clear Mind II", "level": 53 },
+    { "name": "Fast Cast III", "level": 55 },
+    { "name": "Damage Limit Plus", "level": 60 },
+    { "name": "Resist Petrify IV", "level": 70 },
+    { "name": "Clear Mind III", "level": 75 }
+  ],
+  "about": {
+    "Stymie": "Makes the next enfeebling spell land. One-hour recast on its own timer.",
+    "Saboteur": "Makes the next enfeebling spell stronger and longer.",
+    "Spontaneity": "Makes the next spell instant."
+  },
+  "bonuses": [
+    { "level": 1, "effects": [{ "name": "Max HP and Max MP", "value": 10 }] },
+    { "level": 2, "effects": [{ "name": "Fast Cast", "value": 2, "unit": "%" }] },
+    { "level": 3, "effects": [{ "name": "Magic Accuracy", "value": 3 }] },
+    { "level": 4, "effects": [{ "name": "Double Attack", "value": 2, "unit": "%" }] },
+    { "level": 5, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 6, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 7, "effects": [{ "name": "Enfeebling magic duration", "value": 5, "unit": "%" }] },
+    { "level": 8, "effects": [{ "name": "Fast Cast", "value": 2, "unit": "%" }] },
+    { "level": 9, "effects": [{ "name": "\"Chainspell\": duration", "value": 10, "unit": " sec" }], "support": false },
+    { "level": 10, "effects": [{ "name": "Magic Defense", "value": 4 }] },
+    { "level": 11, "effects": [{ "name": "Enhancing magic duration", "value": 5, "unit": "%" }] },
+    { "level": 12, "effects": [{ "name": "Magic Accuracy", "value": 4 }] },
+    { "level": 13, "effects": [{ "name": "Max HP and Max MP", "value": 15 }] },
+    { "level": 14, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 15, "effects": [{ "name": "Fast Cast", "value": 3, "unit": "%" }] },
+    { "level": 16, "effects": [{ "name": "Enspell damage", "value": 3 }] },
+    { "level": 17, "effects": [{ "name": "Double Attack", "value": 3, "unit": "%" }] },
+    { "level": 18, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 19, "effects": [{ "name": "Enfeebling magic duration", "value": 5, "unit": "%" }] },
+    { "level": 20, "effects": [{ "name": "Magic Attack", "value": 6 }] },
+    { "level": 21, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 22, "effects": [{ "name": "Magic Accuracy", "value": 5 }] },
+    { "level": 23, "effects": [{ "name": "Max HP and Max MP", "value": 15 }] },
+    { "level": 24, "effects": [{ "name": "Fast Cast", "value": 3, "unit": "%" }] },
+    { "level": 25, "effects": [{ "name": "Magic Defense", "value": 6 }] },
+    { "level": 26, "effects": [{ "name": "\"Chainspell\": duration", "value": 10, "unit": " sec" }], "support": false },
+    { "level": 27, "effects": [{ "name": "Enhancing magic duration", "value": 5, "unit": "%" }] },
+    { "level": 28, "effects": [{ "name": "Enspell damage", "value": 3 }] },
+    { "level": 29, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 30, "effects": [{ "name": "Enfeebling magic duration", "value": 5, "unit": "%" }] },
+    { "level": 31, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 32, "effects": [{ "name": "Magic Accuracy", "value": 5 }] },
+    { "level": 33, "effects": [{ "name": "Magic Attack", "value": 5 }] },
+    { "level": 34, "effects": [{ "name": "\"Stoneskin\": strength", "value": 20, "unit": " HP" }] },
+    { "level": 35, "effects": [{ "name": "Fast Cast", "value": 5, "unit": "%" }] },
+    { "level": 36, "effects": [{ "name": "Max HP and Max MP", "value": 20 }] },
+    { "level": 37, "effects": [{ "name": "Enfeebling magic potency", "value": 5, "unit": "%" }] },
+    { "level": 38, "effects": [{ "name": "Magic Defense", "value": 4 }] },
+    { "level": 39, "ability": "Stymie" },
+    { "level": 40, "effects": [{ "name": "Phalanx: damage reduction", "value": 1 }] },
+    { "level": 41, "effects": [{ "name": "Magic Accuracy", "value": 5 }] },
+    { "level": 42, "effects": [{ "name": "\"Convert\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 43, "effects": [{ "name": "Enfeebling magic duration", "value": 5, "unit": "%" }] },
+    { "level": 44, "effects": [{ "name": "Fast Cast", "value": 3, "unit": "%" }] },
+    { "level": 45, "effects": [{ "name": "Enhancing magic duration", "value": 10, "unit": "%" }] },
+    { "level": 46, "effects": [{ "name": "Magic Attack", "value": 5 }] },
+    { "level": 47, "effects": [{ "name": "Enspell damage", "value": 3 }] },
+    { "level": 48, "ability": "Saboteur" },
+    { "level": 49, "effects": [{ "name": "Max HP and Max MP", "value": 25 }] },
+    { "level": 50, "effects": [{ "name": "Enfeebling magic potency", "value": 5, "unit": "%" }] },
+    { "level": 51, "effects": [{ "name": "\"Composure\": accuracy", "value": 10 }] },
+    { "level": 52, "effects": [{ "name": "\"Convert\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 53, "effects": [{ "name": "MP recovered while healing", "value": 3 }] },
+    { "level": 54, "effects": [{ "name": "Enhancing magic duration", "value": 10, "unit": "%" }] },
+    { "level": 55, "effects": [{ "name": "Fast Cast", "value": 3, "unit": "%" }] },
+    { "level": 56, "effects": [{ "name": "Magic Accuracy", "value": 5 }] },
+    { "level": 57, "effects": [{ "name": "Magic Defense", "value": 4 }] },
+    { "level": 58, "effects": [{ "name": "\"Refresh\" (spell): potency", "value": 1, "unit": " MP per tick" }] },
+    { "level": 59, "effects": [{ "name": "Enfeebling magic duration", "value": 10, "unit": "%" }] },
+    { "level": 60, "effects": [{ "name": "\"Chainspell\": duration", "value": 10, "unit": " sec" }] },
+    { "level": 61, "effects": [{ "name": "Magic Attack", "value": 4 }] },
+    { "level": 62, "effects": [{ "name": "Enspell damage", "value": 6 }] },
+    { "level": 63, "effects": [{ "name": "\"Stoneskin\": strength", "value": 30, "unit": " HP" }] },
+    { "level": 64, "effects": [{ "name": "Fast Cast", "value": 4, "unit": "%" }] },
+    { "level": 65, "effects": [{ "name": "Max HP and Max MP", "value": 30 }] },
+    { "level": 66, "effects": [{ "name": "Enfeebling magic potency", "value": 5, "unit": "%" }] },
+    { "level": 67, "effects": [{ "name": "\"Convert\": recast", "value": -20, "unit": " sec" }] },
+    { "level": 68, "effects": [{ "name": "Enhancing magic duration", "value": 10, "unit": "%" }] },
+    { "level": 69, "effects": [{ "name": "Conserve MP", "value": 10, "unit": "%" }] },
+    { "level": 70, "effects": [{ "name": "Magic Accuracy", "value": 8 }] },
+    { "level": 71, "effects": [{ "name": "\"Saboteur\": recast", "value": -30, "unit": " sec" }], "needs": 48 },
+    { "level": 72, "effects": [{ "name": "\"Refresh\" (spell): potency", "value": 1, "unit": " MP per tick" }] },
+    { "level": 73, "effects": [{ "name": "Spell interruption rate", "value": -10, "unit": "%" }] },
+    { "level": 74, "ability": "Spontaneity" },
+    { "level": 75, "effects": [{ "name": "Fast Cast", "value": 5, "unit": "%" }] }
+  ]
+}

@@ -1,0 +1,398 @@
+{
+  "supportMaxLevel": 37,
+  "bonusPrices": [
+    {
+      "upToLevel": 10,
+      "price": 40
+    },
+    {
+      "upToLevel": 20,
+      "price": 100
+    },
+    {
+      "upToLevel": 30,
+      "price": 200
+    },
+    {
+      "upToLevel": 50,
+      "price": 400
+    },
+    {
+      "upToLevel": 75,
+      "price": 800
+    }
+  ],
+  "newJob": {
+    "first": 10,
+    "step": 15
+  },
+  "meritGroups": [
+    {
+      "name": "Unlocks",
+      "upgrades": [
+        {
+          "id": "party_size",
+          "name": "Party size",
+          "effect": "Party size ",
+          "perRank": 1,
+          "start": 3,
+          "prices": [50, 150, 300]
+        },
+        {
+          "id": "support_job",
+          "name": "Support job for the player",
+          "text": "Your own character can start a run with a support job.",
+          "prices": [100]
+        },
+        {
+          "id": "companion_support_jobs",
+          "name": "Support jobs for companions",
+          "text": "Every companion can start a run with a support job.",
+          "prices": [200]
+        }
+      ]
+    },
+    {
+      "name": "Runs",
+      "upgrades": [
+        {
+          "id": "exp",
+          "name": "EXP gained",
+          "effect": "EXP",
+          "perRank": 3,
+          "unit": "%",
+          "prices": [20, 40, 60, 80, 100, 120, 140, 160, 180, 200]
+        },
+        {
+          "id": "gil",
+          "name": "Gil gained",
+          "effect": "Gil",
+          "perRank": 3,
+          "unit": "%",
+          "prices": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+        },
+        {
+          "id": "chest_options",
+          "name": "Boon choices",
+          "effect": "Boon choices ",
+          "perRank": 1,
+          "start": 3,
+          "prices": [100, 250]
+        },
+        {
+          "id": "two_hour_recast",
+          "name": "Two-hour abilities",
+          "effect": "Two-hour recast ",
+          "perRank": -10,
+          "unit": " min",
+          "start": 60,
+          "prices": [100, 200, 300]
+        }
+      ]
+    },
+    {
+      "name": "HP and MP",
+      "upgrades": [
+        {
+          "id": "max_hp",
+          "name": "Max HP",
+          "effect": "Max HP",
+          "perRank": 10,
+          "prices": [40, 80, 120, 160, 200, 200, 200, 200]
+        },
+        {
+          "id": "max_mp",
+          "name": "Max MP",
+          "effect": "Max MP",
+          "perRank": 10,
+          "prices": [40, 80, 120, 160, 200, 200, 200, 200]
+        }
+      ]
+    },
+    {
+      "name": "Attributes",
+      "upgrades": [
+        {
+          "id": "str",
+          "name": "STR",
+          "effect": "STR",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        },
+        {
+          "id": "dex",
+          "name": "DEX",
+          "effect": "DEX",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        },
+        {
+          "id": "vit",
+          "name": "VIT",
+          "effect": "VIT",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        },
+        {
+          "id": "agi",
+          "name": "AGI",
+          "effect": "AGI",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        },
+        {
+          "id": "int",
+          "name": "INT",
+          "effect": "INT",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        },
+        {
+          "id": "mnd",
+          "name": "MND",
+          "effect": "MND",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        },
+        {
+          "id": "chr",
+          "name": "CHR",
+          "effect": "CHR",
+          "perRank": 1,
+          "prices": [30, 60, 90, 90, 90]
+        }
+      ]
+    },
+    {
+      "name": "Critical hits and casting",
+      "upgrades": [
+        {
+          "id": "critical_hit_rate",
+          "name": "Critical hit rate",
+          "effect": "Critical hit rate",
+          "perRank": 1,
+          "unit": "%",
+          "prices": [40, 80, 120, 160]
+        },
+        {
+          "id": "enemy_critical_hit_rate",
+          "name": "Enemy critical hit rate",
+          "effect": "Enemy critical hit rate",
+          "perRank": -1,
+          "unit": "%",
+          "prices": [40, 80, 120, 160]
+        },
+        {
+          "id": "spell_interruption_rate",
+          "name": "Spell interruption rate",
+          "effect": "Spell interruption rate",
+          "perRank": -2,
+          "unit": "%",
+          "prices": [40, 80, 120, 160]
+        }
+      ]
+    },
+    {
+      "name": "Quested weapon skills",
+      "upgrades": [
+        {
+          "id": "evisceration",
+          "name": "Evisceration",
+          "text": "Dagger. Every job that can use it learns it at skill 230.",
+          "prices": [75]
+        },
+        {
+          "id": "black_halo",
+          "name": "Black Halo",
+          "text": "Club. Every job that can use it learns it at skill 230.",
+          "prices": [75]
+        },
+        {
+          "id": "retribution",
+          "name": "Retribution",
+          "text": "Staff. Every job that can use it learns it at skill 230.",
+          "prices": [75]
+        },
+        {
+          "id": "savage_blade",
+          "name": "Savage Blade",
+          "text": "Sword. Every job that can use it learns it at skill 240.",
+          "prices": [75]
+        },
+        {
+          "id": "decimation",
+          "name": "Decimation",
+          "text": "Axe. Every job that can use it learns it at skill 240.",
+          "prices": [75]
+        },
+        {
+          "id": "steel_cyclone",
+          "name": "Steel Cyclone",
+          "text": "Great Axe. Every job that can use it learns it at skill 240.",
+          "prices": [75]
+        },
+        {
+          "id": "spiral_hell",
+          "name": "Spiral Hell",
+          "text": "Scythe. Every job that can use it learns it at skill 240.",
+          "prices": [75]
+        },
+        {
+          "id": "impulse_drive",
+          "name": "Impulse Drive",
+          "text": "Polearm. Every job that can use it learns it at skill 240.",
+          "prices": [75]
+        },
+        {
+          "id": "asuran_fists",
+          "name": "Asuran Fists",
+          "text": "Hand-to-Hand. Every job that can use it learns it at skill 250.",
+          "prices": [75]
+        },
+        {
+          "id": "ground_strike",
+          "name": "Ground Strike",
+          "text": "Great Sword. Every job that can use it learns it at skill 250.",
+          "prices": [75]
+        },
+        {
+          "id": "blade_ku",
+          "name": "Blade: Ku",
+          "text": "Katana. Every job that can use it learns it at skill 250.",
+          "prices": [75]
+        },
+        {
+          "id": "tachi_kasha",
+          "name": "Tachi: Kasha",
+          "text": "Great Katana. Every job that can use it learns it at skill 250.",
+          "prices": [75]
+        },
+        {
+          "id": "empyreal_arrow",
+          "name": "Empyreal Arrow",
+          "text": "Archery. Every job that can use it learns it at skill 250.",
+          "prices": [75]
+        },
+        {
+          "id": "detonator",
+          "name": "Detonator",
+          "text": "Marksmanship. Every job that can use it learns it at skill 250.",
+          "prices": [75]
+        }
+      ]
+    },
+    {
+      "name": "Merit weapon skills",
+      "upgrades": [
+        {
+          "id": "shijin_spiral",
+          "name": "Shijin Spiral",
+          "text": "Hand-to-Hand, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "exenterator",
+          "name": "Exenterator",
+          "text": "Dagger, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "requiescat",
+          "name": "Requiescat",
+          "text": "Sword, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "resolution",
+          "name": "Resolution",
+          "text": "Great Sword, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "ruinator",
+          "name": "Ruinator",
+          "text": "Axe, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "upheaval",
+          "name": "Upheaval",
+          "text": "Great Axe, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "entropy",
+          "name": "Entropy",
+          "text": "Scythe, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "stardiver",
+          "name": "Stardiver",
+          "text": "Polearm, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "blade_shun",
+          "name": "Blade: Shun",
+          "text": "Katana, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "tachi_shoha",
+          "name": "Tachi: Shoha",
+          "text": "Great Katana, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "realmrazer",
+          "name": "Realmrazer",
+          "text": "Club, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "shattersoul",
+          "name": "Shattersoul",
+          "text": "Staff, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "apex_arrow",
+          "name": "Apex Arrow",
+          "text": "Archery, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        },
+        {
+          "id": "last_stand",
+          "name": "Last Stand",
+          "text": "Marksmanship, from level 70. More ranks make it stronger.",
+          "prices": [100, 110, 120, 135, 150]
+        }
+      ]
+    },
+    {
+      "name": "Next run only",
+      "nextRun": true,
+      "upgrades": [
+        {
+          "id": "reraise",
+          "name": "Reraise",
+          "text": "Your character gets up once after being defeated.",
+          "prices": [50]
+        },
+        {
+          "id": "extra_gil",
+          "name": "Extra gil",
+          "text": "More gil at the start of the run. The amount is not settled yet.",
+          "prices": [25]
+        },
+        {
+          "id": "early_chest",
+          "name": "Early chest",
+          "text": "A chest with a boon before the first zone.",
+          "prices": [60]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+---@meta
+
+---@class TCompanion
+---@field id integer # Its character id
+---@field name string
+---@field race xi.race
+---@field face integer
+---@field mainJob xi.job
+---@field subJob xi.job
+---@field mainLevel integer
+---@field subLevel integer
+---@field exp integer
+---@field position integer # Order in which they were called, 0 if not called
+---@field gear table<xi.slot, xi.item>

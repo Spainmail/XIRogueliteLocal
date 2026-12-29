@@ -1,0 +1,19 @@
+-----------------------------------
+-- Area: Dynamis-Tavnazia
+--  Mob: Diabolos Spade
+-- Note: Mega Boss
+-----------------------------------
+---@type TMobEntity
+local entity = {}
+
+entity.onMobSpawn = function(mob)
+    xi.dynamis.mobInfo(mob)
+end
+
+entity.onMobDeath = function(mob, player, optParams)
+    if player then
+        xi.dynamis.megaBossOnDeath(mob, player, optParams)
+    end
+end
+
+return entity

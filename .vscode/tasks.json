@@ -1,0 +1,172 @@
+{
+    "windows": {
+        "options": {
+            "shell": {
+            "executable": "cmd.exe",
+            "args": ["/d", "/c"]
+            }
+        }
+    },
+    "tasks": [
+        {
+            "label": "Kill xi_connect",
+            "type": "shell",
+            "linux": {
+                "command": "killall",
+                "args": [
+                    "xi_connect",
+                    "||",
+                    "exit",
+                    "0",
+                ]
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "taskkill /F /IM xi_connect.exe || exit 0",
+                ]
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true,
+            }
+        },
+        {
+            "label": "Kill xi_map",
+            "type": "shell",
+            "linux": {
+                "command": "killall",
+                "args": [
+                    "xi_map",
+                    "||",
+                    "exit",
+                    "0",
+                ]
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "taskkill /F /IM xi_map.exe || exit 0",
+                ]
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true,
+            }
+        },
+        {
+            "label": "Kill xi_search",
+            "type": "shell",
+            "linux": {
+                "command": "killall",
+                "args": [
+                    "xi_search",
+                    "||",
+                    "exit",
+                    "0",
+                ]
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "taskkill /F /IM xi_search.exe || exit 0",
+                ]
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true,
+            }
+        },
+        {
+            "label": "Kill xi_profile",
+            "type": "shell",
+            "linux": {
+                "command": "killall",
+                "args": [
+                    "xi_profile",
+                    "||",
+                    "exit",
+                    "0",
+                ]
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "taskkill /F /IM xi_profile.exe || exit 0",
+                ]
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true,
+            }
+        },
+        {
+            "label": "Kill xi_world",
+            "type": "shell",
+            "linux": {
+                "command": "killall",
+                "args": [
+                    "xi_world",
+                    "||",
+                    "exit",
+                    "0",
+                ]
+            },
+            "windows": {
+                "command": "cmd",
+                "args": [
+                    "/C",
+                    "taskkill /F /IM xi_world.exe || exit 0",
+                ]
+            },
+            "presentation": {
+                "reveal": "never",
+                "close": true,
+            }
+        },
+        {
+            "type": "shell",
+            "label": "CMake Configuration",
+            "dependsOn": [
+                "Kill xi_connect",
+                "Kill xi_map",
+                "Kill xi_search",
+                "Kill xi_profile",
+                "Kill xi_world"
+            ],
+            "command": "cmake",
+            "args": [
+                "--preset",
+                "default",
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+        },
+        {
+            "type": "shell",
+            "label": "CMake Build",
+            "dependsOn": [
+                "CMake Configuration"
+            ],
+            "command": "cmake",
+            "args": [
+                "--build",
+                "--preset",
+                "default",
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+        },
+    ],
+    "version": "2.0.0"
+}

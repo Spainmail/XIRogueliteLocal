@@ -1,0 +1,219 @@
+{
+  "job": "MNK",
+  "id": 2,
+  "name": "Monk",
+  "starter": true,
+  "skills": [
+    {
+      "name": "Hand-to-Hand",
+      "rank": "A+",
+      "steps": [
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 },
+        { "rank": "S+", "price": 1200 }
+      ]
+    },
+    {
+      "name": "Guarding",
+      "rank": "A",
+      "steps": [
+        { "rank": "A+", "price": 100 },
+        { "rank": "S-", "price": 300 },
+        { "rank": "S", "price": 600 }
+      ]
+    },
+    {
+      "name": "Evasion",
+      "rank": "B+",
+      "steps": [
+        { "rank": "A", "price": 100 },
+        { "rank": "A+", "price": 200 }
+      ]
+    },
+    {
+      "name": "Staff",
+      "rank": "B",
+      "steps": [
+        { "rank": "B+", "price": 100 },
+        { "rank": "A", "price": 200 },
+        { "rank": "A+", "price": 400 }
+      ]
+    }
+  ],
+  "abilities": [
+    { "name": "Hundred Fists", "level": 1, "steps": [] },
+    {
+      "name": "Boost",
+      "level": 5,
+      "steps": [
+        { "level": 3, "price": 50 },
+        { "level": 1, "price": 100 }
+      ]
+    },
+    {
+      "name": "Dodge",
+      "level": 15,
+      "steps": [
+        { "level": 10, "price": 100 },
+        { "level": 5, "price": 200 }
+      ]
+    },
+    {
+      "name": "Focus",
+      "level": 25,
+      "steps": [
+        { "level": 18, "price": 200 },
+        { "level": 10, "price": 400 }
+      ]
+    },
+    {
+      "name": "Chakra",
+      "level": 35,
+      "steps": [
+        { "level": 25, "price": 200 },
+        { "level": 15, "price": 400 }
+      ]
+    },
+    {
+      "name": "Chi Blast",
+      "level": 41,
+      "steps": [
+        { "level": 29, "price": 300 },
+        { "level": 18, "price": 600 }
+      ]
+    },
+    {
+      "name": "Counterstance",
+      "level": 45,
+      "steps": [
+        { "level": 32, "price": 300 },
+        { "level": 20, "price": 600 }
+      ]
+    },
+    {
+      "name": "Footwork",
+      "level": 65,
+      "steps": [
+        { "level": 48, "price": 400 },
+        { "level": 30, "price": 800 }
+      ]
+    }
+  ],
+  "traits": [
+    { "name": "Martial Arts", "level": 1 },
+    { "name": "Subtle Blow", "level": 5 },
+    { "name": "Counter", "level": 10 },
+    { "name": "Max HP Boost", "level": 15 },
+    { "name": "Martial Arts II", "level": 16 },
+    { "name": "Max HP Boost II", "level": 25 },
+    { "name": "Subtle Blow II", "level": 25 },
+    { "name": "Damage Limit Plus", "level": 30 },
+    { "name": "Martial Arts III", "level": 31 },
+    { "name": "Max HP Boost III", "level": 35 },
+    { "name": "Smite", "level": 40 },
+    { "name": "Subtle Blow III", "level": 40 },
+    { "name": "Max HP Boost IV", "level": 45 },
+    { "name": "Martial Arts IV", "level": 46 },
+    { "name": "Kick Attacks", "level": 51 },
+    { "name": "Max HP Boost V", "level": 55 },
+    { "name": "Damage Limit Plus II", "level": 60 },
+    { "name": "Martial Arts V", "level": 61 },
+    { "name": "Max HP Boost VI", "level": 65 },
+    { "name": "Subtle Blow IV", "level": 65 },
+    { "name": "Kick Attacks II", "level": 71 },
+    { "name": "Martial Arts VI", "level": 75 },
+    { "name": "Max HP Boost VII", "level": 75 }
+  ],
+  "about": {
+    "Martial Arts": "Monk's core trait. The full list matches a classic level 75 Monk.",
+    "Smite": "Raises attack with two-handed weapons.",
+    "Perfect Counter": "Counters the next attack.",
+    "Impetus": "Builds up attack and critical hit rate with every hit that lands.",
+    "Inner Strength": "Doubles max HP for 30 seconds. One-hour recast on its own timer."
+  },
+  "bonuses": [
+    { "level": 1, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -40 }] },
+    { "level": 2, "effects": [{ "name": "Evasion", "value": 5 }] },
+    { "level": 3, "effects": [{ "name": "Counter", "value": 2, "unit": "%" }] },
+    {
+      "level": 4,
+      "effects": [{ "name": "\"Hundred Fists\": duration", "value": 5, "unit": " sec" }],
+      "support": false
+    },
+    { "level": 5, "effects": [{ "name": "\"Boost\": attack", "value": 2, "unit": "%" }] },
+    { "level": 6, "effects": [{ "name": "Max HP", "value": 20 }] },
+    { "level": 7, "effects": [{ "name": "Subtle Blow", "value": 5 }] },
+    { "level": 8, "effects": [{ "name": "Critical hit rate", "value": 2, "unit": "%" }] },
+    { "level": 9, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] },
+    { "level": 10, "effects": [{ "name": "Counter", "value": 3, "unit": "%" }] },
+    { "level": 11, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 12, "effects": [{ "name": "\"Boost\": attack", "value": 3, "unit": "%" }] },
+    { "level": 13, "effects": [{ "name": "Enmity", "value": 2 }] },
+    { "level": 14, "effects": [{ "name": "Skillchain damage", "value": 4, "unit": "%" }] },
+    { "level": 15, "effects": [{ "name": "Max HP", "value": 30 }] },
+    { "level": 16, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] },
+    { "level": 17, "effects": [{ "name": "\"Dodge\": evasion", "value": 10 }] },
+    { "level": 18, "effects": [{ "name": "TP gained when guarding (Tactical Guard)", "value": 15 }] },
+    { "level": 19, "effects": [{ "name": "Counter", "value": 3, "unit": "%" }] },
+    { "level": 20, "effects": [{ "name": "Subtle Blow", "value": 5 }] },
+    {
+      "level": 21,
+      "effects": [{ "name": "\"Hundred Fists\": duration", "value": 5, "unit": " sec" }],
+      "support": false
+    },
+    { "level": 22, "effects": [{ "name": "Kick Attacks", "value": 5, "unit": "%" }] },
+    { "level": 23, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 24, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] },
+    { "level": 25, "effects": [{ "name": "Max HP", "value": 30 }] },
+    { "level": 26, "effects": [{ "name": "\"Focus\": accuracy", "value": 10 }] },
+    { "level": 27, "ability": "Perfect Counter" },
+    { "level": 28, "effects": [{ "name": "Counter", "value": 3, "unit": "%" }] },
+    { "level": 29, "effects": [{ "name": "Critical hit rate", "value": 2, "unit": "%" }] },
+    { "level": 30, "effects": [{ "name": "Skillchain damage", "value": 4, "unit": "%" }] },
+    { "level": 31, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] },
+    { "level": 32, "effects": [{ "name": "TP gained when guarding (Tactical Guard)", "value": 15 }] },
+    { "level": 33, "effects": [{ "name": "Kick Attacks", "value": 5, "unit": "%" }] },
+    { "level": 34, "ability": "Impetus" },
+    { "level": 35, "effects": [{ "name": "Max HP", "value": 40 }] },
+    { "level": 36, "effects": [{ "name": "\"Chakra\": healing", "value": 20, "unit": "%" }] },
+    { "level": 37, "effects": [{ "name": "\"Boost\": attack", "value": 5, "unit": "%" }] },
+    { "level": 38, "ability": "Inner Strength" },
+    { "level": 39, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 40, "effects": [{ "name": "Subtle Blow", "value": 5 }] },
+    { "level": 41, "effects": [{ "name": "Counter", "value": 2, "unit": "%" }] },
+    { "level": 42, "trait": "Invigorate: Chakra adds Regen for 24 sec" },
+    { "level": 43, "effects": [{ "name": "\"Hundred Fists\": duration", "value": 5, "unit": " sec" }] },
+    { "level": 44, "trait": "Penance: Chi Blast slows TP gain for 20 sec" },
+    { "level": 45, "effects": [{ "name": "Max HP", "value": 60 }] },
+    { "level": 46, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] },
+    { "level": 47, "effects": [{ "name": "\"Focus\": accuracy", "value": 10 }] },
+    { "level": 48, "effects": [{ "name": "\"Counterstance\": counter", "value": 5, "unit": "%" }] },
+    { "level": 49, "ability": "Mantra" },
+    { "level": 50, "effects": [{ "name": "\"Chakra\": healing", "value": 30, "unit": "%" }] },
+    { "level": 51, "effects": [{ "name": "Kick Attacks", "value": 3, "unit": "%" }] },
+    { "level": 52, "ability": "Formless Strikes" },
+    { "level": 53, "effects": [{ "name": "Skillchain damage", "value": 4, "unit": "%" }] },
+    { "level": 54, "trait": "\"Chakra\": also removes Paralysis" },
+    { "level": 55, "effects": [{ "name": "Counter", "value": 3, "unit": "%" }] },
+    { "level": 56, "effects": [{ "name": "\"Dodge\": evasion", "value": 10 }] },
+    { "level": 57, "effects": [{ "name": "Max HP", "value": 60 }] },
+    { "level": 58, "effects": [{ "name": "Smite", "value": 5, "unit": "%" }] },
+    { "level": 59, "effects": [{ "name": "Subtle Blow", "value": 5 }] },
+    { "level": 60, "effects": [{ "name": "Invigorate: Regen duration", "value": 24, "unit": " sec" }], "needs": 42 },
+    { "level": 61, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] },
+    { "level": 62, "effects": [{ "name": "Critical hit rate", "value": 3, "unit": "%" }] },
+    { "level": 63, "effects": [{ "name": "\"Counterstance\": counter", "value": 5, "unit": "%" }] },
+    { "level": 64, "effects": [{ "name": "Kick Attacks", "value": 3, "unit": "%" }] },
+    { "level": 65, "effects": [{ "name": "Enmity", "value": 3 }] },
+    { "level": 66, "effects": [{ "name": "Skillchain damage", "value": 8, "unit": "%" }] },
+    { "level": 67, "effects": [{ "name": "\"Mantra\": max HP", "value": 4, "unit": "%" }], "needs": 49 },
+    { "level": 68, "effects": [{ "name": "Max HP", "value": 60 }] },
+    { "level": 69, "effects": [{ "name": "Penance: duration", "value": 20, "unit": " sec" }], "needs": 44 },
+    { "level": 70, "effects": [{ "name": "Counter", "value": 4, "unit": "%" }] },
+    { "level": 71, "effects": [{ "name": "Kick Attacks", "value": 4, "unit": "%" }] },
+    { "level": 72, "effects": [{ "name": "\"Footwork\": attack", "value": 10, "unit": "%" }] },
+    { "level": 73, "effects": [{ "name": "\"Impetus\": duration", "value": 30, "unit": " sec" }], "needs": 34 },
+    { "level": 74, "effects": [{ "name": "\"Perfect Counter\": recast", "value": -10, "unit": " sec" }], "needs": 27 },
+    { "level": 75, "effects": [{ "name": "Martial Arts: hand-to-hand delay", "value": -20 }] }
+  ]
+}

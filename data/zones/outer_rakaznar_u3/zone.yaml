@@ -1,0 +1,5 @@
+# yaml-language-server: $schema=../../schemas/zone.schema.json
+
+type:    [city]
+misc:    [trust, no_soultrapper]
+weather: adoulin_11

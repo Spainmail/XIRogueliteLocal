@@ -19,7 +19,7 @@ namespace Roguelite
         readonly Label status = Look.Label("", 14, H - 42, W - 28, 18, Look.White);
         readonly Dictionary<string, Panel> pages = new Dictionary<string, Panel>();
         readonly Menu menu = new Menu { Bounds = new Rectangle(12, PageTop - 2, PageLeft - 32, 290) };
-        readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.FixedSingle, BackColor = Look.Panel, ForeColor = Look.Text, Font = Look.Mono, WordWrap = true, MaxLength = 0 };
+        readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.FixedSingle, BackColor = Look.Panel, ForeColor = Look.Text, Font = Look.Normal, WordWrap = true, MaxLength = 0 };
         readonly List<Control> lockable = new List<Control>();      // what must not be used while something is running
         CancellationTokenSource work;
         bool playing, closing;
@@ -177,7 +177,7 @@ namespace Roguelite
         {
             party = new PartyTable(world, panel, Upgrade);
             scene.Card = new Rectangle(4, 246, 430, 74);
-            playInfo = Look.Label("", 20, 259, 400, 52); playInfo.Font = Look.Mono;
+            playInfo = new Columns(90) { Bounds = new Rectangle(20, 259, 400, 52) };
             play = Look.Button("PLAY", 520, 338, 360, (_, e) => PressPlay(), 64);
             play.Font = Look.Big; play.ForeColor = Look.Bright;
             playText = Look.Label("", 425, 410, 550, 20, Look.White); playText.TextAlign = ContentAlignment.MiddleCenter; playText.Font = Look.Bold;
@@ -204,7 +204,7 @@ namespace Roguelite
             scene.Bare = !ready || mine == null;
             if (!ready || mine == null) { playInfo.Text = ""; return; }
             var bought = mine.Rules.meritGroups.Where(g => g.nextRun).SelectMany(g => g.upgrades).Where(u => mine.Rank(u) > 0).Select(u => u.name).ToList();
-            playInfo.Text = $"merits      {mine.Merits:N0}\nchapter     1\nnext run    {(bought.Count == 0 ? "nothing extra purchased" : string.Join(", ", bought))}";
+            playInfo.Text = $"Merits\t{mine.Merits:N0}\nChapter\t1\nNext run\t{(bought.Count == 0 ? "nothing extra purchased" : string.Join(", ", bought))}";
         }
 
         // ---- SETUP ----
@@ -217,7 +217,7 @@ namespace Roguelite
             serverFrom = Look.Drop(110, 126, 360, "Download the latest server", "Server package from this PC (.zip)...", "A server I built myself (folder)...");
             serverFrom.SelectedIndex = string.IsNullOrEmpty(Config.OwnServerDir) ? 0 : 2;
             serverFrom.SelectionChangeCommitted += (_, e) => PickServer();
-            steps = Look.Label("", 0, 166, 760, 126); steps.Font = Look.Mono;
+            steps = new Columns(22, 182) { Bounds = new Rectangle(0, 166, 760, 126) };
             var go = Look.Button("INSTALL", 780, 166, 156, (_, e) => PressInstall(), 44);
             go.ForeColor = Look.Bright;
             var stop = Look.Button("Stop", 780, 214, 156, (_, e) => { if (!playing) work?.Cancel(); });
@@ -284,7 +284,7 @@ namespace Roguelite
         void FreshSetup()
         {
             GameInfo();
-            steps.Text = string.Join("\n", world.Status().Select(s => (s.Done ? "[x] " : "[ ] ") + s.Name.PadRight(22) + (s.State.Length > 80 ? s.State.Substring(0, 79) + "~" : s.State))) + "\n    " + "Launcher".PadRight(22) + "v" + App.Version;
+            steps.Text = string.Join("\n", world.Status().Select(s => (s.Done ? "\u2713" : "-") + "\t" + s.Name + "\t" + (s.State.Length > 80 ? s.State.Substring(0, 79) + "~" : s.State))) + "\n\tLauncher\tv" + App.Version;
         }
 
         // ---- ADD-ONS ----

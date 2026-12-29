@@ -64,5 +64,8 @@ does not contain them:
 - [xiloader](https://github.com/LandSandBoat/xiloader)
 - [MariaDB](https://mariadb.org) (GPL v2)
 
+Its font is made from [Outfit](https://github.com/Outfitio/Outfit-Fonts) by `fonts/make_font.py`, to look like the one of
+the PlayOnline Viewer. It is under the SIL Open Font License, see `fonts/OFL.txt`.
+
 [XI: Forever Offline](https://github.com/Hurami89/xi-forever-offline) (GPL v3) showed how an offline FFXI can be put
 together. Each add-on in the catalog lists its own author and license.

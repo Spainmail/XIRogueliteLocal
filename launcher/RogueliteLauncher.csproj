@@ -19,6 +19,8 @@
     <Compile Include="src/**/*.cs" />
     <EmbeddedResource Include="data/components.json" LogicalName="components.json" />
     <EmbeddedResource Include="data/catalog.json" LogicalName="catalog.json" />
+    <EmbeddedResource Include="fonts/viewer-regular.ttf" LogicalName="viewer-regular.ttf" />
+    <EmbeddedResource Include="fonts/viewer-bold.ttf" LogicalName="viewer-bold.ttf" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Net.Http" />

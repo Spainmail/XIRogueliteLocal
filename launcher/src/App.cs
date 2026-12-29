@@ -29,6 +29,16 @@ namespace Roguelite
             using (var reader = new StreamReader(stream, Encoding.UTF8))
                 return reader.ReadToEnd();
         }
+
+        public static byte[] ResourceBytes(string name)
+        {
+            using (var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream(name))
+            using (var copy = new MemoryStream())
+            {
+                stream.CopyTo(copy);
+                return copy.ToArray();
+            }
+        }
     }
 
     public static class Json

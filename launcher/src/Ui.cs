@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 namespace Roguelite
@@ -16,10 +18,29 @@ namespace Roguelite
         public static readonly Color Back = Color.FromArgb(222, 227, 236), Panel = Color.FromArgb(250, 250, 244), Line = Color.FromArgb(120, 136, 168),
             Text = Color.FromArgb(28, 36, 56), Dim = Color.FromArgb(92, 104, 130), Bright = Color.FromArgb(22, 84, 180), Warn = Color.FromArgb(172, 82, 0),
             Navy = Color.FromArgb(24, 42, 84), White = Color.FromArgb(244, 248, 255);
-        static readonly string Face = First("Verdana", "DejaVu Sans"), Columned = First("Consolas", "Lucida Console", "DejaVu Sans Mono");
-        public static readonly Font Normal = new Font(Face, 8.25f), Big = new Font(Face, 18f, FontStyle.Bold), Bold = new Font(Face, 8.25f, FontStyle.Bold), Mono = new Font(Columned, 9f), Marks = new Font("Segoe UI Symbol", 9f);
+        static readonly PrivateFontCollection Own = new PrivateFontCollection();
+        static readonly FontFamily Face = Load("viewer-regular.ttf", "viewer-bold.ttf");
+        public static readonly Font Normal = new Font(Face, 8.25f), Big = new Font(Face, 18f, FontStyle.Bold), Bold = new Font(Face, 8.25f, FontStyle.Bold), Marks = new Font("Segoe UI Symbol", 9f);
 
-        static string First(params string[] names) => names.FirstOrDefault(HasFont) ?? FontFamily.GenericSansSerif.Name;
+        [DllImport("gdi32.dll")] static extern IntPtr AddFontMemResourceEx(IntPtr font, uint size, IntPtr reserved, out uint count);
+
+        /// <summary>The launcher's own font, after the PlayOnline Viewer. It is part of the exe and is not installed. Windows draws some text with GDI+ and most with GDI, and each needs to know it. The automated tests on Linux use an installed one.</summary>
+        static FontFamily Load(params string[] files)
+        {
+            if (!App.IsWindows) return new FontFamily(new[] { "Roguelite Viewer", "DejaVu Sans" }.First(HasFont));
+
+            foreach (var file in files)
+            {
+                var data = App.ResourceBytes(file);
+                var memory = Marshal.AllocCoTaskMem(data.Length);   // both use it for as long as the launcher runs
+                Marshal.Copy(data, 0, memory, data.Length);
+                Own.AddMemoryFont(memory, data.Length);
+                AddFontMemResourceEx(memory, (uint)data.Length, IntPtr.Zero, out _);
+            }
+
+            return Own.Families[0];
+        }
+
         static bool HasFont(string name) { using (var font = new Font(name, 9f)) return font.Name == name; }
 
         public static Button Button(string text, int x, int y, int width, EventHandler click, int height = 26)
@@ -316,6 +337,28 @@ namespace Roguelite
         }
 
         protected override void Dispose(bool all) { if (all) timer.Dispose(); base.Dispose(all); }
+    }
+
+    /// <summary>Text in columns: a tab goes to the next one.</summary>
+    class Columns : Label
+    {
+        readonly int[] starts;
+        public Columns(params int[] starts) { this.starts = starts; Font = Look.Normal; ForeColor = Look.Text; BackColor = Color.Transparent; UseMnemonic = false; }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var lines = Text.Split('\n');
+            for (var y = 0; y < lines.Length; y++)
+            {
+                var words = lines[y].Split('\t');
+                for (var x = 0; x < words.Length; x++)
+                {
+                    var left = x == 0 ? 0 : (int)(starts[x - 1] * e.Graphics.DpiX / 96);
+                    var area = new Rectangle(left, y * Height / Math.Max(lines.Length, 3), Width - left, Font.Height + 2);
+                    TextRenderer.DrawText(e.Graphics, words[x], words[x] == "\u2713" ? Look.Marks : Font, area, words[x] == "\u2713" ? Look.Bright : ForeColor, TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis);
+                }
+            }
+        }
     }
 
     /// <summary>0 to 100 in steps of 5, with the number behind it.</summary>

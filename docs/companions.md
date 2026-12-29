@@ -61,11 +61,12 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 
 These come from the job's level, without the quests, scrolls, dice or fights that a player has them from:
 
-- Beastmasters call a jug pet from level 23, send it at the enemy, use its own moves from 25 and heal it with
-  Reward. They don't charm. Below level 23 they have no pet.
+- Beastmasters call a jug pet from level 1, send it at the enemy, use its own moves once they have Ready and heal
+  it with Reward. They don't charm. The pets are a hare, a sheep from 6, a mandragora from 11, a funguar from 17,
+  and stronger ones from 23.
 - Dragoons call their wyvern at once and heal it with Spirit Link.
-- Summoners have Carbuncle from level 1, the six prime avatars from 20, and Fenrir and Diabolos from 65. In a fight
-  they call the one whose element the enemy resists least, or Carbuncle if someone is hurt and nobody else cures.
+- Summoners have all avatars from level 1. In a fight they call the one whose element the enemy resists least, or
+  Carbuncle if someone is hurt and nobody else cures. Below level 20 they only call Carbuncle, to save MP.
   They use Blood Pacts for cures, enhancements and damage, and release the avatar afterwards, because it costs MP.
 - Puppetmasters get the Valoredge frame at level 10, the Sharpshot frame at 20 if a warrior or paladin is there, and the
   Stormwaker frame at 30 if nobody else cures. They need an animator for maneuvers.

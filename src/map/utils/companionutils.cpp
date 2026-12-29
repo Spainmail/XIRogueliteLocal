@@ -110,14 +110,14 @@ constexpr auto kJobColumns = std::to_array<const char*>({
 // A summoner learns these without the fights that a player has them from
 constexpr auto kAvatars = std::to_array<std::pair<uint8, xi::Spell>>({
     { 1, xi::Spell::Carbuncle },
-    { 20, xi::Spell::Ifrit },
-    { 20, xi::Spell::Titan },
-    { 20, xi::Spell::Leviathan },
-    { 20, xi::Spell::Garuda },
-    { 20, xi::Spell::Shiva },
-    { 20, xi::Spell::Ramuh },
-    { 65, xi::Spell::Fenrir },
-    { 65, xi::Spell::Diabolos },
+    { 1, xi::Spell::Ifrit },
+    { 1, xi::Spell::Titan },
+    { 1, xi::Spell::Leviathan },
+    { 1, xi::Spell::Garuda },
+    { 1, xi::Spell::Shiva },
+    { 1, xi::Spell::Ramuh },
+    { 1, xi::Spell::Fenrir },
+    { 1, xi::Spell::Diabolos },
 });
 
 struct CalledCompanion

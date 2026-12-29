@@ -51,8 +51,13 @@ local blueAttacks =
 }
 
 -- Without a jug, xi.job_utils.beastmaster picks one of these by level
+-- Sleep is left out, because the party would wake the enemy at once
 local readyMoves =
 {
+    [xi.petId.HARE_FAMILIAR   ] = { xi.jobAbility.FOOT_KICK, xi.jobAbility.WHIRL_CLAWS },
+    [xi.petId.SHEEP_FAMILIAR  ] = { xi.jobAbility.LAMB_CHOP, xi.jobAbility.SHEEP_CHARGE },
+    [xi.petId.FLOWERPOT_BILL  ] = { xi.jobAbility.HEAD_BUTT, xi.jobAbility.LEAF_DAGGER },
+    [xi.petId.FUNGUAR_FAMILIAR] = { xi.jobAbility.QUEASYSHROOM, xi.jobAbility.FROGKICK },
     [xi.petId.COURIER_CARRIE  ] = { xi.jobAbility.BIG_SCISSORS },
     [xi.petId.TIGER_FAMILIAR  ] = { xi.jobAbility.RAZOR_FANG, xi.jobAbility.CLAW_CYCLONE },
     [xi.petId.LIZARD_FAMILIAR ] = { xi.jobAbility.BRAIN_CRUSH, xi.jobAbility.TAIL_BLOW },
@@ -226,9 +231,15 @@ end
 -- Abilities that need a pet or arts are not in the list of what the member knows, but bought ones are, below their level
 local function useAbility(member, abilityId, target)
     local ability = GetAbility(abilityId)
+    if not ability then
+        return false
+    end
+
+    -- The moves of a jug pet come with Ready
+    local ready  = GetAbility(xi.jobAbility.READY)
+    local source = ability:getRecastID() == ready:getRecastID() and xi.jobAbility.READY or abilityId
     if
-        not ability or
-        (ability:getLevel() > member:getMainLvl() and not member:knowsAbility(abilityId)) or
+        (ability:getLevel() > member:getMainLvl() and not member:knowsAbility(source)) or
         member:hasRecast(xi.recast.ABILITY, ability:getRecastID(), ability:getRecast()) or
         not mayTry(member, string.format('[Companion]Ability%d', abilityId))
     then
@@ -393,9 +404,11 @@ local function callAvatar(member, target)
         end
     end
 
+    -- At low levels the others use up the MP two to five times as fast as Carbuncle
     local wanted = getWeakness(known, target)
     if
         wanted and
+        member:getMainLvl() >= 20 and
         (partyHas(member, healerJobs) or not getHurt(member, 60)) and
         castSpell(member, wanted.spell, member)
     then

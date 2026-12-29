@@ -227,6 +227,7 @@ profiles[xi.job.SAM] = function(member)
     addAbility(member, ai.t.SELF, { ai.c.TP_LT, 1000 }, xi.jobAbility.MEDITATE)
 end
 
+-- Never Mijin Gakure, which knocks the ninja out
 profiles[xi.job.NIN] = function(member)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.COPY_IMAGE }, ai.s.HIGHEST, xi.magic.spellFamily.UTSUSEMI)
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.ISSEKIGAN)

@@ -115,6 +115,28 @@ describe('Companion jobs', function()
         end)
     end
 
+    local earlyPets =
+    {
+        { level =  1, petId = xi.petId.HARE_FAMILIAR,    move = xi.jobAbility.FOOT_KICK    },
+        { level =  6, petId = xi.petId.SHEEP_FAMILIAR,   move = xi.jobAbility.LAMB_CHOP    },
+        { level = 11, petId = xi.petId.FLOWERPOT_BILL,   move = xi.jobAbility.HEAD_BUTT    },
+        { level = 17, petId = xi.petId.FUNGUAR_FAMILIAR, move = xi.jobAbility.QUEASYSHROOM },
+    }
+
+    for _, case in ipairs(earlyPets) do
+        it(string.format('uses the moves of pet %d at level %d with Ready', case.petId, case.level), function()
+            local member = call(xi.job.BST, case.level)
+            member:setRunBonuses({ abilities = { xi.jobAbility.SIC, xi.jobAbility.READY } })
+
+            local used = listen(member, 'ABILITY_USE')
+            assert(fight(60, function()
+                return used[case.move] ~= nil
+            end), 'used no move')
+
+            assert(member:getPet():getPetID() == case.petId, string.format('got pet %d', member:getPet():getPetID()))
+        end)
+    end
+
     it('takes its pet to the next zone', function()
         local member, companionId = call(xi.job.DRG, 50)
         assert(wait(20, function()
@@ -241,6 +263,14 @@ describe('Companion jobs', function()
         end), 'no Utsusemi')
     end)
 
+    it('never gives up its life with Mijin Gakure', function()
+        local member = call(xi.job.NIN, 50, { { xi.slot.MAIN, xi.item.KUNAI } })
+        local used   = listen(member, 'ABILITY_USE')
+        member:setHP(math.floor(member:getMaxHP() * 0.2))
+        fight(60)
+        assert(member:isAlive() and not used[xi.jobAbility.MIJIN_GAKURE], 'used Mijin Gakure')
+    end)
+
     it('casts dark magic', function()
         local member = call(xi.job.DRK, 50)
         local cast   = listen(member, 'MAGIC_USE')
@@ -286,7 +316,7 @@ describe('Companion jobs', function()
                 end
 
                 return missing == nil
-            end), string.format('did not use ability %d', missing or 0))
+            end), string.format('did not use ability %d, HP %d%%, pet: %s', missing or 0, member:getHPP(), tostring(member:getPet() and member:getPet():checkDistance(mob))))
         end)
     end
 

@@ -288,7 +288,7 @@ describe('Roguelite run', function()
         wait(20)
         assert(bonus.done, 'not done')
         assert(getRun().points == points + 8 + 20 + 5, string.format('%d job points', getRun().points))
-        assert(#getRun().chests == 1 and #getRun().chests[1].options == xi.roguelite.chestOptions + 1, 'no extra option')
+        assert(#getRun().roomChest.options == xi.roguelite.chestOptions + 1, 'no extra option')
 
         getRun().lastBonus = nil -- Or it isn't picked again
         assert(xi.roguelite.nextRoom(player))

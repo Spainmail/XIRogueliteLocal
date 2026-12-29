@@ -1127,6 +1127,7 @@ describe('Roguelite run', function()
         -- The same piece for everyone who can wear it
         local vest = { item = xi.item.LEATHER_VEST, slot = xi.slot.BODY, name = 'Leather Vest', rated = {}, augments = { { name = 'HP', value = 5 } } }
         chest.pieces = { vest }
+        run.found    = {} -- Enemies can drop accessories
         xi.roguelite.openGearChest(player, chest)
         xi.roguelite.openGearChest(player, chest)
         assert(#run.found == 1, string.format('found %d', #run.found))

@@ -158,7 +158,7 @@ xi.roguelite.takeKit = function(member)
     end
 
     xi.roguelite.takeAccessories(member)
-    xi.roguelite.takeRemedies(member)
+    xi.roguelite.takeSupplies(member)
 
     xi.roguelite.takeFoundFromBag(member)
 

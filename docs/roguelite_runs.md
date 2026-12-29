@@ -161,18 +161,18 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
 
 ## Gil
 
-Gil is kept in `run.gil`, a purse that belongs to the run. Nobody's own gil is touched, and what is left at the end is
-lost. All numbers are in one table, `xi.roguelite.gil` in `scripts/globals/roguelite_shop.lua`.
+Runs use the player's own gil. What they had before is put aside in a character variable at the start, and given back
+after the run or at the next login, so every run starts the same. What the run left is lost. All numbers are in one table, `xi.roguelite.gil` in `scripts/globals/roguelite_shop.lua`.
 
 - Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
   starts the run with 1,000. The last room pays nothing, because there is no shop after it.
-- Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once. Both go to the purse.
+- Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
 - Each boon chest offers gil in place of a boon, except after the last room.
-- **The gear seller** has new stock after every room: armor with its augments, accessories, a Potion, an Ether and a meal
-  for the party. Potions that are left are taken back after the run. The meal stays on through later rooms. The seller
-  buys found gear back for a tenth of its price, from everyone who has it.
+- **The gear seller** has new stock after every room: armor with its augments, accessories, a Potion and an Ether.
+  The seller buys found gear back for a tenth of its price, from everyone who has it.
 - **The gear smith** rolls all augments of a piece of armor again, for twice as much each time for the same piece. An
   accessory can become its HQ version. Everyone who wears the piece gets the new one.
+- Ordinary enemies drop food at times, for the player only. Food and potions that are left are taken back after the run.
 
 ## The run window
 

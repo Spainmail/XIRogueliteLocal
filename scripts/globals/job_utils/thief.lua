@@ -399,7 +399,7 @@ xi.job_utils.thief.useMug = function(player, target, ability, action)
             gil = math.floor(gil * (1 + player:getMod(xi.mod.MUG_EFFECT) + player:getLocalVar(xi.roguelite.jobBonusVar.MUG_GIL) / 100))
 
             if run then
-                xi.roguelite.earnGil(run, gil)
+                xi.roguelite.earnGil(runOwner, run, gil)
                 purse = 0
             else
                 player:addGil(gil)

@@ -229,7 +229,7 @@ local function describeRun(player, run, left)
     local exp      = xi.roguelite.expPerRoom * (run.room - 1)
 
     add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
-    add('earned', run.points, run.merits, exp, xi.roguelite.getGil(run))
+    add('earned', run.points, run.merits, exp, player:getGil())
 
     describeObjectives(add, player, run, left)
     describeLoot(add, player, run)

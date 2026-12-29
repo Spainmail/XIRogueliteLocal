@@ -314,6 +314,9 @@ local function spawnEnemy(player, enemy)
         run.kills = run.kills + 1
         payPoints(owner, run, xi.roguelite.pointsPerKill)
         xi.roguelite.earnEnemyGil(owner, run)
+        if enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.gil.foodChance then
+            xi.roguelite.dropFood(owner)
+        end
 
         local isLucky = enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.enemyAccessoryChance
         local dropped = isLucky and xi.roguelite.rollAccessory(getMembers(owner), getKnownGear(run))
@@ -757,6 +760,7 @@ local function closeRun(player)
     xi.roguelite.offers[player:getID()] = 'again'
     player:setCharVar(roomVar, 0)
     player:setLocalVar(closedVar, 0)
+    xi.roguelite.returnGil(player)
 end
 
 -- The run window sends this with its button, and the menu for players without it does the same
@@ -1073,8 +1077,6 @@ local function prepareMember(member, run)
         member:addMod(mod, value)
     end
 
-    xi.roguelite.feed(member, run)
-
     for upgrade, rank in pairs(run.upgrades) do
         local bonus = xi.roguelite.upgradeMods[upgrade]
         if bonus then
@@ -1128,7 +1130,7 @@ local function clearRoom(player, run)
     if run.room >= #run.plans then
         xi.roguelite.showBanner(player, 'RUN COMPLETE!')
     else
-        player:printToPlayer(string.format('%d gil for completing the zone.', xi.roguelite.earnGil(run, xi.roguelite.gil.room[room.type])), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer(string.format('%d gil for completing the zone.', xi.roguelite.earnGil(player, run, xi.roguelite.gil.room[room.type])), xi.msg.channel.SYSTEM_3)
     end
 
     player:printToPlayer(string.format('Zone %d of %d is completed! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
@@ -1258,7 +1260,7 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
 
     chest.taken = true
     if upgrade == xi.roguelite.gilBoon then
-        player:printToPlayer(string.format('Your party gains %d gil.', xi.roguelite.earnGil(run, xi.roguelite.gil.boon)), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer(string.format('Your party gains %d gil.', xi.roguelite.earnGil(player, run, xi.roguelite.gil.boon)), xi.msg.channel.SYSTEM_3)
         return true
     end
 
@@ -1625,7 +1627,7 @@ local function payExp(player, run)
         end,
     }, spots[5])
 
-    player:printToPlayer(string.format('A gear seller and a gear smith are here too. You have %d gil, and it is lost after the run.', xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('A gear seller and a gear smith are here too. You have %d gil, and it is lost after the run.', player:getGil()), xi.msg.channel.SYSTEM_3)
 end
 
 -- Whoever enters a passage out of the room is put back, and whoever falls through a hole
@@ -1696,7 +1698,7 @@ local function checkObjectives(player, run, left)
                 clearRoom(player, run)
             else
                 payPoints(player, run, objective.points)
-                xi.roguelite.earnGil(run, xi.roguelite.gil.side)
+                xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
                 for _, member in ipairs(getMembers(player)) do
                     member:addExp(objective.exp)
                 end
@@ -1869,7 +1871,7 @@ xi.roguelite.start = function(player, companions)
         earlyChest = player:useRogueliteUpgrade('early_chest'),
         copies     = {}, -- Of the upgrades from chests, by id
         chests     = {},
-        gil        = player:useRogueliteUpgrade('extra_gil') and xi.roguelite.gil.start or 0, -- See roguelite_shop.lua
+        gilPart    = 0, -- Less than one gil, see roguelite_shop.lua
         kits       = {}, -- Who has their starting gear, by character id
         gearChests = {},
         found      = {}, -- Gear for the whole party, see roguelite_gear.lua
@@ -1902,6 +1904,7 @@ xi.roguelite.start = function(player, companions)
     xi.roguelite.runs[player:getID()]   = run
     xi.roguelite.offers[player:getID()] = nil
     player:setCharVar(roomVar, run.room)
+    xi.roguelite.putGilAside(player, player:useRogueliteUpgrade('extra_gil') and xi.roguelite.gil.start or 0)
     player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
     xi.roguelite.updateWindow(player, run, {})
 
@@ -1996,6 +1999,10 @@ xi.roguelite.onGameIn = function(player, zoning)
         xi.roguelite.runs[player:getID()] = nil
         if not zoning then
             xi.roguelite.offers[player:getID()] = 'login'
+
+            -- They left during the results
+            xi.roguelite.takeKit(player)
+            xi.roguelite.returnGil(player)
         elseif xi.roguelite.offers[player:getID()] == 'again' then
             resetLevels(player, homeTicks)
         end

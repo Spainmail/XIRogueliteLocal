@@ -1,6 +1,7 @@
 -----------------------------------
 -- Gil of roguelite runs, and what it buys
--- The gil is in a purse that belongs to the run, so nobody's own gil is touched. What is left at the end is lost.
+-- The player's own gil is used. What they had before is put aside and given back after the run, so that every run
+-- starts the same, and what the run left is lost.
 -- See docs/roguelite_runs.md
 -----------------------------------
 require('scripts/globals/roguelite_gear')
@@ -24,6 +25,7 @@ xi.roguelite.gil =
     },
 
     side                = 100,  -- For each side objective
+    foodChance          = 5,    -- Of food from each ordinary enemy, in percent
     enemy               = 5,
     mug                 = 25,   -- What an enemy has for Mug, once
     boon                = 200,  -- In place of a boon
@@ -37,8 +39,6 @@ xi.roguelite.gil =
     accessoryHQ         = 450,
     potion              = 50,
     ether               = 50,
-    meal                = 150,
-    mealSeconds         = 1800,
     sellPercent         = 10, -- Of the price
     armorStock          = 4,
     accessoryStock      = 2,
@@ -51,15 +51,6 @@ xi.roguelite.gil =
 local prices   = xi.roguelite.gil
 local pageSize = 5 -- The game only has room for a short menu
 
--- Fighters eat this, and the jobs below something else
-local mealForFighters = xi.item.STRIP_OF_MEAT_JERKY
-local mealOfJob       =
-{
-    [xi.job.WHM] = xi.item.APPLE_PIE,
-    [xi.job.BLM] = xi.item.APPLE_PIE,
-    [xi.job.RDM] = xi.item.APPLE_PIE,
-}
-
 -- The one in the menu of a boon chest
 xi.roguelite.gilBoon =
 {
@@ -70,24 +61,41 @@ xi.roguelite.gilBoon =
 }
 
 -----------------------------------
--- The purse
+-- The gil of the player
 -----------------------------------
 
----@param run table
----@return integer
-xi.roguelite.getGil = function(run)
-    return math.floor(run.gil + 0.001) -- Parts of a gil add up
+-- What was put aside, plus one. It outlives a server restart, so that it is always given back.
+local asideVar = '[Run]GilAside'
+
+---@param player CBaseEntity
+xi.roguelite.returnGil = function(player)
+    local aside = player:getCharVar(asideVar)
+    if aside > 0 then
+        player:setGil(aside - 1)
+        player:setCharVar(asideVar, 0)
+    end
 end
 
--- Everything that is earned gets the bonus of the merit upgrade
+---@param player CBaseEntity
+---@param amount integer What the run starts with
+xi.roguelite.putGilAside = function(player, amount)
+    xi.roguelite.returnGil(player)
+    player:setCharVar(asideVar, player:getGil() + 1)
+    player:setGil(amount)
+end
+
+-- Everything that is earned gets the bonus of the merit upgrade. Parts of a gil add up.
+---@param player CBaseEntity
 ---@param run table
 ---@param amount number
 ---@return integer earned
-xi.roguelite.earnGil = function(run, amount)
-    local before = xi.roguelite.getGil(run)
-    run.gil      = run.gil + amount * (100 + prices.percentPerRank * (run.upgrades.gil or 0)) / 100
+xi.roguelite.earnGil = function(player, run, amount)
+    local total  = run.gilPart + amount * (100 + prices.percentPerRank * (run.upgrades.gil or 0)) / 100
+    local earned = math.floor(total + 0.001)
+    run.gilPart  = total - earned
+    player:addGil(earned)
 
-    return xi.roguelite.getGil(run) - before
+    return earned
 end
 
 ---@param player CBaseEntity
@@ -98,7 +106,7 @@ xi.roguelite.earnEnemyGil = function(player, run)
         gilfinder = math.max(gilfinder, member:getMod(xi.mod.GILFINDER))
     end
 
-    xi.roguelite.earnGil(run, prices.enemy * (100 + prices.percentPerGilfinder * gilfinder) / 100)
+    xi.roguelite.earnGil(player, run, prices.enemy * (100 + prices.percentPerGilfinder * gilfinder) / 100)
 end
 
 -- The run is checked again, because a menu can stay open for long
@@ -108,15 +116,13 @@ local function getShop(player, visit)
     return run and run.visit == visit and run.shop and run.shop.visit == visit and run or nil
 end
 
-local function pay(player, run, price)
-    if xi.roguelite.getGil(run) < price then
-        player:printToPlayer(string.format('That costs %d gil, and you have %d.', price, xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+local function pay(player, price)
+    if player:getGil() < price then
+        player:printToPlayer(string.format('That costs %d gil, and you have %d.', price, player:getGil()), xi.msg.channel.SYSTEM_3)
         return false
     end
 
-    run.gil = run.gil - price
-
-    return true
+    return player:delGil(price)
 end
 
 local function getPrice(entry)
@@ -248,8 +254,8 @@ xi.roguelite.sellFound = function(player, run, entry)
             dressAgain(player, run, xi.roguelite.takeFromAll(player, run, entry))
 
             local gil = math.floor(getPrice(entry) * prices.sellPercent / 100)
-            run.gil   = run.gil + gil
-            player:printToPlayer(string.format('Sold %s for %d gil. You have %d.', entry.name, gil, xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+            player:addGil(gil)
+            player:printToPlayer(string.format('Sold %s for %d gil. You have %d.', entry.name, gil, player:getGil()), xi.msg.channel.SYSTEM_3)
 
             return true
         end
@@ -304,7 +310,7 @@ xi.roguelite.rerollFound = function(player, run, entry)
         #entry.augments == 0 or
         #wearers == 0 or
         isFighting(player) or
-        not pay(player, run, xi.roguelite.getRerollPrice(entry))
+        not pay(player, xi.roguelite.getRerollPrice(entry))
     then
         return false
     end
@@ -315,7 +321,7 @@ xi.roguelite.rerollFound = function(player, run, entry)
         rerolls  = (entry.rerolls or 0) + 1,
     })
 
-    player:printToPlayer(string.format('It is now %s. You have %d gil left.', xi.roguelite.describeFound(entry), xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('It is now %s. You have %d gil left.', xi.roguelite.describeFound(entry), player:getGil()), xi.msg.channel.SYSTEM_3)
 
     return true
 end
@@ -342,7 +348,7 @@ end
 ---@return boolean success
 xi.roguelite.upgradeFound = function(player, run, entry)
     local hq = xi.roguelite.getHQVersion(run, entry)
-    if not hq or isFighting(player) or not pay(player, run, prices.upgradeToHQ) then
+    if not hq or isFighting(player) or not pay(player, prices.upgradeToHQ) then
         return false
     end
 
@@ -353,7 +359,7 @@ xi.roguelite.upgradeFound = function(player, run, entry)
         text = xi.roguelite.describeAccessory(hq),
     })
 
-    player:printToPlayer(string.format('It is now %s. You have %d gil left.', xi.roguelite.describeFound(entry), xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('It is now %s. You have %d gil left.', xi.roguelite.describeFound(entry), player:getGil()), xi.msg.channel.SYSTEM_3)
 
     return true
 end
@@ -364,20 +370,12 @@ end
 
 -- What the player had of their own before, plus one. The rest is taken back.
 local ownItemVar = '[Run]Own%d'
-local remedies   = { xi.item.POTION, xi.item.ETHER }
+local foods      = { xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item.APPLE_PIE }
+local supplies   = { xi.item.POTION, xi.item.ETHER, unpack(foods) }
 
----@param player CBaseEntity
----@param run table
----@param itemId integer
----@param price integer
----@return boolean success
-xi.roguelite.buyRemedy = function(player, run, itemId, price)
+local function giveSupply(player, itemId)
     if player:getFreeSlotsCount() == 0 then
-        player:printToPlayer('Your bag is full.', xi.msg.channel.SYSTEM_3)
-        return false
-    end
-
-    if not pay(player, run, price) then
+        player:printToPlayer(string.format('Your bag has no room for %s.', xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
         return false
     end
 
@@ -386,15 +384,40 @@ xi.roguelite.buyRemedy = function(player, run, itemId, price)
         player:setCharVar(varName, player:getItemCount(itemId) + 1)
     end
 
-    player:addItem({ id = itemId, silent = true })
-    player:printToPlayer(string.format('%s is in your bag. You have %d gil left.', xi.roguelite.getItemName(itemId), xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+    return player:addItem({ id = itemId, silent = true })
+end
+
+---@param player CBaseEntity
+---@param itemId integer
+---@param price integer
+---@return boolean success
+xi.roguelite.buyRemedy = function(player, itemId, price)
+    if player:getFreeSlotsCount() == 0 then
+        player:printToPlayer('Your bag is full.', xi.msg.channel.SYSTEM_3)
+        return false
+    end
+
+    if not pay(player, price) then
+        return false
+    end
+
+    giveSupply(player, itemId)
+    player:printToPlayer(string.format('%s is in your bag. You have %d gil left.', xi.roguelite.getItemName(itemId), player:getGil()), xi.msg.channel.SYSTEM_3)
 
     return true
 end
 
+---@param player CBaseEntity
+xi.roguelite.dropFood = function(player)
+    local itemId = foods[math.randomInt(1, #foods)]
+    if giveSupply(player, itemId) then
+        player:printToPlayer(string.format('The enemy had %s. It is in your bag.', xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
+    end
+end
+
 ---@param member CBaseEntity
-xi.roguelite.takeRemedies = function(member)
-    for _, itemId in ipairs(remedies) do
+xi.roguelite.takeSupplies = function(member)
+    for _, itemId in ipairs(supplies) do
         local varName = string.format(ownItemVar, itemId)
         local own     = member:getCharVar(varName) - 1
         if own >= 0 then
@@ -405,43 +428,6 @@ xi.roguelite.takeRemedies = function(member)
             member:setCharVar(varName, 0)
         end
     end
-end
-
--- Also after a change of zone, which makes the companions anew
----@param member CBaseEntity
----@param run table
-xi.roguelite.feed = function(member, run)
-    local seconds = (run.mealEnd or 0) - GetSystemTime()
-    if seconds <= 0 or member:hasStatusEffect(xi.effect.FOOD) then
-        return
-    end
-
-    member:addStatusEffect(xi.effect.FOOD,
-    {
-        duration        = seconds,
-        origin          = member,
-        sourceType      = xi.effectSourceType.FOOD,
-        sourceTypeParam = mealOfJob[member:getMainJob()] or mealForFighters,
-    })
-end
-
----@param player CBaseEntity
----@param run table
----@return boolean success
-xi.roguelite.buyMeal = function(player, run)
-    if not pay(player, run, prices.meal) then
-        return false
-    end
-
-    run.mealEnd = GetSystemTime() + prices.mealSeconds
-    for _, member in ipairs(xi.roguelite.getMembers(player)) do
-        member:delStatusEffectSilent(xi.effect.FOOD)
-        xi.roguelite.feed(member, run)
-    end
-
-    player:printToPlayer(string.format('Everyone eats. The meal lasts %d minutes. You have %d gil left.', prices.mealSeconds / 60, xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
-
-    return true
 end
 
 -----------------------------------
@@ -473,7 +459,7 @@ end
 ---@return boolean success
 xi.roguelite.buyGear = function(player, run, entry)
     for i, other in ipairs(run.shop.stock) do
-        if other == entry and pay(player, run, getPrice(entry)) then
+        if other == entry and pay(player, getPrice(entry)) then
             table.remove(run.shop.stock, i)
             xi.roguelite.findGear(player, run, entry)
 
@@ -500,7 +486,7 @@ local function openList(player, visit, title, page, getEntries, describe, onPick
         },
     }
 
-    player:printToPlayer(string.format('You have %d gil.', xi.roguelite.getGil(run)), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('You have %d gil.', player:getGil()), xi.msg.channel.SYSTEM_3)
 
     local entries = getEntries(run)
     if #entries == 0 then
@@ -592,16 +578,14 @@ end
 ---@param player CBaseEntity
 ---@param visit integer
 xi.roguelite.openSeller = function(player, visit)
-    local run = getShop(player, visit)
-    if not run then
+    if not getShop(player, visit) then
         return
     end
 
     local function openSupplies(playerArg)
         local function buy(itemId, price)
             return function(buyer)
-                local runArg = getShop(buyer, visit)
-                if runArg and xi.roguelite.buyRemedy(buyer, runArg, itemId, price) then
+                if getShop(buyer, visit) and xi.roguelite.buyRemedy(buyer, itemId, price) then
                     openSupplies(buyer)
                 end
             end
@@ -609,7 +593,7 @@ xi.roguelite.openSeller = function(player, visit)
 
         xi.roguelite.openLater(playerArg,
         {
-            title   = 'Potions and food',
+            title   = 'Potions',
             options =
             {
                 {
@@ -619,21 +603,12 @@ xi.roguelite.openSeller = function(player, visit)
                 },
                 { string.format('Potion, %d gil', prices.potion), buy(xi.item.POTION, prices.potion) },
                 { string.format('Ether, %d gil', prices.ether), buy(xi.item.ETHER, prices.ether) },
-                {
-                    string.format('Meal for the party, %d gil', prices.meal),
-                    function(buyer)
-                        local runArg = getShop(buyer, visit)
-                        if runArg then
-                            xi.roguelite.buyMeal(buyer, runArg)
-                        end
-                    end,
-                },
             },
         })
     end
 
     player:customMenu({
-        title   = string.format('Gear seller: you have %d gil', xi.roguelite.getGil(run)),
+        title   = string.format('Gear seller: you have %d gil', player:getGil()),
         options =
         {
             {
@@ -649,7 +624,7 @@ xi.roguelite.openSeller = function(player, visit)
                     end, describeStock, xi.roguelite.buyGear)
                 end,
             },
-            { 'Potions and food', openSupplies },
+            { 'Potions', openSupplies },
             {
                 'Sell found gear',
                 function(playerArg)
@@ -665,13 +640,12 @@ end
 ---@param player CBaseEntity
 ---@param visit integer
 xi.roguelite.openSmith = function(player, visit)
-    local run = getShop(player, visit)
-    if not run then
+    if not getShop(player, visit) then
         return
     end
 
     player:customMenu({
-        title   = string.format('Gear smith: you have %d gil', xi.roguelite.getGil(run)),
+        title   = string.format('Gear smith: you have %d gil', player:getGil()),
         options =
         {
             {

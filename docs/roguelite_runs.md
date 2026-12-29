@@ -190,8 +190,9 @@ boons" are the merit upgrades from the launcher.
 its icons. A click on a slot for armor lists what was found for it and fits, and a click on a piece puts it on. The
 player's own armor is in the menu of the game. "Found armor" in the run window only has the pieces from this zone.
 
-"Map" beside an objective shows its nearest enemy with the marker of the wide scan, on the map and the compass of the
-game. There is only one marker. At the end, the results take the place of the window until the player clicks "Finish".
+"Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on
+it. The server also sends the marker of the wide scan, for the map and the compass of the game. Only one objective is
+shown at a time. At the end, the results take the place of the window until the player clicks "Finish".
 
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It

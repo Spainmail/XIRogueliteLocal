@@ -50,6 +50,13 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 | `!companion delete (name)` | Removes them for good. They can't hold gear |
 | `!companion level (name) (level)` | GM only |
 
+## Rangers
+
+- They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and
+  farthest for longbows. An enemy that is after a ranger still follows it.
+- Wide Scan of a companion in the same zone also works for the player, with the longer range of the two. The list is
+  centered on the player. In a run the companion's job needs its own purchase.
+
 ## Knockouts
 
 - When the player is knocked out, companions fight on. They finish the enemy, turn on others that attack

@@ -20,6 +20,8 @@ local window = {
     equipment   = false,    -- The window for the armor of companions is open
     companion   = nil,      -- Whose armor it shows, by id
     slot        = 5,        -- The slot that was clicked in it. The body at first.
+    finished    = nil,      -- The results that were closed. The server needs a moment to take them away.
+    asked       = 0,        -- When that was
     waiting     = 0,        -- Until when the buttons are off, after one of them was used
 };
 
@@ -66,7 +68,8 @@ local grid = {
     { 15, 'Back' }, { 10, 'Waist' }, { 7, 'Legs' },  { 8, 'Feet' },
 };
 
-local padding = 10;
+local padding   = 10;
+local edge      = 20; -- Between a window on the right and the edge of the screen
 
 local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoResize, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoSavedSettings,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoDocking, ImGuiWindowFlags_NoBackground);
@@ -87,9 +90,15 @@ local function get_width(digits)
     return math.floor(width * (digits or 38));
 end
 
-local function center_next(offset)
+local function center_next()
     local display = imgui.GetIO().DisplaySize;
-    imgui.SetNextWindowPos({ display.x / 2 + (offset or 0), display.y / 2 }, ImGuiCond_Appearing, { 0.5, 0.5 });
+    imgui.SetNextWindowPos({ display.x / 2, display.y / 2 }, ImGuiCond_Appearing, { 0.5, 0.5 });
+end
+
+-- At the right edge, or so far to the left of it
+local function right_next(offset)
+    local display = imgui.GetIO().DisplaySize;
+    imgui.SetNextWindowPos({ display.x - edge - offset, display.y / 2 }, ImGuiCond_Appearing, { 1, 0.5 });
 end
 
 local function rarity(id)
@@ -170,7 +179,7 @@ local function render_objectives(state, width, send, now)
     for _, objective in ipairs(state.objectives) do
         local is_side = objective.points > 0;
         local is_over = objective.done or objective.failed;
-        wrapped_text(is_over and colors.dim or colors.text, (is_side and 'Side: ' or '') .. objective.text, width - imgui.CalcTextSize('On map  '));
+        wrapped_text(is_over and colors.dim or colors.text, (is_side and 'Side: ' or '') .. objective.text, width - imgui.CalcTextSize('Shown   '));
         if (objective.done) then
             right_text(colors.good, 'Done', width);
         elseif (objective.failed) then
@@ -178,7 +187,7 @@ local function render_objectives(state, width, send, now)
         elseif (objective.left == 0 and is_side) then
             imgui.TextColored(colors.dim, ('  %d job points'):format(objective.points)); -- Nothing to look for
         elseif (objective.left > 0) then
-            local label         = objective.tracked and 'On map' or 'Map';
+            local label         = objective.tracked and 'Shown' or 'Show';
             local label_width   = imgui.CalcTextSize(label);
             imgui.SameLine(padding + width - label_width - 12);
             imgui.PushStyleColor(ImGuiCol_Button, objective.tracked and colors.chosen or colors.button);
@@ -287,14 +296,14 @@ local function render_boon_windows(state, send, now)
     window.small    = small;
     window.seen     = seen;
 
-    -- The first in the middle, the others beside it, closer together when the screen is too small for that
+    -- The first on the right, the others beside it, closer together when the screen is too small for that
     local width = get_width();
     local whole = width + 2 * padding + 8;
-    local step  = math.min(whole, (imgui.GetIO().DisplaySize.x - whole) / 2);
+    local step  = math.min(whole, (imgui.GetIO().DisplaySize.x - whole - edge) / math.max(1, #state.chests - 1));
 
     for number, chest in ipairs(state.chests) do
         if (window.boons[chest.index]) then
-            center_next(math.floor(number / 2) * step * (number % 2 == 0 and 1 or -1));
+            right_next((number - 1) * step);
             if (imgui.Begin(('Boon Reward##%d'):format(chest.index), { true }, flags)) then
                 draw_panel();
                 local is_small = window.small[chest.index];
@@ -698,7 +707,6 @@ end
 --]]
 local function render_results_window(state, send, now)
     local results   = state.results;
-    local display   = imgui.GetIO().DisplaySize;
     local rows      = {
         { 'Zones completed', ('%d / %d'):format(results.cleared, results.zones) },
         { 'Enemies defeated', tostring(results.kills) },
@@ -707,7 +715,7 @@ local function render_results_window(state, send, now)
         { 'Merits', tostring(results.merits) },
     };
 
-    imgui.SetNextWindowPos({ display.x / 2, display.y / 2 }, ImGuiCond_Always, { 0.5, 0.5 });
+    right_next(0);
     if (imgui.Begin('Results', { true }, flags)) then
         draw_panel();
 
@@ -724,13 +732,15 @@ local function render_results_window(state, send, now)
         imgui.Dummy({ width, 6 });
         if (button('Finish##results', { width, 0 }, now)) then
             use('!run finish', send, now);
+            window.finished = results;
+            window.asked    = now;
         end
     end
     imgui.End();
 end
 
 --[[
-* The one line that a small window shows.
+* The one line that a small window shows, its color, and what is at its right end.
 --]]
 local function summarize(state)
     if (state == nil) then
@@ -739,13 +749,12 @@ local function summarize(state)
         return state.starting and 'Starting a run' or 'No run', colors.dim;
     end
 
-    local zone = ('%d/%d  '):format(state.room, state.rooms);
     if (#state.chests > 0) then
-        return zone .. 'Boon Reward', colors.title;
+        return 'Boon Reward', colors.title;
     elseif (#state.gear_chests > 0) then
-        return zone .. 'Gear chest', colors.title;
+        return 'Gear chest', colors.title;
     elseif (state.state == protocol.state.CLEARED) then
-        return zone .. 'Completed', colors.good;
+        return 'Completed', colors.good;
     end
 
     -- The closest one
@@ -756,12 +765,12 @@ local function summarize(state)
         end
     end
     if (nearest == nil) then
-        return zone .. state.zone, colors.text;
+        return state.zone, colors.text;
     end
 
     local point = nearest.point:gsub('(%a)%a*%-?', '%1'):upper();
     local text  = #state.objectives > 1 and nearest.text or ('%d left'):format(nearest.left);
-    return ('%s%s  %d %s'):format(zone, text, nearest.distance, point), colors.text;
+    return text, colors.text, ('%d %s'):format(nearest.distance, point);
 end
 
 --[[
@@ -815,14 +824,17 @@ function window.render(state, send, items, now)
 
     local changed = false;
     if (state ~= nil and state.results ~= nil) then
-        render_results_window(state, send, now);
+        -- They come back if the server didn't get it
+        if (state.results ~= window.finished or now > window.asked + 15) then
+            render_results_window(state, send, now);
+        end
         imgui.PopStyleColor(4);
         imgui.PopStyleVar(4);
         imgui.PopFont();
         return false;
     end
 
-    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, window.minimized and { 6, 2 } or { padding, 8 });
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, window.minimized and { padding, 2 } or { padding, 8 });
     local is_drawn = imgui.Begin('Roguelite run', { true }, flags);
     imgui.PopStyleVar(1);
     if (is_drawn) then
@@ -837,11 +849,23 @@ function window.render(state, send, items, now)
         end
 
         if (window.minimized) then
-            -- One thin line, as wide as its text
-            local text, color = summarize(state);
-            local side = imgui.GetTextLineHeight();
+            -- One thin line, as wide as the big window
+            local width                 = get_width();
+            local side                  = imgui.GetTextLineHeight();
+            local text, color, place    = summarize(state);
+            local place_width           = place ~= nil and imgui.CalcTextSize(place) + 8 or 0;
+            local free                  = width - side - 8 - place_width;
+            if (imgui.CalcTextSize(text) > free) then
+                while (#text > 1 and imgui.CalcTextSize(text .. '...') > free) do
+                    text = text:sub(1, -2);
+                end
+                text = text .. '...';
+            end
             imgui.TextColored(color, text);
-            imgui.SameLine(0, 8);
+            if (place ~= nil) then
+                right_text(color, place, width - side - 8);
+            end
+            imgui.SameLine(padding + width - side);
             imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 0, 0 });
             if (imgui.Button('+##size', { side, side })) then
                 window.minimized = false;

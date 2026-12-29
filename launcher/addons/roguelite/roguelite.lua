@@ -21,6 +21,7 @@ local chat      = require('chat');
 local banner    = require('banner');
 local items     = require('items');
 local news      = require('news');
+local marker    = require('marker');
 local protocol  = require('protocol');
 local volume    = require('volume');
 local report    = require('report');
@@ -68,6 +69,7 @@ settings.register('settings', 'settings_update', apply_settings);
 ashita.events.register('load', 'load_cb', function (e)
     apply_settings();
     window.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-medium-italic.ttf'), 20);
+    marker.font = window.font;
     banner.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-extrabold-italic.ttf'), 60);
 
     -- Loaded with: /addon load roguelite <music> <effects>
@@ -98,6 +100,12 @@ end);
 ashita.events.register('packet_in', 'packet_in_cb', function (e)
     -- Packet: Zone Enter
     if (e.id == 0x000A) then
+        marker.set();
+
+        -- Results that were closed are over, and the server sends others again
+        if (roguelite.state ~= nil and roguelite.state.results ~= nil) then
+            roguelite.state = nil;
+        end
         ask_again();
         return;
     end
@@ -110,6 +118,8 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         local state = text and protocol.parse(text);
         if (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
+        elseif (state and state.mark) then
+            marker.set(state.mark[1], state.mark[2], state.mark[3]);
         elseif (state and state.show) then
             window.open_boons(state.show);
         elseif (state and state.banner) then
@@ -158,6 +168,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
         send('!run ui 1');
     end
 
+    marker.render(now);
     banner.render(now);
     if (window.render(roguelite.state, send, items, now)) then
         roguelite.settings.minimized    = window.minimized;

@@ -1,0 +1,36 @@
+name: Launcher font check
+on:
+  push:
+    branches: [claude/launcher-font-check]
+jobs:
+  shot:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: launcher }
+      - run: dotnet build launcher -c Release -o out -p:Version=0.1.20
+      - shell: powershell
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          Add-Type 'using System; using System.Runtime.InteropServices; public class M { [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y); [DllImport("user32.dll")] public static extern void mouse_event(int f, int x, int y, int d, int e); [DllImport("user32.dll")] public static extern bool GetClientRect(IntPtr h, out R r); [DllImport("user32.dll")] public static extern bool ClientToScreen(IntPtr h, ref P p); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); public struct R { public int l, t, r, b; } public struct P { public int x, y; } }'
+          mkdir shots, root | Out-Null; copy out\RogueliteLauncher.exe root\; "{}" | Out-File -Encoding ascii root\launcher.json
+          $env:ROGUELITE_ROOT = "$pwd\root"
+          $p = Start-Process root\RogueliteLauncher.exe -PassThru
+          Start-Sleep 8; $p.Refresh(); $h = $p.MainWindowHandle; "handle $h title $($p.MainWindowTitle)"
+          [M]::SetForegroundWindow($h) | Out-Null
+          $r = New-Object M+R; $o = New-Object M+P
+          [M]::GetClientRect($h, [ref]$r) | Out-Null; [M]::ClientToScreen($h, [ref]$o) | Out-Null
+          foreach ($y in 111, 150, 189, 228, 267, 306, 345) {
+            [M]::SetCursorPos($o.x + 60, $o.y + $y) | Out-Null; [M]::mouse_event(2,0,0,0,0); [M]::mouse_event(4,0,0,0,0); Start-Sleep -Milliseconds 900
+            $b = New-Object System.Drawing.Bitmap ($r.r, $r.b); $g = [System.Drawing.Graphics]::FromImage($b)
+            $g.CopyFromScreen($o.x, $o.y, 0, 0, $b.Size); $b.Save("$pwd\shots\$y.png")
+          }
+          $b = [System.Windows.Forms.SystemInformation]::VirtualScreen; "screen $b"
+          if (Test-Path root\launcher-error.log) { Get-Content root\launcher-error.log }
+          Stop-Process $p
+      - shell: bash
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
+          git checkout --orphan shots; git rm -rq --cached .; git add --sparse -f shots; git commit -qm "Screenshots"; git push -f origin HEAD:refs/heads/claude/launcher-font-shots

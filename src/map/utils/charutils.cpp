@@ -7205,13 +7205,26 @@ auto getWideScanRange(xi::Job job, uint8 level) -> uint16
 
 auto getWideScanRange(CCharEntity* PChar) -> uint16
 {
-    if (PChar->runBonuses)
+    auto range = [&]() -> uint16
     {
-        return PChar->runBonuses->wideScan;
+        if (PChar->runBonuses)
+        {
+            return PChar->runBonuses->wideScan;
+        }
+
+        // Get maximum widescan range from main job or sub job
+        return std::max(getWideScanRange(PChar->GetMJob(), PChar->GetMLevel()), getWideScanRange(PChar->GetSJob(), PChar->GetSLevel()));
+    }();
+
+    for (auto* PCompanion : companionutils::GetCalled(PChar->id))
+    {
+        if (PCompanion->loc.zone == PChar->loc.zone)
+        {
+            range = std::max(range, getWideScanRange(PCompanion));
+        }
     }
 
-    // Get maximum widescan range from main job or sub job
-    return std::max(getWideScanRange(PChar->GetMJob(), PChar->GetMLevel()), getWideScanRange(PChar->GetSJob(), PChar->GetSLevel()));
+    return range;
 }
 
 void SendTimerPacket(CCharEntity* PChar, uint32 seconds)

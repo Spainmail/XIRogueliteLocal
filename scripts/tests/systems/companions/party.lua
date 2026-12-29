@@ -2,7 +2,17 @@
 -- Companions in the party: calling, stats, fighting and experience
 -----------------------------------
 
+local ffi    = require('ffi')
 local zoning = require('scripts.tests.helpers.zoning')
+
+ffi.cdef [[
+    #pragma pack(push, 1)
+    typedef struct {
+        uint8_t  header[4];
+        uint32_t SendFlg;
+    } GP_CLI_COMMAND_TRACKING_LIST;
+    #pragma pack(pop)
+]]
 
 describe('Companion party', function()
     ---@type CClientEntityPair
@@ -293,6 +303,41 @@ describe('Companion party', function()
         assert(member:checkDistance(player) < 10, string.format('is %d yalms away', member:checkDistance(player)))
     end)
 
+    it('shares its Wide Scan with the player', function()
+        local member = call(make('Mira', xi.job.RNG, 30))
+
+        local function scan()
+            -- The server only takes one a second
+            pass(2)
+            local packet   = ffi.new('GP_CLI_COMMAND_TRACKING_LIST')
+            packet.SendFlg = 1
+            player.packets:clear()
+            player.packets:send(0x0F4, packet, assert(ffi.sizeof(packet)))
+
+            local found = 0
+            for _, received in ipairs(player.packets:getIncoming()) do
+                if received.type == 0x0F4 then
+                    found = found + 1
+                end
+            end
+
+            return found
+        end
+
+        -- Off the enemy it stands on, which would be in range even then
+        player:setPos(mob:getXPos() + 5, mob:getYPos(), mob:getZPos())
+        player:setRunBonuses({})
+        member:setRunBonuses({})
+        expectEqual(0, scan(), 'enemies without Wide Scan')
+
+        member:setRunBonuses({ wideScan = 150 })
+        assert(scan() > 0, 'found nothing')
+
+        player:dismissCompanion(member:getID())
+        pass(3)
+        expectEqual(0, scan(), 'enemies without the companion')
+    end)
+
     it('runs as fast as the player', function()
         -- Always over the same ground
         local start = { x = -278, y = -50, z = 283 }
@@ -453,6 +498,41 @@ describe('Companion party', function()
         expectEqual(xi.item.WOODEN_ARROW, member:getEquipID(xi.slot.AMMO), 'ammo')
         assert(farthest > 5, 'did not keep its distance')
     end)
+
+    local rangedWeapons =
+    {
+        { name = 'shortbow', weapon = xi.item.SHORTBOW,       ammo = xi.item.WOODEN_ARROW  },
+        { name = 'longbow',  weapon = xi.item.LONGBOW,        ammo = xi.item.WOODEN_ARROW  },
+        { name = 'crossbow', weapon = xi.item.LIGHT_CROSSBOW, ammo = xi.item.CROSSBOW_BOLT },
+        { name = 'gun',      weapon = xi.item.TANEGASHIMA,    ammo = xi.item.BULLET        },
+    }
+
+    for _, ranged in ipairs(rangedWeapons) do
+        it(string.format('shoots from the sweet spot of a %s', ranged.name), function()
+            local companion = make('Mira', xi.job.RNG, 30)
+            local member    = call(companion)
+            equip(companion, xi.slot.RANGED, ranged.weapon)
+            equip(companion, xi.slot.AMMO, ranged.ammo)
+
+            local shots     = 0
+            local penalties = 0
+            member:addListener('RANGE_STATE_EXIT', 'TEST_RANGED', function()
+                shots = shots + 1
+                if xi.combat.ranged.attackDistancePenalty(member, mob) > 0 then
+                    penalties = penalties + 1
+                end
+            end)
+
+            -- The player keeps the enemy, or it would follow the companion around
+            for _ = 1, 12 do
+                mob:addEnmity(player, 5000, 5000)
+                fight(5)
+            end
+
+            assert(shots > 3, string.format('shot %d times', shots))
+            assert(penalties <= shots / 4, string.format('%d of %d shots from a bad distance, now at %.1f', penalties, shots, member:checkDistance(mob)))
+        end)
+    end
 
     it('uses up ammunition when the settings say so', function()
         xi.test.world:setSetting('map.CONSUME_AMMO', true)

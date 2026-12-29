@@ -802,7 +802,11 @@ local function getNewest(member, items)
     local level  = 0
     for _, itemId in ipairs(items) do
         local itemLevel = getFoundLevel(itemId)
-        if itemLevel >= level and itemLevel <= member:getMainLvl() and member:canEquipItem(itemId, true) then
+        if
+            itemLevel >= level and
+            itemLevel <= member:getMainLvl() and
+            member:canEquipItem(itemId, true)
+        then
             if itemLevel > level then
                 newest = {}
                 level  = itemLevel
@@ -924,7 +928,10 @@ xi.roguelite.rollWeaponFor = function(member, known, isOrdinary, kind)
     if not kind then
         local others = {}
         for _, other in ipairs(xi.roguelite.weaponTypesOfJob[member:getMainJob()]) do
-            if other ~= used and #getNewest(member, getWeaponsOfType(member, other)) > 0 then
+            if
+                other ~= used and
+                #getNewest(member, getWeaponsOfType(member, other)) > 0
+            then
                 table.insert(others, other)
             end
         end

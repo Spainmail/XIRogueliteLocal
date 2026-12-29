@@ -185,8 +185,7 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
 
 ## Gil
 
-Runs use the player's own gil. What they had before is put aside in a character variable at the start, and given back
-after the run or at the next login, so every run starts the same. What the run left is lost. All numbers are in one table, `xi.roguelite.gil` in
+Runs use the player's own gil. A run starts with 0 and leaves none, whatever the player had before. All numbers are in one table, `xi.roguelite.gil` in
 `scripts/globals/roguelite_shop.lua`.
 
 - Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`

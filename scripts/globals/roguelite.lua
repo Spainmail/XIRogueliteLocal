@@ -757,7 +757,7 @@ local function closeRun(player)
     xi.roguelite.offers[player:getID()] = 'again'
     player:setCharVar(roomVar, 0)
     player:setLocalVar(closedVar, 0)
-    xi.roguelite.returnGil(player)
+    player:setGil(0)
 end
 
 -- The run window sends this with its button, and the menu for players without it does the same
@@ -1960,7 +1960,7 @@ xi.roguelite.start = function(player, companions)
     xi.roguelite.runs[player:getID()]   = run
     xi.roguelite.offers[player:getID()] = nil
     player:setCharVar(roomVar, run.room)
-    xi.roguelite.putGilAside(player, player:useRogueliteUpgrade('extra_gil') and xi.roguelite.gil.start or 0)
+    player:setGil(player:useRogueliteUpgrade('extra_gil') and xi.roguelite.gil.start or 0)
     player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
     xi.roguelite.updateWindow(player, run, {})
 
@@ -2061,7 +2061,6 @@ xi.roguelite.onGameIn = function(player, zoning)
 
             -- They left during the results
             xi.roguelite.takeKit(player)
-            xi.roguelite.returnGil(player)
         elseif xi.roguelite.offers[player:getID()] == 'again' then
             resetLevels(player, homeTicks)
         end

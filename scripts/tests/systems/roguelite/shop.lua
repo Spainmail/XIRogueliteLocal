@@ -224,24 +224,15 @@ describe('Roguelite shop', function()
         assert(not player:hasItem(foods[1]), 'food is left')
     end)
 
-    it('puts the gil from before aside, and gives it back also after a logout', function()
+    it('leaves no gil after a run', function()
         player:setGil(777)
-        goToShop()
+        local success = xi.roguelite.start(player, companions)
+        assert(success and player:getGil() == 0, string.format('%d gil at the start', player:getGil()))
+        player:setGil(50)
+        wait(12)
         xi.roguelite.endRun(player)
         assert(xi.roguelite.confirmResults(player), 'no results')
-        assert(player:getGil() == 777, string.format('%d gil after the run', player:getGil()))
-
-        -- Left the game while the results were shown
-        xi.roguelite.putGilAside(player, 1000)
-        assert(player:getGil() == 1000, 'not the gil of the start')
-        xi.roguelite.runs[player:getID()] = nil
-        xi.roguelite.onGameIn(player, false)
-        assert(player:getGil() == 777, string.format('%d gil after a login', player:getGil()))
-
-        -- Nothing is given back twice
-        player:setGil(5)
-        xi.roguelite.onGameIn(player, false)
-        assert(player:getGil() == 5, string.format('%d gil after another login', player:getGil()))
+        assert(player:getGil() == 0, string.format('%d gil after the run', player:getGil()))
     end)
 
     it('is there after each zone, and its menus go on', function()

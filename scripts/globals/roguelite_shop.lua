@@ -1,7 +1,6 @@
 -----------------------------------
 -- Gil of roguelite runs, and what it buys
--- The player's own gil is used. What they had before is put aside and given back after the run, so that every run
--- starts the same, and what the run left is lost.
+-- The player's own gil is used. A run starts with 0 and leaves none.
 -- See docs/roguelite_runs.md
 -----------------------------------
 require('scripts/globals/roguelite_gear')
@@ -66,26 +65,6 @@ xi.roguelite.gilBoon =
 -----------------------------------
 -- The gil of the player
 -----------------------------------
-
--- What was put aside, plus one. It outlives a server restart, so that it is always given back.
-local asideVar = '[Run]GilAside'
-
----@param player CBaseEntity
-xi.roguelite.returnGil = function(player)
-    local aside = player:getCharVar(asideVar)
-    if aside > 0 then
-        player:setGil(aside - 1)
-        player:setCharVar(asideVar, 0)
-    end
-end
-
----@param player CBaseEntity
----@param amount integer What the run starts with
-xi.roguelite.putGilAside = function(player, amount)
-    xi.roguelite.returnGil(player)
-    player:setCharVar(asideVar, player:getGil() + 1)
-    player:setGil(amount)
-end
 
 -- Everything that is earned gets the bonus of the merit upgrade. Parts of a gil add up.
 ---@param player CBaseEntity

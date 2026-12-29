@@ -68,24 +68,6 @@
       ]
     }
   ],
-  "traits": [
-    { "name": "Resist Petrify", "level": 10 },
-    { "name": "Fast Cast", "level": 15 },
-    { "name": "Magic Attack Bonus", "level": 20 },
-    { "name": "Magic Defense Bonus", "level": 25 },
-    { "name": "Tranquil Heart", "level": 26 },
-    { "name": "Resist Petrify II", "level": 30 },
-    { "name": "Clear Mind", "level": 31 },
-    { "name": "Fast Cast II", "level": 35 },
-    { "name": "Magic Attack Bonus II", "level": 40 },
-    { "name": "Magic Defense Bonus II", "level": 45 },
-    { "name": "Resist Petrify III", "level": 50 },
-    { "name": "Clear Mind II", "level": 53 },
-    { "name": "Fast Cast III", "level": 55 },
-    { "name": "Damage Limit Plus", "level": 60 },
-    { "name": "Resist Petrify IV", "level": 70 },
-    { "name": "Clear Mind III", "level": 75 }
-  ],
   "about": {
     "Stymie": "Makes the next enfeebling spell land. One-hour recast on its own timer.",
     "Saboteur": "Makes the next enfeebling spell stronger and longer.",

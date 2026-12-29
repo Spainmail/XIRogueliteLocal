@@ -30,9 +30,8 @@ group with `nextRun` holds buffs for one run. The server has to delete their row
 | `support` | `false` if it does nothing on a support job, so it isn't sold for one |
 
 `skills` lists the skills the job can improve, with the starting rank and up to three `steps`, bought
-in order. `abilities` lists what the job learns for free, with `steps` to learn it sooner. `traits` lists
-the traits it has for free, taken from `data/traits.yaml` and only for the launcher to show. `about`
-explains a bonus whose text starts with that name.
+in order. `abilities` lists what the job learns for free, with `steps` to learn it sooner. A job has no
+traits for free during a run, only the ones in `bonuses`. `about` explains a bonus whose text starts with that name.
 
 The skill, ability and merit prices are drafts and will change.
 

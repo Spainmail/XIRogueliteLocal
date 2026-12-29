@@ -172,12 +172,12 @@ namespace Roguelite
         {
             Columns(list, Tuple.Create("Lv", 32), Tuple.Create("Bonus", 0), Tuple.Create("Main", 62), Tuple.Create("Support", 66));
             // what comes without buying anything stands between the bonuses, at the level where it comes
-            var free = job.abilities.Select(a => new Free { Level = a.After(Progress.Steps(job, a, false)), Name = a.name, Kind = "ability" }).Concat(job.traits.Select(t => new Free { Level = t.level, Name = t.name, Kind = "trait" })).OrderBy(f => f.Level).ToList();
+            var free = job.abilities.Select(a => new Free { Level = a.After(Progress.Steps(job, a, false)), Name = a.name }).OrderBy(f => f.Level).ToList();
             foreach (var bonus in job.bonuses)
             {
                 foreach (var one in free.Where(f => f.Level == bonus.level))
                 {
-                    var gift = list.Rows[list.Rows.Add(one.Level.ToString(), $"{one.Name} ({one.Kind})", "free")];
+                    var gift = list.Rows[list.Rows.Add(one.Level.ToString(), $"{one.Name} (ability)", "free")];
                     gift.Tag = one;
                     gift.DefaultCellStyle.ForeColor = Look.Warn;
                 }
@@ -191,7 +191,7 @@ namespace Roguelite
             }
         }
 
-        class Free { public int Level; public string Name, Kind; }
+        class Free { public int Level; public string Name; }
 
         void FillPrice(DataGridViewCell cell, Bonus bonus, bool support)
         {
@@ -320,7 +320,7 @@ namespace Roguelite
             var chosen = Chosen;
             if (chosen.Count == 0 && list.CurrentRow?.Tag is Free free)
             {
-                detail.Text = $"{job.name} gets the {free.Kind} {free.Name} at level {free.Level} for free. It needs no job points.";
+                detail.Text = $"{job.name} gets the ability {free.Name} at level {free.Level} for free. It needs no job points.";
                 buy.Visible = buySupport.Visible = false;
                 return;
             }

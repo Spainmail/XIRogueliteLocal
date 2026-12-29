@@ -77,26 +77,6 @@
       ]
     }
   ],
-  "traits": [
-    { "name": "Alertness", "level": 5 },
-    { "name": "Accuracy Bonus", "level": 10 },
-    { "name": "Rapid Shot", "level": 15 },
-    { "name": "Recycle", "level": 20 },
-    { "name": "Resist Poison", "level": 20 },
-    { "name": "Accuracy Bonus II", "level": 30 },
-    { "name": "Damage Limit Plus", "level": 30 },
-    { "name": "Recycle II", "level": 35 },
-    { "name": "Resist Poison II", "level": 40 },
-    { "name": "Accuracy Bonus III", "level": 50 },
-    { "name": "Dead Aim", "level": 50 },
-    { "name": "Recycle III", "level": 50 },
-    { "name": "Damage Limit Plus II", "level": 60 },
-    { "name": "Dead Aim II", "level": 60 },
-    { "name": "Resist Poison III", "level": 60 },
-    { "name": "Accuracy Bonus IV", "level": 70 },
-    { "name": "Dead Aim III", "level": 70 },
-    { "name": "Rapid Shot II", "level": 71 }
-  ],
   "about": {
     "Wide Scan": "The first one gives a range of 150, and each further one adds 50.",
     "Flashy Shot": "The first one ignores the penalty for fighting higher-level enemies, and each further one adds 5% ranged attack.",

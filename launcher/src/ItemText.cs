@@ -101,6 +101,7 @@ namespace Roguelite
             if (done == 0 || same) return 0;
 
             // In this order, a crash at any point leaves a file that the next start recognizes
+            Directory.CreateDirectory(Path.GetDirectoryName(saved));
             if (!ours) { marks.Clear(); File.Delete(MarkFile(saved)); Write(saved, original); }
             marks.Add(Hash(made));
             Files.WriteSafely(MarkFile(saved), string.Join("\r\n", marks.Distinct()));

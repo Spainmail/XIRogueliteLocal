@@ -34,11 +34,13 @@ xi.roguelite.pointsPerKill   = 1
 xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
 xi.roguelite.enemyExp        = 150 -- More EXP from each enemy, in percent
 xi.roguelite.expPerRoom      = 3 -- More EXP for each cleared room, in percent
-xi.roguelite.gearPerChest    = 3 -- Armor pieces, until there are weapons and accessories to find
-xi.roguelite.gearPerSide     = 1 -- In the gear chest of each side objective
 xi.roguelite.sideChestChance = 15 -- Of a boon chest for each side objective, in percent
 xi.roguelite.victoryMusic    = 108 -- Vana'diel March, during the results of a completed run
 xi.roguelite.bossHPPerExtra  = 0.25 -- For each party member beyond three
+
+-- In the gear chest of a room. One piece of armor stands in for a weapon, until there are any to find.
+xi.roguelite.armorPerChest       = 2
+xi.roguelite.accessoriesPerChest = 1
 
 -- Enemies are names from the mobs.yaml of the zone, or from another one with zone and template. They can have any level.
 xi.roguelite.areas =

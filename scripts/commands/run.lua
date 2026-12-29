@@ -8,7 +8,7 @@ local commandObj = {}
 commandObj.cmdprops =
 {
     permission = 0,
-    parameters = 'sii'
+    parameters = 'siii'
 }
 
 local usage =
@@ -16,13 +16,13 @@ local usage =
     '!run: tells what to do and where',
     '!run start: opens the menu that starts a run',
     '!run next: goes on once a zone is completed',
-    '!run gear: changes who wears what of the armor you found',
+    '!run gear: changes who wears what of the gear you found',
     '!run end: gives up, and shows what you earned',
     '!run finish: leaves the results',
 }
 
 -- The run window uses ui, pick, open, wear and track, see scripts/globals/roguelite_ui.lua
-commandObj.onTrigger = function(player, action, first, second)
+commandObj.onTrigger = function(player, action, first, second, third)
     if not action then
         xi.roguelite.printStatus(player)
         return
@@ -45,7 +45,7 @@ commandObj.onTrigger = function(player, action, first, second)
     elseif action == 'ui' then
         xi.roguelite.connectWindow(player, first == 1)
     elseif action == 'wear' then
-        if not xi.roguelite.wearFromWindow(player, first or 0, second or 0) then
+        if not xi.roguelite.wearFromWindow(player, first or 0, second or 0, third) then
             player:printToPlayer('That can\'t be put on now. Nobody can change during a fight.')
         end
     elseif action == 'track' then

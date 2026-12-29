@@ -26,6 +26,8 @@ xi.roguelite.offers = xi.roguelite.offers or {}
 
 xi.roguelite.startVar = '[Run]Start' -- Character variable: the launcher sets it, so that PLAY goes straight into a run
 
+xi.roguelite.mijinVar = '[Run]Mijin' -- On whoever used Mijin Gakure in the last second
+
 local roomVar     = '[Run]Room'     -- Character variable: the room, 0 without a run
 local closedVar   = 'RogueliteRoom' -- Keeps the zone lines closed. The server reads it in 0x05e_maprect.cpp
 local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belongs to
@@ -1523,6 +1525,15 @@ local function startRoom(player, run)
         player:addKeyItem(plan.area.map)
     end
 
+    if run.mijinRoom == run.room then
+        for _, member in ipairs(getMembers(player)) do
+            if not member:hasStatusEffect(xi.effect.RERAISE) then
+                member:addStatusEffect(xi.effect.RERAISE, { power = 3, duration = 0, origin = member })
+                run.mijinReraise[member:getID()] = true
+            end
+        end
+    end
+
     if run.room == 1 and run.earlyChest then
         run.earlyChest = false
         placeChest(player, run, xi.roguelite.chestOdds[xi.roguelite.roomType.SMALL], getSpots(player, 1)[1])
@@ -1579,6 +1590,11 @@ local function payExp(player, run)
     end
 
     for _, member in ipairs(getMembers(player)) do
+        if run.mijinReraise[member:getID()] and run.mijinRoom == run.room then
+            member:delStatusEffect(xi.effect.RERAISE)
+            run.mijinReraise[member:getID()] = nil
+        end
+
         member:delStatusEffect(xi.effect.WEAKNESS)
         member:setHP(member:getMaxHP())
         member:setMP(member:getMaxMP())
@@ -1698,6 +1714,13 @@ local function checkObjectives(player, run, left)
             xi.roguelite.showBanner(player, isBoss and 'BOSS DEFEATED!' or 'OBJECTIVE COMPLETE!')
 
             if id == group.MAIN then
+                for _, member in ipairs(getMembers(player)) do
+                    if member:getLocalVar(xi.roguelite.mijinVar) == 1 then
+                        run.mijinRoom = run.room + 1
+                        player:printToPlayer(string.format('%s\'s Mijin Gakure saved the party! Everyone has Reraise in the next zone.', member:getName()), xi.msg.channel.SYSTEM_3)
+                    end
+                end
+
                 clearRoom(player, run)
             else
                 payPoints(player, run, objective.points)
@@ -1806,6 +1829,10 @@ local function tick(player, visit)
     end
 
     checkObjectives(player, run, left)
+    for _, member in ipairs(getMembers(player)) do
+        member:setLocalVar(xi.roguelite.mijinVar, 0)
+    end
+
     xi.roguelite.updateBonus(player, run, left)
 
     run.ticks = run.ticks + 1
@@ -1880,6 +1907,11 @@ xi.roguelite.start = function(player, companions)
         abilities  = player:getRogueliteAbilities(),
         jobBonuses = {}, -- What each member has of them right now, by character id
         reraise    = player:useRogueliteUpgrade('reraise'),
+
+        -- Mijin Gakure that completes a room gives Reraise in the next one: who got it, by character id
+        mijinRoom    = 0,
+        mijinReraise = {},
+
         earlyChest = player:useRogueliteUpgrade('early_chest'),
         copies     = {}, -- Of the upgrades from chests, by id
         chests     = {},

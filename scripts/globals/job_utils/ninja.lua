@@ -45,8 +45,9 @@ end
 -----------------------------------
 
 xi.job_utils.ninja.useMijinGakure = function(player, target, ability, action)
-    local dmg        = math.floor(player:getHP() * 0.8)
-    local resist     = xi.combat.magicHitRate.calculateResistRate(player, target, { actorStat = xi.mod.INT })
+    -- The original game takes 80% of the current HP and resists down to nothing. Here it is the last hope of a lost fight.
+    local dmg        = player:getMaxHP() * 2
+    local resist     = math.max(0.5, xi.combat.magicHitRate.calculateResistRate(player, target, { actorStat = xi.mod.INT }))
     local tmdaFactor = xi.combat.damage.calculateDamageAdjustment(target, false, true, false, false)
     local jpFactor   = 1 + player:getJobPointLevel(xi.jp.MIJIN_GAKURE_EFFECT) * 0.03
 
@@ -56,6 +57,7 @@ xi.job_utils.ninja.useMijinGakure = function(player, target, ability, action)
     dmg = utils.handleStoneskin(target, dmg, xi.attackType.SPECIAL)
 
     target:takeDamage(dmg, player, xi.attackType.SPECIAL, xi.damageType.ELEMENTAL)
+    player:setLocalVar(xi.roguelite.mijinVar, 1)
     player:die({ expLoss = false, mijin = true })
 
     return dmg

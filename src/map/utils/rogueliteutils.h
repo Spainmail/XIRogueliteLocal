@@ -57,6 +57,28 @@ struct JobBonus
 // Purchased level bonuses of all jobs, with what they do from data/roguelite/jobs
 auto GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonus>;
 
+struct JobSkill
+{
+    xi::Job                  job{};
+    std::string              name;
+    std::string              start; // Rank without upgrades, such as B+
+    std::vector<std::string> ranks; // Bought ranks, in order
+};
+
+// Purchased skill ranks of all jobs
+auto GetSkills(const CCharEntity* PChar) -> std::vector<JobSkill>;
+
+struct JobAbility
+{
+    xi::Job     job{};
+    std::string name;
+    bool        support{}; // Bought for use as a support job
+    uint8       level{};   // Learned at
+};
+
+// Abilities of all jobs that were bought for a lower level
+auto GetAbilities(const CCharEntity* PChar) -> std::vector<JobAbility>;
+
 // Uses up an upgrade that lasts for one run. Returns false if the account doesn't own it
 auto UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;
 

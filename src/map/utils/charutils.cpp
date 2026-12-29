@@ -3439,6 +3439,17 @@ void BuildingCharAbilityTable(CCharEntity* PChar)
         }
     }
 
+    if (PChar->runBonuses)
+    {
+        for (const auto id : PChar->runBonuses->abilities)
+        {
+            if (auto* PAbility = ability::GetAbility(id))
+            {
+                learn(PAbility);
+            }
+        }
+    }
+
     // To stop a character with no SJob to receive the traits with job = 0 in the DB.
     if (PChar->GetSJob() == xi::Job::NONE)
     {
@@ -3584,6 +3595,15 @@ void BuildingCharSkillsTable(CCharEntity* PChar)
         if (const auto skillMerit = meritNameSpace::GetSkillMerit(static_cast<xi::SkillType>(i)))
         {
             skillBonus += PChar->PMeritPoints->GetMeritValue(*skillMerit, PChar);
+        }
+
+        if (PChar->runBonuses)
+        {
+            const auto runSkill = PChar->runBonuses->skills.find(static_cast<uint8>(i));
+            if (runSkill != PChar->runBonuses->skills.end())
+            {
+                skillBonus += runSkill->second;
+            }
         }
 
         // Add 79 to get the modifier ID
@@ -3745,9 +3765,9 @@ void BuildingCharTraitsTable(CCharEntity* PChar)
         slvl               = species.level;
     }
 
-    if (PChar->runTraits)
+    if (PChar->runBonuses)
     {
-        for (const auto trait : *PChar->runTraits)
+        for (const auto trait : PChar->runBonuses->traits)
         {
             if (!PChar->hasTrait(trait))
             {
@@ -7185,6 +7205,11 @@ auto getWideScanRange(xi::Job job, uint8 level) -> uint16
 
 auto getWideScanRange(CCharEntity* PChar) -> uint16
 {
+    if (PChar->runBonuses)
+    {
+        return PChar->runBonuses->wideScan;
+    }
+
     // Get maximum widescan range from main job or sub job
     return std::max(getWideScanRange(PChar->GetMJob(), PChar->GetMLevel()), getWideScanRange(PChar->GetSJob(), PChar->GetSLevel()));
 }

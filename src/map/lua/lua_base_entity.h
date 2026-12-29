@@ -588,6 +588,7 @@ public:
 
     auto addWeaponSkillPoints(uint8 slotID, uint16 points) -> bool;
 
+    auto knowsAbility(uint16 abilityID) -> bool;
     void addLearnedAbility(uint16 abilityID);
     auto hasLearnedAbility(uint16 abilityID) -> bool;
     auto canLearnAbility(uint16 abilityID) -> uint32;
@@ -840,7 +841,9 @@ public:
     auto getRogueliteMerits() const -> Maybe<uint32>;
     auto getRogueliteUpgrades() const -> sol::table;
     auto getRogueliteBonuses() const -> sol::table;
-    void setRunTraits(const sol::table& traits) const;
+    auto getRogueliteSkills() const -> sol::table;
+    auto getRogueliteAbilities() const -> sol::table;
+    void setRunBonuses(const sol::table& bonuses) const;
     auto useRogueliteUpgrade(const std::string& upgrade) const -> bool;
     void returnToHomePoint() const;
     auto getTrustMessagePage() -> std::optional<uint8>;

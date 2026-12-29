@@ -337,6 +337,15 @@ void CMeritPoints::LowerMerit(const xi::Merit merit)
 
 auto CMeritPoints::GetMeritValue(const xi::Merit merit, const CCharEntity* PChar) -> int32
 {
+    if (PChar->runBonuses)
+    {
+        const auto runMerit = PChar->runBonuses->merits.find(merit);
+        if (runMerit != PChar->runBonuses->merits.end())
+        {
+            return runMerit->second;
+        }
+    }
+
     const Merit_t* PMerit     = GetMeritPointer(merit);
     uint16         meritValue = 0;
 

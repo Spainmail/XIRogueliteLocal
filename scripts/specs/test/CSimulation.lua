@@ -93,6 +93,25 @@ end
 function CSimulation:saveLauncherBonuses(playerId, job, levels, support)
 end
 
+---Buys ranks of one skill like the launcher does, in place of all others.
+---@param playerId integer
+---@param job xi.job
+---@param skill string Its name in data/roguelite/jobs
+---@param steps integer
+---@return nil
+function CSimulation:saveLauncherSkill(playerId, job, skill, steps)
+end
+
+---Buys an earlier level of one ability like the launcher does, in place of all others.
+---@param playerId integer
+---@param job xi.job
+---@param ability string Its name in data/roguelite/jobs
+---@param steps integer
+---@param support boolean
+---@return nil
+function CSimulation:saveLauncherAbility(playerId, job, ability, steps, support)
+end
+
 ---Advances the steady clock.
 ---@param seconds integer
 ---@return nil

@@ -11412,6 +11412,25 @@ auto CLuaBaseEntity::addWeaponSkillPoints(uint8 slotID, uint16 points) -> bool
 }
 
 /************************************************************************
+ *  Function: knowsAbility()
+ *  Purpose : Returns true if the player can choose the ability with its current jobs and levels
+ *  Example : player:knowsAbility(xi.jobAbility.PROVOKE)
+ *  Notes   : Includes abilities bought for a roguelite run
+ ************************************************************************/
+
+auto CLuaBaseEntity::knowsAbility(uint16 abilityID) -> bool
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return false;
+    }
+
+    return charutils::hasAbility(PChar, abilityID) != 0;
+}
+
+/************************************************************************
  *  Function: addLearnedAbility()
  *  Purpose : Adds a new learned ability to the player
  *  Example : target:addLearnedAbility(89) -- Chaos Roll
@@ -16702,13 +16721,66 @@ auto CLuaBaseEntity::getRogueliteBonuses() const -> sol::table
 }
 
 /************************************************************************
- *  Function: setRunTraits()
- *  Purpose : Replaces the traits of the jobs until the next zone change
- *  Example : member:setRunTraits({ xi.trait.DOUBLE_ATTACK })
- *  Notes   : They only count as learned. Their modifiers have to be added by the caller
+ *  Function: getRogueliteSkills()
+ *  Purpose : Returns the purchased skill ranks of all jobs
+ *  Example : for _, skill in ipairs(player:getRogueliteSkills()) do
+ *  Notes   : Each has job, name, start (the job's own rank) and ranks, which are the ones bought in order
  ************************************************************************/
 
-void CLuaBaseEntity::setRunTraits(const sol::table& traits) const
+auto CLuaBaseEntity::getRogueliteSkills() const -> sol::table
+{
+    auto skills = lua.create_table();
+
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return skills;
+    }
+
+    for (const auto& skill : rogueliteutils::GetSkills(PChar))
+    {
+        skills.add(lua.create_table_with("job", static_cast<uint8>(skill.job), "name", skill.name, "start", skill.start, "ranks", sol::as_table(skill.ranks)));
+    }
+
+    return skills;
+}
+
+/************************************************************************
+ *  Function: getRogueliteAbilities()
+ *  Purpose : Returns the abilities that were bought for a lower level
+ *  Example : for _, ability in ipairs(player:getRogueliteAbilities()) do
+ *  Notes   : Each has job, name, support and the new level
+ ************************************************************************/
+
+auto CLuaBaseEntity::getRogueliteAbilities() const -> sol::table
+{
+    auto abilities = lua.create_table();
+
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return abilities;
+    }
+
+    for (const auto& ability : rogueliteutils::GetAbilities(PChar))
+    {
+        abilities.add(lua.create_table_with("job", static_cast<uint8>(ability.job), "name", ability.name, "support", ability.support, "level", ability.level));
+    }
+
+    return abilities;
+}
+
+/************************************************************************
+ *  Function: setRunBonuses()
+ *  Purpose : Sets what launcher upgrades change about the jobs, until the next zone change
+ *  Example : member:setRunBonuses({ traits = { xi.trait.DOUBLE_ATTACK }, recasts = { [xi.jobAbility.PROVOKE] = 2 } })
+ *  Notes   : Everything not given is nothing. The jobs have no traits of their own any more, and traits only
+ *            count as learned: their modifiers have to be added by the caller
+ ************************************************************************/
+
+void CLuaBaseEntity::setRunBonuses(const sol::table& bonuses) const
 {
     auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
     if (PChar == nullptr)
@@ -16717,15 +16789,56 @@ void CLuaBaseEntity::setRunTraits(const sol::table& traits) const
         return;
     }
 
-    std::vector<xi::Trait> runTraits;
-    for (const auto& [_, trait] : traits)
+    const auto forEach = [&](const char* key, const auto& func)
     {
-        runTraits.emplace_back(trait.as<xi::Trait>());
+        if (const auto entries = bonuses.get<sol::optional<sol::table>>(key))
+        {
+            for (const auto& [id, value] : *entries)
+            {
+                func(id, value);
+            }
+        }
+    };
+
+    RunBonuses run;
+    run.wideScan = bonuses.get_or<uint16>("wideScan", 0);
+
+    forEach("traits", [&](const auto&, const auto& trait)
+            {
+                run.traits.emplace_back(trait.template as<xi::Trait>());
+            });
+    forEach("abilities", [&](const auto&, const auto& ability)
+            {
+                run.abilities.emplace_back(ability.template as<xi::JobAbility>());
+            });
+    forEach("recasts", [&](const auto& ability, const auto& sec)
+            {
+                run.recasts[ability.template as<xi::JobAbility>()] = sec.template as<int32>();
+            });
+    forEach("merits", [&](const auto& merit, const auto& value)
+            {
+                run.merits[merit.template as<xi::Merit>()] = value.template as<int32>();
+            });
+
+    forEach("skills", [&](const auto& skill, const auto& points)
+            {
+                run.skills[skill.template as<uint8>()] = points.template as<int16>();
+            });
+
+    PChar->runBonuses = std::move(run);
+    charutils::BuildingCharTraitsTable(PChar);
+    charutils::BuildingCharAbilityTable(PChar);
+    charutils::BuildingCharSkillsTable(PChar);
+
+    // Its tactics use the abilities it knows
+    if (auto* PController = dynamic_cast<CCompanionController*>(PChar->PAI->GetController()))
+    {
+        companionutils::Prepare(PChar, *PController);
     }
 
-    PChar->runTraits = std::move(runTraits);
-    charutils::BuildingCharTraitsTable(PChar);
     PChar->pushPacket<GP_SERV_COMMAND_COMMAND_DATA>(PChar);
+    PChar->pushPacket<GP_SERV_COMMAND_ABIL_RECAST>(PChar);
+    PChar->pushPacket<GP_SERV_COMMAND_CLISTATUS2>(PChar);
 }
 
 /************************************************************************
@@ -21570,6 +21683,7 @@ void CLuaBaseEntity::Register()
 
     SOL_REGISTER("addWeaponSkillPoints", CLuaBaseEntity::addWeaponSkillPoints);
 
+    SOL_REGISTER("knowsAbility", CLuaBaseEntity::knowsAbility);
     SOL_REGISTER("addLearnedAbility", CLuaBaseEntity::addLearnedAbility);
     SOL_REGISTER("hasLearnedAbility", CLuaBaseEntity::hasLearnedAbility);
     SOL_REGISTER("canLearnAbility", CLuaBaseEntity::canLearnAbility);
@@ -21879,7 +21993,9 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("getRogueliteMerits", CLuaBaseEntity::getRogueliteMerits);
     SOL_REGISTER("getRogueliteUpgrades", CLuaBaseEntity::getRogueliteUpgrades);
     SOL_REGISTER("getRogueliteBonuses", CLuaBaseEntity::getRogueliteBonuses);
-    SOL_REGISTER("setRunTraits", CLuaBaseEntity::setRunTraits);
+    SOL_REGISTER("getRogueliteSkills", CLuaBaseEntity::getRogueliteSkills);
+    SOL_REGISTER("getRogueliteAbilities", CLuaBaseEntity::getRogueliteAbilities);
+    SOL_REGISTER("setRunBonuses", CLuaBaseEntity::setRunBonuses);
     SOL_REGISTER("useRogueliteUpgrade", CLuaBaseEntity::useRogueliteUpgrade);
     SOL_REGISTER("returnToHomePoint", CLuaBaseEntity::returnToHomePoint);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);

@@ -308,6 +308,45 @@ void CLuaSimulation::saveLauncherBonuses(const uint32 playerId, const uint8 job,
 }
 
 /************************************************************************
+ *  Function: saveLauncherSkill()
+ *  Purpose : Buys ranks of one skill like the launcher does, in place of all others
+ *  Example : sim:saveLauncherSkill(player:getID(), xi.job.WAR, 'Great Axe', 1)
+ *  Notes   :
+ ************************************************************************/
+
+void CLuaSimulation::saveLauncherSkill(const uint32 playerId, const uint8 job, const std::string& skill, const uint8 steps) const
+{
+    db::preparedStmt("DELETE FROM roguelite_skills WHERE accid = (SELECT accid FROM chars WHERE charid = ?)", playerId);
+
+    if (!db::preparedStmt("INSERT INTO roguelite_skills (accid, job, skill, steps) SELECT accid, ?, ?, ? FROM chars WHERE charid = ?", job, skill, steps, playerId))
+    {
+        TestError("Could not save the skill of {}", playerId);
+    }
+}
+
+/************************************************************************
+ *  Function: saveLauncherAbility()
+ *  Purpose : Buys an earlier level of one ability like the launcher does, in place of all others
+ *  Example : sim:saveLauncherAbility(player:getID(), xi.job.WAR, 'Provoke', 2, false)
+ *  Notes   : support is the version for use as a support job
+ ************************************************************************/
+
+void CLuaSimulation::saveLauncherAbility(const uint32 playerId, const uint8 job, const std::string& ability, const uint8 steps, const bool support) const
+{
+    db::preparedStmt("DELETE FROM roguelite_abilities WHERE accid = (SELECT accid FROM chars WHERE charid = ?)", playerId);
+
+    if (!db::preparedStmt("INSERT INTO roguelite_abilities (accid, job, ability, support, steps) SELECT accid, ?, ?, ?, ? FROM chars WHERE charid = ?",
+                          job,
+                          ability,
+                          support,
+                          steps,
+                          playerId))
+    {
+        TestError("Could not save the ability of {}", playerId);
+    }
+}
+
+/************************************************************************
  *  Function: setVanaTime()
  *  Purpose : Sets to specific Vana'diel time.
  *  Example : sim:setVanaTime(6, 0) -- set to 6:00am
@@ -885,6 +924,8 @@ void CLuaSimulation::Register()
     SOL_REGISTER("getSetting", CLuaSimulation::getSetting);
     SOL_REGISTER("setSetting", CLuaSimulation::setSetting);
     SOL_REGISTER("saveLauncherParty", CLuaSimulation::saveLauncherParty);
+    SOL_REGISTER("saveLauncherSkill", CLuaSimulation::saveLauncherSkill);
+    SOL_REGISTER("saveLauncherAbility", CLuaSimulation::saveLauncherAbility);
     SOL_REGISTER("saveLauncherBonuses", CLuaSimulation::saveLauncherBonuses);
     SOL_REGISTER("seed", CLuaSimulation::seed);
     SOL_REGISTER("spawnPlayer", CLuaSimulation::spawnPlayer);

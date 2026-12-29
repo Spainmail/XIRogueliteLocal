@@ -28,6 +28,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 
@@ -36,10 +37,78 @@ namespace
 
 using Effects = HashMap<std::string, int32>;
 
-// What the entry of each level does, by job
-auto loadJobEffects() -> HashMap<uint8, HashMap<uint8, Effects>>
+// What a job sells in steps: a skill or an ability
+struct Steps
 {
-    HashMap<uint8, HashMap<uint8, Effects>> jobs;
+    std::string              start; // Rank of a skill
+    std::vector<std::string> ranks;
+    std::vector<uint8>       levels;
+};
+
+// A file of data/roguelite/jobs
+struct JobData
+{
+    HashMap<uint8, Effects>     levels;    // What the entry of each level does
+    HashMap<std::string, Steps> skills;    // By name
+    HashMap<std::string, Steps> abilities; // By name
+};
+
+auto readLevels(const nlohmann::json& bonuses) -> HashMap<uint8, Effects>
+{
+    HashMap<uint8, Effects> levels;
+    for (const auto& bonus : bonuses)
+    {
+        auto& effects = levels[bonus["level"].get<uint8>()];
+
+        // One more rank of a trait that has several
+        const auto* named = bonus.contains("rank") ? "rank" : "trait";
+        for (const auto* key : { "ability", named })
+        {
+            if (bonus.contains(key))
+            {
+                effects[bonus[key].get<std::string>()] = 1;
+            }
+        }
+
+        if (bonus.contains("effects"))
+        {
+            for (const auto& effect : bonus["effects"])
+            {
+                effects[effect["name"].get<std::string>()] = effect["value"].get<int32>();
+            }
+        }
+    }
+
+    return levels;
+}
+
+auto readSteps(const nlohmann::json& entries) -> HashMap<std::string, Steps>
+{
+    HashMap<std::string, Steps> all;
+    for (const auto& entry : entries)
+    {
+        auto& steps = all[entry["name"].get<std::string>()];
+        steps.start = entry.value("rank", "");
+        for (const auto& step : entry["steps"])
+        {
+            if (step.contains("rank"))
+            {
+                steps.ranks.emplace_back(step["rank"].get<std::string>());
+            }
+
+            if (step.contains("level"))
+            {
+                steps.levels.emplace_back(step["level"].get<uint8>());
+            }
+        }
+    }
+
+    return all;
+}
+
+auto loadJobs() -> HashMap<uint8, JobData>
+{
+    HashMap<uint8, JobData> jobs;
 
     std::error_code error;
     for (const auto& file : std::filesystem::directory_iterator("data/roguelite/jobs", error))
@@ -53,30 +122,25 @@ auto loadJobEffects() -> HashMap<uint8, HashMap<uint8, Effects>>
         }
 
         // Jobs without a list yet have none
-        if (!job.contains("bonuses") || !job["bonuses"].is_array())
+        const auto has = [&](const char* key)
         {
-            continue;
+            return job.contains(key) && job[key].is_array();
+        };
+
+        auto& data = jobs[job["id"].get<uint8>()];
+        if (has("bonuses"))
+        {
+            data.levels = readLevels(job["bonuses"]);
         }
 
-        auto& levels = jobs[job["id"].get<uint8>()];
-        for (const auto& bonus : job["bonuses"])
+        if (has("skills"))
         {
-            auto& effects = levels[bonus["level"].get<uint8>()];
-            for (const auto* key : { "ability", "trait" })
-            {
-                if (bonus.contains(key))
-                {
-                    effects[bonus[key].get<std::string>()] = 1;
-                }
-            }
+            data.skills = readSteps(job["skills"]);
+        }
 
-            if (bonus.contains("effects"))
-            {
-                for (const auto& effect : bonus["effects"])
-                {
-                    effects[effect["name"].get<std::string>()] = effect["value"].get<int32>();
-                }
-            }
+        if (has("abilities"))
+        {
+            data.abilities = readSteps(job["abilities"]);
         }
     }
 
@@ -86,6 +150,20 @@ auto loadJobEffects() -> HashMap<uint8, HashMap<uint8, Effects>>
     }
 
     return jobs;
+}
+
+auto jobData(const uint8 job) -> const JobData&
+{
+    static const auto    jobs = loadJobs();
+    static const JobData kNothing;
+
+    const auto data = jobs.find(job);
+    if (data == jobs.end())
+    {
+        return kNothing;
+    }
+
+    return data->second;
 }
 
 } // namespace
@@ -133,8 +211,6 @@ auto rogueliteutils::GetUpgrades(const CCharEntity* PChar) -> HashMap<std::strin
 
 auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonus>
 {
-    static const auto jobEffects = loadJobEffects();
-
     std::vector<JobBonus> bonuses;
 
     const auto rset = db::preparedStmt("SELECT job, level, support FROM roguelite_bonuses WHERE accid = ?", PChar->accid);
@@ -143,14 +219,9 @@ auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonu
         const auto job   = rset->get<uint8>("job");
         const auto level = rset->get<uint8>("level");
 
-        const auto levels = jobEffects.find(job);
-        if (levels == jobEffects.end())
-        {
-            continue;
-        }
-
-        const auto effects = levels->second.find(level);
-        if (effects == levels->second.end())
+        const auto& levels  = jobData(job).levels;
+        const auto  effects = levels.find(level);
+        if (effects == levels.end())
         {
             continue;
         }
@@ -164,6 +235,69 @@ auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonu
     }
 
     return bonuses;
+}
+
+auto rogueliteutils::GetSkills(const CCharEntity* PChar) -> std::vector<JobSkill>
+{
+    std::vector<JobSkill> skills;
+
+    const auto rset = db::preparedStmt("SELECT job, skill, steps FROM roguelite_skills WHERE accid = ?", PChar->accid);
+    while (rset && rset->next())
+    {
+        const auto  job   = rset->get<uint8>("job");
+        const auto  name  = rset->get<std::string>("skill");
+        const auto& known = jobData(job).skills;
+        const auto  skill = known.find(name);
+        if (skill == known.end())
+        {
+            continue;
+        }
+
+        const auto& ranks  = skill->second.ranks;
+        const auto  bought = std::min<std::size_t>(rset->get<uint8>("steps"), ranks.size());
+        skills.emplace_back(JobSkill{
+            .job   = static_cast<xi::Job>(job),
+            .name  = name,
+            .start = skill->second.start,
+            .ranks = { ranks.begin(), ranks.begin() + bought },
+        });
+    }
+
+    return skills;
+}
+
+auto rogueliteutils::GetAbilities(const CCharEntity* PChar) -> std::vector<JobAbility>
+{
+    std::vector<JobAbility> abilities;
+
+    const auto rset = db::preparedStmt("SELECT job, ability, support, steps FROM roguelite_abilities WHERE accid = ?", PChar->accid);
+    while (rset && rset->next())
+    {
+        const auto  job     = rset->get<uint8>("job");
+        const auto  name    = rset->get<std::string>("ability");
+        const auto& known   = jobData(job).abilities;
+        const auto  ability = known.find(name);
+        if (ability == known.end())
+        {
+            continue;
+        }
+
+        const auto& levels = ability->second.levels;
+        const auto  bought = std::min<std::size_t>(rset->get<uint8>("steps"), levels.size());
+        if (bought == 0)
+        {
+            continue;
+        }
+
+        abilities.emplace_back(JobAbility{
+            .job     = static_cast<xi::Job>(job),
+            .name    = name,
+            .support = rset->get<uint8>("support") != 0,
+            .level   = levels[bought - 1],
+        });
+    }
+
+    return abilities;
 }
 
 auto rogueliteutils::UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool

@@ -22,6 +22,8 @@
 #pragma once
 
 #include "aman.h"
+#include "data/enums/job_ability.h"
+#include "data/enums/merit.h"
 #include "data/enums/mog_house.h"
 #include "data/enums/mount.h"
 #include "data/enums/nation.h"
@@ -371,6 +373,17 @@ struct ItemLocation
 
 constexpr uint8 EquipSlotCount = 18;
 
+// What the launcher's upgrades change about the jobs of a character
+struct RunBonuses
+{
+    std::vector<xi::Trait>         traits;    // Replace all traits of the jobs
+    std::vector<xi::JobAbility>    abilities; // Known on top of what the jobs know at their level
+    HashMap<xi::JobAbility, int32> recasts;   // Seconds less
+    HashMap<xi::Merit, int32>      merits;    // Values that count as if the merits were bought
+    HashMap<uint8, int16>          skills;    // Points above the cap of the job, by xi::SkillType
+    uint16                         wideScan{};
+};
+
 class CCharEntity final : public CBattleEntity
 {
 public:
@@ -439,7 +452,7 @@ public:
     campaignlog_t    m_campaignLog{};                 // Campaign mission list
     PetInfo_t        petZoningInfo{};                 // Used to repawn dragoons pets ect on zone
 
-    Maybe<std::vector<xi::Trait>> runTraits; // Replaces all traits of the jobs during a roguelite run
+    Maybe<RunBonuses> runBonuses; // Only during a roguelite run
 
     void setPetZoningInfo();                            // Set pet zoning info (when zoning and logging out)
     void resetPetZoningInfo();                          // Reset pet zoning info (when changing job ect)

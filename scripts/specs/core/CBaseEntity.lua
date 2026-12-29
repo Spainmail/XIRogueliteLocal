@@ -2434,6 +2434,13 @@ end
 function CBaseEntity:addWeaponSkillPoints(slotID, points)
 end
 
+---Whether the player can choose the ability with its current jobs and levels
+---@nodiscard
+---@param abilityID xi.jobAbility
+---@return boolean
+function CBaseEntity:knowsAbility(abilityID)
+end
+
 ---@param abilityID integer
 ---@return nil
 function CBaseEntity:addLearnedAbility(abilityID)
@@ -3608,9 +3615,32 @@ end
 function CBaseEntity:getRogueliteBonuses()
 end
 
----Replaces the traits of the jobs until the next zone change. They only count as learned, without their modifiers.
----@param traits xi.trait[]
-function CBaseEntity:setRunTraits(traits)
+---@class TRogueliteSkill
+---@field job xi.job
+---@field name string
+---@field start string # Rank without upgrades, such as B+
+---@field ranks string[] # Bought ranks, in order
+
+---@nodiscard
+---@return TRogueliteSkill[]
+function CBaseEntity:getRogueliteSkills()
+end
+
+---@class TRogueliteAbility
+---@field job xi.job
+---@field name string
+---@field support boolean # Bought for use as a support job
+---@field level integer # Learned at
+
+---@nodiscard
+---@return TRogueliteAbility[]
+function CBaseEntity:getRogueliteAbilities()
+end
+
+---Sets what launcher upgrades change about the jobs, until the next zone change. Everything not given is nothing.
+---Traits only count as learned, without their modifiers.
+---@param bonuses { traits: xi.trait[]?, abilities: xi.jobAbility[]?, recasts: table<xi.jobAbility, integer>?, merits: table<xi.merit, integer>?, skills: table<xi.skill, integer>?, wideScan: integer? }
+function CBaseEntity:setRunBonuses(bonuses)
 end
 
 ---@param upgrade string

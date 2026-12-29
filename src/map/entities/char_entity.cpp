@@ -1902,6 +1902,15 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
             }
         }
 
+        if (runBonuses)
+        {
+            const auto runRecast = runBonuses->recasts.find(PAbility->getID());
+            if (runRecast != runBonuses->recasts.end())
+            {
+                recastReduction += std::chrono::seconds(runRecast->second);
+            }
+        }
+
         auto* charge         = ability::GetCharge(this, static_cast<uint16>(PAbility->getRecastId()));
         auto  baseChargeTime = 0ns; // this can be reduced with merits/job point gifts. NOT the same as Recast- gear (so far...)
 
@@ -1927,7 +1936,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
         }
         else
         {
-            action.recast = PAbility->getRecastTime() - recastReduction;
+            action.recast = std::max<timer::duration>(PAbility->getRecastTime() - recastReduction, 0s);
         }
 
         if (PAbility->getID() == xi::JobAbility::LightArts || PAbility->getID() == xi::JobAbility::DarkArts || PAbility->getRecastId() == xi::Recast::Stratagem)

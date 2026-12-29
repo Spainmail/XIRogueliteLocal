@@ -209,6 +209,7 @@ namespace Roguelite
             try
             {
                 StartWorld(to);
+                WriteItemTexts(to);
                 Ashita.Launch(to);
                 to.Say("The game is running. Have fun!");
                 var clock = Stopwatch.StartNew();
@@ -223,6 +224,15 @@ namespace Roguelite
                 keep = Config.KeepWorldRunning;
             }
             finally { if (!keep) StopWorld(to); }
+        }
+
+        /// <summary>Only ever in the separate copy. At every start, because a server or game update can bring other numbers or files.</summary>
+        void WriteItemTexts(Reporter to)
+        {
+            if (!Config.UseCopy) return;
+            var backup = Install.At("item-texts");
+            if (Config.ItemTexts) ItemText.Apply(Config.FfxiDir, Install.Server, backup, to);
+            else if (Directory.Exists(backup)) { ItemText.Restore(Config.FfxiDir, backup, to); Files.DeleteFolder(backup); }
         }
 
         public void StopWorld(Reporter to)

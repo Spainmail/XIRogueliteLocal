@@ -69,7 +69,7 @@ namespace Roguelite
         // options
         public int Width = 1280, Height = 720, Background = 2048;
         public int WindowMode = 1;                        // 0 full screen, 1 window, 3 borderless
-        public bool KeepWorldRunning, Animate = true;
+        public bool KeepWorldRunning, Animate = true, ItemTexts = true;
         public List<string> Addons = new List<string>(), Plugins = new List<string>();
         public bool ScriptMade;
     }

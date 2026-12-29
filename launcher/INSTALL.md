@@ -100,6 +100,8 @@ also type these in the game's chat:
   install any Ashita v4 add-on from its GitHub page or a zip. Add-ons run as programs, so only install ones you trust.
 - **OPTIONS:** screen size, window mode, backups of your characters, and restoring them. **Reset progress** removes all
   merits, job points, unlocked jobs and upgrades, after making a backup.
+  With a separate copy of the game, the launcher also writes the growing defense of a run's armor into the item
+  descriptions there. The last box under Screen turns that off, and the next PLAY puts the old texts back.
 - **SETUP:** **Update server** and **Update Ashita**. Nothing updates by itself. The launcher backs up your characters
   before every server update.
 

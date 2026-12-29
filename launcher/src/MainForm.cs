@@ -372,25 +372,27 @@ namespace Roguelite
             keep.CheckedChanged += (_, e) => { Config.KeepWorldRunning = keep.Checked; world.Install.Save(); };
             var move = Look.Check("Animate this window", 0, 136, 500, Config.Animate);
             move.CheckedChanged += (_, e) => { Config.Animate = banner.Moving = scene.Moving = move.Checked; world.Install.Save(); };
-            var backup = Look.Button("Back up now", 0, 200, 150, (_, e) => Do(world.Backup));
-            var restore = Look.Button("Restore...", 158, 200, 150, (_, e) =>
+            var texts = Look.Check("Show the growing defense of armor in its description (only in a separate copy of the game)", 0, 160, 800, Config.ItemTexts);
+            texts.CheckedChanged += (_, e) => { Config.ItemTexts = texts.Checked; world.Install.Save(); };
+            var backup = Look.Button("Back up now", 0, 224, 150, (_, e) => Do(world.Backup));
+            var restore = Look.Button("Restore...", 158, 224, 150, (_, e) =>
             {
                 using (var pick = new OpenFileDialog { Filter = "Backup|*.sql", InitialDirectory = Directory.Exists(world.Install.Backups) ? world.Install.Backups : world.Install.Root })
                     if (pick.ShowDialog(this) == DialogResult.OK && MessageBox.Show(this, "Replace every character and the whole world with this backup?\n\nThe world as it is now is backed up first.", App.Name, MessageBoxButtons.YesNo) == DialogResult.Yes) Do(to => world.Restore(pick.FileName, to));
             });
-            var account = Look.Button("Show login", 0, 272, 150, (_, e) => MessageBox.Show(this, Config.Login == "" ? "The account is made during INSTALL." : "You never need to type these. The launcher logs you in.\n\nName: " + Config.Login + "\nPassword: " + Config.Password, App.Name));
-            var give = Look.Button("Add test points", 328, 200, 150, (_, e) => Upgrade(to => { world.OpenProgress(to); world.Progress.Give(500, 5000); to.Say("Added 500 merits, and 5,000 job points for every job."); }));
-            var reset = Look.Button("Reset progress", 486, 200, 150, (_, e) =>
+            var account = Look.Button("Show login", 0, 296, 150, (_, e) => MessageBox.Show(this, Config.Login == "" ? "The account is made during INSTALL." : "You never need to type these. The launcher logs you in.\n\nName: " + Config.Login + "\nPassword: " + Config.Password, App.Name));
+            var give = Look.Button("Add test points", 328, 224, 150, (_, e) => Upgrade(to => { world.OpenProgress(to); world.Progress.Give(500, 5000); to.Say("Added 500 merits, and 5,000 job points for every job."); }));
+            var reset = Look.Button("Reset progress", 486, 224, 150, (_, e) =>
             {
                 if (MessageBox.Show(this, "Start over? This removes all merits and job points, and every job and upgrade you unlocked or purchased with them.\n\nYour characters and companions stay. Companions with a job that is locked again become Warriors, and those who no longer fit in the party stay at home.\n\nThe launcher makes a backup first.", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
                     Do(world.ResetProgress);
             });
             panel.Controls.AddRange(new Control[]
             {
-                Look.Label("Lasting progress", 328, 176, 300, 18, Look.Bright), give, reset,
-                Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move,
-                Look.Label("Characters and world", 0, 176, 300, 18, Look.Bright), backup, restore,
-                Look.Label("More", 0, 248, 300, 18, Look.Bright), account, Look.Button("Open folder", 158, 272, 150, (_, e) => Look.Open(world.Install.Root))
+                Look.Label("Lasting progress", 328, 200, 300, 18, Look.Bright), give, reset,
+                Look.Label("Screen", 0, 0, 300, 18, Look.Bright), Look.Label("Size", 0, 28, 160), size, Look.Label("Mode", 0, 56, 160), mode, Look.Label("3D quality", 0, 84, 160), depth, keep, move, texts,
+                Look.Label("Characters and world", 0, 200, 300, 18, Look.Bright), backup, restore,
+                Look.Label("More", 0, 272, 300, 18, Look.Bright), account, Look.Button("Open folder", 158, 296, 150, (_, e) => Look.Open(world.Install.Root))
             });
             lockable.AddRange(new Control[] { backup, restore, give, reset });
         }

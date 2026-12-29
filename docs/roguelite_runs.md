@@ -15,13 +15,18 @@ close the game. Only `!run start` opens it at other times.
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run gear` | Changes what companions wear of the armor you found. The crystal offers it too |
-| `!run end` | Ends the run. The crystal offers this too, with everything earned kept |
+| `!run end` | Ends the run and shows the results. The crystal offers this too, with everything earned kept |
+| `!run finish` | Leaves the results |
 
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
-- Clearing a room gets everyone up, heals them and brings them to the level that the next room is made for.
+- Most EXP comes from enemies, which give five times the usual amount, and from side objectives. Clearing a room gives
+  some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
+- Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
+- The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
+  player has left. Doors stay.
 - A cleared room leaves an upgrade chest, a gear chest and a crystal beside the player. None of them opens by itself.
 - Small areas give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
@@ -37,6 +42,25 @@ close the game. Only `!run start` opens it at other times.
 Each enemy pays 1 job point, and each cleared room pays job points and merits. Every job in the party
 gets the full amount. Rewards are saved at once and are kept when the run is lost. An account that never
 had merits is topped up to 10 at the end of its first run.
+
+## Results
+
+A run is over once the last room is left, the player ends it, or everyone is down. Then the state is `RESULTS`: the
+player can't walk, no enemy is left, and the run window shows the results. Its button sends `!run finish`, which takes
+back the gear and brings the player home. Without the window a menu does the same. After a defeat this happens at the
+home point. Everything earned is already saved by then, so leaving the game loses nothing.
+
+## Bonus objectives
+
+Each small room and boss arena has one bonus objective at random, never the same twice in a row. It pays a quarter of
+the job points of the room and adds one option to its chest. It can be finished until the player leaves, except for
+the first one. They are in `scripts/globals/roguelite_bonus.lua`.
+
+| Objective | Done when |
+| --- | --- |
+| Nobody falls | Nobody was down until the room was cleared |
+| Find the secret chest | The player is next to it. It is a chest with boons, which is the whole reward. Small rooms only |
+| A skillchain | The party made the one that is named. From the second room, if the player and a companion can make one |
 
 ## Upgrade chests
 
@@ -124,6 +148,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_augments.lua` | Random augments, their numbers and odds |
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |
 | `scripts/globals/roguelite.lua` | The run |
+| `scripts/globals/roguelite_bonus.lua` | Bonus objectives |
 | `scripts/globals/roguelite_ui.lua` | What the run window is told |
 | `scripts/commands/run.lua` | The command |
 | `launcher/addons/roguelite/` | The run window |

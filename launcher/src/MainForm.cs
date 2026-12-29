@@ -181,7 +181,7 @@ namespace Roguelite
             playInfo = new Columns(90) { Bounds = new Rectangle(20, 259, 400, 52) };
             play = Look.Button("PLAY", 520, 338, 360, (_, e) => PressPlay(), 64);
             play.Font = Look.Big; play.ForeColor = Look.Bright;
-            playText = Look.Label("", 425, 410, 550, 20, Look.White); playText.TextAlign = ContentAlignment.MiddleCenter; playText.Font = Look.Bold;
+            playText = Look.Label("", 425, 410, 550, 40, Look.White); playText.TextAlign = ContentAlignment.TopCenter; playText.Font = Look.Bold;
             panel.Controls.AddRange(new Control[] { play, playText, playInfo });
         }
 

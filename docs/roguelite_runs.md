@@ -21,7 +21,9 @@ opens it at other times.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
 - A cleared room leaves an upgrade chest and a crystal beside the player. Neither opens by itself.
 - Small areas give the map of their zone.
-- There is no gear in a run yet, so everyone gets a bonus in its place (`xi.roguelite.gearMods`).
+- Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
+  ends. What they wore before comes off at the start, and stays in the bag.
+- Runs give no other gear yet, so everyone takes less damage in its place (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
 - Exits are closed.
@@ -56,6 +58,7 @@ kept.
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
+| `scripts/globals/roguelite_gear.lua` | Starting gear |
 | `scripts/globals/roguelite.lua` | The run |
 | `scripts/commands/run.lua` | The command |
 | `scripts/tests/systems/roguelite/run.lua` | Tests |

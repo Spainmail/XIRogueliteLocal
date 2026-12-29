@@ -269,6 +269,51 @@ describe('Roguelite run', function()
         casket:called(0)
     end)
 
+    it('has starting gear that every race and job can wear', function()
+        for race = xi.race.HUME_M, xi.race.GALKA do
+            for job in pairs(xi.roguelite.startingWeapons) do
+                local other = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, race = race, job = job, level = 1 })
+                assert(xi.roguelite.giveKit(other), string.format('race %d and job %d lack something', race, job))
+                xi.roguelite.takeKit(other)
+            end
+        end
+    end)
+
+    it('dresses everyone for the run, and takes it back', function()
+        player:addItem(xi.item.BRONZE_AXE) -- Owned before, so it stays
+        start()
+
+        for _ = 1, 2 do
+            local party = player:getPartyWithTrusts()
+            assert(#party == 3, 'the companions are missing')
+            for _, member in ipairs(party) do
+                for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
+                    assert(member:getEquipID(piece.slot) == piece.item, string.format('%s wears %d in slot %d', member:getName(), member:getEquipID(piece.slot), piece.slot))
+                    assert(member:getItemCount(piece.item) == (piece.quantity or 1), string.format('%s has too many of %d', member:getName(), piece.item))
+                end
+            end
+
+            if getRun().room == 1 then
+                kill(getEnemies())
+                wait(20)
+                assert(xi.roguelite.nextRoom(player), 'could not go on')
+                wait(12)
+            end
+        end
+
+        local party = player:getPartyWithTrusts()
+        xi.roguelite.endRun(player)
+        for _, member in ipairs(party) do
+            for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
+                if piece.item ~= xi.item.BRONZE_AXE then
+                    assert(member:getItemCount(piece.item) == 0, string.format('%s kept %d', member:getName(), piece.item))
+                end
+            end
+        end
+
+        assert(player:getItemCount(xi.item.BRONZE_AXE) == 1, 'took an axe that was there before')
+    end)
+
     it('goes through every room and back', function()
         start()
 
@@ -319,7 +364,7 @@ describe('Roguelite run', function()
 
         assert(#player:getPartyWithTrusts() == 3, 'the companions are missing')
         for _, member in ipairs(player:getPartyWithTrusts()) do
-            assert(member:getMod(xi.mod.HP) >= xi.roguelite.gearMods[xi.mod.HP] + 30, string.format('%s has %d extra HP', member:getName(), member:getMod(xi.mod.HP)))
+            assert(member:getMod(xi.mod.HP) >= 30, string.format('%s has %d extra HP', member:getName(), member:getMod(xi.mod.HP)))
             assert(member:getMod(xi.mod.STR) >= 2, string.format('%s has no STR', member:getName()))
         end
     end)

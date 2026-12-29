@@ -3,6 +3,7 @@
 -- A run is a fixed row of rooms for one player and their companions. The rooms are in roguelite_rooms.lua.
 -- See docs/roguelite_runs.md
 -----------------------------------
+require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
 -----------------------------------
@@ -468,6 +469,10 @@ xi.roguelite.onInstanceCreatedCallback = function(player, instance)
 end
 
 local function finishRun(player, run)
+    for _, member in ipairs(getMembers(player)) do
+        xi.roguelite.takeKit(member)
+    end
+
     xi.roguelite.runs[player:getID()]   = nil
     xi.roguelite.offers[player:getID()] = true
     player:setCharVar(roomVar, 0)
@@ -665,6 +670,13 @@ end
 -- Purchased merit upgrades, and those from chests. A zone change makes everyone anew, so nothing has to be taken away again.
 local function prepareMember(member, run)
     member:setLocalVar(preparedVar, 1)
+
+    if not run.kits[member:getID()] then
+        run.kits[member:getID()] = true
+        if not xi.roguelite.giveKit(member) and not member:isCompanion() then
+            member:printToPlayer('Your bag has no room for all of the starting gear.', xi.msg.channel.SYSTEM_3)
+        end
+    end
 
     for mod, value in pairs(xi.roguelite.gearMods) do
         member:addMod(mod, value)
@@ -1189,6 +1201,7 @@ xi.roguelite.start = function(player, companions)
         earlyChest = player:useRogueliteUpgrade('early_chest'),
         copies     = {}, -- Of the upgrades from chests, by id
         chests     = {},
+        kits       = {}, -- Who has their starting gear, by character id
         ticks      = 0,
         firstRun   = player:getRogueliteMerits() == nil,
         points     = 0,

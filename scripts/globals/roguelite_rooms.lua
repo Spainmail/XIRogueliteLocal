@@ -159,10 +159,7 @@ xi.roguelite.avatars =
 -- Stands in for the gear that runs don't give yet. Everyone in the party has these. Take them out once there is gear.
 xi.roguelite.gearMods =
 {
-    [xi.mod.DMG ] = -3000, -- Damage taken, in hundredths of a percent
-    [xi.mod.ATTP] = 30,
-    [xi.mod.HP  ] = 25,
-    [xi.mod.ACC ] = 10,
+    [xi.mod.DMG] = -3000, -- Damage taken, in hundredths of a percent
 }
 
 -- What a purchased merit upgrade does to everyone in the party, for each rank.

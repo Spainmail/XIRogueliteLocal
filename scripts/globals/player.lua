@@ -42,6 +42,8 @@ local startingJobGear =
 xi = xi or {}
 xi.player = {}
 
+xi.player.startingRaceInfo = startingRaceInfo
+
 xi.player.charCreate = function(player)
     local race       = player:getRace()
     local raceInfo   = startingRaceInfo[race]

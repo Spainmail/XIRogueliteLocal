@@ -18,7 +18,7 @@ require('common');
 local imgui     = require('imgui');
 local settings  = require('settings');
 local banner    = require('banner');
-local icons     = require('icons');
+local items     = require('items');
 local protocol  = require('protocol');
 local volume    = require('volume');
 local window    = require('window');
@@ -105,6 +105,8 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         local state = text and protocol.parse(text);
         if (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
+        elseif (state and state.show) then
+            window.open_boons(state.show);
         elseif (state and state.banner) then
             banner.add(state.banner);
         elseif (state) then
@@ -149,7 +151,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     end
 
     banner.render(now);
-    if (window.render(roguelite.state, send, icons.get, now)) then
+    if (window.render(roguelite.state, send, items, now)) then
         roguelite.settings.minimized    = window.minimized;
         roguelite.settings.x            = window.position[1];
         roguelite.settings.y            = window.position[2];

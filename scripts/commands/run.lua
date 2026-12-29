@@ -20,7 +20,7 @@ local usage =
     '!run end: gives up',
 }
 
--- The run window uses ui, pick, open and wear, see scripts/globals/roguelite_ui.lua
+-- The run window uses ui, pick, open, wear and track, see scripts/globals/roguelite_ui.lua
 commandObj.onTrigger = function(player, action, first, second)
     if not action then
         xi.roguelite.printStatus(player)
@@ -43,6 +43,8 @@ commandObj.onTrigger = function(player, action, first, second)
         if not xi.roguelite.wearFromWindow(player, first or 0, second or 0) then
             player:printToPlayer('That can\'t be put on now. Nobody can change during a fight.')
         end
+    elseif action == 'track' then
+        xi.roguelite.trackObjective(player, first or 0)
     elseif action == 'open' then
         xi.roguelite.openGearChestAt(player, first or 0)
     elseif action == 'pick' then

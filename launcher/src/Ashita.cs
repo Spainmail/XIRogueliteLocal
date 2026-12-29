@@ -96,7 +96,7 @@ namespace Roguelite
         }
 
         // ---- the start-up script ----
-        static readonly string[] SwitchedOnOnce = { "recast" };
+        static readonly string[] SwitchedOnOnce = { "recast" }, PluginsOnOnce = { "minimap" };
         static readonly Regex Load = new Regex(@"^\s*/(?:(addon)\s+)?load\s+(\S+)", RegexOptions.IgnoreCase);
 
         /// <summary>The run window comes with the server, so that the two always fit together. Servers before it have none.</summary>
@@ -132,6 +132,12 @@ namespace Roguelite
             foreach (var name in SwitchedOnOnce.Where(n => !Config.Offered.Contains(n) && FindMain(n) != null))
             {
                 Switch(name, false, true);
+                Config.Offered.Add(name);
+            }
+
+            foreach (var name in PluginsOnOnce.Where(n => !Config.Offered.Contains(n) && File.Exists(At("plugins", n + ".dll"))))
+            {
+                Switch(name, true, true);
                 Config.Offered.Add(name);
             }
 

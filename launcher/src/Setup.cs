@@ -44,7 +44,7 @@ namespace Roguelite
                 Make("Ashita and xiloader", Ashita.Installed),
                 Make("Microsoft runtimes", Runtimes().Count == 0),
                 Make("MariaDB database", Database.Installed && Directory.Exists(Install.DbData)),
-                Make("Game server", Server.Installed, Server.Installed ? Server.Version : null),
+                Make("Game server", Server.Installed, Server.Installed ? Server.Version + (Server.Differs == null ? "" : " - not the same version as the launcher") : null),
                 Make("World and account", Config.DbReady && !Config.DbUpdatePending, Config.DbReady && Config.DbUpdatePending ? "update waiting" : null)
             };
         }
@@ -208,6 +208,7 @@ namespace Roguelite
             if (Ashita.GameRunning) throw new PlayerException("A game started with xiloader is already open. Close it first.");
             var old = Game.TooOld(Config.FfxiDir, Server.ClientVersion);
             if (old != null) throw new PlayerException(old);
+            if (Server.Differs != null) to.Say(Server.Differs);
             var keep = false;
             try
             {

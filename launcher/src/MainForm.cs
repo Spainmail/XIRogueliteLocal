@@ -190,6 +190,7 @@ namespace Roguelite
             if (playing) { if (!Ashita.GameRunning || MessageBox.Show(this, "Stop the world while you are playing? You will be disconnected.", App.Name, MessageBoxButtons.YesNo) == DialogResult.Yes) { Say("Stopping..."); work?.Cancel(); } return; }
             if (work != null) return;
             if (!world.Ready) { Show("SETUP"); return; }
+            if (world.Server.Differs != null && MessageBox.Show(this, world.Server.Differs + "\n\nNew things will be missing or not work until both are the same version. Play anyway?", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { Show("SETUP"); return; }
             playing = true;
             Do(world.Play, () => { if (NeedsProgress) Show(page); });   // the run may have paid something
         }
@@ -199,7 +200,7 @@ namespace Roguelite
             var ready = world.Ready;
             play.Text = playing ? "STOP" : ready ? "PLAY" : "SET UP";
             play.Enabled = playing || work == null;
-            playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? "" : "Not installed yet.";
+            playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? world.Server.Differs ?? "" : "Not installed yet.";
             party.Fresh();
             var mine = world.Progress;
             scene.Bare = !ready || mine == null;

@@ -196,7 +196,11 @@ describe('Roguelite job bonuses', function()
                         wait(1)
                     end
 
-                    if petIds[job] and not usedWithoutPet[effect.ability] and not player:getPet() then
+                    if
+                        petIds[job] and
+                        not usedWithoutPet[effect.ability] and
+                        not player:getPet()
+                    then
                         player:spawnPet(petIds[job])
                         wait(1)
                     end
@@ -206,7 +210,10 @@ describe('Roguelite job bonuses', function()
                     elseif effect.ability == xi.jobAbility.KONZEN_ITTAI then
                         player.actions:engage(enemy)
                         wait(1)
-                    elseif effect.ability == xi.jobAbility.SPUR or effect.ability == xi.jobAbility.RUN_WILD then
+                    elseif
+                        effect.ability == xi.jobAbility.SPUR or
+                        effect.ability == xi.jobAbility.RUN_WILD
+                    then
                         player:petAttack(enemy)
                         wait(1)
                     elseif effect.ability == xi.jobAbility.FOLD then

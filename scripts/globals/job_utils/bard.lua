@@ -24,7 +24,7 @@ end
 -- Ability Use Functions
 -----------------------------------
 xi.job_utils.bard.useSoulVoice = function(player, target, ability)
-    player:addStatusEffect(xi.effect.SOUL_VOICE, { power = 1, duration = 180, origin = player })
+    player:addStatusEffect(xi.effect.SOUL_VOICE, { power = 1, duration = 180 + player:getLocalVar(xi.roguelite.jobBonusVar.SOUL_VOICE_DURATION), origin = player })
 
     return xi.effect.SOUL_VOICE
 end

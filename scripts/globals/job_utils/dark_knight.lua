@@ -114,7 +114,7 @@ xi.job_utils.dark_knight.useNetherVoid = function(player, target, ability)
 end
 
 xi.job_utils.dark_knight.useScarletDelirium = function(player, target, ability)
-    local duration = 90 + player:getJobPointLevel(xi.jp.SCARLET_DELIRIUM_DURATION)
+    local duration = 90 + player:getJobPointLevel(xi.jp.SCARLET_DELIRIUM_DURATION) + player:getLocalVar(xi.roguelite.jobBonusVar.SCARLET_DELIRIUM_DURATION)
 
     player:addStatusEffect(xi.effect.SCARLET_DELIRIUM, { duration = duration, origin = player })
 

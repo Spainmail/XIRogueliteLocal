@@ -58,7 +58,7 @@ end
 -----------------------------------
 
 xi.job_utils.blue_mage.useAzureLore = function(player, target, ability, action)
-    player:addStatusEffect(xi.effect.AZURE_LORE, { duration = 30, origin = player })
+    player:addStatusEffect(xi.effect.AZURE_LORE, { duration = 30 + player:getLocalVar(xi.roguelite.jobBonusVar.AZURE_LORE_DURATION), origin = player })
 
     return xi.effect.AZURE_LORE
 end

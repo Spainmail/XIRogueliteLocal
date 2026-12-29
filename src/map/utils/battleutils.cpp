@@ -4275,6 +4275,7 @@ void applyCharm(CBattleEntity* PCharmer, CBattleEntity* PVictim, timer::duration
         // set the mobs ai to petAi
         PCharmer->PPet->PAI->SetController(std::make_unique<CPetController>(PMob));
         PCharmer->PPet->charmTime = timer::now() + charmTime;
+        PCharmer->applyPetModifiers(PMob);
 
         // this will make him transition back to roaming if sleeping
         PCharmer->PPet->animation = xi::Animation::None;

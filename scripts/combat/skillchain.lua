@@ -111,7 +111,7 @@ xi.combat.skillchain.calculateSkillchainDamage = function(actor, target, baseDam
     local magicTakenMultiplier = xi.combat.damage.calculateDamageAdjustment(target, false, true, false, false)
 
     -- Unconfirmed order.
-    local inninMultiplier      = 1 + actor:getMerit(xi.merit.INNIN_EFFECT) / 100
+    local inninMultiplier      = 1 + (actor:hasStatusEffect(xi.effect.INNIN) and actor:getMerit(xi.merit.INNIN_EFFECT) or 0) / 100
     local sengikoriMultiplier  = 1 + target:getMod(xi.mod.SENGIKORI_SC_DMG_DEBUFF) / 100
 
     -- Apply multipliers in order and floor after each step.

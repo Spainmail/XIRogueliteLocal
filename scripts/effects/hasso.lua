@@ -9,7 +9,7 @@ local effectObject = {}
 effectObject.onEffectGain = function(target, effect)
     effect:addMod(xi.mod.TWOHAND_STR, effect:getPower())
     effect:addMod(xi.mod.TWOHAND_HASTE_ABILITY, 1000)
-    effect:addMod(xi.mod.TWOHAND_ACC, 10)
+    effect:addMod(xi.mod.TWOHAND_ACC, 10 + target:getLocalVar(xi.roguelite.jobBonusVar.HASSO_ACCURACY))
 
     -- SAM main job bonus: Hasso occasionally triggers Zanshin after landing normal attacks
     if target:getMainJob() == xi.job.SAM then

@@ -36,7 +36,7 @@ abilityObject.onUseAbility = function(player, target, ability)
     player:resetRecast(xi.recast.ABILITY, 228)
     player:resetRecast(xi.recast.ABILITY, 231)
     player:resetRecast(xi.recast.ABILITY, 232)
-    player:addStatusEffect(xi.effect.TABULA_RASA, { power = math.floor(helixbonus * 1.5), duration = 180, origin = player, subPower = math.floor(regenbonus * 1.5) })
+    player:addStatusEffect(xi.effect.TABULA_RASA, { power = math.floor(helixbonus * 1.5), duration = 180 + player:getLocalVar(xi.roguelite.jobBonusVar.TABULA_RASA_DURATION), origin = player, subPower = math.floor(regenbonus * 1.5) })
 
     return xi.effect.TABULA_RASA
 end

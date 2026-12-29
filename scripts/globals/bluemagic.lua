@@ -214,6 +214,19 @@ local getTPBonus = function(caster, params)
 end
 
 ---@param caster CBaseEntity
+---@param target CBaseEntity
+---@param params blueSkillParams
+---@return number
+local getCorrelationMultiplier = function(caster, target, params)
+    local multiplier = xi.combat.damage.ecosystemMultiplier(caster, target, params.ecosystem or 0)
+    if multiplier > 1 then
+        multiplier = multiplier + caster:getLocalVar(xi.roguelite.jobBonusVar.MONSTER_CORRELATION) / 100
+    end
+
+    return multiplier
+end
+
+---@param caster CBaseEntity
 ---@param params blueSkillParams
 ---@return number
 local getWSCBonuses = function(caster, params)
@@ -278,7 +291,7 @@ local function getPhysicalBlueMagicBaseDamage(caster, target, spell, params, isC
     wsc = wsc + wsc * bonusWSC -- Bonus WSC from AF3/CA
 
     -- Final D
-    return math.floor(baseDamage + fStr + wsc)
+    return math.floor((baseDamage + fStr + wsc) * (1 + caster:getLocalVar(xi.roguelite.jobBonusVar.BLUE_PHYSICAL) / 100))
 end
 
 ---@class blueReturnInfo
@@ -694,7 +707,7 @@ xi.spells.blue.usePhysicalSpell = function(caster, target, spell, params, action
     end
 
     -- Monster correlation
-    local correlationBonus = xi.combat.damage.ecosystemMultiplier(caster, target, params.ecosystem or 0) - 1
+    local correlationBonus = getCorrelationMultiplier(caster, target, params) - 1
 
     -- Azure Lore
     if params.hasAzureLore then
@@ -871,7 +884,7 @@ xi.spells.blue.useMagicalSpell = function(caster, target, spell, params, action)
     end
 
     -- Monster correlation
-    local correlationBonus = xi.combat.damage.ecosystemMultiplier(caster, target, params.ecosystem or 0) - 1
+    local correlationBonus = getCorrelationMultiplier(caster, target, params) - 1
 
     -- Data
     local spellId          = spell:getID()
@@ -1070,7 +1083,7 @@ xi.spells.blue.useBreathSpell = function(caster, target, spell, params, action)
     }
 
     -- Multipliers
-    local correlationMultiplier       = xi.combat.damage.ecosystemMultiplier(caster, target, params.ecosystem or 0)
+    local correlationMultiplier       = getCorrelationMultiplier(caster, target, params)
     local breathSDT                   = 1 + caster:getMod(xi.mod.BREATH_DMG_DEALT) / 100
     local absorb                      = xi.spells.damage.calculateAbsorption(target, spellElement, false, true, false, true)
     local nullify                     = xi.spells.damage.calculateNullification(target, spellElement, false, true, false, true)

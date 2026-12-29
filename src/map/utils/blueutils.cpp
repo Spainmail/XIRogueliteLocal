@@ -324,7 +324,7 @@ auto GetTotalBlueMagicPoints(CCharEntity* PChar) -> uint8
     else
     {
         uint8 points = std::clamp(((level - 1) / 10) * 5 + 10, 0, 55);
-        if (level >= 75)
+        if (level >= 75 || PChar->runBonuses)
         {
             points = points + PChar->PMeritPoints->GetMeritValue(xi::Merit::Assimilation, PChar);
         }

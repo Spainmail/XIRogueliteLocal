@@ -2166,7 +2166,7 @@ void CBattleEntity::delPetModifiers(std::vector<CPetModifier>* modList)
     }
 }
 
-void CBattleEntity::applyPetModifiers(CPetEntity* PPet)
+void CBattleEntity::applyPetModifiers(CBattleEntity* PPet)
 {
     TracyZoneScoped;
 
@@ -2183,7 +2183,7 @@ void CBattleEntity::applyPetModifiers(CPetEntity* PPet)
     }
 }
 
-void CBattleEntity::removePetModifiers(CPetEntity* PPet)
+void CBattleEntity::removePetModifiers(CBattleEntity* PPet)
 {
     TracyZoneScoped;
 

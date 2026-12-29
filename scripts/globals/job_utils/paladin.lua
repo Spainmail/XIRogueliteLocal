@@ -127,23 +127,24 @@ xi.job_utils.paladin.useIntervene = function(player, target, ability)
         damage = 67 + damage
     end
 
-    damage = damage * jpValue
+    damage = math.floor(damage * jpValue)
+    damage = utils.handleStoneskin(target, damage, xi.attackType.PHYSICAL)
 
-    target:addStatusEffect(xi.effect.INTERVENE, { power = 1, duration = 30, origin = player })
     target:takeDamage(damage, player, xi.attackType.PHYSICAL, xi.damageType.BLUNT)
     target:updateEnmityFromDamage(player, damage)
+    target:addStatusEffect(xi.effect.INTERVENE, { power = 1, duration = 30, origin = player })
 
     return damage
 end
 
 xi.job_utils.paladin.useInvincible = function(player, target, ability)
-    player:addStatusEffect(xi.effect.INVINCIBLE, { power = 1, duration = 30, origin = player })
+    player:addStatusEffect(xi.effect.INVINCIBLE, { power = 1, duration = 30 + player:getLocalVar(xi.roguelite.jobBonusVar.INVINCIBLE_DURATION), origin = player })
 
     return xi.effect.INVINCIBLE
 end
 
 xi.job_utils.paladin.useMajesty = function(player, target, ability)
-    player:addStatusEffect(xi.effect.MAJESTY, { power = 25, duration = 180, origin = player })
+    player:addStatusEffect(xi.effect.MAJESTY, { power = 25, duration = 180 + player:getLocalVar(xi.roguelite.jobBonusVar.MAJESTY_DURATION), origin = player })
 
     return xi.effect.MAJESTY
 end
@@ -160,7 +161,7 @@ end
 xi.job_utils.paladin.useRampart = function(player, target, ability)
     local duration = 30 + player:getMod(xi.mod.RAMPART_DURATION)
 
-    target:addStatusEffect(xi.effect.RAMPART, { power = 2500, duration = duration, origin = player })
+    target:addStatusEffect(xi.effect.RAMPART, { power = 2500, duration = duration, origin = player, subPower = player:getLocalVar(xi.roguelite.jobBonusVar.RAMPART_INTERRUPTION) })
 
     return xi.effect.RAMPART
 end

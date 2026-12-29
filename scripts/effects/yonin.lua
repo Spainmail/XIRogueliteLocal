@@ -10,6 +10,9 @@ effectObject.onEffectGain = function(target, effect) -- power = 30 initially
     effect:addMod(xi.mod.ENMITY, effect:getPower())
     effect:addMod(xi.mod.YONIN_UTSUSEMI_ENMITY, 1)
 
+    -- From the launcher's upgrades. This part doesn't wear off over time.
+    effect:addMod(xi.mod.ENMITY, target:getLocalVar(xi.roguelite.jobBonusVar.YONIN_ENMITY))
+
     local yoninMerits = target:getMerit(xi.merit.YONIN_EFFECT)
     if yoninMerits ~= 0 then
         effect:addMod(xi.mod.HP, yoninMerits)

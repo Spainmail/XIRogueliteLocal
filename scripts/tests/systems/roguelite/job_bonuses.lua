@@ -7,7 +7,10 @@ describe('Roguelite job bonuses', function()
     local player
     local bonusObjectives = xi.roguelite.bonusObjectives
     local var             = xi.roguelite.jobBonusVar
-    local jobs            = { xi.job.WAR, xi.job.MNK, xi.job.WHM, xi.job.BLM, xi.job.RDM, xi.job.THF, xi.job.RNG }
+    local jobs            = {}
+    for job = xi.job.WAR, xi.job.SCH do
+        table.insert(jobs, job)
+    end
 
     local function wait(seconds)
         for _ = 1, seconds do
@@ -19,18 +22,42 @@ describe('Roguelite job bonuses', function()
 
     local usedOnEnemy = set
     {
+        xi.jobAbility.ANGON,
+        xi.jobAbility.BLADE_BASH,
         xi.jobAbility.BOUNTY_SHOT,
         xi.jobAbility.BULLY,
         xi.jobAbility.DESPOIL,
+        xi.jobAbility.DRAGON_BREAKER,
         xi.jobAbility.ENMITY_DOUSE,
+        xi.jobAbility.FERAL_HOWL,
+        xi.jobAbility.INTERVENE,
+        xi.jobAbility.KONZEN_ITTAI,
         xi.jobAbility.LARCENY,
+        xi.jobAbility.SOUL_JUMP,
+        xi.jobAbility.SPIRIT_JUMP,
         xi.jobAbility.TOMAHAWK,
+        xi.jobAbility.VENTRILOQUY,
     }
 
     local usedOnOthers = set
     {
         xi.jobAbility.DEVOTION,
         xi.jobAbility.MARTYR,
+        xi.jobAbility.SHIKIKOYO,
+    }
+
+    local usedWithoutPet = set
+    {
+        xi.jobAbility.BESTIAL_LOYALTY,
+        xi.jobAbility.DEUS_EX_AUTOMATA,
+    }
+
+    local petIds =
+    {
+        [xi.job.BST] = xi.petId.HARE_FAMILIAR,
+        [xi.job.DRG] = xi.petId.WYVERN,
+        [xi.job.PUP] = xi.petId.HARLEQUIN_FRAME,
+        [xi.job.SMN] = xi.petId.CARBUNCLE,
     }
 
     local function buyNothing()
@@ -59,6 +86,8 @@ describe('Roguelite job bonuses', function()
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             member:setLevel(level)
         end
+
+        xi.roguelite.onLevelUp(player)
 
         wait(2)
         assert(player:getMainJob() == job and player:getMainLvl() == level, 'the wrong job or level')
@@ -131,6 +160,11 @@ describe('Roguelite job bonuses', function()
             start(job, 75)
             wearBow()
 
+            local used
+            player:addListener('ABILITY_USE', 'TEST_USED', function(user, target, ability)
+                used = ability:getID()
+            end)
+
             local enemy = getEnemy()
             for name, effect in pairs(xi.roguelite.jobEffects) do
                 local isBought = false
@@ -141,8 +175,7 @@ describe('Roguelite job bonuses', function()
                 if effect.ability and isBought then
                     assert(player:knowsAbility(effect.ability), string.format('%s is not known', name))
 
-                    local ability = GetAbility(effect.ability)
-                    local target  = player
+                    local target = player
                     if usedOnEnemy[effect.ability] then
                         target = enemy
                     elseif usedOnOthers[effect.ability] then
@@ -153,13 +186,206 @@ describe('Roguelite job bonuses', function()
                     enemy:setPos(player:getXPos() + 2, player:getYPos(), player:getZPos())
                     player:resetRecasts()
                     player:setHP(player:getMaxHP())
+                    player:setMP(player:getMaxMP())
+                    player:setTP(2000)
+                    if usedWithoutPet[effect.ability] and player:getPet() then
+                        player:despawnPet()
+                        wait(1)
+                    elseif petIds[job] and not usedWithoutPet[effect.ability] and not player:getPet() then
+                        player:spawnPet(petIds[job])
+                        wait(1)
+                    end
+
+                    if effect.ability == xi.jobAbility.VENTRILOQUY then
+                        enemy:addEnmity(player:getPet(), 100, 100)
+                    elseif effect.ability == xi.jobAbility.KONZEN_ITTAI then
+                        player.actions:engage(enemy)
+                        wait(1)
+                    elseif effect.ability == xi.jobAbility.SPUR then
+                        player:petAttack(enemy)
+                        wait(1)
+                    elseif effect.ability == xi.jobAbility.FOLD then
+                        player.actions:useAbility(player, xi.jobAbility.CHAOS_ROLL)
+                        wait(3)
+                    end
+
                     player.actions:useAbility(target, effect.ability)
                     wait(3)
-                    assert(player:hasRecast(xi.recast.ABILITY, ability:getRecastID(), 0), string.format('%s could not be used', name))
+                    assert(used == effect.ability, string.format('%s could not be used', name))
                 end
             end
         end)
     end
+
+    it('strengthen the pets of beastmasters, also charmed ones', function()
+        buyAll(xi.job.BST)
+        start(xi.job.BST, 75)
+        local totals = {}
+        for _, bonus in ipairs(xi.roguelite.runs[player:getID()].bonuses) do
+            for name, value in pairs(bonus.effects) do
+                totals[name] = (totals[name] or 0) + value
+            end
+        end
+
+        assert(totals['Pet: attack'], 'the list has changed')
+        player:spawnPet(xi.petId.HARE_FAMILIAR)
+        wait(1)
+        assert(player:getPet():getMod(xi.mod.ATT) >= totals['Pet: attack'], 'no attack for the hare')
+        player:despawnPet()
+        wait(1)
+
+        local enemy  = getEnemy()
+        local attack = enemy:getMod(xi.mod.ATT)
+        player:charm(enemy, 60)
+        assert(enemy:getMod(xi.mod.ATT) == attack + totals['Pet: attack'], 'no attack for a charmed enemy')
+        player:despawnPet() -- As Leave does
+        wait(1)
+        assert(enemy:getMod(xi.mod.ATT) == attack, 'the enemy kept the attack')
+    end)
+
+    it('teach a summoner new avatars', function()
+        buyAll(xi.job.SMN)
+        start(xi.job.SMN, 75)
+        assert(player:hasSpell(xi.magic.spell.CAIT_SITH) and player:hasSpell(xi.magic.spell.SIREN), 'an avatar is missing')
+    end)
+
+    it('give a blue mage more points for spells', function()
+        start(xi.job.BLU, 50)
+        local points = player:getMerit(xi.merit.ASSIMILATION)
+        buyAll(xi.job.BLU)
+        local run = xi.roguelite.runs[player:getID()]
+        run.bonuses = player:getRogueliteBonuses()
+        run.jobBonuses[player:getID()] = nil
+        xi.roguelite.updateJobBonuses(player, run)
+        assert(player:getMerit(xi.merit.ASSIMILATION) > points, 'no points')
+    end)
+
+    it('let Soul Enslavement take TP with every hit', function()
+        start(xi.job.DRK, 75)
+        local enemy = getEnemy()
+        enemy:setMod(xi.mod.EVA, -500)
+        enemy:setMod(xi.mod.REGAIN, 0)
+        player:addStatusEffect(xi.effect.SOUL_ENSLAVEMENT, { duration = 60, origin = player })
+        enemy:setTP(3000)
+        player.actions:engage(enemy)
+        for _ = 1, 10 do
+            wait(1)
+            if enemy:getTP() < 3000 then
+                break
+            end
+        end
+
+        assert(enemy:getTP() < 2900, string.format('%d TP left', enemy:getTP()))
+        assert(player:getTP() > 100, string.format('only %d TP', player:getTP()))
+    end)
+
+    it('let Cutting Cards shorten the wait for two-hour abilities', function()
+        start(xi.job.COR, 75)
+        player:addRecast(xi.recast.ABILITY, xi.recastID.SPECIAL, 1000)
+        player:shortenRecast(xi.recast.ABILITY, xi.recastID.SPECIAL, 50)
+        assert(player:hasRecast(xi.recast.ABILITY, xi.recastID.SPECIAL, 0), 'no wait at all')
+        xi.test.world:skipTime(520)
+        assert(not player:hasRecast(xi.recast.ABILITY, xi.recastID.SPECIAL, 0), 'not shorter')
+    end)
+
+    it('let Grand Pas pay for three flourishes', function()
+        start(xi.job.DNC, 75)
+        local enemy = getEnemy()
+        player.actions:engage(enemy)
+        wait(1)
+        player:addStatusEffect(xi.effect.GRAND_PAS, { power = 3, duration = 60, origin = player })
+        for flourish = 1, 3 do
+            assert(player:hasStatusEffect(xi.effect.GRAND_PAS), string.format('ended before flourish %d', flourish))
+            player.actions:useAbility(enemy, xi.jobAbility.ANIMATED_FLOURISH)
+            wait(1)
+        end
+
+        assert(not player:hasStatusEffect(xi.effect.GRAND_PAS), 'more than three')
+    end)
+
+    it('let Unleash call and command pets without waiting', function()
+        start(xi.job.BST, 75)
+        player:addStatusEffect(xi.effect.UNLEASH, { duration = 60, origin = player, tick = 3 })
+        player.actions:useAbility(player, xi.jobAbility.CALL_BEAST)
+        wait(3)
+        assert(player:getPet(), 'no pet')
+        assert(not player:hasRecast(xi.recast.ABILITY, GetAbility(xi.jobAbility.CALL_BEAST):getRecastID(), 0), 'has to wait')
+        assert(player:getPet():getTP() == 3000, 'the pet has no TP')
+    end)
+
+    it('let Intervene hurt', function()
+        buyAll(xi.job.PLD)
+        start(xi.job.PLD, 75)
+        assert(player:getShieldSize() > 0, 'no shield')
+        local enemy = getEnemy()
+        local hp    = enemy:getHP()
+        player.actions:useAbility(enemy, xi.jobAbility.INTERVENE)
+        wait(1)
+        assert(enemy:getHP() < hp, 'no damage')
+    end)
+
+    it('add enmity to Yonin', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.NIN, { 40, 57 }, false)
+        start(xi.job.NIN, 60)
+        local enmity = player:getMod(xi.mod.ENMITY)
+        player.actions:useAbility(player, xi.jobAbility.YONIN)
+        wait(1)
+        assert(player:getMod(xi.mod.ENMITY) >= enmity + 48, string.format('%d', player:getMod(xi.mod.ENMITY) - enmity))
+        player:delStatusEffect(xi.effect.YONIN)
+        assert(player:getMod(xi.mod.ENMITY) == enmity, 'kept enmity')
+    end)
+
+    it('let the last ninja standing win a room with Mijin Gakure', function()
+        start(xi.job.NIN, 30)
+        local run = xi.roguelite.runs[player:getID()]
+        local members = xi.roguelite.getMembers(player)
+        for i = 2, #members do
+            members[i]:setHP(0)
+        end
+
+        wait(1)
+        assert(run.state ~= 5 and xi.roguelite.runs[player:getID()] == run, 'lost too early')
+
+        -- Everything but one enemy of the main objective is gone
+        local last
+        for _, mob in pairs(player:getInstance():getMobs()) do
+            if mob:isSpawned() and mob:isAlive() and mob:getLocalVar('RogueliteRun') == player:getID() then
+                if mob:getLocalVar('RogueliteGroup') == 1 and not last then
+                    last = mob
+                elseif mob:getLocalVar('RogueliteGroup') == 1 then
+                    DespawnMob(mob:getID(), player:getInstance())
+                end
+            end
+        end
+
+        assert(last, 'no main enemy')
+        run.objectives[1].needed = 1
+        last:setHP(1)
+        last:setMobMod(xi.mobMod.NO_MOVE, 1)
+        last:clearPath()
+        last:setPos(player:getXPos() + 2, player:getYPos(), player:getZPos())
+        player:lookAt(last:getPos())
+        player.actions:useAbility(last, xi.jobAbility.MIJIN_GAKURE)
+        for _ = 1, 40 do
+            wait(1)
+            if player:isDead() then
+                player.actions:acceptRaise()
+            end
+        end
+
+        assert(xi.roguelite.runs[player:getID()] == run, 'the run is over')
+        assert(run.cleared == 1, 'not cleared')
+        assert(run.mijinRoom == 2, 'no Reraise')
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            assert(member:isAlive(), 'someone is still down')
+        end
+
+        xi.roguelite.nextRoom(player)
+        wait(14)
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            assert(member:hasStatusEffect(xi.effect.RERAISE), string.format('%s has no Reraise', member:getName()))
+        end
+    end)
 
     it('make an ability ready sooner', function()
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, { 5, 12, 29 }, false)

@@ -3779,11 +3779,11 @@ void BuildingCharTraitsTable(CCharEntity* PChar)
     {
         battleutils::AddTraits(PChar, traits::GetTraits(mjob), mlvl);
         battleutils::AddTraits(PChar, traits::GetTraits(sjob), slvl);
+    }
 
-        if (mjob == xi::Job::BLU || sjob == xi::Job::BLU)
-        {
-            blueutils::CalculateTraits(PChar);
-        }
+    if (mjob == xi::Job::BLU || sjob == xi::Job::BLU)
+    {
+        blueutils::CalculateTraits(PChar);
     }
 
     PChar->delModifier(xi::Mod::MEVA, PChar->m_magicEvasion);

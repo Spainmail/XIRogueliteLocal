@@ -45,7 +45,7 @@ xi.spells.absorb.doAbsorbStatSpell = function(caster, target, spell)
 
     -- Calculate potency.
     local basePotency          = 3 + math.floor(caster:getMainLvl() / 5)
-    local gearMultiplier       = 1 + caster:getMod(xi.mod.AUGMENTS_ABSORB) / 100
+    local gearMultiplier       = 1 + (caster:getMod(xi.mod.AUGMENTS_ABSORB) + caster:getLocalVar(xi.roguelite.jobBonusVar.ABSORB_SPELLS)) / 100
     local liberatorMultiplier  = 1 + caster:getMod(xi.mod.AUGMENTS_ABSORB_LIBERATOR) / 100
     local netherVoidMultiplier = 1
     if caster:hasStatusEffect(xi.effect.NETHER_VOID) then
@@ -280,7 +280,7 @@ xi.spells.absorb.doAbsorbTPSpell = function(caster, target, spell)
     local sdt                  = xi.combat.damage.magicalElementSDT(target, xi.element.DARK)
     local elementalStaffBonus  = xi.spells.damage.calculateElementalStaffBonus(caster, xi.element.DARK)
     local dayAndWeather        = xi.spells.damage.calculateDayAndWeather(caster, xi.element.DARK, false)
-    local absorbMultiplier     = 1 + caster:getMod(xi.mod.AUGMENTS_ABSORB) / 100
+    local absorbMultiplier     = 1 + (caster:getMod(xi.mod.AUGMENTS_ABSORB) + caster:getLocalVar(xi.roguelite.jobBonusVar.ABSORB_SPELLS)) / 100
     local absorbTpMultiplier   = 1 + caster:getMod(xi.mod.AUGMENTS_ABSORB_TP) / 100 -- TODO: Additive with aug abs or multiplicative?
     local liberatorMultiplier  = 1 + caster:getMod(xi.mod.AUGMENTS_ABSORB_LIBERATOR) / 100
 

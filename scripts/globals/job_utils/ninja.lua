@@ -93,13 +93,13 @@ xi.job_utils.ninja.useFutae = function(player, target, ability, action)
 end
 
 xi.job_utils.ninja.useIssekigan = function(player, target, ability, action)
-    target:addStatusEffect(xi.effect.ISSEKIGAN, { power = 25, duration = 60, origin = player })
+    target:addStatusEffect(xi.effect.ISSEKIGAN, { power = 25 + player:getLocalVar(xi.roguelite.jobBonusVar.ISSEKIGAN), duration = 60, origin = player })
 
     return xi.effect.ISSEKIGAN
 end
 
 xi.job_utils.ninja.useMikage = function(player, target, ability, action)
-    target:addStatusEffect(xi.effect.MIKAGE, { duration = 45, origin = player })
+    target:addStatusEffect(xi.effect.MIKAGE, { duration = 45 + player:getLocalVar(xi.roguelite.jobBonusVar.MIKAGE_DURATION), origin = player })
 
     return xi.effect.MIKAGE
 end

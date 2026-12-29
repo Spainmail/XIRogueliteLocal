@@ -1481,6 +1481,7 @@ void DetachPet(CBattleEntity* PMaster)
         PMob->isCharmed = false;
         PMob->charmTime = timer::time_point::min();
         PMob->PMaster   = nullptr;
+        PChar->removePetModifiers(PMob);
 
         PMob->setMobMod(xi::MobMod::Bodyguard, 0);
 

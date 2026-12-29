@@ -89,6 +89,8 @@ local function getStepFinishingMovesBase(player)
         numAwardedMoves = 2
     end
 
+    numAwardedMoves = numAwardedMoves + player:getLocalVar(xi.roguelite.jobBonusVar.STEP_FINISHING_MOVES)
+
     -- Terpsichore FM bonus. (Confirmed main-hand only)
     local mainHandWeapon = xi.equipment.getUsableEquipID(player, xi.slot.MAIN)
 

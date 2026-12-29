@@ -231,8 +231,8 @@ public:
     void delPetModifier(xi::Mod type, PetModType, int16 amount);
     void addPetModifiers(std::vector<CPetModifier>* modList);
     void delPetModifiers(std::vector<CPetModifier>* modList);
-    void applyPetModifiers(CPetEntity* PPet);
-    void removePetModifiers(CPetEntity* PPet);
+    void applyPetModifiers(CBattleEntity* PPet);
+    void removePetModifiers(CBattleEntity* PPet);
 
     template <typename F, typename... Args>
     void ForParty(F func, Args&&... args)

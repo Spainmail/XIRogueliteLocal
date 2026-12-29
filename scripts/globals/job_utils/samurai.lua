@@ -81,7 +81,7 @@ end
 -----------------------------------
 
 xi.job_utils.samurai.useMeikyoShisui = function(player, target, ability)
-    player:addStatusEffect(xi.effect.MEIKYO_SHISUI, { power = 1, duration = 30, origin = player })
+    player:addStatusEffect(xi.effect.MEIKYO_SHISUI, { power = 1, duration = 30 + player:getLocalVar(xi.roguelite.jobBonusVar.MEIKYO_SHISUI_DURATION), origin = player })
     player:addTP(3000)
 
     return 0
@@ -128,6 +128,7 @@ xi.job_utils.samurai.useHasso = function(player, target, ability)
     end
 
     if strboost > 0 then
+        strboost = strboost + target:getLocalVar(xi.roguelite.jobBonusVar.HASSO_STR)
         target:delStatusEffectSilent(xi.effect.HASSO)
         target:delStatusEffectSilent(xi.effect.SEIGAN)
         target:addStatusEffect(xi.effect.HASSO, { power = strboost, duration = 300, origin = player })

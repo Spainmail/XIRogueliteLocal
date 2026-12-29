@@ -141,6 +141,28 @@ auto CLuaItem::getReqLvl() -> uint16
     return static_cast<const CItemEquipment*>(m_readItem)->getReqLvl();
 }
 
+auto CLuaItem::getDamage() -> uint16
+{
+    const auto* PWeapon = dynamic_cast<const CItemWeapon*>(m_readItem);
+    if (PWeapon == nullptr)
+    {
+        return 0;
+    }
+
+    return PWeapon->getDamage();
+}
+
+auto CLuaItem::getDelay() -> uint16
+{
+    const auto* PWeapon = dynamic_cast<const CItemWeapon*>(m_readItem);
+    if (PWeapon == nullptr)
+    {
+        return 0;
+    }
+
+    return PWeapon->getBaseDelay();
+}
+
 auto CLuaItem::getMod(uint16 modID) -> int16
 {
     auto*   PItem = static_cast<const CItemEquipment*>(m_readItem);
@@ -483,6 +505,8 @@ void CLuaItem::Register()
     SOL_REGISTER("getName", CLuaItem::getName);
     SOL_REGISTER("getILvl", CLuaItem::getILvl);
     SOL_REGISTER("getReqLvl", CLuaItem::getReqLvl);
+    SOL_REGISTER("getDamage", CLuaItem::getDamage);
+    SOL_REGISTER("getDelay", CLuaItem::getDelay);
     SOL_REGISTER("getMod", CLuaItem::getMod);
     SOL_REGISTER("addMod", CLuaItem::addMod);
     SOL_REGISTER("delMod", CLuaItem::delMod);

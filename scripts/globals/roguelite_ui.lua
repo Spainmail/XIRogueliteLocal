@@ -210,6 +210,10 @@ local function describeLoot(add, player, run)
         if member:isCompanion() then
             describeCompanion(add, run, member)
         end
+
+        for _, text in ipairs(xi.roguelite.describeJobBonuses(member, run)) do
+            add('upgrade', member:getName(), text)
+        end
     end
 end
 

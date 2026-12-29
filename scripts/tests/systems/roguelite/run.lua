@@ -140,6 +140,7 @@ describe('Roguelite run', function()
         xi.roguelite.runs[player:getID()] = nil
         xi.roguelite.wakeZone(player:getID())
         xi.roguelite.bonusObjectives = bonusObjectives
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, {}, false) -- Later tests can get the same account
     end)
 
     -- Every room has this one
@@ -377,7 +378,8 @@ describe('Roguelite run', function()
         local bounty = getEnemies(5)
         local room   = xi.roguelite.rooms[2]
         assert(#bounty == 1 and bounty[1]:getMainLvl() == room.levels[2] + 2, 'no bounty')
-        assert(bonus.text == string.format('Defeat the bounty: %s', bounty[1]:getPacketName()), bonus.text)
+        local name = string.match(bonus.text, '^Defeat the bounty: (.+)$')
+        assert(name and xi.roguelite.shortenName(name) == bounty[1]:getPacketName(), bonus.text)
         kill(bounty)
         wait(3)
         assert(bonus.done and getRun().state == 2, 'not paid')
@@ -625,6 +627,21 @@ describe('Roguelite run', function()
         assert(player:getSubLvl() == 10, string.format('support level %d at level 20', player:getSubLvl()))
         assert(player:hasSpell(xi.magic.spell.CURE), 'no Cure')
         assert(not player:hasSpell(xi.magic.spell.CURE_IV), 'Cure IV')
+    end)
+
+    it('shortens names that the game would cut off', function()
+        local names =
+        {
+            ['Orcish Mesmerizer']  = 'Orc. Mesmerizer',
+            ['Jaggedy-Eared Jack'] = 'Jaggedy-E. Jack',
+            ['Goblin Thug']        = 'Goblin Thug',
+            ['Orcish Champion']    = 'Orcish Champion',
+        }
+
+        for name, short in pairs(names) do
+            local result = xi.roguelite.shortenName(name)
+            assert(result == short, string.format('%s became %s', name, result))
+        end
     end)
 
     it('closes the game when asked', function()
@@ -897,6 +914,10 @@ describe('Roguelite run', function()
         player:addItem(xi.item.BRONZE_AXE) -- Owned before, so it stays
         start()
 
+        -- They would wear what an enemy drops
+        local chance = xi.roguelite.enemyAccessoryChance
+        xi.roguelite.enemyAccessoryChance = 0
+
         for _ = 1, 2 do
             local party = player:getPartyWithTrusts()
             assert(#party == 3, 'the companions are missing')
@@ -914,6 +935,8 @@ describe('Roguelite run', function()
                 wait(12)
             end
         end
+
+        xi.roguelite.enemyAccessoryChance = chance
 
         local party = player:getPartyWithTrusts()
         xi.roguelite.endRun(player)
@@ -1063,22 +1086,30 @@ describe('Roguelite run', function()
             MAGIC_BURST_DAMAGE  = xi.mod.MAGIC_BURST_BONUS_CAPPED,
             DRAIN_POTENCY       = xi.mod.ENH_DRAIN_ASPIR,
             HASTE               = xi.mod.HASTE_GEAR,
+            MAGIC_DAMAGE        = xi.mod.MAGIC_DAMAGE,
+            DELAY               = xi.mod.DELAYP,
+            TP_BONUS            = xi.mod.TP_BONUS,
+            ENSPELL_DAMAGE      = xi.mod.ENSPELL_DMG_BONUS,
         }
 
-        local steps = { PHYSICAL_DAMAGE = -100, ENMITY_DOWN = -1, HASTE = 100 }
+        local steps = { PHYSICAL_DAMAGE = -100, ENMITY_DOWN = -1, DELAY = -1, HASTE = 100 }
         local item  = xi.item.LEATHER_VEST
         player:setLevel(10)
         for name, augment in pairs(xi.roguelite.augments) do
-            local mod    = assert(mods[name], string.format('no modifier for %s', name))
-            local before = player:getMod(mod)
-            local second = augment.next and 45 or 1
+            -- The damage of a weapon only counts on the weapon, see weapons.lua
+            if not augment.valuesOfType then
+                local mod    = assert(mods[name], string.format('no modifier for %s', name))
+                local before = player:getMod(mod)
+                local first  = 3 * (augment.perStep or 1)
+                local second = augment.next and 45 or augment.perStep or 1
 
-            assert(player:addItem({ id = item, silent = true, exdata = xi.roguelite.packAugments({ { name = name, value = 3 }, { name = name, value = second } }) }))
-            player:equipItem(item, xi.inv.INVENTORY, xi.slot.BODY)
-            local change = player:getMod(mod) - before
-            assert(change == (3 + second) * (steps[name] or 1), string.format('%s changes by %d', name, change))
-            player:unequipItem(xi.slot.BODY)
-            player:delItem(item, 1)
+                assert(player:addItem({ id = item, silent = true, exdata = xi.roguelite.packAugments({ { name = name, value = first }, { name = name, value = second } }) }))
+                player:equipItem(item, xi.inv.INVENTORY, xi.slot.BODY)
+                local change = player:getMod(mod) - before
+                assert(change == (first + second) * (steps[name] or 1), string.format('%s changes by %d', name, change))
+                player:unequipItem(xi.slot.BODY)
+                player:delItem(item, 1)
+            end
         end
     end)
 
@@ -1121,7 +1152,7 @@ describe('Roguelite run', function()
 
         local run   = getRun()
         local chest = assert(run.gearChests[1], 'no gear chest')
-        assert(#chest.pieces == xi.roguelite.armorPerChest + xi.roguelite.accessoriesPerChest, string.format('%d pieces', #chest.pieces))
+        assert(#chest.pieces == xi.roguelite.weaponsPerChest + xi.roguelite.armorPerChest + xi.roguelite.accessoriesPerChest, string.format('%d pieces', #chest.pieces))
         assert(player:getZone():queryEntitiesByName('DE_Run_Gear_Chest')[1] or player:getInstance(), 'nothing to open')
 
         -- The same piece for everyone who can wear it
@@ -1554,6 +1585,7 @@ describe('Roguelite run', function()
         player.packets:clear()
         getRun().upgrades          = { max_hp = 3, exp = 2 }
         getRun().copies.vigor      = 2
+        getRun().bonuses           = { { job = player:getMainJob(), level = 1, support = false, effects = { ['Max HP'] = 20 }, units = {} } }
         getRun().copies.quickening = 1
         wait(2)
 
@@ -1567,6 +1599,7 @@ describe('Roguelite run', function()
         assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
         assert(state.bought[1] == 'Max HP +30', state.bought[1])
         assert(state.bought[#state.bought] == 'EXP +6%' and state.exp == 0, string.format('%s, %s%% EXP', state.bought[#state.bought], state.exp))
+        assert(state.upgrades[player:getName()][1] == 'Max HP +20', 'the upgrade is not listed')
     end)
 
     it('takes an upgrade and goes on from the window', function()

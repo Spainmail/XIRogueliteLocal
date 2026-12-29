@@ -38,8 +38,9 @@ xi.roguelite.sideChestChance = 15 -- Of a boon chest for each side objective, in
 xi.roguelite.victoryMusic    = 108 -- Vana'diel March, during the results of a completed run
 xi.roguelite.bossHPPerExtra  = 0.25 -- For each party member beyond three
 
--- In the gear chest of a room. One piece of armor stands in for a weapon, until there are any to find.
-xi.roguelite.armorPerChest       = 2
+-- In the gear chest of a room
+xi.roguelite.armorPerChest       = 1
+xi.roguelite.weaponsPerChest     = 1
 xi.roguelite.accessoriesPerChest = 1
 
 -- Enemies are names from the mobs.yaml of the zone, or from another one with zone and template. They can have any level.
@@ -180,7 +181,7 @@ xi.roguelite.avatars =
     { zone = xi.zone.CLOISTER_OF_TIDES,   template = 'Leviathan_Prime_TSTBW', name = 'Leviathan', bigAttack = xi.mobSkill.TIDAL_WAVE_1,    element = xi.element.WATER,   absorb = xi.mod.WATER_ABSORB },
 }
 
--- Stands in for the gear that runs don't give yet. Everyone in the party has these. Take them out once there is gear.
+-- Everyone in the party has these. With half of it, practice runs were won half as often, also with found weapons.
 xi.roguelite.gearMods =
 {
     [xi.mod.DMG] = -3000, -- Damage taken, in hundredths of a percent

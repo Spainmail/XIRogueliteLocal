@@ -122,7 +122,7 @@ describe('Roguelite shop', function()
         local run = getRun()
         xi.roguelite.stockShop(player, run, {})
         local stock = run.shop.stock
-        assert(#stock == prices.armorStock + prices.accessoryStock, string.format('%d in stock', #stock))
+        assert(#stock == prices.armorStock + prices.weaponStock + prices.accessoryStock, string.format('%d in stock', #stock))
 
         local armor = stock[1]
         player:setGil(prices.armor - 1)
@@ -195,7 +195,10 @@ describe('Roguelite shop', function()
         assert(ring.item == xi.item.LEATHER_RING_P1 and ring.text == 'DEF:2', ring.text)
         assert(player:getGil() == 5000 - prices.upgradeToHQ, 'wrong price')
         assert(player:getEquipID(xi.slot.RING2) == ring.item and not player:hasItem(xi.item.LEATHER_RING), 'the player has the old one')
-        assert(companion:getEquipID(xi.slot.RING1) == ring.item and not companion:hasItem(xi.item.LEATHER_RING), 'the companion has the old one')
+
+        -- An enemy can have dropped another ring, which takes the first finger
+        local worn = set({ companion:getEquipID(xi.slot.RING1), companion:getEquipID(xi.slot.RING2) })
+        assert(worn[ring.item] and not companion:hasItem(xi.item.LEATHER_RING), 'the companion has the old one')
         assert(not xi.roguelite.upgradeFound(player, run, ring), 'twice')
         assert(not xi.roguelite.getHQVersion(run, findRing(xi.item.BOMB_RING)), 'has no HQ version')
     end)
@@ -267,10 +270,10 @@ describe('Roguelite shop', function()
         xi.roguelite.openSmith(player, run.visit)
         assert(#opened == 2, string.format('%d menus', #opened))
         opened[1].options[2][2](player)
-        assert(#menus[1].options == 7, string.format('%d options', #menus[1].options)) -- Close, five pieces, more
+        assert(#menus[1].options == 7, string.format('%d options', #menus[1].options)) -- Close, five of six pieces, more
         menus[1].options[2][2](player)
         assert(run.found[2] == entry, 'bought another one')
-        opened[2].options[3][2](player)
+        opened[2].options[4][2](player)
         assert(#menus[#menus].options == 2, 'no HQ to buy')
 
         -- An old menu does nothing in the next zone

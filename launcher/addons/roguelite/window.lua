@@ -54,7 +54,7 @@ local rarities = {
 };
 
 -- xi.slot, only the gear that a run finds
-local slots = { [4] = 'Head', [5] = 'Body', [6] = 'Hands', [7] = 'Legs', [8] = 'Feet', [9] = 'Neck', [10] = 'Waist',
+local slots = { [0] = 'Main', [1] = 'Sub', [2] = 'Range', [3] = 'Ammo', [4] = 'Head', [5] = 'Body', [6] = 'Hands', [7] = 'Legs', [8] = 'Feet', [9] = 'Neck', [10] = 'Waist',
     [11] = 'Ear', [12] = 'Ear', [13] = 'Ring', [14] = 'Ring', [15] = 'Back' };
 
 -- Earrings and rings fit both slots, and are sent with the first one
@@ -544,9 +544,9 @@ local function render_equipment_window(state, items, send, now)
 
         imgui.Dummy({ width, 2 });
         if (not companion.can_change) then
-            wrapped_text(colors.warning, ('%s can\'t change armor during a fight.'):format(companion.name), width);
+            wrapped_text(colors.warning, ('%s can\'t change gear during a fight.'):format(companion.name), width);
         else
-            wrapped_text(colors.dim, 'Click a slot for armor, then a piece on the right to put it on.', width);
+            wrapped_text(colors.dim, 'Click a slot, then a piece on the right to put it on.', width);
         end
 
         if (imgui.Button('Close', { width, 0 })) then

@@ -36,6 +36,7 @@ describe('Roguelite job bonuses', function()
     local function buyNothing()
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, {}, false)
         xi.test.world:saveLauncherSkill(player:getID(), xi.job.WAR, 'Axe', 0)
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.WAR, 'Provoke', 0, false)
         xi.test.world:saveLauncherAbility(player:getID(), xi.job.WHM, 'Afflatus Solace and Misery', 0, false)
     end
 
@@ -192,6 +193,23 @@ describe('Roguelite job bonuses', function()
         assert(player:knowsAbility(xi.jobAbility.AFFLATUS_SOLACE), 'Afflatus Solace is not known')
         assert(player:knowsAbility(xi.jobAbility.AFFLATUS_MISERY), 'Afflatus Misery is not known')
         assert(not player:knowsAbility(xi.jobAbility.DIVINE_CARESS), 'knows something that was not bought')
+    end)
+
+    it('are listed for the job and the level', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, { 2, 5, 6, 9 }, false)
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.WAR, 'Provoke', 2, false)
+        xi.test.world:saveLauncherSkill(player:getID(), xi.job.WAR, 'Axe', 2)
+        start(xi.job.WAR, 6)
+        local run    = xi.roguelite.runs[player:getID()]
+        local hp     = player:getMod(xi.mod.HP)
+        local listed = table.concat(xi.roguelite.describeJobBonuses(player, run), '; ')
+        assert(listed == '"Provoke": known from level 1; "Provoke": recast -2 sec; Axe skill: S-; Double Attack +1%; Max HP +20', listed)
+        assert(hp == 20, string.format('%d HP', hp))
+
+        player:setLevel(5)
+        wait(2)
+        listed = table.concat(xi.roguelite.describeJobBonuses(player, run), '; ')
+        assert(not string.find(listed, 'Max HP'), listed)
     end)
 
     it('raise skills, and every rank counts', function()

@@ -48,10 +48,11 @@ auto GetUpgrades(const CCharEntity* PChar) -> HashMap<std::string, uint8>;
 
 struct JobBonus
 {
-    xi::Job                     job{};
-    uint8                       level{};
-    bool                        support{}; // Bought for use as a support job
-    HashMap<std::string, int32> effects;   // Value by name. Something without a number has 1
+    xi::Job                           job{};
+    uint8                             level{};
+    bool                              support{}; // Bought for use as a support job
+    HashMap<std::string, int32>       effects;   // Value by name. Something without a number has 1
+    HashMap<std::string, std::string> units;     // Such as %, by name. Not everything has one
 };
 
 // Purchased level bonuses of all jobs, with what they do from data/roguelite/jobs

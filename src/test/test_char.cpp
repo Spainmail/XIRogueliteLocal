@@ -52,7 +52,12 @@ void cleanCharacters(const std::pair<uint32, uint32> accountIds, const std::pair
     }
 
     constexpr auto accountIdColumn = std::to_array<db::Query>({
+        "DELETE FROM roguelite_abilities WHERE accid BETWEEN ? AND ?",
+        "DELETE FROM roguelite_bonuses WHERE accid BETWEEN ? AND ?",
+        "DELETE FROM roguelite_jobs WHERE accid BETWEEN ? AND ?",
+        "DELETE FROM roguelite_merits WHERE accid BETWEEN ? AND ?",
         "DELETE FROM roguelite_party WHERE accid BETWEEN ? AND ?",
+        "DELETE FROM roguelite_skills WHERE accid BETWEEN ? AND ?",
         "DELETE FROM roguelite_upgrades WHERE accid BETWEEN ? AND ?",
     });
 

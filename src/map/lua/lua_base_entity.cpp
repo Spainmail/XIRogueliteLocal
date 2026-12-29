@@ -16735,7 +16735,7 @@ auto CLuaBaseEntity::getRogueliteUpgrades() const -> sol::table
  *  Function: getRogueliteBonuses()
  *  Purpose : Returns the purchased level bonuses of all jobs, with what they do from data/roguelite/jobs
  *  Example : for _, bonus in ipairs(player:getRogueliteBonuses()) do
- *  Notes   : Each has job, level, support and effects, which are values by name
+ *  Notes   : Each has job, level, support, effects, which are values by name, and units, such as %
  ************************************************************************/
 
 auto CLuaBaseEntity::getRogueliteBonuses() const -> sol::table
@@ -16752,12 +16752,17 @@ auto CLuaBaseEntity::getRogueliteBonuses() const -> sol::table
     for (const auto& bonus : rogueliteutils::GetBonuses(PChar))
     {
         auto effects = lua.create_table();
+        auto units   = lua.create_table();
         for (const auto& [name, value] : bonus.effects)
         {
             effects[name] = value;
+            if (const auto unit = bonus.units.find(name); unit != bonus.units.end())
+            {
+                units[name] = unit->second;
+            }
         }
 
-        bonuses.add(lua.create_table_with("job", static_cast<uint8>(bonus.job), "level", bonus.level, "support", bonus.support, "effects", effects));
+        bonuses.add(lua.create_table_with("job", static_cast<uint8>(bonus.job), "level", bonus.level, "support", bonus.support, "effects", effects, "units", units));
     }
 
     return bonuses;

@@ -96,7 +96,7 @@ namespace Roguelite
         }
 
         // ---- the start-up script ----
-        static readonly string[] SwitchedOnOnce = { "recast" };
+        static readonly string[] SwitchedOnOnce = { "recast" }, PluginsOnOnce = { "minimap" };
         static readonly Regex Load = new Regex(@"^\s*/(?:(addon)\s+)?load\s+(\S+)", RegexOptions.IgnoreCase);
 
         /// <summary>The run window comes with the server, so that the two always fit together. Servers before it have none.</summary>
@@ -132,6 +132,12 @@ namespace Roguelite
             foreach (var name in SwitchedOnOnce.Where(n => !Config.Offered.Contains(n) && FindMain(n) != null))
             {
                 Switch(name, false, true);
+                Config.Offered.Add(name);
+            }
+
+            foreach (var name in PluginsOnOnce.Where(n => !Config.Offered.Contains(n) && File.Exists(At("plugins", n + ".dll"))))
+            {
+                Switch(name, true, true);
                 Config.Offered.Add(name);
             }
 
@@ -198,7 +204,7 @@ namespace Roguelite
             {
                 var have = found.FirstOrDefault(e => e.Plugin == entry.plugin && e.Name == entry.id);
                 if (have != null) { have.Catalog = entry; if (entry.plugin) have.Description = entry.description; }
-                else found.Add(new Extension { Name = entry.id, Author = entry.author, Description = entry.description, Version = entry.version, Plugin = entry.plugin, Catalog = entry });
+                else if (entry.url != "") found.Add(new Extension { Name = entry.id, Author = entry.author, Description = entry.description, Version = entry.version, Plugin = entry.plugin, Catalog = entry });
             }
             return found.OrderByDescending(e => e.On).ThenByDescending(e => e.Installed).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
         }

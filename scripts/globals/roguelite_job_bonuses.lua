@@ -453,6 +453,42 @@ xi.roguelite.updateJobBonuses = function(member, run)
     member:updateHealth()
 end
 
+-- What the purchases of a member do now, added up, such as Max HP +20. For the job and the level that they have.
+---@param member CBaseEntity
+---@param run table
+---@return string[]
+xi.roguelite.describeJobBonuses = function(member, run)
+    local units = {}
+    for _, bonus in ipairs(run.bonuses) do
+        for name, unit in pairs(bonus.units or {}) do
+            units[name] = unit
+        end
+    end
+
+    local texts = {}
+    for name, total in pairs(getTotals(member, run.bonuses)) do
+        local effect   = xi.roguelite.jobEffects[name]
+        local isNumber = units[name] or total ~= 1 or (effect and effect.mods)
+        table.insert(texts, isNumber and string.format('%s %+d%s', name, total, units[name] or '') or name)
+    end
+
+    for _, ability in ipairs(run.abilities) do
+        if #getEarlyAbilities(member, { ability }) > 0 then
+            table.insert(texts, string.format('"%s": known from level %d', ability.name, ability.level))
+        end
+    end
+
+    for _, skill in ipairs(run.skills) do
+        if skill.job == member:getMainJob() and #skill.ranks > 0 then
+            table.insert(texts, string.format('%s skill: %s', skill.name, skill.ranks[#skill.ranks]))
+        end
+    end
+
+    table.sort(texts)
+
+    return texts
+end
+
 local numerals = { '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X' }
 
 -- With the rank of each, such as Defense Bonus II, in the order of the game

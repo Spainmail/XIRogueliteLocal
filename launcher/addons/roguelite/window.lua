@@ -635,6 +635,11 @@ end
 
 local function render_idle(state, width, send, now)
     wrapped_text(colors.text, 'Party: ' .. state.party, width);
+    if (state.starting) then
+        wrapped_text(colors.title, 'Your run starts in a moment.', width);
+        return;
+    end
+
     wrapped_text(colors.dim, 'A run sets the job each of them has now to level 1. The game asks before it starts.', width);
     if (button('Start a run', { width, 0 }, now)) then
         use('!run start', send, now);
@@ -648,7 +653,7 @@ local function summarize(state)
     if (state == nil) then
         return 'Roguelite', colors.dim;
     elseif (state.idle) then
-        return 'No run', colors.dim;
+        return state.starting and 'Starting a run' or 'No run', colors.dim;
     elseif (#state.chests > 0) then
         return ('Zone %d/%d: Boon Reward'):format(state.room, state.rooms), colors.title;
     elseif (#state.gear_chests > 0) then
@@ -724,7 +729,7 @@ function window.render(state, send, get_icon, now)
         if (window.minimized) then
             text, color = summarize(state);
         elseif (state ~= nil) then
-            text = state.idle and 'No run' or ('Zone %d of %d'):format(state.room, state.rooms);
+            text = state.starting and 'Starting a run' or state.idle and 'No run' or ('Zone %d of %d'):format(state.room, state.rooms);
         end
 
         local is_small = window.minimized;

@@ -229,7 +229,9 @@ describe('Roguelite run', function()
             assert(index <= 2)
         end
 
-        player:setCharVar('[Run]Start', 1)
+        player:setCharVar(xi.roguelite.startVar, 1)
+        sendFromWindow('!run ui 1')
+        assert(readWindow().starting, 'the window offers to start a run')
         wait(20)
         startMenu:called(0)
         assert(getRun(), 'no run')

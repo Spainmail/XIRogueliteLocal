@@ -20,8 +20,9 @@ xi.roguelite.runs = xi.roguelite.runs or {}
 ---@type table<integer, 'login'|'again'>
 xi.roguelite.offers = xi.roguelite.offers or {}
 
+xi.roguelite.startVar = '[Run]Start' -- Character variable: the launcher sets it, so that PLAY goes straight into a run
+
 local roomVar     = '[Run]Room'     -- Character variable: the room, 0 without a run
-local startVar    = '[Run]Start'    -- Character variable: the launcher sets it, so that PLAY goes straight into a run
 local closedVar   = 'RogueliteRoom' -- Keeps the zone lines closed. The server reads it in 0x05e_maprect.cpp
 local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belongs to
 local groupVar    = 'RogueliteGroup'
@@ -1459,11 +1460,13 @@ local function offerRun(player)
         end
 
         xi.roguelite.offers[playerId] = nil
-        if playerArg:getCharVar(startVar) == 1 then
-            playerArg:setCharVar(startVar, 0)
+        if playerArg:getCharVar(xi.roguelite.startVar) == 1 then
+            playerArg:setCharVar(xi.roguelite.startVar, 0)
             if xi.roguelite.startWithParty(playerArg) then
                 return
             end
+
+            xi.roguelite.updateWindow(playerArg, nil, {})
         end
 
         xi.roguelite.openStartMenu(playerArg, offer == 'again')

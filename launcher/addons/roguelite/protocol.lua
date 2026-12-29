@@ -80,7 +80,7 @@ function protocol.parse(text)
             state.banner = tostring(f[2]);
         end,
         idle = function (f)
-            state.idle, state.party = true, tostring(f[2]);
+            state.idle, state.party, state.starting = true, tostring(f[2]), f[3] == 1;
         end,
         run = function (f)
             state.room, state.rooms, state.state, state.zone, state.kind = f[2], f[3], f[4], f[5], f[6];

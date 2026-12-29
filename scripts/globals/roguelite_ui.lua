@@ -178,7 +178,10 @@ local function describeParty(player)
         end
     end
 
-    return string.format('idle\t%s', table.concat(names, ', '))
+    -- The launcher can ask for a run right away. Then the window has no button to start one
+    local starting = player:getCharVar(xi.roguelite.startVar) == 1 and 1 or 0
+
+    return string.format('idle\t%s\t%d', table.concat(names, ', '), starting)
 end
 
 local function send(player, text)

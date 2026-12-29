@@ -33,7 +33,7 @@ namespace Roguelite
                 var mine = System.Text.RegularExpressions.Regex.Match(Installed ? Version : "", @"^v(\d+\.\d+\.\d+)");
                 if (!mine.Success || mine.Groups[1].Value == App.Version) return null;
                 var (old, fix) = new Version(mine.Groups[1].Value) < new Version(App.Version) ? ("server", "Update server on the SETUP page") : ("launcher", "download the new launcher");
-                return $"The server is v{mine.Groups[1]} but the launcher is v{App.Version}. The {old} is too old: {fix}.";
+                return $"The server is v{mine.Groups[1]} but the launcher is v{App.Version}.\nThe {old} is too old: {fix}.";
             }
         }
 

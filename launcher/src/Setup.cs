@@ -208,7 +208,7 @@ namespace Roguelite
             if (Ashita.GameRunning) throw new PlayerException("A game started with xiloader is already open. Close it first.");
             var old = Game.TooOld(Config.FfxiDir, Server.ClientVersion);
             if (old != null) throw new PlayerException(old);
-            if (Server.Differs != null) to.Say(Server.Differs);
+            if (Server.Differs != null) to.Say(Server.Differs.Replace("\n", " "));
             var keep = false;
             try
             {

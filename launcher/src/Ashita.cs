@@ -204,7 +204,7 @@ namespace Roguelite
             {
                 var have = found.FirstOrDefault(e => e.Plugin == entry.plugin && e.Name == entry.id);
                 if (have != null) { have.Catalog = entry; if (entry.plugin) have.Description = entry.description; }
-                else found.Add(new Extension { Name = entry.id, Author = entry.author, Description = entry.description, Version = entry.version, Plugin = entry.plugin, Catalog = entry });
+                else if (entry.url != "") found.Add(new Extension { Name = entry.id, Author = entry.author, Description = entry.description, Version = entry.version, Plugin = entry.plugin, Catalog = entry });
             }
             return found.OrderByDescending(e => e.On).ThenByDescending(e => e.Installed).ThenBy(e => e.Name, StringComparer.Ordinal).ToList();
         }

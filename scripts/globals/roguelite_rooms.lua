@@ -42,6 +42,7 @@ xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
     -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
+    -- secrets are places for a hidden chest.
     [roomType.SMALL] =
     {
         {
@@ -49,6 +50,7 @@ xi.roguelite.areas =
             map     = xi.keyItem.MAP_OF_DELKFUTTS_TOWER,
             start   = { -420, -128, 100, 64 },
             spots   = { { -460, -128, 20 }, { -384, -128, 20 }, { -420, -128, -15 } },
+            secrets = { { -442, -127.6, 11 }, { -399, -128, 12 }, { -436, -128, 50 }, { -399, -128, 52 } },
             easy    = { 'Goblin_Pathfinder', 'Goblin_Furrier', 'Goblin_Smithy', 'Goblin_Shaman' },
             hard    = { 'Gigas_Jailer', 'Gigas_Wallwatcher', 'Gigas_Quarrier', 'Gigas_Kettlemaster', 'Jagd_Doll' },
             blocked = { { -439, 101, 5 }, { -469, 21, 5 }, { -455, -8, 5 } },
@@ -58,6 +60,7 @@ xi.roguelite.areas =
             map      = xi.keyItem.MAP_OF_PERIQIA,
             instance = 'roguelite_room',
             spots    = { { -322, -16.5, 380 }, { -330, -16, 340 }, { -372, -16, 300 } },
+            secrets  = { { -298, -15.9, 431 }, { -261, -16.4, 435 }, { -247, -16, 418 }, { -284, -16.1, 343 }, { -292, -16.5, 380 } },
             easy     = { 'Periqia_Pugil', 'Arrapago_Crab', 'Qiqirn_Miner' },
             hard     = { 'Wight_war', 'Draconic_Draugar', 'Merrow_Shadowdancer', 'Lamia_No14', 'Qutrub_drk' },
         },
@@ -66,6 +69,7 @@ xi.roguelite.areas =
             map      = xi.keyItem.MAP_OF_LEUJAOAM_SANCTUM,
             instance = 'roguelite_room',
             spots    = { { -378, -28, 178 }, { -434, -24.5, 237 }, { -372, -28, 219 } },
+            secrets  = { { -456, -28.8, 143 }, { -342, -27.9, 179 }, { -311, -27.9, 160 }, { -327, -28.4, 244 }, { -308, -30, 247 } },
             hard     = { 'Imp', 'Frozen_Bones', 'Gelid_Bhoot', 'Kudagitsune' },
 
             -- Its worms can't walk, and sit where nobody can reach them

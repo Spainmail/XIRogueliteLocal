@@ -8,6 +8,7 @@ require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
 require('scripts/globals/roguelite_ui')
+require('scripts/globals/roguelite_bonus')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -57,6 +58,7 @@ xi.roguelite.group =
     OTHERS    = 0,
     MAIN      = 1,
     SIDE      = 2, -- The first of sideObjectives in a row
+    BONUS     = 5, -- An objective without enemies, see roguelite_bonus.lua
 }
 
 -- The run window knows these numbers too
@@ -282,6 +284,13 @@ local function spawnEnemy(player, enemy)
         local objective = run.objectives[enemy.group]
         if objective and objective.needed then
             objective.needed = objective.needed - 1
+        end
+    end)
+
+    mob:addListener('WEAPONSKILL_TAKE', 'ROGUELITE_WEAPONSKILL', function(user, target)
+        local run = xi.roguelite.runs[playerId]
+        if run then
+            xi.roguelite.checkSkillchain(run, target)
         end
     end)
 
@@ -812,6 +821,10 @@ local function describe(player, objective, enemies)
         return string.format('%s: done.', objective.text)
     end
 
+    if objective.failed then
+        return string.format('%s: failed.', objective.text)
+    end
+
     local distance, point = xi.roguelite.findNearest(player, enemies)
     if not distance then
         return string.format('%s.', objective.text)
@@ -853,6 +866,11 @@ xi.roguelite.printStatus = function(player)
         elseif objective then
             player:printToPlayer(describe(player, objective, left[id]), xi.msg.channel.SYSTEM_3)
         end
+    end
+
+    local bonus = run.objectives[group.BONUS]
+    if bonus then
+        player:printToPlayer(string.format('Bonus objective: %s', describe(player, bonus)), xi.msg.channel.SYSTEM_3)
     end
 
     if run.state == state.CLEARED then
@@ -1159,6 +1177,16 @@ xi.roguelite.openChest = function(player, chest)
         return
     end
 
+    -- The next tick finds it, and then the run window knows it too
+    if chest.isSecret then
+        xi.roguelite.revealChest(run, chest)
+        player:timer(tickMs * 2, function(playerArg)
+            xi.roguelite.openChest(playerArg, chest)
+        end)
+
+        return
+    end
+
     if xi.roguelite.showChest(player, run, chest) then
         return
     end
@@ -1189,15 +1217,20 @@ xi.roguelite.openChest = function(player, chest)
     })
 end
 
-local function placeChest(player, run, odds, spot)
+local function placeChest(player, run, odds, spot, isSecret)
     local chest =
     {
-        visit   = run.visit,
-        taken   = false,
-        options = rollChest(player, run, odds),
+        visit    = run.visit,
+        taken    = false,
+        odds     = odds,
+        options  = rollChest(player, run, odds),
+        isSecret = isSecret,
     }
 
-    table.insert(run.chests, chest)
+    if not isSecret then
+        table.insert(run.chests, chest)
+    end
+
     chest.npc = placeNpc(player,
     {
         name       = 'Run_Chest',
@@ -1207,6 +1240,63 @@ local function placeChest(player, run, odds, spot)
             xi.roguelite.openChest(playerArg, chest)
         end,
     }, spot)
+
+    return chest
+end
+
+-- Nobody hears about this one until it is found
+---@param player CBaseEntity
+---@param run table
+---@param spot number[]
+---@return table chest
+xi.roguelite.placeSecretChest = function(player, run, spot)
+    return placeChest(player, run, xi.roguelite.chestOdds[xi.roguelite.roomType.SMALL], { x = spot[1], y = spot[2], z = spot[3] }, true)
+end
+
+---@param run table
+---@param chest table
+xi.roguelite.revealChest = function(run, chest)
+    if chest.isSecret then
+        chest.isSecret = false
+        table.insert(run.chests, chest)
+    end
+end
+
+-- One more to choose from
+local function addOption(player, run, chest)
+    if #chest.options >= xi.roguelite.maxChestOptions then
+        return
+    end
+
+    for _, upgrade in ipairs(rollChest(player, run, chest.odds)) do
+        if not utils.contains(upgrade, chest.options) then
+            table.insert(chest.options, upgrade)
+            return
+        end
+    end
+end
+
+---@param player CBaseEntity
+---@param run table
+---@param objective table
+xi.roguelite.completeBonus = function(player, run, objective)
+    objective.done = true
+    xi.roguelite.showBanner(player, 'BONUS COMPLETE!')
+
+    if objective.isReward then
+        player:printToPlayer('You found the secret chest!', xi.msg.channel.SYSTEM_3)
+        return
+    end
+
+    payPoints(player, run, objective.points)
+    player:printToPlayer(string.format('%s: done! %d job points for each job in your party, and one more option in the boon chest of this zone.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+
+    -- The chest may not be there yet
+    if not run.roomChest or run.roomChest.visit ~= run.visit then
+        run.extraOption = run.visit
+    elseif not run.roomChest.taken then
+        addOption(player, run, run.roomChest)
+    end
 end
 
 -- What is in a gear chest is for everyone
@@ -1270,6 +1360,7 @@ local function startRoom(player, run)
     run.state     = state.FIGHT
     run.sidesLeft = nil
     spawnRoom[plan.room.type](player, run, plan)
+    xi.roguelite.addBonus(player, run, plan)
     xi.roguelite.printStatus(player)
 
     if plan.area.map and not player:hasKeyItem(plan.area.map) then
@@ -1341,7 +1432,11 @@ local function payExp(player, run)
     local isLast  = run.room >= #run.plans
     local spots   = getSpots(player, 3)
     local hasGear = not isLast and placeGearChest(player, run, spots[3])
-    placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
+    run.roomChest = placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
+    if run.extraOption == run.visit then
+        addOption(player, run, run.roomChest)
+    end
+
     placeNpc(player,
     {
         name       = 'Run_Crystal',
@@ -1400,6 +1495,7 @@ local function checkObjectives(player, run, left)
     for id, objective in pairs(run.objectives) do
         if
             not objective.done and
+            not objective.bonus and
             (not left[id] or (objective.needed and objective.needed <= 0))
         then
             objective.done   = true
@@ -1430,7 +1526,7 @@ local function checkObjectives(player, run, left)
     local sidesLeft = 0
     local sides     = 0
     for _, objective in pairs(run.objectives) do
-        if objective.points then
+        if objective.points and not objective.bonus then
             sides = sides + 1
             if not objective.done then
                 sidesLeft = sidesLeft + 1
@@ -1530,6 +1626,7 @@ local function tick(player, visit)
     end
 
     checkObjectives(player, run, left)
+    xi.roguelite.updateBonus(player, run)
 
     run.ticks = run.ticks + 1
     if run.copies.renewal and run.ticks % renewalTicks == 0 then

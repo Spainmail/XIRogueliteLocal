@@ -243,7 +243,7 @@ profiles[xi.job.RUN] = function(member)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PHALANX }, ai.s.HIGHEST, xi.magic.spellFamily.PHALANX)
 end
 
-local backLineJobs = set{ xi.job.WHM, xi.job.BLM, xi.job.SCH, xi.job.GEO }
+xi.companion.tactics.backLineJobs = set{ xi.job.WHM, xi.job.BLM, xi.job.SCH, xi.job.GEO }
 
 ---@param member CBaseEntity
 xi.companion.tactics.set = function(member)
@@ -262,7 +262,7 @@ xi.companion.tactics.set = function(member)
     member:setAutoAttackEnabled(true)
     member:setCompanionDistance(xi.trust.movementType.MELEE)
 
-    if backLineJobs[mainJob] then
+    if xi.companion.tactics.backLineJobs[mainJob] then
         member:setAutoAttackEnabled(false)
         member:setCompanionDistance(xi.trust.movementType.NO_MOVE)
     elseif canShoot(member) then

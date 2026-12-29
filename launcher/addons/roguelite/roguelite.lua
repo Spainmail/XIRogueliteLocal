@@ -121,7 +121,7 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
     end
 
     if (e.id == traits.packet_id and not e.injected) then
-        traits.received(e.data);
+        traits.received(e);
         return;
     end
 
@@ -161,7 +161,7 @@ ashita.events.register('command', 'command_cb', function (e)
 
     if (args[2] == 'traits') then
         e.blocked = true;
-        print(chat.header(addon.name):append(chat.message(traits.toggle())));
+        print(chat.header(addon.name):append(chat.message(traits.toggle(os.clock()))));
         return;
     end
 
@@ -186,6 +186,10 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     volume.tick(now);
     for _, text in ipairs(news.tick(now)) do
         print(chat.header(addon.name):append(chat.message(text)));
+    end
+    local answer = traits.tick(now);
+    if (answer) then
+        print(chat.header(addon.name):append(chat.message(answer)));
     end
     if (roguelite.tries > 0 and now >= roguelite.next_try) then
         roguelite.tries     = roguelite.tries - 1;

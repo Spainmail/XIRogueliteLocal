@@ -507,6 +507,13 @@ auto CStatusEffectContainer::AddStatusEffect(std::unique_ptr<CStatusEffect> PSta
         return false;
     }
 
+    // Divine Caress stops the next ailment of the kind that was cured
+    if (const auto* PCaress = GetStatusEffect(xi::StatusEffect::DivineCaressIi); PCaress && PCaress->GetPower() == statusId)
+    {
+        DelStatusEffect(xi::StatusEffect::DivineCaressIi);
+        return false;
+    }
+
     if (CanGainStatusEffect(PStatusEffect))
     {
         // check for minimum duration

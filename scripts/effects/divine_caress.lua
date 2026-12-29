@@ -1,46 +1,35 @@
 -----------------------------------
--- xi.effect.DIVINE_CARESS
+-- xi.effect.DIVINE_CARESS_I and xi.effect.DIVINE_CARESS_II
+-- I is on the caster. The next ailment it cures with a spell gives the target II, which stops that ailment once.
+-- The power of II is the ailment. Handled in CStatusEffectContainer::AddStatusEffect.
+-- https://www.bg-wiki.com/ffxi/Divine_Caress
 -----------------------------------
 ---@type TEffect
 local effectObject = {}
 
 effectObject.onEffectGain = function(target, effect)
-    target:addMod(xi.mod.SLEEP_MEVA, 98)
-    target:addMod(xi.mod.POISON_MEVA, 98)
-    target:addMod(xi.mod.PARALYZE_MEVA, 98)
-    target:addMod(xi.mod.BLIND_MEVA, 98)
-    target:addMod(xi.mod.SILENCE_MEVA, 98)
-    target:addMod(xi.mod.VIRUS_MEVA, 98)
-    target:addMod(xi.mod.PETRIFY_MEVA, 98)
-    target:addMod(xi.mod.BIND_MEVA, 98)
-    target:addMod(xi.mod.CURSE_MEVA, 98)
-    target:addMod(xi.mod.GRAVITY_MEVA, 98)
-    target:addMod(xi.mod.SLOW_MEVA, 98)
-    target:addMod(xi.mod.STUN_MEVA, 98)
-    target:addMod(xi.mod.CHARM_MEVA, 98)
-    target:addMod(xi.mod.AMNESIA_MEVA, 98)
-    target:addMod(xi.mod.LULLABY_MEVA, 98)
+    if effect:getEffectType() ~= xi.effect.DIVINE_CARESS_I then
+        return
+    end
+
+    target:addListener('MAGIC_USE', 'DIVINE_CARESS', function(caster, spellTarget, spell, action)
+        local targetId = spellTarget:getID()
+        if action:getMsg(targetId) ~= xi.msg.basic.MAGIC_REMOVE_EFFECT then
+            return
+        end
+
+        spellTarget:addStatusEffect(xi.effect.DIVINE_CARESS_II, { power = action:getParam(targetId), duration = 180, origin = caster })
+        caster:delStatusEffect(xi.effect.DIVINE_CARESS_I)
+    end)
 end
 
 effectObject.onEffectTick = function(target, effect)
 end
 
 effectObject.onEffectLose = function(target, effect)
-    target:delMod(xi.mod.SLEEP_MEVA, 98)
-    target:delMod(xi.mod.POISON_MEVA, 98)
-    target:delMod(xi.mod.PARALYZE_MEVA, 98)
-    target:delMod(xi.mod.BLIND_MEVA, 98)
-    target:delMod(xi.mod.SILENCE_MEVA, 98)
-    target:delMod(xi.mod.VIRUS_MEVA, 98)
-    target:delMod(xi.mod.PETRIFY_MEVA, 98)
-    target:delMod(xi.mod.BIND_MEVA, 98)
-    target:delMod(xi.mod.CURSE_MEVA, 98)
-    target:delMod(xi.mod.GRAVITY_MEVA, 98)
-    target:delMod(xi.mod.SLOW_MEVA, 98)
-    target:delMod(xi.mod.STUN_MEVA, 98)
-    target:delMod(xi.mod.CHARM_MEVA, 98)
-    target:delMod(xi.mod.AMNESIA_MEVA, 98)
-    target:delMod(xi.mod.LULLABY_MEVA, 98)
+    if effect:getEffectType() == xi.effect.DIVINE_CARESS_I then
+        target:removeListener('DIVINE_CARESS')
+    end
 end
 
 return effectObject

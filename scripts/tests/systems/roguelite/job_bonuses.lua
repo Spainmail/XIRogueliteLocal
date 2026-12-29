@@ -403,7 +403,11 @@ describe('Roguelite job bonuses', function()
         -- Everything but one enemy of the main objective is gone
         local last
         for _, mob in pairs((player:getInstance() or player:getZone()):getMobs()) do
-            if mob:isSpawned() and mob:isAlive() and mob:getLocalVar('RogueliteRun') == player:getID() then
+            if
+                mob:isSpawned() and
+                mob:isAlive() and
+                mob:getLocalVar('RogueliteRun') == player:getID()
+            then
                 if mob:getLocalVar('RogueliteGroup') == 1 and not last then
                     last = mob
                 elseif mob:getLocalVar('RogueliteGroup') == 1 then

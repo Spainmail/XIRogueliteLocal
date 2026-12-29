@@ -437,7 +437,7 @@ INSERT INTO `augments` VALUES (349,0,1184,-1,0,0); -- Enfeebling Magic Recast De
 INSERT INTO `augments` VALUES (350,0,0,0,0,0); -- Occ. maximizes magic accuracy+1%
 INSERT INTO `augments` VALUES (351,0,909,1,0,0); -- Occ. quickens spellcasting+1%
 INSERT INTO `augments` VALUES (352,0,0,0,0,0); -- Occ. grants dmg. bonus based on TP+1%
-INSERT INTO `augments` VALUES (353,0,345,50,0,0); -- TP Bonus +50
+INSERT INTO `augments` VALUES (353,50,345,1,0,0); -- TP Bonus +50 (Increases by 50)
 INSERT INTO `augments` VALUES (354,0,430,1,0,0);  -- Quadruple Attack+1%
 INSERT INTO `augments` VALUES (355,0,1185,-1,0,0); -- Enhancing Magic Recast Delay -1%
 INSERT INTO `augments` VALUES (356,0,375,1,0,0); -- Potency of Cure received+1%

@@ -91,8 +91,13 @@ mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run o
 the armor of companions. It works beside the menus of the crystal and the chest. It can be made small with its button
 or `/roguelite`, but not closed or moved off the screen.
 
-"Party Equipment" opens a second window with what each companion wears. A click on a slot lists the found armor that
-they can wear there, and a click on a piece puts it on. The player's own armor is in the menu of the game.
+Each chest has a window of its own for its boons, and several can be open at once. Chests that are left behind are
+lost, and the window warns about them before it leaves the zone. "Permanent boons" are the merit upgrades from the
+launcher.
+
+"Party Equipment" opens a window with what each companion wears, laid out like the equipment menu of the game and with
+its icons. A click on a slot for armor lists what was found for it and fits, and a click on a piece puts it on. The
+player's own armor is in the menu of the game.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on

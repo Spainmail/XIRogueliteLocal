@@ -675,14 +675,14 @@ xi.roguelite.openMenu = function(player)
 
     for _, chest in ipairs(run.gearChests) do
         if chest.visit == run.visit and not chest.taken then
-            player:printToPlayer('There is still a gear chest here.', xi.msg.channel.SYSTEM_3)
+            player:printToPlayer('There is still a gear chest here. It is lost when you leave.', xi.msg.channel.SYSTEM_3)
             break
         end
     end
 
     for _, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
-            player:printToPlayer('There is still an upgrade chest here.', xi.msg.channel.SYSTEM_3)
+            player:printToPlayer('There is still a boon reward here. It is lost when you leave.', xi.msg.channel.SYSTEM_3)
             break
         end
     end

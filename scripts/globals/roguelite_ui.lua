@@ -27,7 +27,7 @@ local roomNames =
     [xi.roguelite.roomType.MINI_BOSS] = 'Boss',
 }
 
--- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods. EXP is shown with that of the rooms.
+-- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods
 local purchased =
 {
     { 'max_hp',                  'Max HP +%d'                   },
@@ -42,6 +42,7 @@ local purchased =
     { 'critical_hit_rate',       'Critical hit rate +%d%%'      },
     { 'enemy_critical_hit_rate', 'Enemy critical hit rate -%d%%' },
     { 'spell_interruption_rate', 'Spell interruption -%d%%'     },
+    { 'exp',                     'EXP +%d%%'                    },
 }
 
 -- The effect of several copies together. Each text has the number that grows first.
@@ -68,6 +69,14 @@ local function getZoneName(zoneId)
     return ''
 end
 
+local function getJobName(jobId)
+    for name, id in pairs(xi.job) do
+        if id == jobId then
+            return name
+        end
+    end
+end
+
 -- What they wear, and which of the found armor they can wear
 local function describeCompanion(add, run, member)
     local fitting = {}
@@ -78,9 +87,9 @@ local function describeCompanion(add, run, member)
     end
 
     local canChange = member:isAlive() and not member:isEngaged()
-    add('companion', member:getID(), member:getName(), canChange and 1 or 0, table.concat(fitting, ','))
+    add('companion', member:getID(), member:getName(), canChange and 1 or 0, table.concat(fitting, ','), getJobName(member:getMainJob()), member:getMainLvl())
 
-    for slot = xi.slot.HEAD, xi.slot.FEET do
+    for slot = xi.slot.MAIN, xi.slot.BACK do
         local item  = member:getEquippedItem(slot)
         local name  = item and string.gsub(string.gsub(item:getName(), '_', ' '), '%f[%a]%a', string.upper) or ''
         local found = 0
@@ -90,7 +99,9 @@ local function describeCompanion(add, run, member)
             end
         end
 
-        add('worn', slot, name, found)
+        if item then
+            add('worn', slot, item:getID(), name, found)
+        end
     end
 end
 
@@ -102,7 +113,7 @@ local function describeRun(player, run, left)
 
     local plan     = run.plans[run.room]
     local zoneName = getZoneName(plan.area.zone)
-    local exp      = xi.roguelite.expPerRoom * (run.room - 1) + xi.roguelite.upgradeMods.exp[2] * (run.upgrades.exp or 0)
+    local exp      = xi.roguelite.expPerRoom * (run.room - 1)
 
     add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
     add('earned', run.points, run.merits, exp)
@@ -132,7 +143,7 @@ local function describeRun(player, run, left)
     end
 
     for _, entry in ipairs(run.found) do
-        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot)
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item)
     end
 
     -- The player wears armor with the menu of the game

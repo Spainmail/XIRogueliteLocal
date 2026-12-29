@@ -11,12 +11,12 @@ local window = {
     position    = { 20, 160 },
     size        = { 0, 0 },
     placed      = false,    -- The saved position was used
-    chosen      = nil,      -- The option that was clicked, and waits for the second click
+    chosen      = {},       -- The option that was clicked in each chest, and waits for the second click
     confirm     = nil,      -- The command that waits for an answer in the confirmation
-    boons       = nil,      -- The index of the chest in the boon window
+    boons       = {},       -- Which chests have their window open, by index
     equipment   = false,    -- The window for the armor of companions is open
     companion   = nil,      -- Whose armor it shows, by id
-    slot        = nil,      -- The slot that was clicked in it
+    slot        = 5,        -- The slot that was clicked in it. The body at first.
     waiting     = 0,        -- Until when the buttons are off, after one of them was used
 };
 
@@ -35,6 +35,7 @@ local colors = {
     hovered     = { 0.24, 0.35, 0.68, 0.80 },
     chosen      = { 0.30, 0.44, 0.82, 0.95 },
     outline     = { 0.60, 0.70, 0.90, 0.55 },
+    cell        = { 0.02, 0.03, 0.10, 0.60 },
     empty       = { 0.60, 0.70, 0.90, 0.25 },
 };
 
@@ -47,6 +48,14 @@ local rarities = {
 
 -- xi.slot, only the armor that a run finds
 local slots = { [4] = 'Head', [5] = 'Body', [6] = 'Hands', [7] = 'Legs', [8] = 'Feet' };
+
+-- All of xi.slot, in the order of the equipment menu of the game
+local grid = {
+    { 0, 'Main' }, { 1, 'Sub' },    { 2, 'Range' },  { 3, 'Ammo' },
+    { 4, 'Head' }, { 9, 'Neck' },   { 11, 'Ear' },   { 12, 'Ear' },
+    { 5, 'Body' }, { 6, 'Hands' },  { 13, 'Ring' },  { 14, 'Ring' },
+    { 15, 'Back' }, { 10, 'Waist' }, { 7, 'Legs' },  { 8, 'Feet' },
+};
 
 local padding       = 10;
 local most_pieces   = 6; -- In the list of found armor
@@ -69,9 +78,9 @@ local function get_width()
     return math.floor(imgui.GetTextLineHeight() * 22);
 end
 
-local function center_next()
+local function center_next(offset)
     local display = imgui.GetIO().DisplaySize;
-    imgui.SetNextWindowPos({ display.x / 2, display.y / 2 }, ImGuiCond_Appearing, { 0.5, 0.5 });
+    imgui.SetNextWindowPos({ display.x / 2 + (offset or 0), display.y / 2 }, ImGuiCond_Appearing, { 0.5, 0.5 });
 end
 
 local function rarity(id)
@@ -108,9 +117,7 @@ local function button(label, size, now)
 end
 
 local function use(command, send, now)
-    window.chosen   = nil;
     window.confirm  = nil;
-    window.boons    = nil;
     window.waiting  = now + 2;
     send(command);
 end
@@ -181,10 +188,10 @@ local function render_option(chest, number, option, width)
     local _, text       = imgui.CalcTextSize(option.text, false, inner);
     local height        = name + text + 14;
     local x, y          = imgui.GetCursorScreenPos();
-    local is_chosen     = window.chosen ~= nil and window.chosen.chest == chest.index and window.chosen.option == number;
+    local is_chosen     = window.chosen[chest.index] == number;
 
     if (imgui.InvisibleButton(('##option%d_%d'):format(chest.index, number), { width, height })) then
-        window.chosen = not is_chosen and { chest = chest.index, option = number } or nil;
+        window.chosen[chest.index] = not is_chosen and number or nil;
     end
     local color         = is_chosen and colors.chosen or (imgui.IsItemHovered() and colors.hovered or colors.card);
     local after_x, after_y = imgui.GetCursorScreenPos();
@@ -205,120 +212,90 @@ local function render_option(chest, number, option, width)
 end
 
 local function render_rewards(state, width, now)
-    for _, chest in ipairs(state.chests) do
-        heading('Boon Reward', width);
-        if (button(('Choose a boon##boon%d'):format(chest.index), { width, 0 }, now)) then
-            window.boons = window.boons ~= chest.index and chest.index or nil;
-            window.chosen = nil;
-        end
-    end
-end
-
---[[
-* The options of a chest, in a window of their own. The player can go on playing while it is open.
---]]
-local function render_boon_window(state, send, now)
-    local chest = nil;
-    for _, other in ipairs(state.chests) do
-        if (other.index == window.boons) then
-            chest = other;
-        end
-    end
-    if (chest == nil) then
-        window.boons = nil;
-        window.chosen = nil;
+    if (#state.chests == 0) then
         return;
     end
 
-    center_next();
-    if (imgui.Begin('Boon Reward', { true }, flags)) then
-        draw_panel();
-
-        local width = get_width();
-        imgui.TextColored(colors.title, 'Boon Reward: Choose one');
-        imgui.Dummy({ width, 2 });
-        for number, option in ipairs(chest.options) do
-            render_option(chest, number, option, width);
+    heading(#state.chests > 1 and ('Boon Rewards: %d'):format(#state.chests) or 'Boon Reward', width);
+    for _, chest in ipairs(state.chests) do
+        imgui.PushStyleColor(ImGuiCol_Button, window.boons[chest.index] and colors.chosen or colors.button);
+        if (button(('Choose a boon##boon%d'):format(chest.index), { width, 0 }, now)) then
+            window.boons[chest.index] = not window.boons[chest.index] or nil;
+            window.chosen[chest.index] = nil;
         end
-        imgui.Dummy({ width, 2 });
-
-        local option = window.chosen ~= nil and chest.options[window.chosen.option] or nil;
-        if (option ~= nil) then
-            if (button(('Obtain %s##obtain'):format(option.name), { width, 0 }, now)) then
-                use(('!run pick %d %d'):format(chest.index, window.chosen.option), send, now);
-            end
-        end
-        if (button('Decide later', { width, 0 }, now)) then
-            window.boons = nil;
-        end
+        imgui.PopStyleColor(1);
     end
-    imgui.End();
 end
 
 --[[
-* A box with an outline: a name, a label on the right and maybe more text below. Returns 'clicked', 'hovered' or nil.
+* The options of each chest that was opened, in windows of their own. The player can go on playing meanwhile.
 --]]
-local function render_box(id, name, label, text, is_chosen, width)
-    local inner     = width - 16;
-    local _, line   = imgui.CalcTextSize(name);
-    local height    = line + 8;
-    if (text ~= nil) then
-        local _, more = imgui.CalcTextSize(text, false, inner);
-        height = height + more + 3;
+local function render_boon_windows(state, send, now)
+    -- Those of the last zone are gone
+    local boons, chosen = {}, {};
+    for _, chest in ipairs(state.chests) do
+        boons[chest.index]  = window.boons[chest.index];
+        chosen[chest.index] = window.chosen[chest.index];
+    end
+    window.boons    = boons;
+    window.chosen   = chosen;
+
+    -- Side by side, and closer together when the screen is too small for that
+    local width = get_width();
+    local count = #state.chests;
+    local step  = width + 2 * padding + 8;
+    if (count > 1) then
+        step = math.min(step, (imgui.GetIO().DisplaySize.x - step) / (count - 1));
     end
 
+    for number, chest in ipairs(state.chests) do
+        if (window.boons[chest.index]) then
+            center_next((number - (count + 1) / 2) * step);
+            if (imgui.Begin(('Boon Reward##%d'):format(chest.index), { true }, flags)) then
+                draw_panel();
+                imgui.TextColored(colors.title, 'Boon Reward: Choose one');
+                imgui.Dummy({ width, 2 });
+                for option_number, option in ipairs(chest.options) do
+                    render_option(chest, option_number, option, width);
+                end
+                imgui.Dummy({ width, 2 });
+
+                local option = chest.options[window.chosen[chest.index]];
+                if (option ~= nil and button(('Obtain %s##obtain%d'):format(option.name, chest.index), { width, 0 }, now)) then
+                    use(('!run pick %d %d'):format(chest.index, window.chosen[chest.index]), send, now);
+                    window.boons[chest.index] = nil;
+                end
+                if (button(('Decide later##later%d'):format(chest.index), { width, 0 }, now)) then
+                    window.boons[chest.index] = nil;
+                    window.chosen[chest.index] = nil;
+                end
+                imgui.TextColored(colors.dim, 'Lost when you leave this zone.');
+            end
+            imgui.End();
+        end
+    end
+end
+
+--[[
+* A box with an outline: a name, and a label on the right. Returns 'clicked', 'hovered' or nil.
+--]]
+local function render_box(id, name, label, width)
+    local _, line           = imgui.CalcTextSize(name);
     local x, y              = imgui.GetCursorScreenPos();
-    local result            = imgui.InvisibleButton(id, { width, height }) and 'clicked' or (imgui.IsItemHovered() and 'hovered' or nil);
+    local result            = imgui.InvisibleButton(id, { width, line + 8 }) and 'clicked' or (imgui.IsItemHovered() and 'hovered' or nil);
     local after_x, after_y  = imgui.GetCursorScreenPos();
 
     local list = imgui.GetWindowDrawList();
-    if (is_chosen or result ~= nil) then
-        list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32(is_chosen and colors.chosen or colors.hovered), 4);
+    if (result ~= nil) then
+        list:AddRectFilled({ x, y }, { x + width, y + line + 8 }, imgui.GetColorU32(colors.hovered), 4);
     end
-    list:AddRect({ x, y }, { x + width, y + height }, imgui.GetColorU32(colors.outline), 4, 0, 1);
+    list:AddRect({ x, y }, { x + width, y + line + 8 }, imgui.GetColorU32(colors.outline), 4, 0, 1);
 
     imgui.SetCursorScreenPos({ x + 8, y + 4 });
     imgui.TextColored(colors.text, name);
     right_text(colors.dim, label, width - 8);
-    if (text ~= nil) then
-        imgui.SetCursorScreenPos({ x + 8, y + line + 7 });
-        wrapped_text(colors.dim, text, 8 + inner);
-    end
     imgui.SetCursorScreenPos({ after_x, after_y });
     return result;
-end
-
--- One click is enough here, because it can be changed back
-local function render_choices(state, companion, width, send, now)
-    if (not companion.can_change) then
-        wrapped_text(colors.warning, ('%s can\'t change armor during a fight.'):format(companion.name), width);
-    end
-
-    local worn = 0;
-    for _, other in ipairs(companion.worn) do
-        if (other.slot == window.slot) then
-            worn = other.found;
-        end
-    end
-
-    local any = false;
-    imgui.BeginDisabled(not companion.can_change or now < window.waiting);
-    for index = #state.armor, 1, -1 do
-        local piece = state.armor[index];
-        if (piece.slot == window.slot and companion.fits[index]) then
-            any = true;
-            local is_worn = index == worn;
-            if (render_box(('##choice%d'):format(index), piece.name, is_worn and 'Worn' or 'Equip', piece.text, false, width) == 'clicked' and not is_worn) then
-                window.waiting = now + 1;
-                send(('!run wear %d %d'):format(companion.id, index));
-            end
-        end
-    end
-    imgui.EndDisabled();
-
-    if (not any) then
-        imgui.TextColored(colors.dim, 'Nothing that fits yet');
-    end
 end
 
 local function render_gear(state, width, send, now)
@@ -338,7 +315,7 @@ local function render_gear(state, width, send, now)
     -- The newest first. A run finds a lot of armor, so the rest is only in the equipment window.
     for index = #state.armor, math.max(1, #state.armor - most_pieces + 1), -1 do
         local piece = state.armor[index];
-        if (render_box(('##piece%d'):format(index), piece.name, slots[piece.slot], nil, false, width) == 'hovered') then
+        if (render_box(('##piece%d'):format(index), piece.name, slots[piece.slot], width) == 'hovered') then
             imgui.SetTooltip(piece.text);
         end
     end
@@ -352,10 +329,103 @@ local function render_gear(state, width, send, now)
 end
 
 --[[
-* What a companion wears, and the found armor for the slot that was clicked. The player's own armor is not here,
-* because the game has a menu for it.
+* The equipment of a companion, in the places of the equipment menu of the game. Returns what is under the mouse.
 --]]
-local function render_equipment_window(state, send, now)
+local function render_grid(state, companion, cell, get_icon)
+    local list      = imgui.GetWindowDrawList();
+    local left, top = imgui.GetCursorScreenPos();
+    local hovered   = nil;
+
+    for number, place in ipairs(grid) do
+        local slot, label   = place[1], place[2];
+        local worn          = companion.worn[slot];
+        local x             = left + (number - 1) % 4 * cell;
+        local y             = top + math.floor((number - 1) / 4) * cell;
+
+        imgui.SetCursorScreenPos({ x, y });
+        if (imgui.InvisibleButton(('##slot%d'):format(slot), { cell, cell }) and slots[slot] ~= nil) then
+            window.slot = slot;
+        end
+        if (imgui.IsItemHovered()) then
+            local piece = worn ~= nil and state.armor[worn.found] or nil;
+            hovered = {
+                name = piece ~= nil and piece.name or (worn ~= nil and worn.name or 'Nothing'),
+                label = label,
+                text = piece ~= nil and piece.text or (slots[slot] == nil and 'Can\'t be changed during a run.' or ''),
+            };
+        end
+
+        local is_open = window.slot == slot;
+        list:AddRectFilled({ x + 1, y + 1 }, { x + cell - 1, y + cell - 1 }, imgui.GetColorU32(is_open and colors.hovered or colors.cell), 0);
+        list:AddRect({ x, y }, { x + cell, y + cell }, imgui.GetColorU32(is_open and colors.title or colors.outline), 0, 0, 1);
+
+        local icon = worn ~= nil and get_icon(worn.item) or nil;
+        if (icon ~= nil) then
+            list:AddImage(icon, { x + 2, y + 2 }, { x + cell - 2, y + cell - 2 });
+        else
+            local text_width, text_height = imgui.CalcTextSize(label);
+            imgui.SetCursorScreenPos({ x + (cell - text_width) / 2, y + (cell - text_height) / 2 });
+            imgui.TextColored(worn ~= nil and colors.text or colors.dim, label);
+        end
+    end
+
+    -- The whole grid is one item for the layout
+    imgui.SetCursorScreenPos({ left, top });
+    imgui.Dummy({ cell * 4, cell * 4 });
+    return hovered;
+end
+
+--[[
+* The found armor for the slot that was clicked. One click puts it on, because it can be changed back.
+--]]
+local function render_choices(state, companion, width, get_icon, send, now)
+    local worn      = companion.worn[window.slot];
+    local list      = imgui.GetWindowDrawList();
+    local size      = imgui.GetTextLineHeight() + 8;
+    local hovered   = nil;
+    local any       = false;
+
+    imgui.TextColored(colors.title, slots[window.slot]);
+    imgui.BeginDisabled(not companion.can_change or now < window.waiting);
+    for index = #state.armor, 1, -1 do
+        local piece = state.armor[index];
+        if (piece.slot == window.slot and companion.fits[index]) then
+            any = true;
+            local is_worn   = worn ~= nil and worn.found == index;
+            local x, y      = imgui.GetCursorScreenPos();
+            if (imgui.InvisibleButton(('##choice%d'):format(index), { width, size }) and not is_worn) then
+                window.waiting = now + 1;
+                send(('!run wear %d %d'):format(companion.id, index));
+            end
+
+            local after_x, after_y = imgui.GetCursorScreenPos();
+            if (imgui.IsItemHovered()) then
+                hovered = { name = piece.name, label = is_worn and 'Worn' or slots[piece.slot], text = piece.text };
+                list:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(colors.hovered), 0);
+            end
+
+            local icon = get_icon(piece.item);
+            if (icon ~= nil) then
+                list:AddImage(icon, { x + 1, y + 1 }, { x + size - 1, y + size - 1 });
+            end
+            imgui.SetCursorScreenPos({ x + size + 4, y + 4 });
+            imgui.TextColored(is_worn and colors.good or colors.text, piece.name);
+            imgui.SetCursorScreenPos({ after_x, after_y });
+        end
+    end
+    imgui.EndDisabled();
+    imgui.Dummy({ width, 1 }); -- ImGui wants an item after a cursor that was moved
+
+    if (not any) then
+        imgui.TextColored(colors.dim, 'Nothing that fits yet');
+    end
+    return hovered;
+end
+
+--[[
+* What the companions wear. The player's own armor is not here, because the game has a menu for it.
+--]]
+local function render_equipment_window(state, get_icon, send, now)
     if (not window.equipment or #state.companions == 0) then
         window.equipment = false;
         return;
@@ -372,9 +442,10 @@ local function render_equipment_window(state, send, now)
     if (imgui.Begin('Party Equipment', { true }, flags)) then
         draw_panel();
 
-        local width = get_width();
-        imgui.TextColored(colors.title, 'Party Equipment');
-        imgui.Dummy({ width, 2 });
+        local line      = imgui.GetTextLineHeight();
+        local cell      = math.max(36, math.floor(line * 2.8)); -- The icons have 32 pixels
+        local side      = math.floor(line * 14);
+        local width     = cell * 4 + 10 + side;
 
         -- Three names on a line
         local each = math.floor((width - 12) / 3);
@@ -389,24 +460,35 @@ local function render_equipment_window(state, send, now)
             imgui.PopStyleColor(1);
         end
         imgui.Dummy({ width, 2 });
+        imgui.TextColored(colors.title, companion.name);
+        right_text(colors.text, ('%s Lv.%d'):format(companion.job, companion.level), width);
 
-        for _, worn in ipairs(companion.worn) do
-            local piece     = state.armor[worn.found];
-            local name      = worn.name ~= '' and worn.name or 'Nothing';
-            local is_open   = window.slot == worn.slot;
-            if (render_box(('##slot%d'):format(worn.slot), piece and piece.name or name, slots[worn.slot], piece and piece.text or nil, is_open, width) == 'clicked') then
-                window.slot = not is_open and worn.slot or nil;
-            end
-        end
+        local hovered = render_grid(state, companion, cell, get_icon);
+        imgui.SameLine(0, 10);
+        imgui.BeginGroup();
+        hovered = render_choices(state, companion, side, get_icon, send, now) or hovered;
+        imgui.EndGroup();
 
-        if (window.slot ~= nil) then
-            heading(('Found for %s: %s'):format(companion.name, slots[window.slot]), width);
-            render_choices(state, companion, width, send, now);
-        else
-            wrapped_text(colors.dim, 'Click a slot to change it.', width);
-        end
-
+        -- The help text of the game's menu. It keeps its height, so that the window doesn't jump.
         imgui.Dummy({ width, 2 });
+        local x, y = imgui.GetCursorScreenPos();
+        imgui.GetWindowDrawList():AddLine({ x, y }, { x + width, y }, imgui.GetColorU32(colors.line), 1);
+        imgui.Dummy({ width, 2 });
+        x, y = imgui.GetCursorScreenPos();
+        imgui.Dummy({ width, line * 3 + 8 });
+        local after_x, after_y = imgui.GetCursorScreenPos();
+        imgui.SetCursorScreenPos({ x, y });
+        if (hovered ~= nil) then
+            imgui.TextColored(colors.text, hovered.name);
+            right_text(colors.dim, hovered.label, width);
+            wrapped_text(colors.dim, hovered.text, width);
+        elseif (not companion.can_change) then
+            wrapped_text(colors.warning, ('%s can\'t change armor during a fight.'):format(companion.name), width);
+        else
+            wrapped_text(colors.dim, 'Click a slot for armor, then a piece on the right to put it on.', width);
+        end
+        imgui.SetCursorScreenPos({ after_x, after_y });
+
         if (imgui.Button('Close', { width, 0 })) then
             window.equipment = false;
         end
@@ -416,9 +498,8 @@ end
 
 local function render_effects(state, width)
     heading('Boons', width);
-    if (#state.effects == 0 and #state.bought == 0 and state.exp == 0) then
+    if (#state.effects == 0 and state.exp == 0) then
         imgui.TextColored(colors.dim, 'None yet');
-        return;
     end
 
     for _, effect in ipairs(state.effects) do
@@ -439,15 +520,18 @@ local function render_effects(state, width)
         imgui.TextColored(colors.dim, 'EXP');
         right_text(colors.text, ('+%d%%'):format(state.exp), width);
     end
+
+    -- Bought in the launcher, for every run
     if (#state.bought > 0) then
-        wrapped_text(colors.dim, 'From the launcher: ' .. table.concat(state.bought, ', '), width);
+        heading('Permanent boons', width);
+        wrapped_text(colors.text, table.concat(state.bought, ', '), width);
     end
 end
 
 --[[
 * Asks before something is left behind. Nothing else can be clicked while it is open.
 --]]
-local function render_confirmation(send, now)
+local function render_confirmation(state, is_last, send, now)
     if (window.confirm == nil) then
         return;
     end
@@ -461,15 +545,29 @@ local function render_confirmation(send, now)
     if (imgui.BeginPopupModal(name, { true }, flags)) then
         draw_panel();
 
+        local left = {};
+        if (#state.chests > 0) then
+            table.insert(left, #state.chests > 1 and ('%d boon rewards'):format(#state.chests) or 'a boon reward');
+        end
+        if (#state.gear_chests > 0) then
+            table.insert(left, #state.gear_chests > 1 and ('%d gear chests'):format(#state.gear_chests) or 'a gear chest');
+        end
+
         local title, text, yes = 'End Run', 'Do you want to end the run here? You keep everything it earned.', 'End Run';
         if (window.confirm == '!run next') then
-            title, text, yes = 'Unopened chest', 'There is still an unopened chest here. Do you want to go on without it?', 'Go on';
+            title   = is_last and 'Finish Run' or 'Next Zone';
+            text    = 'Do you want to leave this zone?';
+            yes     = title;
         end
+        local warning = #left > 0 and ('You still have %s here. What you leave behind is lost.'):format(table.concat(left, ' and ')) or nil;
 
         local width = get_width();
         local half  = (width - 6) / 2;
         imgui.TextColored(colors.title, title);
         imgui.Dummy({ width, 2 });
+        if (warning ~= nil) then
+            wrapped_text(colors.warning, warning, width);
+        end
         wrapped_text(colors.text, text, width);
         imgui.Dummy({ width, 4 });
         if (button(yes .. '##yes', { half, 0 }, now)) then
@@ -506,7 +604,7 @@ local function render_leaving(state, width, send, now)
     if (not is_last and button('End Run', { width, 0 }, now)) then
         window.confirm = '!run end';
     end
-    render_confirmation(send, now);
+    render_confirmation(state, is_last, send, now);
 end
 
 local function render_run(state, width, send, now)
@@ -580,10 +678,11 @@ end
 *
 * @param {table|nil} state - What the server sent last, from protocol.parse.
 * @param {function} send - Sends a command to the server.
+* @param {function} get_icon - Returns the texture for the id of an item, or nil.
 * @param {number} now - The time in seconds.
 * @return {boolean} True if the position or the size was changed, and should be saved.
 --]]
-function window.render(state, send, now)
+function window.render(state, send, get_icon, now)
     place(imgui.GetIO().DisplaySize);
 
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { padding, 8 });
@@ -625,8 +724,8 @@ function window.render(state, send, now)
     imgui.End();
 
     if (state ~= nil) then
-        render_boon_window(state, send, now);
-        render_equipment_window(state, send, now);
+        render_boon_windows(state, send, now);
+        render_equipment_window(state, get_icon, send, now);
     end
 
     imgui.PopStyleColor(4);

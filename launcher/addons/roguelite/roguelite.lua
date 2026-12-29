@@ -16,6 +16,7 @@ addon.link      = 'https://github.com/Spainmail/XIRogueliteLocal';
 require('common');
 
 local settings  = require('settings');
+local icons     = require('icons');
 local protocol  = require('protocol');
 local window    = require('window');
 
@@ -132,7 +133,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
         send('!run ui 1');
     end
 
-    if (window.render(roguelite.state, send, now)) then
+    if (window.render(roguelite.state, send, icons.get, now)) then
         roguelite.settings.minimized    = window.minimized;
         roguelite.settings.x            = window.position[1];
         roguelite.settings.y            = window.position[2];

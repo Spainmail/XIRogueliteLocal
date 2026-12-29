@@ -96,18 +96,18 @@ function protocol.parse(text)
             table.insert(state.gear_chests, { index = f[2], pieces = f[3] });
         end,
         armor = function (f)
-            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4] });
+            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5] });
         end,
         companion = function (f)
             local fits = {};
             for index in tostring(f[5]):gmatch('%d+') do
                 fits[tonumber(index)] = true;
             end
-            table.insert(state.companions, { id = f[2], name = f[3], can_change = f[4] == 1, fits = fits, worn = {} });
+            table.insert(state.companions, { id = f[2], name = f[3], can_change = f[4] == 1, fits = fits, job = f[6], level = f[7], worn = {} });
         end,
         worn = function (f)
             -- found is the number of the piece in armor, or 0 for their own
-            table.insert(state.companions[#state.companions].worn, { slot = f[2], name = f[3], found = f[4] });
+            state.companions[#state.companions].worn[f[2]] = { item = f[3], name = f[4], found = f[5] };
         end,
         effect = function (f)
             table.insert(state.effects, { name = f[2], text = f[3], rarity = f[4], copies = f[5] });

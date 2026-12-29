@@ -755,7 +755,7 @@ describe('Roguelite run', function()
         assert(#state.effects == 2, string.format('%d effects', #state.effects))
         assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
         assert(state.bought[1] == 'Max HP +30', state.bought[1])
-        assert(state.exp == 6, string.format('%s%% EXP', state.exp))
+        assert(state.bought[#state.bought] == 'EXP +6%' and state.exp == 0, string.format('%s, %s%% EXP', state.bought[#state.bought], state.exp))
     end)
 
     it('takes an upgrade and goes on from the window', function()
@@ -814,7 +814,11 @@ describe('Roguelite run', function()
         -- A second body for someone, so that there is a choice
         local shown  = state.companions[1]
         local member = assert(GetPlayerByID(shown.id))
-        assert(member:getName() == shown.name and #shown.worn == 5 and shown.can_change, 'wrong companion')
+        assert(member:getName() == shown.name and xi.job[shown.job] == member:getMainJob() and shown.level == member:getMainLvl() and shown.can_change, 'wrong companion')
+        for slot = xi.slot.MAIN, xi.slot.BACK do
+            local item = shown.worn[slot] and shown.worn[slot].item or 0
+            assert(item == member:getEquipID(slot), string.format('slot %d has item %d', slot, item))
+        end
 
         local index
         for number in pairs(shown.fits) do
@@ -833,11 +837,8 @@ describe('Roguelite run', function()
         assert(xi.roguelite.getWornFound(member, getRun(), entry.slot) == other, 'did not change')
 
         state = assert(readWindow(), 'no news')
-        for _, worn in ipairs(state.companions[1].worn) do
-            if worn.slot == entry.slot then
-                assert(worn.found == #getRun().found and worn.name == entry.name, string.format('wears %s, %s', worn.found, worn.name))
-            end
-        end
+        local worn = state.companions[1].worn[entry.slot]
+        assert(worn.found == #getRun().found and worn.item == entry.item, string.format('wears %s, %s', worn.found, worn.name))
     end)
 
     it('sends nothing to a game without the window', function()

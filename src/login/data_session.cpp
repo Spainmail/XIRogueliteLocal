@@ -134,6 +134,7 @@ void data_session::read_func()
                                                     "INNER JOIN char_jobs  USING(charid) "
                                                     "LEFT JOIN  char_flags USING(charid) "
                                                     "WHERE accid = ? "
+                                                    "ORDER BY chars.charid "
                                                     "LIMIT ?",
                                                     session.accountID,
                                                     numContentIds);

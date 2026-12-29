@@ -45,6 +45,7 @@
 #include "zone.h"
 
 #include <algorithm>
+#include <array>
 
 namespace
 {
@@ -63,6 +64,10 @@ constexpr float kStandStillRange  = 9.0f; // Where it goes from out of casting r
 constexpr float kRangeTolerance   = 2.5f;
 constexpr uint8 kMaxRetreats      = 3; // An enemy that is after it follows anyway
 constexpr auto  kRepositionPeriod = 3s;
+
+// Straight away from the enemy first, then further and further to the sides
+constexpr float kEighthTurn   = static_cast<float>(M_PI) / 4.0f;
+constexpr auto  kRetreatTurns = std::to_array<float>({ 0.0f, kEighthTurn, -kEighthTurn, 2 * kEighthTurn, -2 * kEighthTurn, 3 * kEighthTurn, -3 * kEighthTurn });
 
 constexpr auto kRestAfter = 5s; // Without a step from the player
 
@@ -550,15 +555,20 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
     }
 
     m_lastReposition = tick;
-    ++m_failedRetreats;
 
     position_t away = PTarget->loc.p;
     away.rotation   = worldAngle(PTarget->loc.p, POwner->loc.p);
 
-    const auto spot = nearPosition(away, wanted, 0.0f);
-    if (POwner->PAI->PathFind->ValidPosition(spot) && POwner->CanSeeTarget(spot))
+    // A wall or a slope can be in the way, so it also looks to the sides
+    auto* PathFind = POwner->PAI->PathFind.get();
+    for (const auto turn : kRetreatTurns)
     {
-        POwner->PAI->PathFind->PathTo(spot, PATHFLAG_RUN);
+        const auto spot = nearPosition(away, wanted, turn);
+        if (PathFind->ValidPosition(spot) && POwner->CanSeeTarget(spot) && PathFind->PathTo(spot, PATHFLAG_RUN))
+        {
+            ++m_failedRetreats;
+            return;
+        }
     }
 }
 

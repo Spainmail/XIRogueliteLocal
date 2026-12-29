@@ -8,8 +8,8 @@ effectObject.onEffectGain = function(target, effect)
     local jpLevel = target:getJobPointLevel(xi.jp.AGGRESSOR_EFFECT)
 
     effect:addMod(xi.mod.RACC, effect:getPower() + jpLevel)
-    effect:addMod(xi.mod.ACC, 25 + jpLevel)
-    effect:addMod(xi.mod.EVA, -25)
+    effect:addMod(xi.mod.ACC, 25 + jpLevel + target:getLocalVar(xi.roguelite.jobBonusVar.AGGRESSOR_ACCURACY))
+    effect:addMod(xi.mod.EVA, -25 + target:getLocalVar(xi.roguelite.jobBonusVar.AGGRESSOR_EVASION))
 end
 
 effectObject.onEffectTick = function(target, effect)

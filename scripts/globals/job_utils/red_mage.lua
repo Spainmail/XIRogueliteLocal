@@ -22,7 +22,7 @@ end
 -- Ability Use Functions
 -----------------------------------
 xi.job_utils.red_mage.useChainspell = function(player, target, ability)
-    player:addStatusEffect(xi.effect.CHAINSPELL, { power = 1, duration = 60, origin = player })
+    player:addStatusEffect(xi.effect.CHAINSPELL, { power = 1, duration = 60 + player:getLocalVar(xi.roguelite.jobBonusVar.CHAINSPELL_DURATION), origin = player })
 
     return xi.effect.CHAINSPELL
 end

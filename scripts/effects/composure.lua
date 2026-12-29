@@ -7,7 +7,7 @@
 local effectObject = {}
 
 effectObject.onEffectGain = function(target, effect)
-    local power = math.floor((24 * target:getMainLvl() + 74) / 49) + target:getJobPointLevel(xi.jp.COMPOSURE_EFFECT)
+    local power = math.floor((24 * target:getMainLvl() + 74) / 49) + target:getJobPointLevel(xi.jp.COMPOSURE_EFFECT) + target:getLocalVar(xi.roguelite.jobBonusVar.COMPOSURE_ACCURACY)
 
     effect:addMod(xi.mod.ACC, power)
 end

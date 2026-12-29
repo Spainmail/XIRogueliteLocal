@@ -73,7 +73,7 @@ xi.job_utils.white_mage.useAfflatusSolace = function(player, target, ability)
 end
 
 xi.job_utils.white_mage.useAsylum = function(player, target, ability)
-    target:addStatusEffect(xi.effect.ASYLUM, { power = 3, duration = 30, origin = player })
+    target:addStatusEffect(xi.effect.ASYLUM, { power = 3, duration = 30 + player:getLocalVar(xi.roguelite.jobBonusVar.ASYLUM_DURATION), origin = player })
 
     return xi.effect.ASYLUM
 end

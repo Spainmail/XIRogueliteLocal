@@ -103,7 +103,7 @@ xi.job_utils.ranger.checkUnlimitedShot = function(player, target, ability)
 end
 
 xi.job_utils.ranger.checkFlashyShot = function(player, target, ability)
-    return 0, 0 -- Not implemented yet
+    return 0, 0
 end
 
 xi.job_utils.ranger.checkStealthShot = function(player, target, ability)
@@ -136,7 +136,7 @@ xi.job_utils.ranger.checkDecoyShot = function(player, target, ability)
 end
 
 xi.job_utils.ranger.checkHoverShot = function(player, target, ability)
-    return 0, 0  -- Not implemented yet
+    return 0, 0
 end
 
 xi.job_utils.ranger.checkOverkill = function(player, target, ability)
@@ -175,11 +175,11 @@ xi.job_utils.ranger.useEagleEyeShot = function(player, target, ability, action)
 
     params.enmityMult = 0.5
 
-    -- Job Point Bonus Damage
-    local jpValue = player:getJobPointLevel(xi.jp.EAGLE_EYE_SHOT_EFFECT)
-    player:addMod(xi.mod.ALL_WSDMG_ALL_HITS, jpValue * 3)
+    local bonusDamage = player:getJobPointLevel(xi.jp.EAGLE_EYE_SHOT_EFFECT) * 3 + player:getLocalVar(xi.roguelite.jobBonusVar.EAGLE_EYE_SHOT_DAMAGE)
+    player:addMod(xi.mod.ALL_WSDMG_ALL_HITS, bonusDamage)
 
     local damage, _, tpHits, extraHits = xi.weaponskills.doRangedWeaponskill(player, target, 0, params, tp, action, true)
+    player:delMod(xi.mod.ALL_WSDMG_ALL_HITS, bonusDamage)
 
     -- Set the message id ourselves
     if tpHits + extraHits > 0 then
@@ -295,7 +295,7 @@ xi.job_utils.ranger.useStealthShot = function(player, target, ability, action)
 end
 
 xi.job_utils.ranger.useDoubleShot = function(player, target, ability, action)
-    player:addStatusEffect(xi.effect.DOUBLE_SHOT, { power = 40, duration = 90, origin = player })
+    player:addStatusEffect(xi.effect.DOUBLE_SHOT, { power = 40 + player:getLocalVar(xi.roguelite.jobBonusVar.DOUBLE_SHOT_RATE), duration = 90, origin = player })
 
     return xi.effect.DOUBLE_SHOT
 end
@@ -371,13 +371,20 @@ xi.job_utils.ranger.useBountyShot = function(player, target, ability, action)
 end
 
 xi.job_utils.ranger.useDecoyShot = function(player, target, ability, action)
-    target:addStatusEffect(xi.effect.DECOY_SHOT, { power = 11, duration = 30, origin = player, tick = 1 })
+    -- Percent of the volatile and cumulative enmity of a shot that goes to the party member in front.
+    -- TODO: Retail limits are not known. With all four launcher upgrades 80% of the volatile enmity is moved.
+    local volatile   = 20 + player:getLocalVar(xi.roguelite.jobBonusVar.DECOY_SHOT_VOLATILE)
+    local cumulative = 5 + player:getLocalVar(xi.roguelite.jobBonusVar.DECOY_SHOT_CUMULATIVE)
+
+    player:addStatusEffect(xi.effect.DECOY_SHOT, { power = volatile, subPower = cumulative, duration = 180, origin = player })
 
     return xi.effect.DECOY_SHOT
 end
 
 xi.job_utils.ranger.useHoverShot = function(player, target, ability, action)
-    return 0, 0 -- Not implemented yet
+    player:addStatusEffect(xi.effect.HOVER_SHOT, { power = 0, duration = 180, origin = player })
+
+    return xi.effect.HOVER_SHOT
 end
 
 xi.job_utils.ranger.useOverkill = function(player, target, ability, action)

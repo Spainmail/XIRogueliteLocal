@@ -154,7 +154,7 @@ end
 xi.job_utils.thief.useBully = function(player, target, ability)
     local jpValue = player:getJobPointLevel(xi.jp.BULLY_EFFECT)
 
-    target:addStatusEffect(xi.effect.DOUBT, { power = 15 + jpValue, duration = 30, origin = player, icon = xi.effect.INTIMIDATE })
+    target:addStatusEffect(xi.effect.DOUBT, { power = 15 + jpValue, duration = 30 + player:getLocalVar(xi.roguelite.jobBonusVar.BULLY_DURATION), origin = player, icon = xi.effect.INTIMIDATE })
 
     return xi.effect.INTIMIDATE
 end
@@ -256,6 +256,19 @@ xi.job_utils.thief.useDespoil = function(player, target, ability, action)
         local power = processDebuff(player, target, ability, debuff) -- Also sets ability message
 
         target:addStatusEffect(debuff, { power = power, duration = 90, origin = player })
+    elseif
+        player:getLocalVar(xi.roguelite.jobBonusVar.DESPOIL) > 0 and
+        target:isMob() and
+        math.randomInt(1, 100) <= despoilChance
+    then
+        -- Most enemies of a roguelite run carry nothing
+        local debuff = despoilDebuffs[math.randomInt(1, #despoilDebuffs)]
+        local power  = processDebuff(player, target, ability, debuff)
+
+        target:addStatusEffect(debuff, { power = power, duration = 90, origin = player })
+        ability:setMsg(xi.msg.basic.JA_ENFEEB_IS)
+
+        return debuff
     else
         action:setAnimation(target:getID(), 182)
         ability:setMsg(xi.msg.basic.STEAL_FAIL) -- Failed
@@ -380,7 +393,7 @@ xi.job_utils.thief.useMug = function(player, target, ability, action)
         if gil <= 0 then
             ability:setMsg(xi.msg.basic.MUG_FAIL)
         else
-            gil = gil * (1 + player:getMod(xi.mod.MUG_EFFECT))
+            gil = math.floor(gil * (1 + player:getMod(xi.mod.MUG_EFFECT) + player:getLocalVar(xi.roguelite.jobBonusVar.MUG_GIL) / 100))
 
             player:addGil(gil)
             target:setMobMod(xi.mobMod.MUG_GIL, target:getMobMod(xi.mobMod.MUG_GIL) - gil)

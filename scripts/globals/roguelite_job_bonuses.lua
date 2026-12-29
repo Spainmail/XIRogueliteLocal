@@ -11,12 +11,42 @@ xi.roguelite.jobBonusVar =
     AMBUSH                    = '[Run]Ambush',        -- Accuracy from behind
     PROTECT_SHELL_DURATION    = '[Run]ProtectShell',  -- Percent
     ELEMENTAL_DEBUFF_DURATION = '[Run]DebuffSeconds', -- Seconds
+    PHALANX                   = '[Run]Phalanx',       -- Damage
+
+    -- Seconds
+    ASYLUM_DURATION           = '[Run]Asylum',
+    BULLY_DURATION            = '[Run]Bully',
+    CHAINSPELL_DURATION       = '[Run]Chainspell',
+    HUNDRED_FISTS_DURATION    = '[Run]HundredFists',
+    IMPETUS_DURATION          = '[Run]Impetus',
+    MANAFONT_DURATION         = '[Run]Manafont',
+    MIGHTY_STRIKES_DURATION   = '[Run]MightyStrikes',
+
+    -- Added to what the ability does, or taken off a penalty
+    AGGRESSOR_ACCURACY        = '[Run]AggressorAcc',
+    AGGRESSOR_EVASION         = '[Run]AggressorEva',
+    BERSERK_DEFENSE           = '[Run]BerserkDef',
+    COMPOSURE_ACCURACY        = '[Run]ComposureAcc',
+    DECOY_SHOT_CUMULATIVE     = '[Run]DecoyShotCE',
+    DECOY_SHOT_VOLATILE       = '[Run]DecoyShotVE',
+    DEFENDER_DEFENSE          = '[Run]DefenderDef',
+    DEFENDER_ENMITY           = '[Run]DefenderEnmity',
+    DESPOIL                   = '[Run]Despoil',       -- Weakens enemies that have nothing to take too
+    DOUBLE_SHOT_RATE          = '[Run]DoubleShot',
+    EAGLE_EYE_SHOT_DAMAGE     = '[Run]EagleEyeShot',
+    FLASHY_SHOT_RANK          = '[Run]FlashyShot',
+    MUG_GIL                   = '[Run]MugGil',
+    SHARPSHOT_CRITICAL_HIT    = '[Run]SharpshotCrit',
+    SHARPSHOT_ENMITY          = '[Run]SharpshotEnmity',
+    TOMAHAWK                  = '[Run]Tomahawk',      -- Needs no Throwing Tomahawk
 }
 
 local bonusVar = xi.roguelite.jobBonusVar
 
 -- What an entry of data/roguelite/jobs does, by its name there. The total of all bought entries is multiplied by the factor.
 -- trait is what the client lists, and what turns on the parts of the server that ask for the trait.
+-- ability is a new ability, and recast is the ability that is ready sooner.
+-- merits are values that count as if the merit points of the original game were spent. Its merit abilities do nothing without them.
 xi.roguelite.jobEffects =
 {
     -- Traits
@@ -107,6 +137,148 @@ xi.roguelite.jobEffects =
     ['"Velocity Shot": aiming delay']           = { mods = { [xi.mod.VELOCITY_SNAPSHOT_BONUS] = -1 } },
     ['"Velocity Shot": ranged attack']          = { mods = { [xi.mod.VELOCITY_RATT_BONUS] = 1 } },
     ['"Warcry": duration']                      = { mods = { [xi.mod.WARCRY_DURATION] = 1 } },
+
+    -- Abilities
+    ['Assassin\'s Charge']                      = { ability = xi.jobAbility.ASSASSINS_CHARGE, merits = { [xi.merit.ASSASSINS_CHARGE] = 5 } },
+    ['Asylum']                                  = { ability = xi.jobAbility.ASYLUM },
+    ['Blood Rage']                              = { ability = xi.jobAbility.BLOOD_RAGE },
+    ['Bounty Shot']                             = { ability = xi.jobAbility.BOUNTY_SHOT },
+    ['Brazen Rush']                             = { ability = xi.jobAbility.BRAZEN_RUSH },
+    ['Bully']                                   = { ability = xi.jobAbility.BULLY },
+    ['Cascade']                                 = { ability = xi.jobAbility.CASCADE },
+    ['Conspirator']                             = { ability = xi.jobAbility.CONSPIRATOR },
+    ['Decoy Shot']                              = { ability = xi.jobAbility.DECOY_SHOT },
+    ['Despoil']                                 = { ability = xi.jobAbility.DESPOIL, var = bonusVar.DESPOIL },
+    ['Devotion']                                = { ability = xi.jobAbility.DEVOTION, merits = { [xi.merit.DEVOTION] = 5 } },
+    ['Divine Caress']                           = { ability = xi.jobAbility.DIVINE_CARESS },
+    ['Double Shot']                             = { ability = xi.jobAbility.DOUBLE_SHOT },
+    ['Enmity Douse']                            = { ability = xi.jobAbility.ENMITY_DOUSE },
+    ['Feint']                                   = { ability = xi.jobAbility.FEINT, merits = { [xi.merit.FEINT] = 25 } },
+    ['Flashy Shot']                             = { ability = xi.jobAbility.FLASHY_SHOT, var = bonusVar.FLASHY_SHOT_RANK },
+    ['Formless Strikes']                        = { ability = xi.jobAbility.FORMLESS_STRIKES, merits = { [xi.merit.FORMLESS_STRIKES] = 5 } },
+    ['Hover Shot']                              = { ability = xi.jobAbility.HOVER_SHOT },
+    ['Impetus']                                 = { ability = xi.jobAbility.IMPETUS },
+    ['Inner Strength']                          = { ability = xi.jobAbility.INNER_STRENGTH },
+    ['Larceny']                                 = { ability = xi.jobAbility.LARCENY },
+    ['Mana Wall']                               = { ability = xi.jobAbility.MANA_WALL },
+    ['Manawell']                                = { ability = xi.jobAbility.MANAWELL },
+    ['Mantra']                                  = { ability = xi.jobAbility.MANTRA, merits = { [xi.merit.MANTRA] = 4 } },
+    ['Martyr']                                  = { ability = xi.jobAbility.MARTYR, merits = { [xi.merit.MARTYR] = 5 } },
+    ['Overkill']                                = { ability = xi.jobAbility.OVERKILL },
+    ['Perfect Counter']                         = { ability = xi.jobAbility.PERFECT_COUNTER },
+    ['Restraint']                               = { ability = xi.jobAbility.RESTRAINT },
+    ['Saboteur']                                = { ability = xi.jobAbility.SABOTEUR },
+    ['Spontaneity']                             = { ability = xi.jobAbility.SPONTANEITY },
+    ['Stealth Shot']                            = { ability = xi.jobAbility.STEALTH_SHOT, merits = { [xi.merit.STEALTH_SHOT] = 10 } },
+    ['Stymie']                                  = { ability = xi.jobAbility.STYMIE },
+    ['Subtle Sorcery']                          = { ability = xi.jobAbility.SUBTLE_SORCERY },
+    ['Tomahawk']                                = { ability = xi.jobAbility.TOMAHAWK, merits = { [xi.merit.TOMAHAWK] = 15 }, var = bonusVar.TOMAHAWK },
+    ['Warrior\'s Charge']                       = { ability = xi.jobAbility.WARRIORS_CHARGE, merits = { [xi.merit.WARRIORS_CHARGE] = 5 } },
+
+    -- Shorter recasts
+    ['"Convert": recast']                       = { recast = xi.jobAbility.CONVERT },
+    ['"Divine Seal": recast']                   = { recast = xi.jobAbility.DIVINE_SEAL },
+    ['"Elemental Seal": recast']                = { recast = xi.jobAbility.ELEMENTAL_SEAL },
+    ['"Mana Wall": recast']                     = { recast = xi.jobAbility.MANA_WALL },
+    ['"Perfect Counter": recast']               = { recast = xi.jobAbility.PERFECT_COUNTER },
+    ['"Provoke": recast']                       = { recast = xi.jobAbility.PROVOKE },
+    ['"Saboteur": recast']                      = { recast = xi.jobAbility.SABOTEUR },
+    ['"Sneak Attack": recast']                  = { recast = xi.jobAbility.SNEAK_ATTACK },
+    ['"Trick Attack": recast']                  = { recast = xi.jobAbility.TRICK_ATTACK },
+
+    -- Abilities that their own script changes
+    ['"Aggressor": accuracy']                   = { var = bonusVar.AGGRESSOR_ACCURACY },
+    ['"Aggressor": evasion penalty']            = { var = bonusVar.AGGRESSOR_EVASION, factor = -1 },
+    ['Ancient Magic: Magic Attack']             = { merits = { [xi.merit.ANCIENT_MAGIC_ATK_BONUS] = 1 } },
+    ['"Assassin\'s Charge": Quadruple Attack']  = { merits = { [xi.merit.ASSASSINS_CHARGE] = 1 } },
+    ['"Asylum": duration']                      = { var = bonusVar.ASYLUM_DURATION },
+    ['Aura Steal: chance']                      = { trait = xi.trait.AURA_STEAL, merits = { [xi.merit.AURA_STEAL] = 1 } },
+    ['"Berserk": defense penalty']              = { var = bonusVar.BERSERK_DEFENSE, factor = -1 },
+    ['"Blood Rage": duration']                  = { mods = { [xi.mod.ENHANCES_BLOOD_RAGE] = 1 } },
+    ['"Bully": duration']                       = { var = bonusVar.BULLY_DURATION },
+    ['"Chainspell": duration']                  = { var = bonusVar.CHAINSPELL_DURATION },
+    ['"Chakra": also removes Paralysis']        = { mods = { [xi.mod.CHAKRA_REMOVAL] = 1 } },
+    ['"Composure": accuracy']                   = { var = bonusVar.COMPOSURE_ACCURACY },
+    ['Dead Aim']                                = { trait = xi.trait.DEAD_AIM, mods = { [xi.mod.DEAD_AIM_EFFECT] = 1 } },
+    ['"Decoy Shot": cumulative enmity limit']   = { var = bonusVar.DECOY_SHOT_CUMULATIVE },
+    ['"Decoy Shot": volatile enmity limit']     = { var = bonusVar.DECOY_SHOT_VOLATILE },
+    ['"Defender": defense']                     = { var = bonusVar.DEFENDER_DEFENSE },
+    ['"Defender": enmity']                      = { var = bonusVar.DEFENDER_ENMITY },
+    ['"Devotion": MP given']                    = { merits = { [xi.merit.DEVOTION] = 1 } },
+    ['"Double Shot": activation rate']          = { var = bonusVar.DOUBLE_SHOT_RATE },
+    ['"Eagle Eye Shot": damage']                = { var = bonusVar.EAGLE_EYE_SHOT_DAMAGE },
+    ['"Feint": evasion penalty']                = { mods = { [xi.mod.AUGMENTS_FEINT] = 1 } },
+    ['"Hundred Fists": duration']               = { var = bonusVar.HUNDRED_FISTS_DURATION },
+    ['"Impetus": duration']                     = { var = bonusVar.IMPETUS_DURATION },
+    ['Invigorate: Chakra adds Regen for 24 sec'] = { merits = { [xi.merit.INVIGORATE] = 24 } },
+    ['Invigorate: Regen duration']              = { merits = { [xi.merit.INVIGORATE] = 1 } },
+    ['"Manafont": duration']                    = { var = bonusVar.MANAFONT_DURATION },
+    ['"Mantra": max HP']                        = { merits = { [xi.merit.MANTRA] = 1 } },
+    ['"Martyr": HP given']                      = { merits = { [xi.merit.MARTYR] = 1 } },
+    ['"Mighty Strikes": duration']              = { var = bonusVar.MIGHTY_STRIKES_DURATION },
+    ['"Mug": gil']                              = { var = bonusVar.MUG_GIL },
+    ['Penance: Chi Blast slows TP gain for 20 sec'] = { merits = { [xi.merit.PENANCE] = 20 } },
+    ['Penance: duration']                       = { merits = { [xi.merit.PENANCE] = 1 } },
+    ['Phalanx: damage reduction']               = { var = bonusVar.PHALANX },
+    ['"Restraint": build-up speed']             = { mods = { [xi.mod.ENHANCES_RESTRAINT] = 1 } },
+    ['"Sharpshot": critical hit rate']          = { var = bonusVar.SHARPSHOT_CRITICAL_HIT },
+    ['"Sharpshot": enmity']                     = { var = bonusVar.SHARPSHOT_ENMITY, factor = -1 },
+    ['"Sharpshot": ranged accuracy']            = { mods = { [xi.mod.SHARPSHOT] = 1 } },
+    ['"Tomahawk": duration']                    = { merits = { [xi.merit.TOMAHAWK] = 1 } },
+    ['True Shot']                               = { trait = xi.trait.TRUE_SHOT, mods = { [xi.mod.TRUE_SHOT_EFFECT] = 1 } },
+    ['"Warcry": TP bonus']                      = { merits = { [xi.merit.SAVAGERY] = 1 } },
+    ['"Warrior\'s Charge": Triple Attack']      = { merits = { [xi.merit.WARRIORS_CHARGE] = 1 } },
+    ['Wide Scan']                               = { wideScan = true },
+}
+
+-- The launcher sells these pairs as one
+local abilityPairs =
+{
+    ['Accomplice and Collaborator'] = { xi.jobAbility.ACCOMPLICE, xi.jobAbility.COLLABORATOR },
+    ['Afflatus Solace and Misery']  = { xi.jobAbility.AFFLATUS_SOLACE, xi.jobAbility.AFFLATUS_MISERY },
+}
+
+local skillByName =
+{
+    ['Archery']          = xi.skill.ARCHERY,
+    ['Axe']              = xi.skill.AXE,
+    ['Club']             = xi.skill.CLUB,
+    ['Dagger']           = xi.skill.DAGGER,
+    ['Dark Magic']       = xi.skill.DARK_MAGIC,
+    ['Divine Magic']     = xi.skill.DIVINE_MAGIC,
+    ['Elemental Magic']  = xi.skill.ELEMENTAL_MAGIC,
+    ['Enfeebling Magic'] = xi.skill.ENFEEBLING_MAGIC,
+    ['Enhancing Magic']  = xi.skill.ENHANCING_MAGIC,
+    ['Evasion']          = xi.skill.EVASION,
+    ['Great Axe']        = xi.skill.GREAT_AXE,
+    ['Great Sword']      = xi.skill.GREAT_SWORD,
+    ['Guarding']         = xi.skill.GUARD,
+    ['Hand-to-Hand']     = xi.skill.HAND_TO_HAND,
+    ['Healing Magic']    = xi.skill.HEALING_MAGIC,
+    ['Marksmanship']     = xi.skill.MARKSMANSHIP,
+    ['Parrying']         = xi.skill.PARRY,
+    ['Shield']           = xi.skill.SHIELD,
+    ['Staff']            = xi.skill.STAFF,
+    ['Sword']            = xi.skill.SWORD,
+}
+
+local rankByName =
+{
+    ['A+'] = xi.skillRank.A_PLUS,
+    ['A']  = xi.skillRank.A,
+    ['B+'] = xi.skillRank.B_PLUS,
+    ['B']  = xi.skillRank.B,
+    ['B-'] = xi.skillRank.B_MINUS,
+    ['C+'] = xi.skillRank.C_PLUS,
+    ['C']  = xi.skillRank.C,
+}
+
+-- The original game has nothing above A+, so these are points above its cap at some levels, with even steps between them
+local rankAboveAPlus =
+{
+    ['S-'] = { { 1, 1 }, { 30, 2 }, { 50,  3 }, { 75,  7 } },
+    ['S']  = { { 1, 2 }, { 30, 4 }, { 50,  6 }, { 75, 14 } },
+    ['S+'] = { { 1, 3 }, { 30, 7 }, { 50, 10 }, { 75, 24 } },
 }
 
 -- Everything that is active, as { [name] = total }. An entry of the support job needs its own purchase.
@@ -130,6 +302,59 @@ local function getTotals(member, bonuses)
     return totals
 end
 
+local function getRankCap(rank, level)
+    local points = rankAboveAPlus[rank]
+    if not points then
+        return xi.data.skillLevel.getSkillCap(level, rankByName[rank])
+    end
+
+    local above = points[#points][2]
+    for index = 1, #points - 1 do
+        local low, high = points[index], points[index + 1]
+        if level >= low[1] and level < high[1] then
+            above = low[2] + (high[2] - low[2]) * (level - low[1]) / (high[1] - low[1])
+        end
+    end
+
+    return xi.data.skillLevel.getSkillCap(level, xi.skillRank.A_PLUS) + math.floor(above + 0.5)
+end
+
+-- Points above the skill caps of the main job, by skill. Several ranks of the original game share a cap at low levels,
+-- so every bought rank is worth at least one point more than the one before.
+local function getSkillPoints(member, skills)
+    local all   = {}
+    local level = member:getMainLvl()
+    for _, skill in ipairs(skills) do
+        if skill.job == member:getMainJob() then
+            local points = 0
+            for _, rank in ipairs(skill.ranks) do
+                points = math.max(points + 1, getRankCap(rank, level) - getRankCap(skill.start, level))
+            end
+
+            all[skillByName[skill.name]] = points
+        end
+    end
+
+    return all
+end
+
+-- Abilities of the jobs that are known before their normal level
+local function getEarlyAbilities(member, abilities)
+    local known = {}
+    for _, ability in ipairs(abilities) do
+        local isMain    = not ability.support and ability.job == member:getMainJob() and ability.level <= member:getMainLvl()
+        local isSupport = ability.support and ability.job == member:getSubJob() and ability.level <= member:getSubLvl()
+        if isMain or isSupport then
+            local ids = abilityPairs[ability.name] or { xi.jobAbility[string.gsub(string.upper(ability.name), ' ', '_')] }
+            for _, id in ipairs(ids) do
+                table.insert(known, id)
+            end
+        end
+    end
+
+    return known
+end
+
 -- Counts again after a change of level, job or weapon, so it can be called at any time
 ---@param member CBaseEntity
 ---@param run table
@@ -149,8 +374,17 @@ xi.roguelite.updateJobBonuses = function(member, run)
         member:setLocalVar(var, 0)
     end
 
-    local mods   = {}
-    local traits = {}
+    local mods    = {}
+    local bonuses =
+    {
+        traits    = {},
+        abilities = getEarlyAbilities(member, run.abilities),
+        recasts   = {},
+        merits    = {},
+        skills    = getSkillPoints(member, run.skills),
+        wideScan  = 0,
+    }
+
     for name, total in pairs(getTotals(member, run.bonuses)) do
         local effect = xi.roguelite.jobEffects[name]
         if effect and (not effect.skill or effect.skill == weapon) then
@@ -158,12 +392,28 @@ xi.roguelite.updateJobBonuses = function(member, run)
                 mods[mod] = (mods[mod] or 0) + math.floor(total * factor + 0.5)
             end
 
+            for merit, factor in pairs(effect.merits or {}) do
+                bonuses.merits[merit] = (bonuses.merits[merit] or 0) + total * factor
+            end
+
             if effect.var then
-                member:setLocalVar(effect.var, total)
+                member:setLocalVar(effect.var, total * (effect.factor or 1))
             end
 
             if effect.trait then
-                table.insert(traits, effect.trait)
+                table.insert(bonuses.traits, effect.trait)
+            end
+
+            if effect.ability then
+                table.insert(bonuses.abilities, effect.ability)
+            end
+
+            if effect.recast then
+                bonuses.recasts[effect.recast] = -total
+            end
+
+            if effect.wideScan then
+                bonuses.wideScan = 100 + 50 * total
             end
         end
     end
@@ -173,6 +423,6 @@ xi.roguelite.updateJobBonuses = function(member, run)
     end
 
     run.jobBonuses[member:getID()] = { key = key, mods = mods }
-    member:setRunTraits(traits)
+    member:setRunBonuses(bonuses)
     member:updateHealth()
 end

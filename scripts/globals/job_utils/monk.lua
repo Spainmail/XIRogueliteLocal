@@ -170,7 +170,7 @@ xi.job_utils.monk.useHundredFists = function(player, target, ability)
     local pTable =
     {
         power    = 1,
-        duration = 45,
+        duration = 45 + player:getLocalVar(xi.roguelite.jobBonusVar.HUNDRED_FISTS_DURATION),
         origin   = player,
     }
 
@@ -184,7 +184,7 @@ xi.job_utils.monk.useImpetus = function(player, target, ability)
     {
         power    = 0,
         subPower = player:getMod(xi.mod.AUGMENTS_IMPETUS), -- Determines what extra bonuses we get.
-        duration = 180,
+        duration = 180 + player:getLocalVar(xi.roguelite.jobBonusVar.IMPETUS_DURATION),
         origin   = player,
     }
 

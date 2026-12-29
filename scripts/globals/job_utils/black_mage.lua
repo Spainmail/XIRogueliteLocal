@@ -49,7 +49,7 @@ xi.job_utils.black_mage.useEnmityDouse = function(player, target, ability, actio
 end
 
 xi.job_utils.black_mage.useManafont = function(player, target, ability)
-    player:addStatusEffect(xi.effect.MANAFONT, { power = 1, duration = 60, origin = player })
+    player:addStatusEffect(xi.effect.MANAFONT, { power = 1, duration = 60 + player:getLocalVar(xi.roguelite.jobBonusVar.MANAFONT_DURATION), origin = player })
 
     return xi.effect.MANAFONT
 end

@@ -21,7 +21,10 @@ end
 xi.job_utils.warrior.checkTomahawk = function(player, target, ability)
     local ammoID = player:getEquipID(xi.slot.AMMO)
 
-    if ammoID == xi.item.THROWING_TOMAHAWK then
+    if
+        ammoID == xi.item.THROWING_TOMAHAWK or
+        player:getLocalVar(xi.roguelite.jobBonusVar.TOMAHAWK) > 0
+    then
         return 0, 0
     else
         return xi.msg.basic.CANNOT_PERFORM, 0
@@ -48,7 +51,7 @@ xi.job_utils.warrior.useBerserk = function(player, target, ability)
     local power    = 25 + player:getMod(xi.mod.BERSERK_POTENCY) + utils.clamp(levelScale, 0, 10)
     local duration = 180 + player:getMod(xi.mod.BERSERK_DURATION)
 
-    player:addStatusEffect(xi.effect.BERSERK, { power = power, duration = duration, origin = player, subPower = 25 })
+    player:addStatusEffect(xi.effect.BERSERK, { power = power, duration = duration, origin = player, subPower = 25 - player:getLocalVar(xi.roguelite.jobBonusVar.BERSERK_DEFENSE) })
 
     return xi.effect.BERSERK
 end
@@ -78,7 +81,7 @@ xi.job_utils.warrior.useDefender = function(player, target, ability)
     local levelScale   = math.floor((warriorLevel - 40) / 10) * 2
 
     -- Get Power and duration.
-    local power    = 25 + utils.clamp(levelScale, 0, 10)
+    local power    = 25 + utils.clamp(levelScale, 0, 10) + player:getLocalVar(xi.roguelite.jobBonusVar.DEFENDER_DEFENSE)
     local duration = 180 + player:getMod(xi.mod.DEFENDER_DURATION)
 
     player:addStatusEffect(xi.effect.DEFENDER, { power = power, duration = duration, origin = player })
@@ -87,7 +90,7 @@ xi.job_utils.warrior.useDefender = function(player, target, ability)
 end
 
 xi.job_utils.warrior.useMightyStrikes = function(player, target, ability)
-    player:addStatusEffect(xi.effect.MIGHTY_STRIKES, { power = 1, duration = 45, origin = player })
+    player:addStatusEffect(xi.effect.MIGHTY_STRIKES, { power = 1, duration = 45 + player:getLocalVar(xi.roguelite.jobBonusVar.MIGHTY_STRIKES_DURATION), origin = player })
 
     return xi.effect.MIGHTY_STRIKES
 end
@@ -109,7 +112,10 @@ xi.job_utils.warrior.useTomahawk = function(player, target, ability)
     local duration = 30 + merits
 
     target:addStatusEffect(xi.effect.TOMAHAWK, { power = 25, duration = duration, origin = player, tick = 3, icon = 0 })
-    player:removeAmmo(1)
+
+    if player:getEquipID(xi.slot.AMMO) == xi.item.THROWING_TOMAHAWK then
+        player:removeAmmo(1)
+    end
 end
 
 xi.job_utils.warrior.useWarcry = function(player, target, ability)

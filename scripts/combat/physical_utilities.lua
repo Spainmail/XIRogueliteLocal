@@ -1045,11 +1045,23 @@ xi.combat.physical.calculateRangedPDIF = function(actor, target, weaponType, wsA
         pDif = pDif * 1.25
     end
 
-    -- Step 5: TODO: True Shot.
+    -- Step 5: True Shot and Hover Shot.
+    if
+        actor:getMod(xi.mod.TRUE_SHOT_EFFECT) > 0 and
+        xi.combat.ranged.attackDistancePenalty(actor, target) == 0
+    then
+        pDif = pDif * (100 + actor:getMod(xi.mod.TRUE_SHOT_EFFECT)) / 100
+    end
+
+    local hoverShot = actor:getStatusEffect(xi.effect.HOVER_SHOT)
+    if hoverShot then
+        pDif = pDif * (100 + 4 * hoverShot:getPower()) / 100
+    end
 
     -- Crit damage bonus is a final modifier
     if isCritical then
-        local critDamageBonus = utils.clamp(actor:getMod(xi.mod.CRIT_DMG_INCREASE) + actor:getMod(xi.mod.RANGED_CRIT_DMG_INCREASE) - target:getMod(xi.mod.CRIT_DEF_BONUS), 0, 100)
+        local deadAim         = not isWeaponskill and actor:getMod(xi.mod.DEAD_AIM_EFFECT) or 0
+        local critDamageBonus = utils.clamp(actor:getMod(xi.mod.CRIT_DMG_INCREASE) + actor:getMod(xi.mod.RANGED_CRIT_DMG_INCREASE) + deadAim - target:getMod(xi.mod.CRIT_DEF_BONUS), 0, 100)
         pDif = pDif * (100 + critDamageBonus) / 100
     end
 

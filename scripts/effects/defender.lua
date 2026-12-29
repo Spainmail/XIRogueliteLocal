@@ -12,6 +12,7 @@ effectObject.onEffectGain = function(target, effect)
     effect:addMod(xi.mod.DEFP, power)
     effect:addMod(xi.mod.RATTP, -25)
     effect:addMod(xi.mod.ATTP, -25)
+    effect:addMod(xi.mod.ENMITY, target:getLocalVar(xi.roguelite.jobBonusVar.DEFENDER_ENMITY))
 
     -- Job Point Bonuses
     effect:addMod(xi.mod.DEF, jpEffect)

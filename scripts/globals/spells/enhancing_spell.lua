@@ -257,6 +257,8 @@ xi.spells.enhancing.calculateEnhancingBasePower = function(caster, target, spell
             end
         end
 
+        basePower = basePower + caster:getLocalVar(xi.roguelite.jobBonusVar.PHALANX)
+
     -- Blaze Spikes (Info from from BG-Wiki)
     elseif spellEffect == xi.effect.BLAZE_SPIKES then
         basePower = utils.clamp(math.floor(math.floor((caster:getStat(xi.mod.INT) + 50) / 12) * (1 + caster:getMod(xi.mod.MATT) / 100)), 1, 25)

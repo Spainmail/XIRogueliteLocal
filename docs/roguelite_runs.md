@@ -83,19 +83,30 @@ critical hit rate, enemy critical hit rate, spell interruption rate, EXP, chest 
 early chest for the next run.
 The others do nothing yet. Next-run upgrades that do nothing yet are kept.
 
-## Job traits
+## Job purchases
 
 Jobs have no traits of their own during a run. They have what the launcher sold for their level bonuses, once their
 level is reached, and the trait list of the game shows just those. This goes for the player and companions, and for
 main and support jobs, where a support job needs its own purchase. Values add up.
 
-`scripts/globals/roguelite_job_bonuses.lua` says what each name in `data/roguelite/jobs` does. A name that is missing
-there does nothing yet:
+`scripts/globals/roguelite_job_bonuses.lua` says what each name in `data/roguelite/jobs` does. A test fails when a name
+there is missing. An entry can add modifiers and a trait, teach an ability, shorten a recast, give a value that the
+game otherwise takes from merit points, or set a local variable that the script of an ability reads.
 
-- New abilities, Wide Scan, and the ranks of Stealth Shot, Flashy Shot and Aura Steal
-- Recast times, and how long two-hour abilities last
-- What changes Sharpshot, Eagle Eye Shot, Decoy Shot, Warcry's TP bonus, and the penalties of Berserk and Aggressor
-- Dead Aim, True Shot and the magic attack of Ancient Magic
+- **Wide Scan** only works once bought. Its range is 100 plus 50 for each purchase.
+- **Skill ranks** count for the main job. They add points to the cap of the job, and every rank is worth at least one
+  more than the last. S-, S and S+ don't exist in FFXI. They add up to 7, 14 and 24 points to an A+ skill at level 75.
+- **Earlier abilities** are known from the bought level.
+- **Tomahawk** needs no Throwing Tomahawk, and **Despoil** weakens enemies that carry nothing too.
+
+No capture of the original game backs these:
+
+- Decoy Shot sends 20% of the volatile and 5% of the cumulative enmity of a shot to a party member in front, plus what
+  its upgrades add.
+- Hover Shot lasts 3 minutes. Each stack gives 4 ranged accuracy, 4% damage and 2 less enmity, up to 25 stacks.
+
+Companions use the abilities that suit them, apart from the two-hour ones. How is in
+`scripts/globals/companion_tactics.lua`.
 
 ## Armor
 

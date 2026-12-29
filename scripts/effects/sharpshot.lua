@@ -9,6 +9,8 @@ effectObject.onEffectGain = function(target, effect)
 
     effect:addMod(xi.mod.RACC, effect:getPower())
     effect:addMod(xi.mod.RATT, jpValue * 2)
+    effect:addMod(xi.mod.CRITHITRATE, target:getLocalVar(xi.roguelite.jobBonusVar.SHARPSHOT_CRITICAL_HIT))
+    effect:addMod(xi.mod.ENMITY, -target:getLocalVar(xi.roguelite.jobBonusVar.SHARPSHOT_ENMITY))
 end
 
 effectObject.onEffectTick = function(target, effect)

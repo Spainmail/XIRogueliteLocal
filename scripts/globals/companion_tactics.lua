@@ -145,12 +145,17 @@ end
 profiles[xi.job.PLD] = function(member)
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.SENTINEL)
     addAbility(member, ai.t.SELF, { ai.c.HPP_LT, 50 }, xi.jobAbility.RAMPART)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.PALISADE)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.FEALTY)
+    addAbility(member, ai.t.SELF, { { ai.c.MPP_LT, 40 }, { ai.c.TP_GTE, 1000 } }, xi.jobAbility.CHIVALRY)
+    addAbility(member, ai.t.TARGET, { ai.c.IS_ECOSYSTEM, xi.ecosystem.UNDEAD }, xi.jobAbility.HOLY_CIRCLE)
     addStance(member, xi.jobAbility.MAJESTY, xi.effect.MAJESTY)
 
     if member:getShieldSize() > 0 then
         addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.SHIELD_BASH)
     end
 
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, xi.jobAbility.DIVINE_EMBLEM)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
     addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
     addSpell(member, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
@@ -161,14 +166,28 @@ profiles[xi.job.DRK] = function(member)
     addStance(member, xi.jobAbility.LAST_RESORT, xi.effect.LAST_RESORT)
     addAbility(member, ai.t.SELF, { { ai.c.NOT_STATUS, xi.effect.SOULEATER }, { ai.c.HPP_GTE, 75 } }, xi.jobAbility.SOULEATER)
     addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.WEAPON_BASH)
+    addAbility(member, ai.t.TARGET, { ai.c.IS_ECOSYSTEM, xi.ecosystem.ARCANA }, xi.jobAbility.ARCANE_CIRCLE)
+    addStance(member, xi.jobAbility.DIABOLIC_EYE, xi.effect.DIABOLIC_EYE)
+    addStance(member, xi.jobAbility.SCARLET_DELIRIUM, xi.effect.SCARLET_DELIRIUM)
+    addAbility(member, ai.t.SELF, { ai.c.HPP_LT, 75 }, xi.jobAbility.DARK_SEAL)
+    addAbility(member, ai.t.SELF, { ai.c.HPP_LT, 75 }, xi.jobAbility.NETHER_VOID)
     addSpell(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, ai.s.SPECIFIC, xi.magic.spell.STUN)
     addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.HPP_LT, 75 }, ai.s.HIGHEST, xi.magic.spellFamily.DRAIN, 60)
     addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.MPP_LT, 60 }, ai.s.HIGHEST, xi.magic.spellFamily.ASPIR, 60)
     addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_STATUS, xi.effect.STR_BOOST }, ai.s.SPECIFIC, xi.magic.spell.ABSORB_STR, 60)
     addSpell(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_STATUS, xi.effect.ACCURACY_BOOST }, ai.s.SPECIFIC, xi.magic.spell.ABSORB_ACC, 60)
+
+    -- Puts all MP left into the next weapon skill
+    addAbility(member, ai.t.SELF, { { ai.c.TP_GTE, 1000 }, { ai.c.NOT_STATUS, xi.effect.CONSUME_MANA } }, xi.jobAbility.CONSUME_MANA)
 end
 
 profiles[xi.job.BRD] = function(member)
+    -- Before the songs that they strengthen
+    local firstSong = member:getMainLvl() < 29 and xi.effect.MINUET or xi.effect.MARCH
+    addAbility(member, ai.t.SELF, { ai.c.NOT_STATUS, firstSong }, xi.jobAbility.NIGHTINGALE)
+    addAbility(member, ai.t.SELF, { ai.c.NOT_STATUS, firstSong }, xi.jobAbility.TROUBADOUR)
+    addAbility(member, ai.t.SELF, { ai.c.NOT_STATUS, firstSong }, xi.jobAbility.MARCATO)
+
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MARCH }, ai.s.HIGHEST, xi.magic.spellFamily.MARCH)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.MINUET }, ai.s.HIGHEST, xi.magic.spellFamily.VALOR_MINUET)
 
@@ -196,15 +215,28 @@ profiles[xi.job.SAM] = function(member)
     local mainWeapon = member:getEquippedItem(xi.slot.MAIN)
     if mainWeapon and mainWeapon:isTwoHanded() then
         addStance(member, xi.jobAbility.HASSO, xi.effect.HASSO)
+        addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.BLADE_BASH)
     end
 
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.THIRD_EYE)
+    addAbility(member, ai.t.TARGET, { ai.c.IS_ECOSYSTEM, xi.ecosystem.DEMON }, xi.jobAbility.WARDING_CIRCLE)
+    addAbility(member, ai.t.SELF, { { ai.c.TP_GTE, 1000 }, { ai.c.NOT_STATUS, xi.effect.HAGAKURE } }, xi.jobAbility.HAGAKURE)
+    addAbility(member, ai.t.SELF, { { ai.c.TP_GTE, 1000 }, { ai.c.NOT_STATUS, xi.effect.SEKKANOKI } }, xi.jobAbility.SEKKANOKI)
+    addAbility(member, ai.t.SELF, { { ai.c.TP_GTE, 1000 }, { ai.c.NOT_STATUS, xi.effect.SENGIKORI } }, xi.jobAbility.SENGIKORI)
+    addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.TP_GTE, 1000 }, xi.jobAbility.KONZEN_ITTAI)
     addAbility(member, ai.t.SELF, { ai.c.TP_LT, 1000 }, xi.jobAbility.MEDITATE)
 end
 
 profiles[xi.job.NIN] = function(member)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.COPY_IMAGE }, ai.s.HIGHEST, xi.magic.spellFamily.UTSUSEMI)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.ISSEKIGAN)
     addStance(member, xi.jobAbility.INNIN, xi.effect.INNIN)
+    addAbility(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, xi.jobAbility.FUTAE)
+
+    if member:getWeaponSkillType(xi.slot.AMMO) == xi.skill.THROWING then
+        addStance(member, xi.jobAbility.SANGE, xi.effect.SANGE)
+    end
+
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.SLOW }, ai.s.HIGHEST, xi.magic.spellFamily.HOJO, 60)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.BLINDNESS }, ai.s.HIGHEST, xi.magic.spellFamily.KURAYAMI, 60)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, ai.s.HIGHEST, xi.magic.spellFamily.JUBAKU, 60)
@@ -214,22 +246,30 @@ end
 profiles[xi.job.DRG] = function(member)
     addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.JUMP)
     addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.HIGH_JUMP)
+    addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.SPIRIT_JUMP)
+    addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.SOUL_JUMP)
+    addAbility(member, ai.t.TARGET, { ai.c.IS_ECOSYSTEM, xi.ecosystem.DRAGON }, xi.jobAbility.ANCIENT_CIRCLE)
+    addAbility(member, ai.t.TARGET, { ai.c.IS_ECOSYSTEM, xi.ecosystem.DRAGON }, xi.jobAbility.DRAGON_BREAKER)
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.DEFENSE_DOWN }, xi.jobAbility.ANGON)
     addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { { ai.c.HAS_TOP_ENMITY, 0 }, { ai.c.HPP_LT, 60 } }, xi.jobAbility.SUPER_JUMP)
 end
 
 profiles[xi.job.DNC] = function(member)
     -- These pick a rank by main level, so they are for a main dancer
     if member:getMainJob() == xi.job.DNC then
-        if member:getMainLvl() >= GetAbility(xi.jobAbility.CURING_WALTZ):getLevel() then
+        if member:knowsAbility(xi.jobAbility.CURING_WALTZ) then
+            addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 40 }, xi.jobAbility.CONTRADANCE)
             member:addGambit(ai.t.PARTY, { ai.c.HPP_LT, 50 }, { ai.r.JA, ai.s.HIGHEST_WALTZ, xi.jobAbility.CURING_WALTZ })
         end
 
-        if member:getMainLvl() >= GetAbility(xi.jobAbility.DRAIN_SAMBA):getLevel() then
+        if member:knowsAbility(xi.jobAbility.DRAIN_SAMBA) then
             member:addGambit(ai.t.SELF, { ai.c.NO_SAMBA, 0 }, { ai.r.JA, ai.s.BEST_SAMBA, xi.jobAbility.DRAIN_SAMBA })
         end
     end
 
     addAbility(member, ai.t.PARTY, { ai.c.STATUS_FLAG, xi.effectFlag.WALTZABLE }, xi.jobAbility.HEALING_WALTZ)
+    addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.FAN_DANCE)
+    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.LETHARGIC_DAZE_5 }, xi.jobAbility.PRESTO)
     addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.LETHARGIC_DAZE_5 }, xi.jobAbility.QUICKSTEP, 20)
 end
 
@@ -290,6 +330,7 @@ xi.companion.tactics.set = function(member)
             local sweetSpot = xi.combat.ranged.getSweetSpotByAttacker(member)
             member:setCompanionDistance((sweetSpot[1] + sweetSpot[2]) / 2, (sweetSpot[2] - sweetSpot[1]) / 2)
         elseif mainJob == xi.job.COR then
+            addStance(member, xi.jobAbility.TRIPLE_SHOT, xi.effect.TRIPLE_SHOT)
             member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 }, 10)
         end
     end

@@ -255,6 +255,8 @@ auto CCompanionController::combatTick(const timer::time_point tick) -> Task<void
     {
         co_await m_gambits->Tick(tick);
     }
+
+    co_return;
 }
 
 // Pets, rolls, blue magic and the rest that is too involved for gambits, in Lua. Whether it did anything.

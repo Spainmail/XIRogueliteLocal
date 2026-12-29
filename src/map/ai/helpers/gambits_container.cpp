@@ -32,6 +32,7 @@
 #include "notoriety_container.h"
 #include "spell.h"
 #include "utils/battleutils.h"
+#include "utils/charutils.h"
 #include "weapon_skill.h"
 
 #include "ai/controllers/mob_controller.h"
@@ -775,7 +776,17 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
                     continue;
                 }
 
-                auto mLevel = POwner->GetMLevel();
+                // Characters can know an ability before its level
+                const auto knows = [&](const xi::JobAbility abilityId) -> bool
+                {
+                    if (auto* PChar = dynamic_cast<CCharEntity*>(POwner))
+                    {
+                        return charutils::hasAbility(PChar, std::to_underlying(abilityId)) != 0;
+                    }
+
+                    const auto* PKnown = ability::GetAbility(abilityId);
+                    return PKnown != nullptr && POwner->GetMLevel() >= PKnown->getLevel();
+                };
 
                 if (action.select == G_SELECT::HIGHEST_WALTZ)
                 {
@@ -800,10 +811,9 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
                             continue;
                         }
 
-                        auto   waltzLevel = PWaltzAbility->getLevel();
-                        uint16 tpCost     = 0;
+                        uint16 tpCost = 0;
 
-                        if (mLevel >= waltzLevel)
+                        if (knows(waltzId))
                         {
                             switch (PWaltzAbility->getID())
                             {
@@ -859,62 +869,25 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
                     auto   currentTP = POwner->health.tp;
                     uint16 tpCost    = 0;
 
-                    if (mLevel >= 5)
+                    if (PartyHasHealer() && knows(xi::JobAbility::HasteSamba))
                     {
-                        if (mLevel >= 65)
-                        {
-                            if (PartyHasHealer())
-                            {
-                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::HasteSamba))
-                                {
-                                    PAbility = PSambaAbility;
-                                    tpCost   = 350;
-                                }
-                            }
-                            else
-                            {
-                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIii))
-                                {
-                                    PAbility = PSambaAbility;
-                                    tpCost   = 400;
-                                }
-                            }
-                        }
-                        else if (mLevel >= 45)
-                        {
-                            if (PartyHasHealer())
-                            {
-                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::HasteSamba))
-                                {
-                                    PAbility = PSambaAbility;
-                                    tpCost   = 350;
-                                }
-                            }
-                            else
-                            {
-                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIi))
-                                {
-                                    PAbility = PSambaAbility;
-                                    tpCost   = 250;
-                                }
-                            }
-                        }
-                        else if (mLevel >= 35)
-                        {
-                            if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIi))
-                            {
-                                PAbility = PSambaAbility;
-                                tpCost   = 250;
-                            }
-                        }
-                        else
-                        {
-                            if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSamba))
-                            {
-                                PAbility = PSambaAbility;
-                                tpCost   = 100;
-                            }
-                        }
+                        PAbility = ability::GetAbility(xi::JobAbility::HasteSamba);
+                        tpCost   = 350;
+                    }
+                    else if (knows(xi::JobAbility::DrainSambaIii))
+                    {
+                        PAbility = ability::GetAbility(xi::JobAbility::DrainSambaIii);
+                        tpCost   = 400;
+                    }
+                    else if (knows(xi::JobAbility::DrainSambaIi))
+                    {
+                        PAbility = ability::GetAbility(xi::JobAbility::DrainSambaIi);
+                        tpCost   = 250;
+                    }
+                    else if (knows(xi::JobAbility::DrainSamba))
+                    {
+                        PAbility = ability::GetAbility(xi::JobAbility::DrainSamba);
+                        tpCost   = 100;
                     }
 
                     if (tpCost != 0 && (currentTP >= tpCost))

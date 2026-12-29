@@ -9,29 +9,28 @@ using System.Windows.Forms;
 
 namespace Roguelite
 {
-    /// <summary>The look: a small fixed window, black, green and square. No pictures.</summary>
+    /// <summary>The look: after the PlayOnline Viewer, with its steel blue, light grey panels and glossy buttons. Everything is drawn here, there are no pictures.</summary>
     static class Look
     {
-        public static readonly Color Back = Color.FromArgb(12, 14, 18), Panel = Color.FromArgb(22, 26, 32), Line = Color.FromArgb(58, 74, 78),
-            Text = Color.FromArgb(198, 214, 206), Dim = Color.FromArgb(128, 146, 142), Bright = Color.FromArgb(92, 240, 160), Warn = Color.FromArgb(255, 190, 90);
-        public const int Wide = 936;                          // of a page, between the window's margins
-        static readonly string Face = new[] { "Consolas", "Lucida Console", "DejaVu Sans Mono" }.FirstOrDefault(HasFont) ?? FontFamily.GenericMonospace.Name;
-        public static readonly Font Normal = new Font(Face, 9f), Big = new Font(Face, 18f, FontStyle.Bold), Bold = new Font(Face, 9f, FontStyle.Bold), Marks = new Font("Segoe UI Symbol", 9f);
+        public const int Wide = 936;                          // of a page, between its margins
+        public static readonly Color Back = Color.FromArgb(222, 227, 236), Panel = Color.FromArgb(250, 250, 244), Line = Color.FromArgb(120, 136, 168),
+            Text = Color.FromArgb(28, 36, 56), Dim = Color.FromArgb(92, 104, 130), Bright = Color.FromArgb(22, 84, 180), Warn = Color.FromArgb(172, 82, 0),
+            Navy = Color.FromArgb(24, 42, 84), White = Color.FromArgb(244, 248, 255);
+        static readonly string Face = First("Verdana", "DejaVu Sans"), Columned = First("Consolas", "Lucida Console", "DejaVu Sans Mono");
+        public static readonly Font Normal = new Font(Face, 8.25f), Big = new Font(Face, 18f, FontStyle.Bold), Bold = new Font(Face, 8.25f, FontStyle.Bold), Mono = new Font(Columned, 9f), Marks = new Font("Segoe UI Symbol", 9f);
 
+        static string First(params string[] names) => names.FirstOrDefault(HasFont) ?? FontFamily.GenericSansSerif.Name;
         static bool HasFont(string name) { using (var font = new Font(name, 9f)) return font.Name == name; }
 
         public static Button Button(string text, int x, int y, int width, EventHandler click, int height = 26)
         {
-            var button = new FlatButton { Text = text, Bounds = new Rectangle(x, y, width, height), FlatStyle = FlatStyle.Flat, BackColor = Panel, ForeColor = Text, Font = Normal, UseVisualStyleBackColor = false };
-            button.FlatAppearance.BorderColor = Line;
-            button.FlatAppearance.MouseOverBackColor = Color.FromArgb(34, 48, 48);
-            button.FlatAppearance.MouseDownBackColor = Color.FromArgb(44, 70, 62);
+            var button = new FlatButton { Text = text, Bounds = new Rectangle(x, y, width, height), FlatStyle = FlatStyle.Flat, BackColor = Color.Transparent, ForeColor = Text, Font = Bold, UseVisualStyleBackColor = false };
             button.Click += click;
             return button;
         }
 
         public static Label Label(string text, int x, int y, int width, int height = 18, Color? color = null) =>
-            new Label { Text = text, Bounds = new Rectangle(x, y, width, height), ForeColor = color ?? Text, BackColor = Color.Transparent, Font = Normal, UseMnemonic = false };
+            new Label { Text = text, Bounds = new Rectangle(x, y, width, height), ForeColor = color ?? Text, BackColor = Color.Transparent, Font = color == Bright ? Bold : Normal, UseMnemonic = false };
 
         public static TextBox Box(int x, int y, int width) => new TextBox { Bounds = new Rectangle(x, y, width, 22), BorderStyle = BorderStyle.FixedSingle, BackColor = Panel, ForeColor = Text, Font = Normal };
 
@@ -49,15 +48,55 @@ namespace Roguelite
         {
             var grid = new DataGridView
             {
-                Bounds = new Rectangle(x, y, width, height), BackgroundColor = Back, GridColor = Color.FromArgb(34, 40, 46), BorderStyle = BorderStyle.FixedSingle, Font = Normal,
+                Bounds = new Rectangle(x, y, width, height), BackgroundColor = Color.FromArgb(240, 243, 248), GridColor = Color.FromArgb(206, 213, 226), BorderStyle = BorderStyle.FixedSingle, Font = Normal,
                 RowHeadersVisible = false, AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, AllowUserToResizeColumns = false,
                 SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false, EnableHeadersVisualStyles = false, ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single,
                 CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal, ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize
             };
-            grid.DefaultCellStyle = new DataGridViewCellStyle { BackColor = Back, ForeColor = Text, SelectionBackColor = Color.FromArgb(30, 54, 48), SelectionForeColor = Bright, Font = Normal };
-            grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = Panel, ForeColor = Dim, SelectionBackColor = Panel, Font = Normal };
+            grid.DefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(240, 243, 248), ForeColor = Text, SelectionBackColor = Color.FromArgb(62, 100, 176), SelectionForeColor = White, Font = Normal };
+            grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(112, 130, 170), ForeColor = White, SelectionBackColor = Color.FromArgb(112, 130, 170), Font = Bold };
             typeof(DataGridView).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(grid, true, null);
             return grid;
+        }
+
+        // ---- drawing ----
+        public static GraphicsPath Round(RectangleF area, float radius)
+        {
+            var path = new GraphicsPath();
+            var d = Math.Min(radius * 2, Math.Min(area.Width, area.Height));
+            path.AddArc(area.Left, area.Top, d, d, 180, 90);
+            path.AddArc(area.Right - d, area.Top, d, d, 270, 90);
+            path.AddArc(area.Right - d, area.Bottom - d, d, d, 0, 90);
+            path.AddArc(area.Left, area.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+
+        public static void Fill(Graphics g, RectangleF area, float radius, Color top, Color bottom, Color line, float width = 1)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = Round(area, radius))
+            using (var brush = new LinearGradientBrush(new RectangleF(area.X, area.Y - 1, area.Width, area.Height + 2), top, bottom, 90f))
+            using (var pen = new Pen(line, width))
+            {
+                g.FillPath(brush, path);
+                g.DrawPath(pen, path);
+            }
+        }
+
+        /// <summary>White text with a dark edge, for text that stands on the sky.</summary>
+        public static void Outlined(Graphics g, string text, Font font, RectangleF area, StringAlignment side = StringAlignment.Near)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = new GraphicsPath())
+            using (var format = new StringFormat(StringFormatFlags.NoWrap) { Alignment = side, LineAlignment = StringAlignment.Center })
+            using (var pen = new Pen(Color.FromArgb(200, Navy), 2.4f) { LineJoin = LineJoin.Round })
+            using (var brush = new SolidBrush(White))
+            {
+                path.AddString(text, font.FontFamily, (int)font.Style, font.SizeInPoints * g.DpiY / 72, area, format);
+                g.DrawPath(pen, path);
+                g.FillPath(brush, path);
+            }
         }
 
         public static void Open(string target)
@@ -67,59 +106,210 @@ namespace Roguelite
         }
     }
 
-    // Windows draws the text of switched-off controls almost black, which cannot be read on this background
-    class FlatButton : Button { protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); if (!Enabled) Off.Draw(this, e.Graphics, 0, TextFormatFlags.HorizontalCenter); } }
-    class FlatCheck : CheckBox { protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); if (!Enabled) Off.Draw(this, e.Graphics, 16, TextFormatFlags.Left); } }
-    class FlatRadio : RadioButton { protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); if (!Enabled) Off.Draw(this, e.Graphics, 16, TextFormatFlags.Left); } }
-
-    static class Off
+    /// <summary>A glossy blue button. The light one is what to press, or what is chosen: those are the buttons with bright text.</summary>
+    class FlatButton : Button
     {
-        static readonly Color Ink = Color.FromArgb(92, 104, 102);
-        public static void Draw(ButtonBase control, Graphics g, int left, TextFormatFlags side)
+        bool over, down;
+        public FlatButton() { SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.SupportsTransparentBackColor, true); }
+        protected override void OnMouseEnter(EventArgs e) { over = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { over = down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { down = false; Invalidate(); base.OnMouseUp(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
         {
-            var area = new Rectangle(left + 3, 3, control.Width - left - 6, control.Height - 6);
-            using (var brush = new SolidBrush(control.BackColor)) g.FillRectangle(brush, area);
-            TextRenderer.DrawText(g, control.Text, control.Font, area, Ink, side | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            var g = e.Graphics;
+            OnPaintBackground(e);
+            var light = ForeColor == Look.Bright;
+            Color top = light ? Color.FromArgb(214, 238, 252) : Color.FromArgb(112, 142, 204), bottom = light ? Color.FromArgb(104, 168, 220) : Color.FromArgb(42, 70, 144);
+            if (!Enabled) { top = Color.FromArgb(196, 203, 216); bottom = Color.FromArgb(168, 177, 194); }
+            else if (down) { var swap = top; top = bottom; bottom = swap; }
+            else if (over) { top = ControlPaint.Light(top, 0.4f); bottom = ControlPaint.Light(bottom, 0.4f); }
+            var area = new RectangleF(1, 1, Width - 3, Height - 3);
+            Look.Fill(g, area, Math.Min(Height / 2f, 13), top, bottom, Enabled ? Look.Navy : Look.Line, Focused && ShowFocusCues ? 2 : 1);
+            if (Enabled && !down)
+                using (var shine = new SolidBrush(Color.FromArgb(light ? 120 : 46, Color.White)))
+                using (var path = Look.Round(new RectangleF(4, 3, Width - 9, Height / 2f - 3), Math.Min(Height / 4f, 8)))
+                    g.FillPath(shine, path);
+            var words = new Rectangle(4, 0, Width - 8, Height - 1);
+            TextRenderer.DrawText(g, Text, Font, words, !Enabled ? Color.FromArgb(112, 120, 138) : light ? Look.Navy : Look.White, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
         }
     }
 
-    /// <summary>The strip at the top: a star field and one scrolling line. It stops while the window is not in front.</summary>
+    // Windows draws the text of switched-off controls in a colour that is hard to read here
+    class FlatCheck : CheckBox { protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); if (!Enabled) Off.Draw(this, e.Graphics); } }
+    class FlatRadio : RadioButton { protected override void OnPaint(PaintEventArgs e) { base.OnPaint(e); if (!Enabled) Off.Draw(this, e.Graphics); } }
+
+    static class Off
+    {
+        public static void Draw(ButtonBase control, Graphics g)
+        {
+            var area = new Rectangle(19, 3, control.Width - 22, control.Height - 6);
+            using (var brush = new SolidBrush(control.BackColor)) g.FillRectangle(brush, area);
+            TextRenderer.DrawText(g, control.Text, control.Font, area, Color.FromArgb(130, 138, 154), TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    /// <summary>The background of the whole window. Each control that shows it draws its own part.</summary>
+    static class Sky
+    {
+        static Bitmap picture;
+
+        public static void Draw(Graphics g, Control control)
+        {
+            var form = control.FindForm();
+            if (form == null || form.ClientSize.Width < 1 || form.ClientSize.Height < 1) return;
+            if (picture == null || picture.Size != form.ClientSize) { picture?.Dispose(); picture = Paint(form.ClientSize); }
+            var at = control == form ? Point.Empty : form.PointToClient(control.PointToScreen(Point.Empty));
+            g.DrawImage(picture, control.ClientRectangle, new Rectangle(at, control.ClientSize), GraphicsUnit.Pixel);
+        }
+
+        static Bitmap Paint(Size size)
+        {
+            var made = new Bitmap(size.Width, size.Height);
+            using (var g = Graphics.FromImage(made))
+            {
+                var all = new Rectangle(Point.Empty, size);
+                using (var brush = new LinearGradientBrush(all, Color.Black, Color.Black, 90f) { InterpolationColors = new ColorBlend { Colors = new[] { Color.FromArgb(38, 66, 118), Color.FromArgb(84, 118, 170), Color.FromArgb(126, 154, 194), Color.FromArgb(62, 92, 148) }, Positions = new[] { 0f, 0.22f, 0.62f, 1f } } })
+                    g.FillRectangle(brush, all);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                // soft light from the upper right, and wide faint arcs
+                using (var path = new GraphicsPath())
+                {
+                    path.AddEllipse(size.Width * 0.35f, -size.Height * 0.5f, size.Width * 0.9f, size.Height * 1.5f);
+                    using (var glow = new PathGradientBrush(path) { CenterColor = Color.FromArgb(90, 214, 232, 252), SurroundColors = new[] { Color.FromArgb(0, 214, 232, 252) } }) g.FillPath(glow, path);
+                }
+                for (var i = 0; i < 5; i++)
+                    using (var pen = new Pen(Color.FromArgb(26 - i * 3, Color.White), 10 + i * 9)) g.DrawEllipse(pen, size.Width * (0.52f - i * 0.05f), size.Height * (0.2f - i * 0.12f), size.Height * (1.1f + i * 0.28f), size.Height * (1.1f + i * 0.28f));
+            }
+            return made;
+        }
+    }
+
+    /// <summary>The top of the window: name, version and clock, and a silver bar with one scrolling line. It stops while the window is not in front.</summary>
     class Banner : Control
     {
-        readonly Timer timer = new Timer { Interval = 33 };
-        readonly float[,] stars = new float[70, 3];
-        readonly Random random = new Random();
-        const string Words = "FFXI ROGUELITE   +++   your own Vana'diel, offline, on this PC   +++   built on LandSandBoat, Ashita, xiloader and MariaDB   +++   thanks to everyone behind them, and to XI: Forever Offline for showing the way   +++   ";
-        float offset; int wordsWidth;
+        readonly Timer timer = new Timer { Interval = 33 }, clock = new Timer { Interval = 1000, Enabled = true };
+        const string Words = "Your own Vana'diel, offline, on this PC   \u25C6   Built on LandSandBoat, Ashita, xiloader and MariaDB   \u25C6   Thanks to everyone behind them, and to XI: Forever Offline for showing the way   \u25C6   ";
+        float offset; int wordsWidth, minute = -1;
         public bool Moving { set { timer.Enabled = value; } }
+        Rectangle Strip => new Rectangle(0, Height - Height * 30 / 80, Width, Height * 26 / 80);
+        Rectangle Line => new Rectangle(Strip.Height * 3, Strip.Top + 2, Width - Strip.Height * 4, Strip.Height - 4);
 
         public Banner()
         {
             SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true);
-            for (var i = 0; i < stars.GetLength(0); i++) { stars[i, 0] = (float)random.NextDouble(); stars[i, 1] = (float)random.NextDouble(); stars[i, 2] = 0.2f + (float)random.NextDouble(); }
-            timer.Tick += (_, e) =>
-            {
-                offset += 1.6f;
-                for (var i = 0; i < stars.GetLength(0); i++) { stars[i, 0] -= stars[i, 2] * 0.004f; if (stars[i, 0] < 0) { stars[i, 0] = 1; stars[i, 1] = (float)random.NextDouble(); } }
-                Invalidate();
-            };
+            timer.Tick += (_, e) => { offset += 1.2f; Invalidate(Line); };
+            clock.Tick += (_, e) => { if (DateTime.Now.Minute != minute) Invalidate(); };
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
-            g.Clear(Color.FromArgb(6, 8, 12));
-            for (var i = 0; i < stars.GetLength(0); i++)
+            Sky.Draw(g, this);
+            minute = DateTime.Now.Minute;
+            var top = new Rectangle(14, 0, Width - 28, Strip.Top);
+            if (e.ClipRectangle.Top < Strip.Top)
             {
-                var light = (int)(60 + 150 * Math.Min(1, stars[i, 2]));
-                using (var brush = new SolidBrush(Color.FromArgb(light / 2, light, light * 3 / 4))) g.FillRectangle(brush, stars[i, 0] * Width, stars[i, 1] * Height, stars[i, 2] > 0.8 ? 2 : 1, stars[i, 2] > 0.8 ? 2 : 1);
+                Look.Outlined(g, "FFXI ROGUELITE", Look.Big, top);
+                Look.Outlined(g, DateTime.Now.ToString("yyyy-MM-dd  ddd  HH:mm", System.Globalization.CultureInfo.InvariantCulture).ToUpperInvariant(), Look.Bold, top, StringAlignment.Center);
+                Look.Outlined(g, "v" + App.Version, Look.Bold, top, StringAlignment.Far);
             }
-            TextRenderer.DrawText(g, "FFXI ROGUELITE", Look.Big, new Point(10, 6), Look.Bright, TextFormatFlags.NoPadding);
-            TextRenderer.DrawText(g, "v" + App.Version, Look.Normal, new Rectangle(0, 8, Width - 12, 18), Look.Dim, TextFormatFlags.Right);
+            var strip = Strip;
+            using (var silver = new LinearGradientBrush(new Rectangle(0, strip.Top - 1, 10, strip.Height + 2), Color.FromArgb(236, 240, 246), Color.FromArgb(150, 164, 190), 90f)) g.FillRectangle(silver, strip);
+            using (var pen = new Pen(Look.Navy)) { g.DrawLine(pen, 0, strip.Top, Width, strip.Top); g.DrawLine(pen, 0, strip.Bottom, Width, strip.Bottom); }
+            var dot = new RectangleF(strip.Height, strip.Top + 4, strip.Height - 8, strip.Height - 8);
+            Look.Fill(g, dot, dot.Height / 2, Color.FromArgb(130, 170, 230), Color.FromArgb(24, 52, 124), Look.Navy);
+            using (var white = new SolidBrush(Look.White)) g.FillPolygon(white, new[] { new PointF(dot.X + dot.Width * 0.38f, dot.Y + dot.Height * 0.25f), new PointF(dot.X + dot.Width * 0.76f, dot.Y + dot.Height * 0.5f), new PointF(dot.X + dot.Width * 0.38f, dot.Y + dot.Height * 0.75f) });
             if (wordsWidth == 0) wordsWidth = TextRenderer.MeasureText(g, Words, Look.Normal, Size.Empty, TextFormatFlags.NoPadding).Width;
-            var x = -(int)(offset % wordsWidth);
-            for (; x < Width; x += wordsWidth) TextRenderer.DrawText(g, Words, Look.Normal, new Point(x, Height - 21), Look.Dim, TextFormatFlags.NoPadding);
-            using (var pen = new Pen(Look.Line)) g.DrawLine(pen, 0, Height - 1, Width, Height - 1);
+            g.SetClip(Line);
+            for (var x = Line.Left - (int)(offset % wordsWidth); x < Line.Right; x += wordsWidth)
+                TextRenderer.DrawText(g, Words, Look.Normal, new Rectangle(x, Line.Top, wordsWidth + 20, Line.Height), Look.Text, TextFormatFlags.NoPadding | TextFormatFlags.VerticalCenter | TextFormatFlags.PreserveGraphicsClipping);
+        }
+
+        protected override void Dispose(bool all) { if (all) { timer.Dispose(); clock.Dispose(); } base.Dispose(all); }
+    }
+
+    /// <summary>The menu at the left: a pale, see-through card with one line for each page.</summary>
+    class Menu : Control
+    {
+        readonly List<string> names = new List<string>();
+        int over = -1;
+        string chosen;
+        public event Action<string> Picked;
+        public string Chosen { set { chosen = value; Invalidate(); } }
+        int Row => (Height - 16) / names.Count;
+
+        public Menu() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.Selectable, true); TabStop = true; }
+        public void Add(string name) { names.Add(name); }
+
+        int At(int y) { var row = (y - 8) / Row; return y < 8 || row >= names.Count ? -1 : row; }
+        protected override void OnMouseMove(MouseEventArgs e) { base.OnMouseMove(e); if (At(e.Y) != over) { over = At(e.Y); Cursor = over < 0 ? Cursors.Default : Cursors.Hand; Invalidate(); } }
+        protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); over = -1; Invalidate(); }
+        protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); Focus(); if (At(e.Y) >= 0) Picked?.Invoke(names[At(e.Y)]); }
+        protected override bool IsInputKey(Keys key) => key == Keys.Up || key == Keys.Down || base.IsInputKey(key);
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            base.OnKeyDown(e);
+            var next = names.IndexOf(chosen) + (e.KeyCode == Keys.Down ? 1 : e.KeyCode == Keys.Up ? -1 : 0);
+            if ((e.KeyCode == Keys.Down || e.KeyCode == Keys.Up) && next >= 0 && next < names.Count) Picked?.Invoke(names[next]);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Sky.Draw(g, this);
+            Look.Fill(g, new RectangleF(1, 1, Width - 3, Height - 3), 10, Color.FromArgb(214, 226, 233, 243), Color.FromArgb(190, 186, 199, 220), Color.FromArgb(236, 242, 250), 2);
+            for (var i = 0; i < names.Count; i++)
+            {
+                var area = new Rectangle(8, 8 + i * Row, Width - 18, Row);
+                var mine = names[i] == chosen;
+                if (mine) Look.Fill(g, new RectangleF(area.X, area.Y + 3, area.Width, area.Height - 7), 9, Color.FromArgb(112, 142, 204), Color.FromArgb(42, 70, 144), Look.Navy);
+                else if (i == over) Look.Fill(g, new RectangleF(area.X, area.Y + 3, area.Width, area.Height - 7), 9, Color.FromArgb(150, 255, 255, 255), Color.FromArgb(120, 214, 232, 250), Color.FromArgb(150, 170, 206));
+                TextRenderer.DrawText(g, names[i], Look.Bold, new Rectangle(area.X + 10, area.Y, area.Width - 26, area.Height), mine ? Look.White : Look.Text, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+                if (!mine) continue;
+                using (var white = new SolidBrush(Look.White)) g.FillPolygon(white, new[] { new PointF(area.Right - 15, area.Y + area.Height / 2f - 5), new PointF(area.Right - 8, area.Y + area.Height / 2f), new PointF(area.Right - 15, area.Y + area.Height / 2f + 5) });
+            }
+        }
+    }
+
+    /// <summary>The PLAY page: a turning wire globe on the open background, and a card with what is installed.</summary>
+    class Scene : Panel
+    {
+        readonly Timer timer = new Timer { Interval = 50 };
+        double turn = 0.4;
+        public Rectangle Card;
+        public bool Moving { set { timer.Enabled = value; } }
+        Rectangle Globe => new Rectangle(Width * 55 / 100, Height * 10 / 100, Height * 62 / 100, Height * 62 / 100);
+
+        public Scene()
+        {
+            DoubleBuffered = true;
+            timer.Tick += (_, e) => { if (!Visible) return; turn += 0.012; Invalidate(Rectangle.Inflate(Globe, 4, 4)); };
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            Sky.Draw(g, this);
+            Look.Fill(g, Card, 10, Color.FromArgb(214, 226, 233, 243), Color.FromArgb(190, 186, 199, 220), Color.FromArgb(236, 242, 250), 2);
+            RectangleF area = Globe;
+            float r = area.Width / 2, x = area.X + r, y = area.Y + r;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (var path = new GraphicsPath())
+            {
+                path.AddEllipse(area);
+                using (var glass = new PathGradientBrush(path) { CenterPoint = new PointF(x - r * 0.35f, y - r * 0.4f), CenterColor = Color.FromArgb(110, 235, 244, 255), SurroundColors = new[] { Color.FromArgb(46, 40, 70, 130) } }) g.FillPath(glass, path);
+            }
+            using (var pen = new Pen(Color.FromArgb(150, 236, 244, 255), 1.3f))
+            {
+                g.DrawEllipse(pen, area);
+                var state = g.Save();
+                g.TranslateTransform(x, y); g.RotateTransform(-22);
+                for (var i = 0; i < 6; i++) { var w = (float)Math.Abs(Math.Cos(turn + i * Math.PI / 6)) * r; g.DrawEllipse(pen, -w, -r, w * 2, r * 2); }
+                foreach (var part in new[] { -0.6f, -0.3f, 0f, 0.3f, 0.6f }) { var w = (float)Math.Sqrt(1 - part * part) * r; g.DrawEllipse(pen, -w, part * r - w * 0.16f, w * 2, w * 0.32f); }
+                g.Restore(state);
+            }
         }
 
         protected override void Dispose(bool all) { if (all) timer.Dispose(); base.Dispose(all); }
@@ -135,12 +325,14 @@ namespace Roguelite
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            e.Graphics.Clear(Look.Panel);
-            int blocks = Width / 9;
-            using (var brush = new SolidBrush(Look.Bright))
-                for (var i = 0; i < blocks; i++)
-                    if (value < 0 ? (i + blocks - busy % blocks) % blocks < 6 : i < value * blocks) e.Graphics.FillRectangle(brush, 2 + i * 9, 2, 7, Height - 4);
-            using (var pen = new Pen(Look.Line)) e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            var g = e.Graphics;
+            Sky.Draw(g, this);
+            var all = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
+            Look.Fill(g, all, Height / 2f, Color.FromArgb(120, 24, 42, 84), Color.FromArgb(120, 70, 96, 146), Color.FromArgb(210, 222, 240));
+            if (value == 0) return;
+            var wide = value < 0 ? all.Width * 0.18f : Math.Max(all.Height, all.Width * (float)Math.Min(1, value));
+            var from = value < 0 ? (all.Width - wide) * (float)(0.5 - 0.5 * Math.Cos(busy * 0.09)) : 0;
+            Look.Fill(g, new RectangleF(all.X + from, all.Y, wide, all.Height), Height / 2f, Color.FromArgb(226, 244, 255), Color.FromArgb(96, 164, 220), Look.White);
         }
         protected override void Dispose(bool all) { if (all) timer.Dispose(); base.Dispose(all); }
     }

@@ -113,7 +113,6 @@ namespace Roguelite
         {
             button.Enabled = on;
             button.ForeColor = on ? Look.Bright : Look.Text;
-            button.FlatAppearance.BorderColor = on ? Look.Bright : Look.Line;
         }
 
         void Take()

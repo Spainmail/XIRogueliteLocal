@@ -12,21 +12,21 @@ namespace Roguelite
 {
     class MainForm : Form
     {
-        const int W = Look.Wide + 24, H = 608;
+        const int PageLeft = 172, PageTop = 86, W = PageLeft + Look.Wide + 24, H = PageTop + 454 + 62;   // where the pages start, and the window
         readonly World world;
-        readonly Banner banner = new Banner { Bounds = new Rectangle(0, 0, W, 64) };
-        readonly Bar bar = new Bar { Bounds = new Rectangle(12, H - 22, W - 24, 12) };
-        readonly Label status = Look.Label("", 12, H - 44, W - 24, 18, Look.Dim);
+        readonly Banner banner = new Banner { Bounds = new Rectangle(0, 0, W, 76) };
+        readonly Bar bar = new Bar { Bounds = new Rectangle(12, H - 22, W - 24, 14) };
+        readonly Label status = Look.Label("", 14, H - 42, W - 28, 18, Look.White);
         readonly Dictionary<string, Panel> pages = new Dictionary<string, Panel>();
-        readonly Dictionary<string, Button> tabs = new Dictionary<string, Button>();
-        readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.FixedSingle, BackColor = Look.Back, ForeColor = Look.Text, Font = Look.Normal, WordWrap = true, MaxLength = 0 };
+        readonly Menu menu = new Menu { Bounds = new Rectangle(12, PageTop - 2, PageLeft - 32, 290) };
+        readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.FixedSingle, BackColor = Look.Panel, ForeColor = Look.Text, Font = Look.Mono, WordWrap = true, MaxLength = 0 };
         readonly List<Control> lockable = new List<Control>();      // what must not be used while something is running
         CancellationTokenSource work;
         bool playing, closing;
         string page;
 
         // PLAY
-        Button play; Label playText; Label playInfo;
+        Button play; Label playText; Label playInfo; Scene scene;
         // SETUP
         TextBox gameFolder; RadioButton useCopy, useExisting; ComboBox serverFrom; Label steps, gameInfo; string serverZip = "";
         // UPGRADES
@@ -42,21 +42,21 @@ namespace Roguelite
             Text = App.Name; FormBorderStyle = FormBorderStyle.FixedSingle; MaximizeBox = false; StartPosition = FormStartPosition.CenterScreen;
             BackColor = Look.Back; Font = Look.Normal; AutoScaleDimensions = new SizeF(96, 96); AutoScaleMode = AutoScaleMode.Dpi; ClientSize = new Size(W, H);
             SuspendLayout();
-            Controls.Add(banner); Controls.Add(status); Controls.Add(bar);
-            var x = 12;
+            DoubleBuffered = true;
+            Controls.Add(banner); Controls.Add(menu); Controls.Add(status); Controls.Add(bar);
+            menu.Picked += Show;
             foreach (var tab in new[] { Tuple.Create("PLAY", (Action<Panel>)BuildPlay), Tuple.Create("PARTY", (Action<Panel>)(panel => party = new PartyPage(world, panel, Upgrade))), Tuple.Create("UPGRADES", (Action<Panel>)(panel => upgrades = new UpgradePage(world, panel, Upgrade))), Tuple.Create("SETUP", (Action<Panel>)BuildSetup), Tuple.Create("ADD-ONS", (Action<Panel>)BuildAddons), Tuple.Create("OPTIONS", (Action<Panel>)BuildOptions), Tuple.Create("LOG", (Action<Panel>)BuildLog) })
             {
-                var panel = new Panel { Bounds = new Rectangle(12, 104, W - 24, H - 104 - 50), BackColor = Look.Back, Visible = false };
+                var panel = tab.Item1 == "PLAY" ? scene = new Scene() : new Panel();
+                panel.Bounds = new Rectangle(PageLeft, PageTop, Look.Wide, 454); panel.BackColor = Look.Back; panel.Visible = false;
                 tab.Item2(panel);
-                var name = tab.Item1;
-                var button = Look.Button(name, x, 72, 126, (_, e) => Show(name));
-                x += 135;
-                pages[name] = panel; tabs[name] = button;
-                Controls.Add(button); Controls.Add(panel);
+                menu.Add(tab.Item1);
+                pages[tab.Item1] = panel;
+                Controls.Add(panel);
             }
             ResumeLayout();
-            Activated += (_, e) => banner.Moving = Config.Animate;
-            Deactivate += (_, e) => banner.Moving = false;
+            Activated += (_, e) => banner.Moving = scene.Moving = Config.Animate;
+            Deactivate += (_, e) => banner.Moving = scene.Moving = false;
             Show(world.Ready ? "PLAY" : "SETUP");
             Say(world.Ready ? "Ready." : "Choose your game folder, then press INSTALL.");
         }
@@ -64,9 +64,20 @@ namespace Roguelite
         void Show(string name)
         {
             page = name;
-            foreach (var pair in pages) { pair.Value.Visible = pair.Key == name; tabs[pair.Key].ForeColor = pair.Key == name ? Look.Bright : Look.Dim; tabs[pair.Key].FlatAppearance.BorderColor = pair.Key == name ? Look.Bright : Look.Line; }
+            menu.Chosen = name;
+            foreach (var pair in pages) pair.Value.Visible = pair.Key == name;
+            Invalidate();
             Fresh();
             if ((name == "UPGRADES" || name == "PARTY") && world.Ready) Upgrade(world.OpenProgress);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Sky.Draw(e.Graphics, this);
+            if (page == null || page == "PLAY") return;       // the other pages are a pale sheet with a dark edge
+            var sheet = pages[page].Bounds;
+            sheet.Inflate(sheet.Left - menu.Right - 8, 8);
+            Look.Fill(e.Graphics, sheet, 10, Look.Back, Look.Back, Look.Navy, 3);
         }
 
         /// <summary>Reads what the visible page shows. Cheap, and only for the page in front.</summary>
@@ -157,10 +168,11 @@ namespace Roguelite
         // ---- PLAY ----
         void BuildPlay(Panel panel)
         {
-            play = Look.Button("PLAY", (Look.Wide - 260) / 2, 60, 260, (_, e) => PressPlay(), 64);
-            play.Font = Look.Big; play.ForeColor = Look.Bright; play.FlatAppearance.BorderColor = Look.Bright;
-            playText = Look.Label("", 0, 142, W - 24, 20); playText.TextAlign = ContentAlignment.MiddleCenter;
-            playInfo = Look.Label("", 290, 200, 640, 110, Look.Dim);
+            scene.Card = new Rectangle(4, 4, 430, 108);
+            playInfo = Look.Label("", 20, 18, 400, 100); playInfo.Font = Look.Mono;
+            play = Look.Button("PLAY", 480, 330, 360, (_, e) => PressPlay(), 64);
+            play.Font = Look.Big; play.ForeColor = Look.Bright;
+            playText = Look.Label("", 380, 402, 550, 20, Look.White); playText.TextAlign = ContentAlignment.MiddleCenter; playText.Font = Look.Bold;
             panel.Controls.AddRange(new Control[] { play, playText, playInfo });
         }
 
@@ -193,9 +205,9 @@ namespace Roguelite
             serverFrom = Look.Drop(110, 126, 360, "Download the latest server", "Server package from this PC (.zip)...", "A server I built myself (folder)...");
             serverFrom.SelectedIndex = string.IsNullOrEmpty(Config.OwnServerDir) ? 0 : 2;
             serverFrom.SelectionChangeCommitted += (_, e) => PickServer();
-            steps = Look.Label("", 0, 166, 760, 112);
+            steps = Look.Label("", 0, 166, 760, 112); steps.Font = Look.Mono;
             var go = Look.Button("INSTALL", 780, 166, 156, (_, e) => PressInstall(), 44);
-            go.ForeColor = Look.Bright; go.FlatAppearance.BorderColor = Look.Bright;
+            go.ForeColor = Look.Bright;
             var stop = Look.Button("Stop", 780, 214, 156, (_, e) => { if (!playing) work?.Cancel(); });
             gameFolder.Text = Config.SourceFfxi != "" ? Config.SourceFfxi : Game.Find()?.Ffxi ?? "";
             gameFolder.TextChanged += (_, e) => GameInfo();
@@ -358,8 +370,8 @@ namespace Roguelite
             depth.SelectedIndexChanged += (_, e) => { Config.Background = depths[depth.SelectedIndex]; world.Install.Save(); };
             var keep = Look.Check("Keep the world running after I close the game", 0, 112, 500, Config.KeepWorldRunning);
             keep.CheckedChanged += (_, e) => { Config.KeepWorldRunning = keep.Checked; world.Install.Save(); };
-            var move = Look.Check("Animate the top of this window", 0, 136, 500, Config.Animate);
-            move.CheckedChanged += (_, e) => { Config.Animate = banner.Moving = move.Checked; world.Install.Save(); };
+            var move = Look.Check("Animate this window", 0, 136, 500, Config.Animate);
+            move.CheckedChanged += (_, e) => { Config.Animate = banner.Moving = scene.Moving = move.Checked; world.Install.Save(); };
             var backup = Look.Button("Back up now", 0, 200, 150, (_, e) => Do(world.Backup));
             var restore = Look.Button("Restore...", 158, 200, 150, (_, e) =>
             {

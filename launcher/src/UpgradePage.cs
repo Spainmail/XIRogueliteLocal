@@ -108,7 +108,6 @@ namespace Roguelite
             {
                 pair.Value.Visible = job != null && job.Playable;
                 pair.Value.ForeColor = pair.Key == view ? Look.Bright : Look.Dim;
-                pair.Value.FlatAppearance.BorderColor = pair.Key == view ? Look.Bright : Look.Line;
             }
             list.Visible = job == null || job.Playable;
             title.Text = job == null ? $"{Progress.Merits:N0} merits" : !job.Playable ? job.name + " cannot be unlocked yet." : $"{job.name}, {Progress.Points(job):N0} job points" + (Progress.Unlocked(job) ? "" : " (locked)");
@@ -347,7 +346,6 @@ namespace Roguelite
             button.Text = price == 0 ? text : $"{text} ({price:N0}{(from == null && job != null ? " merits" : "")})";
             button.Enabled = price > 0 && have >= price;
             button.ForeColor = button.Enabled ? Look.Bright : Look.Text;
-            button.FlatAppearance.BorderColor = button.Enabled ? Look.Bright : Look.Line;
             button.Tag = (Action<Reporter>)(to => { sell(); to.Say((text.StartsWith("Unlock") ? "Unlocked. " : "Purchased. ") + (from == null ? $"{Progress.Merits:N0} merits" : $"{Progress.Points(from):N0} {from.name} job points") + " left."); });
         }
     }

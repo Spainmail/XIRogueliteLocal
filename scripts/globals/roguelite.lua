@@ -1632,8 +1632,8 @@ local function payExp(player, run)
         name       = 'Run_Gear_Seller',
         packetName = 'Gear Seller',
         look       = sellerLook,
-        onTrigger  = function(playerArg)
-            xi.roguelite.openSeller(playerArg, visit)
+        onTrigger  = function(playerArg, npc)
+            xi.roguelite.openSeller(playerArg, visit, npc)
         end,
     }, spots[4])
 
@@ -1642,8 +1642,8 @@ local function payExp(player, run)
         name       = 'Run_Gear_Smith',
         packetName = 'Gear Smith',
         look       = smithLook,
-        onTrigger  = function(playerArg)
-            xi.roguelite.openSmith(playerArg, visit)
+        onTrigger  = function(playerArg, npc)
+            xi.roguelite.openSmith(playerArg, visit, npc)
         end,
     }, spots[5])
 

@@ -84,6 +84,17 @@ function protocol.parse(text)
         mark = function (f)
             state.mark = { f[2], f[3], f[4] };
         end,
+        -- What a shopkeeper offers, a message of its own. Without a name, the shop closes.
+        shop = function (f)
+            state.shop = { name = f[2], gil = f[3], number = f[4], lists = {} };
+        end,
+        list = function (f)
+            table.insert(state.shop.lists, { name = f[2], button = f[3], is_sale = f[4] == 1, info = f[5], goods = {} });
+        end,
+        good = function (f)
+            local goods = state.shop.lists[#state.shop.lists].goods;
+            table.insert(goods, { item = f[2], name = f[3], slot = f[4], price = f[5], text = tostring(f[6]), note = tostring(f[7]) });
+        end,
         show = function (f)
             state.show = f[2];
         end,
@@ -150,7 +161,7 @@ function protocol.parse(text)
             table.insert(state.bought, f[2]);
         end,
         trait = function (f)
-            table.insert(state.traits, f[2]);
+            table.insert(state.traits, { name = f[2], text = tostring(f[3] or '') });
         end,
     };
 

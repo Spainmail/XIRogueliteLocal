@@ -198,6 +198,8 @@ after the run or at the next login, so every run starts the same. What the run l
 - **The gear smith** rolls all augments of a weapon or a piece of armor again, for twice as much each time for the same piece. An
   accessory can become its HQ version. Everyone who wears the piece gets the new one. A weapon can be traded for a
   random one of a type that someone in the party uses.
+- With the run window, both open a shop window of their own, because the menus of the game can't show the pieces
+  (`xi.roguelite.showShop`). `xi.roguelite.shopLists` has what both offer, for the window and for the menus.
 - Ordinary enemies drop food at times, for the player only. Food and potions that are left are taken back after the run.
 
 ## The run window
@@ -219,7 +221,8 @@ current level (`xi.roguelite.describeJobBonuses`). "Found armor" in the run wind
 
 "Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on
 it. The server also sends the marker of the wide scan, for the map and the compass of the game. Only one objective is
-shown at a time. At the end, the results take the place of the window until the player clicks "Finish".
+shown at a time. Where the screen position of the enemy isn't known, the arrow is at the top, and up is where the player
+looks. `/roguelite arrow` tells how the arrow is drawn. At the end, the results take the place of the window until the player clicks "Finish".
 
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It

@@ -36,8 +36,8 @@ local function get_position()
 
     -- Ashita calls the height Z, and it gets smaller upwards
     local position      = player.Movement.LocalPosition;
-    local x, y, ahead   = camera.project(position.X, position.Z - above_head, position.Y);
-    if (ahead and x >= 0.05 and x <= 0.95 and y >= 0.05 and y <= 0.95) then
+    local x, y, depth   = camera.project(position.X, position.Z - above_head, position.Y);
+    if (x ~= nil and depth > 0.1 and x >= 0.05 and x <= 0.95 and y >= 0.05 and y <= 0.95) then
         return x, y;
     end
     return nil;

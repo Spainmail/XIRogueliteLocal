@@ -2,6 +2,9 @@
 -- Gil and the shops of a run, see docs/roguelite_runs.md
 -----------------------------------
 
+local ffi      = require('ffi')
+local protocol = require('launcher/addons/roguelite/protocol') -- Of the run window
+
 describe('Roguelite shop', function()
     ---@type CClientEntityPair
     local player
@@ -281,6 +284,75 @@ describe('Roguelite shop', function()
         run.visit    = run.visit + 1
         opened[1].options[2][2](player)
         assert(#menus == amount, 'still open')
+    end)
+
+    it('shows a window in place of the menus, when the game has one', function()
+        goToShop()
+        local run    = getRun()
+        local opened = 0
+        stub('CBaseEntity.customMenu', function()
+            opened = opened + 1
+        end)
+
+        local function send(command)
+            local bytes = protocol.pack_command(command)
+            player.packets:send(protocol.chat_id, ffi.new('uint8_t[?]', #bytes, bytes), #bytes)
+            xi.test.world:tick()
+        end
+
+        -- The newest shop since the last call
+        local function readShop()
+            local read = protocol.new_reader()
+            local shop
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                if packet.type == protocol.packet_id then
+                    local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
+                    shop = text and protocol.parse(text).shop or shop
+                end
+            end
+
+            player.packets:clear()
+
+            return shop
+        end
+
+        xi.roguelite.openSeller(player, run.visit)
+        assert(opened == 1 and not readShop(), 'a window that the game does not have')
+
+        send('!run ui 1')
+        xi.roguelite.openSeller(player, run.visit)
+        assert(opened == 1, 'the menu as well')
+        local shop  = assert(readShop(), 'no window')
+        local entry = run.shop.stock[2]
+        local good  = shop.lists[1].goods[2]
+        assert(shop.gil == 5000 and #shop.lists == 3 and #shop.lists[1].goods == #run.shop.stock, 'wrong stock')
+        assert(good.item == entry.item and good.slot == entry.slot and good.text == xi.roguelite.describeStats(entry), good.name)
+        assert(shop.lists[2].goods[1].item == xi.item.POTION and shop.lists[2].goods[1].price == prices.potion, 'no potions')
+
+        send(string.format('!run shop 1 2 %d', shop.number))
+        send(string.format('!run shop 1 2 %d', shop.number)) -- A click on what the window showed before
+        assert(#run.found == 1 and run.found[1] == entry and player:getGil() == 5000 - good.price, string.format('%d pieces, %d gil', #run.found, player:getGil()))
+        shop = assert(readShop(), 'nothing new after buying')
+        assert(shop.gil == player:getGil() and #shop.lists[3].goods == 1, 'not to sell')
+
+        send(string.format('!run shop 3 1 %d', shop.number))
+        assert(#run.found == 0, 'not sold')
+        send(string.format('!run shop 9 9 %d', shop.number + 1))
+        send('!run shop 0')
+        readShop()
+        send(string.format('!run shop 1 1 %d', shop.number + 2))
+        assert(#run.found == 0, 'bought in a closed shop')
+
+        findRing(xi.item.LEATHER_RING)
+        xi.roguelite.openSmith(player, run.visit)
+        shop = assert(readShop(), 'no smith')
+        good = shop.lists[3].goods[1]
+        assert(good.item == xi.roguelite.getHQVersion(run, run.found[1]) and good.note ~= '', 'not the HQ version')
+
+        player:setPos(player:getXPos() + 30, player:getYPos(), player:getZPos())
+        wait(2)
+        shop = assert(readShop(), 'nothing after walking away')
+        assert(not shop.name and not run.shopWindow, 'still open')
     end)
 
     it('lets a thief mug for the purse', function()

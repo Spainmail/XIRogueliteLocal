@@ -22,6 +22,10 @@ local window = {
     slot        = 5,        -- The slot that was clicked in it. The body at first.
     finished    = nil,      -- The results that were closed. The server needs a moment to take them away.
     asked       = 0,        -- When that was
+    shop        = nil,      -- What a shopkeeper offers, while the player looks at it
+    list        = 1,        -- Which of the lists of the shop is open
+    page        = 1,        -- Of that list
+    good        = nil,      -- The one that was clicked, by its place in the list
     waiting     = 0,        -- Until when the buttons are off, after one of them was used
 };
 
@@ -69,6 +73,7 @@ local grid = {
 };
 
 local padding   = 10;
+local goods_per_page = 8;
 local max_lines = 12; -- Of job upgrades, before they become one text
 local edge      = 20; -- Between a window on the right and the edge of the screen
 
@@ -321,9 +326,10 @@ local function render_boon_windows(state, send, now)
 end
 
 --[[
-* What the mouse is on, in the manner of the item window of the game. bonuses are the augments, or nil.
+* What the mouse is on, in the manner of the item window of the game. bonuses are the augments, or nil. note is one
+* more line, or nil.
 --]]
-local function render_item(items, item_id, name, label, bonuses)
+local function render_item(items, item_id, name, label, bonuses, note)
     local item  = items.get_text(item_id);
     local icon  = items.get_icon(item_id);
     local width = get_width(34);
@@ -348,13 +354,20 @@ local function render_item(items, item_id, name, label, bonuses)
     if (item ~= nil and (item.rare or item.ex)) then
         right_text(colors.title, (item.rare and 'Rare ' or '') .. (item.ex and 'Ex' or ''), width);
     end
-    imgui.TextColored(colors.text, ('[%s]%s'):format(label, item ~= nil and item.races or ''));
+    if (label ~= nil) then
+        imgui.TextColored(colors.text, ('[%s]%s'):format(label, item ~= nil and item.races or ''));
+    end
     if (item ~= nil) then
         wrapped_text(colors.text, item.text, width);
-        wrapped_text(colors.text, ('Lv.%d %s'):format(item.level, item.jobs), width);
+        if (item.level > 0) then
+            wrapped_text(colors.text, ('Lv.%d %s'):format(item.level, item.jobs), width);
+        end
     end
     for bonus in (bonuses or ''):gmatch('[^,]+') do
         imgui.TextColored(colors.augment, (bonus:gsub('^ ', '')));
+    end
+    if (note ~= nil and note ~= '') then
+        wrapped_text(colors.dim, note, width);
     end
     imgui.Unindent(side);
     imgui.Dummy({ width, 1 });
@@ -596,6 +609,33 @@ local function render_equipment_window(state, items, send, now)
     imgui.End();
 end
 
+-- What all ranks of a trait do together is behind the mouse
+local function render_traits(traits, width)
+    local used = 0;
+    for index, trait in ipairs(traits) do
+        local text = trait.name .. (index < #traits and ',' or '');
+        local size = imgui.CalcTextSize(text);
+        if (used > 0 and used + 6 + size <= width) then
+            imgui.SameLine(0, 6);
+            used = used + 6 + size;
+        else
+            used = size;
+        end
+
+        imgui.TextColored(colors.text, text);
+        if (trait.text ~= '' and imgui.IsItemHovered()) then
+            imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
+            imgui.BeginTooltip();
+            imgui.TextColored(colors.title, trait.name);
+            for line in trait.text:gmatch('[^;]+') do
+                imgui.TextColored(colors.augment, (line:gsub('^ ', '')));
+            end
+            imgui.EndTooltip();
+            imgui.PopStyleColor(1);
+        end
+    end
+end
+
 local function render_effects(state, width)
     heading('Boons', width);
     if (#state.effects == 0 and state.exp == 0) then
@@ -630,7 +670,7 @@ local function render_effects(state, width)
     -- With their ranks, which the list of the game can't show
     if (#state.traits > 0) then
         heading('Traits', width);
-        wrapped_text(colors.text, table.concat(state.traits, ', '), width);
+        render_traits(state.traits, width);
     end
 end
 
@@ -780,6 +820,116 @@ local function render_results_window(state, send, now)
 end
 
 --[[
+* One of the lists of the shop. A click chooses a piece, and the button below pays for it.
+--]]
+local function render_goods(shop, list, width, items, send, now)
+    local pages = math.max(1, math.ceil(#list.goods / goods_per_page));
+    local size  = imgui.GetTextLineHeight() + 12;
+    window.page = math.min(window.page, pages);
+    if (#list.goods == 0) then
+        imgui.TextColored(colors.dim, 'There is nothing for this now.');
+    end
+
+    local first = (window.page - 1) * goods_per_page;
+    for index = first + 1, math.min(first + goods_per_page, #list.goods) do
+        local good      = list.goods[index];
+        local x, y      = imgui.GetCursorScreenPos();
+        if (imgui.InvisibleButton(('##good%d'):format(index), { width, size })) then
+            window.good = index;
+        end
+
+        local after_x, after_y  = imgui.GetCursorScreenPos();
+        local is_hovered        = imgui.IsItemHovered();
+        local draw              = imgui.GetWindowDrawList();
+        draw:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(window.good == index and colors.chosen or (is_hovered and colors.hovered or colors.card)), 3);
+
+        local icon = items.get_icon(good.item);
+        if (icon ~= nil) then
+            draw:AddImage(icon, { x + 2, y + 2 }, { x + size - 2, y + size - 2 });
+        end
+
+        imgui.SetCursorScreenPos({ x + size + 6, y + 6 });
+        imgui.TextColored(colors.text, good.name);
+        right_text((list.is_sale or good.price <= shop.gil) and colors.title or colors.warning, ('%d gil'):format(good.price), width - 8);
+        imgui.SetCursorScreenPos({ after_x, after_y });
+        if (is_hovered) then
+            render_item(items, good.item, good.name, slots[good.slot], good.text, good.note);
+        end
+    end
+    imgui.Dummy({ width, 1 });
+
+    if (pages > 1) then
+        local half = (width - 6) / 2;
+        if (imgui.Button('Previous page', { half, 0 })) then
+            window.page = math.max(1, window.page - 1);
+            window.good = nil;
+        end
+        imgui.SameLine(0, 6);
+        if (imgui.Button('Next page', { half, 0 })) then
+            window.page = math.min(pages, window.page + 1);
+            window.good = nil;
+        end
+    end
+
+    local good = list.goods[window.good];
+    if (good == nil) then
+        imgui.TextColored(colors.dim, #list.goods > 0 and 'Click a piece to choose it.' or '');
+    elseif (not list.is_sale and good.price > shop.gil) then
+        imgui.TextColored(colors.warning, ('You need %d more gil for %s.'):format(good.price - shop.gil, good.name));
+    elseif (button(('%s %s for %d gil##pay'):format(list.button, good.name, good.price), { width, 0 }, now)) then
+        window.waiting = now + 1;
+        send(('!run shop %d %d %d'):format(window.list, window.good, shop.number));
+    end
+end
+
+--[[
+* What the gear seller or the gear smith offers. The menus of the game can't show the pieces.
+--]]
+local function render_shop_window(items, send, now)
+    local shop = window.shop;
+    if (shop == nil) then
+        return;
+    end
+
+    center_next();
+    if (imgui.Begin('Shop', { true }, flags)) then
+        draw_panel();
+
+        local width = get_width(46);
+        local list  = shop.lists[window.list];
+        imgui.TextColored(colors.title, shop.name);
+        right_text(colors.title, ('Gil: %d'):format(shop.gil), width);
+
+        local each = math.floor((width - 6 * (#shop.lists - 1)) / #shop.lists);
+        for number, other in ipairs(shop.lists) do
+            if (number > 1) then
+                imgui.SameLine(0, 6);
+            end
+            imgui.PushStyleColor(ImGuiCol_Button, other == list and colors.chosen or colors.button);
+            if (imgui.Button(('%s##list%d'):format(other.name, number), { each, 0 })) then
+                window.list = number;
+                window.page = 1;
+                window.good = nil;
+            end
+            imgui.PopStyleColor(1);
+        end
+
+        imgui.Dummy({ width, 2 });
+        if (list.info ~= '') then
+            wrapped_text(colors.dim, list.info, width);
+        end
+        render_goods(shop, list, width, items, send, now);
+
+        imgui.Dummy({ width, 2 });
+        if (imgui.Button('Close##shop', { width, 0 })) then
+            window.shop = nil;
+            send('!run shop 0');
+        end
+    end
+    imgui.End();
+end
+
+--[[
 * The one line that a small window shows, its color, and what is at its right end.
 --]]
 local function summarize(state)
@@ -824,6 +974,21 @@ local function place(display)
         window.placed = true;
     end
     imgui.SetNextWindowSizeConstraints({ 0, 0 }, { display.x, display.y });
+end
+
+-- When the server says what a shopkeeper offers. After a purchase it does so again.
+function window.set_shop(shop)
+    if (shop == nil or shop.name == nil) then
+        window.shop = nil;
+        return;
+    end
+
+    if (window.shop == nil or window.shop.name ~= shop.name) then
+        window.list = 1;
+        window.page = 1;
+    end
+    window.shop = shop;
+    window.good = nil;
 end
 
 -- When the player touches the chest
@@ -937,6 +1102,7 @@ function window.render(state, send, items, now)
     if (state ~= nil) then
         render_boon_windows(state, send, now);
         render_equipment_window(state, items, send, now);
+        render_shop_window(items, send, now);
     end
 
     imgui.PopStyleColor(4);

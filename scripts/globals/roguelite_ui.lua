@@ -19,6 +19,8 @@ local pieceSize = 480
 local trackingId    = 0x0F5
 local trackingState = { START = 1, STOP = 3 }
 
+local shopRange = 10 -- Yalms from the shopkeeper, before the shop window closes
+
 -- What was sent last, by player id
 ---@type table<integer, string>
 local sent = {}
@@ -267,8 +269,9 @@ local function describeRun(player, run, left)
         end
     end
 
-    for _, trait in ipairs(xi.roguelite.describeTraits(player, run)) do
-        add('trait', trait)
+    local traits, traitEffects = xi.roguelite.describeTraits(player, run)
+    for index, trait in ipairs(traits) do
+        add('trait', trait, traitEffects[index])
     end
 
     return table.concat(lines, '\n')
@@ -365,6 +368,79 @@ xi.roguelite.updateDistances = function(player, run, left)
     updateMarker(player, run, left)
 end
 
+-- What the shopkeeper offers, in all lists at once. Answers name a place in a list, so what was sent is kept for them.
+local function sendShop(player, run)
+    local shop  = run.shopWindow
+    shop.number = shop.number + 1
+    shop.goods  = {}
+
+    local lines = { string.format('shop\t%s\t%d\t%d', xi.roguelite.shopNames[shop.kind], player:getGil(), shop.number) }
+    for _, list in ipairs(xi.roguelite.shopLists[shop.kind]) do
+        local entries = list.getEntries(run)
+        table.insert(shop.goods, { unpack(entries) })
+        table.insert(lines, string.format('list\t%s\t%s\t%d\t%s', list.name, list.button, list.isSale and 1 or 0, list.info or ''))
+        for _, entry in ipairs(entries) do
+            local _, price = list.describe(run, entry, player)
+            local piece    = list.getItem and list.getItem(run, entry) or entry
+            local stats    = piece.augments and xi.roguelite.describeStats(piece) or ''
+            local note     = list.getNote and list.getNote(player, run, entry) or ''
+            table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s', piece.item, piece.name, piece.slot or -1, price, stats, note))
+        end
+    end
+
+    send(player, table.concat(lines, '\n'))
+end
+
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.closeShop = function(player, run)
+    if run.shopWindow then
+        run.shopWindow = nil
+        send(player, 'shop')
+    end
+end
+
+---@param player CBaseEntity
+---@param run table
+---@param kind string In xi.roguelite.shopLists
+---@param npc CBaseEntity?
+---@return boolean success False without the window, the menu of the game is for that
+xi.roguelite.showShop = function(player, run, kind, npc)
+    if player:getLocalVar(windowVar) == 0 then
+        return false
+    end
+
+    run.shopWindow = { kind = kind, visit = run.visit, number = 0, spot = (npc or player):getPos() }
+    sendShop(player, run)
+
+    return true
+end
+
+-- What the shop window does with a click
+---@param player CBaseEntity
+---@param listIndex integer In xi.roguelite.shopLists, or 0 to close
+---@param index integer
+---@param number integer Of the message that the window shows
+xi.roguelite.pickFromShop = function(player, listIndex, index, number)
+    local run  = xi.roguelite.runs[player:getID()]
+    local shop = run and run.shopWindow
+    if not shop or shop.visit ~= run.visit then
+        return
+    end
+
+    if listIndex == 0 then
+        run.shopWindow = nil
+        return
+    end
+
+    local entry = shop.number == number and (shop.goods[listIndex] or {})[index]
+    if entry then
+        xi.roguelite.shopLists[shop.kind][listIndex].onPick(player, run, entry)
+    end
+
+    sendShop(player, run)
+end
+
 -- Only sends what the window doesn't show yet
 ---@param player CBaseEntity
 ---@param run table?
@@ -392,6 +468,15 @@ xi.roguelite.updateWindow = function(player, run, left)
     end
 
     if run then
+        local shop = run.shopWindow
+        if
+            shop and
+            (shop.visit ~= run.visit or
+            player:checkDistance(shop.spot.x, shop.spot.y, shop.spot.z) > shopRange)
+        then
+            xi.roguelite.closeShop(player, run)
+        end
+
         xi.roguelite.updateDistances(player, run, left)
     end
 end

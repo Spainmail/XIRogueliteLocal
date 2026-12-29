@@ -386,9 +386,11 @@ actions[xi.job.SMN] = function(member, target)
             end
         end
 
+        -- At low levels the others use up the MP two to five times as fast as Carbuncle
         local wanted = getWeakness(known, target)
         if
             wanted and
+            member:getMainLvl() >= 20 and
             (partyHas(member, healerJobs) or not getHurt(member, 60)) and
             castSpell(member, wanted.spell, member)
         then

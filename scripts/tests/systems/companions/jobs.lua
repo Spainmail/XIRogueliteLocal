@@ -98,6 +98,7 @@ describe('Companion jobs', function()
     local petJobs =
     {
         { name = 'beastmasters',  job = xi.job.BST, level = 30, petId = xi.petId.TIGER_FAMILIAR  },
+        { name = 'new beastmasters', job = xi.job.BST, level = 1, petId = xi.petId.HARE_FAMILIAR },
         { name = 'dragoons',      job = xi.job.DRG, level =  1, petId = xi.petId.WYVERN          },
         { name = 'summoners',     job = xi.job.SMN, level =  1, petId = xi.petId.CARBUNCLE       },
         { name = 'puppetmasters', job = xi.job.PUP, level =  1, petId = xi.petId.HARLEQUIN_FRAME },

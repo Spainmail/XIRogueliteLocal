@@ -995,7 +995,7 @@ abilities:
 
     call_beast:
       id:        85
-      level:     23
+      level:     1
       animation: 83
       recast:    300
       recast_id: 104

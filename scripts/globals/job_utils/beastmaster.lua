@@ -26,6 +26,7 @@ xi.job_utils.beastmaster.petFoodData =
 -- The jug pets that come without a jug, see CONSUME_JOB_ITEMS in settings/default/map.lua
 local jugPets =
 {
+    { level =  1, petId = xi.petId.HARE_FAMILIAR     },
     { level = 23, petId = xi.petId.COURIER_CARRIE    },
     { level = 28, petId = xi.petId.TIGER_FAMILIAR    },
     { level = 33, petId = xi.petId.LIZARD_FAMILIAR   },

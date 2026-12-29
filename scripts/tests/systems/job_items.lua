@@ -65,6 +65,19 @@ describe('Job items', function()
         assert(pet:getPetID() == xi.petId.LIFEDRINKER_LARS, string.format('got pet %d', pet:getPetID()))
     end)
 
+    it('calls a pet of level 1 or 2 for a beastmaster of that level', function()
+        for level = 1, 2 do
+            for _ = 1, 10 do
+                player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.BST, level = level })
+                use(player, xi.jobAbility.CALL_BEAST)
+
+                local pet = assert(player:getPet(), 'no pet came')
+                assert(pet:getPetID() == xi.petId.HARE_FAMILIAR, string.format('got pet %d', pet:getPetID()))
+                assert(pet:getMainLvl() >= 1 and pet:getMainLvl() <= level, string.format('the pet is level %d', pet:getMainLvl()))
+            end
+        end
+    end)
+
     it('calls the pet of the jug that is worn, and keeps the jug', function()
         spawn(xi.job.BST)
         wear(xi.item.JUG_OF_FISH_OIL_BROTH, xi.slot.AMMO)

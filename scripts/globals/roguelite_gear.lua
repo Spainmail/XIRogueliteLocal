@@ -25,7 +25,6 @@ local foundVar = '[Run]Found%d'
 local bagVar = '[Run]FoundInBag'
 
 local armorSlots = { xi.slot.HEAD, xi.slot.BODY, xi.slot.HANDS, xi.slot.LEGS, xi.slot.FEET } -- In the order of the items of a set
-local pageSize   = 5 -- The game only has room for a short menu
 
 -- Found gear with augments can be in these
 local augmentedSlots = { xi.slot.MAIN, xi.slot.SUB, xi.slot.RANGED, unpack(armorSlots) }
@@ -679,6 +678,26 @@ xi.roguelite.rateFound = function(player, run)
     end
 end
 
+-- The game cuts the end off a menu that is longer. Every text takes two more for its quotes.
+local menuSpace = 150
+
+---@param title string
+---@param options table[] That are in the menu
+---@param ... string That have to fit too
+---@return boolean
+xi.roguelite.fitsMenu = function(title, options, ...)
+    local length = #title + 2
+    for _, option in ipairs(options) do
+        length = length + #option[1] + 2
+    end
+
+    for _, text in ipairs({ ... }) do
+        length = length + #text + 2
+    end
+
+    return length <= menuSpace
+end
+
 -- The game closes a menu after its option has run, so the next one waits a moment
 ---@param player CBaseEntity
 ---@param menu table
@@ -696,7 +715,7 @@ local close =
 }
 
 -- The pieces that this member can wear, the newest first
-local function openPieces(player, run, memberId, page)
+local function openPieces(player, run, memberId, first)
     local member = GetPlayerByID(memberId)
     if not member or xi.roguelite.runs[player:getID()] ~= run then
         return
@@ -710,10 +729,17 @@ local function openPieces(player, run, memberId, page)
         end
     end
 
+    local title   = string.format('Gear for %s', member:getName())
     local options = { close }
-    local first   = (page - 1) * pageSize
-    for i = first + 1, math.min(first + pageSize, #fitting) do
+    local last    = #fitting
+    for i = first, #fitting do
         local entry  = fitting[i]
+        local option = string.format('%d: %s', i, entry.name)
+        if not xi.roguelite.fitsMenu(title, options, option, 'Older pieces') then
+            last = i - 1
+            break
+        end
+
         local isWorn = xi.roguelite.getWornSlot(member, run, entry) ~= nil
         player:printToPlayer(string.format('%d: %s%s', i, xi.roguelite.describeFound(entry), isWorn and ', worn now' or ''), xi.msg.channel.SYSTEM_3)
 
@@ -721,7 +747,7 @@ local function openPieces(player, run, memberId, page)
         if not isWorn then
             table.insert(options,
             {
-                string.format('%d: %s', i, entry.name),
+                option,
                 function(playerArg)
                     local memberArg = GetPlayerByID(memberId)
                     if
@@ -734,23 +760,23 @@ local function openPieces(player, run, memberId, page)
                     end
 
                     playerArg:printToPlayer(string.format('%s puts on %s.', memberArg:getName(), xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
-                    openPieces(playerArg, run, memberId, page)
+                    openPieces(playerArg, run, memberId, first)
                 end,
             })
         end
     end
 
-    if #fitting > first + pageSize then
+    if last < #fitting then
         table.insert(options,
         {
             'Older pieces',
             function(playerArg)
-                openPieces(playerArg, run, memberId, page + 1)
+                openPieces(playerArg, run, memberId, last + 1)
             end,
         })
     end
 
-    xi.roguelite.openLater(player, { title = string.format('Gear for %s', member:getName()), options = options })
+    xi.roguelite.openLater(player, { title = title, options = options })
 end
 
 -- Lets the player choose for the companions

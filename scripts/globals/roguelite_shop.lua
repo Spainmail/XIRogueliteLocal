@@ -50,8 +50,7 @@ xi.roguelite.gil =
     trade               = 200, -- A weapon for another one
 }
 
-local prices   = xi.roguelite.gil
-local pageSize = 5 -- The game only has room for a short menu
+local prices = xi.roguelite.gil
 
 -- The one in the menu of a boon chest
 xi.roguelite.gilBoon =
@@ -503,7 +502,7 @@ xi.roguelite.buyGear = function(player, run, entry)
 end
 
 -- A list with one page after the other. Every line is told in the chat, because a menu has little space.
-local function openList(player, visit, title, page, getEntries, describe, onPick)
+local function openList(player, visit, title, first, getEntries, describe, onPick)
     local run = getShop(player, visit)
     if not run then
         return
@@ -526,14 +525,20 @@ local function openList(player, visit, title, page, getEntries, describe, onPick
         return
     end
 
-    local first = (page - 1) * pageSize
-    for i = first + 1, math.min(first + pageSize, #entries) do
+    local last = #entries
+    for i = first, #entries do
         local entry       = entries[i]
         local text, price = describe(run, entry)
+        local option      = string.format('%d: %s, %d gil', i, entry.name, price)
+        if not xi.roguelite.fitsMenu(title, options, option, 'More') then
+            last = i - 1
+            break
+        end
+
         player:printToPlayer(string.format('%d: %s: %d gil', i, text, price), xi.msg.channel.SYSTEM_3)
         table.insert(options,
         {
-            string.format('%d: %s, %d gil', i, entry.name, price),
+            option,
             function(playerArg)
                 local runArg = getShop(playerArg, visit)
                 if runArg and onPick(playerArg, runArg, entry) then
@@ -543,12 +548,12 @@ local function openList(player, visit, title, page, getEntries, describe, onPick
         })
     end
 
-    if #entries > first + pageSize then
+    if last < #entries then
         table.insert(options,
         {
             'More',
             function(playerArg)
-                openList(playerArg, visit, title, page + 1, getEntries, describe, onPick)
+                openList(playerArg, visit, title, last + 1, getEntries, describe, onPick)
             end,
         })
     end

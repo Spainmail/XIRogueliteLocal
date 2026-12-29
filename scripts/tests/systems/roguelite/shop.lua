@@ -237,6 +237,43 @@ describe('Roguelite shop', function()
         assert(player:getGil() == 0, string.format('%d gil after the run', player:getGil()))
     end)
 
+    it('shows whole lines, because the game cuts off long menus', function()
+        goToShop()
+        local run   = getRun()
+        local entry = { item = xi.item.TRAVELERS_MANTLE, slot = xi.slot.BACK, name = xi.roguelite.getItemName(xi.item.TRAVELERS_MANTLE), rated = {}, augments = {}, text = '' }
+        run.shop.stock = { entry, entry, entry, entry, entry, entry }
+
+        local menus = {}
+        stub('xi.roguelite.openLater', function(_, menu)
+            table.insert(menus, menu)
+        end)
+
+        local seller
+        stub('CBaseEntity.customMenu', function(_, menu)
+            seller = menu
+        end)
+
+        xi.roguelite.openSeller(player, run.visit)
+        seller.options[2][2](player)
+        local listed = 0
+        while #menus > 0 do
+            local menu   = table.remove(menus)
+            local length = #menu.title + 2
+            for _, option in ipairs(menu.options) do
+                length = length + #option[1] + 2
+                listed = listed + (string.find(option[1], 'gil') and 1 or 0)
+            end
+
+            assert(length <= 150, string.format('%d characters', length))
+            local last = menu.options[#menu.options]
+            if last[1] == 'More' then
+                last[2](player)
+            end
+        end
+
+        assert(listed == 6, string.format('%d of 6 in the lists', listed))
+    end)
+
     it('is there after each zone, and its menus go on', function()
         goToShop()
         local run = getRun()
@@ -263,7 +300,7 @@ describe('Roguelite shop', function()
         xi.roguelite.openSmith(player, run.visit)
         assert(#opened == 2, string.format('%d menus', #opened))
         opened[1].options[2][2](player)
-        assert(#menus[1].options == 7, string.format('%d options', #menus[1].options)) -- Close, five of six pieces, more
+        assert(#menus[1].options > 2 and menus[1].options[#menus[1].options][1] == 'More', string.format('%d options', #menus[1].options))
         menus[1].options[2][2](player)
         assert(run.found[2] == entry, 'bought another one')
         opened[2].options[4][2](player)

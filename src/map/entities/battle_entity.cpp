@@ -46,6 +46,7 @@
 #include "attack.h"
 #include "attackround.h"
 #include "data/enums/mob_mod.h"
+#include "enmity_container.h"
 #include "entities/automaton_entity.h"
 #include "entities/char_entity.h"
 #include "entities/pet_entity.h"
@@ -3408,12 +3409,28 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
             auto attackType = state.IsRapidShot() ? PHYSICAL_ATTACK_TYPE::RAPID_SHOT : PHYSICAL_ATTACK_TYPE::RANGED;
             totalDamage     = attackutils::CheckForDamageMultiplier(PChar, PItem, totalDamage, attackType, slot, true);
         }
+
+        // TakePhysicalDamage raises the enmity
+        auto* PMob     = dynamic_cast<CMobEntity*>(PTarget);
+        int32 ceBefore = 0;
+        int32 veBefore = 0;
+        if (PMob)
+        {
+            ceBefore = PMob->PEnmityContainer->GetCE(this);
+            veBefore = PMob->PEnmityContainer->GetVE(this);
+        }
+
         actionResult.recordDamage(attack_outcome_t{
             .atkType    = xi::AttackType::Physical,
             .damage     = battleutils::TakePhysicalDamage(this, PTarget, PHYSICAL_ATTACK_TYPE::RANGED, totalDamage, false, slot, realHits, nullptr, true, true),
             .target     = PTarget,
             .isCritical = wasCritical,
         });
+
+        if (PMob && !isBarrage && StatusEffectContainer->HasStatusEffect(xi::StatusEffect::DecoyShot))
+        {
+            battleutils::DivertEnmity(this, PMob, PMob->PEnmityContainer->GetCE(this) - ceBefore, PMob->PEnmityContainer->GetVE(this) - veBefore);
+        }
 
         // Critical hit.
         if (wasCritical && PTarget->objtype == TYPE_MOB)

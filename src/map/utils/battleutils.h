@@ -193,6 +193,8 @@ auto doSoulEaterEffect(CCharEntity* m_PChar, uint32 damage) -> uint16;
 auto doConsumeManaEffect(CCharEntity* m_PChar) -> uint16;
 auto getOverWhelmDamageBonus(CBattleEntity* PAttacker, CBattleEntity* PDefender, int32 damage) -> int32;
 
+// Decoy Shot. Moves a part of the enmity that a shot just caused to the party member closest to the enemy, if closer than the shooter.
+void DivertEnmity(CBattleEntity* PShooter, CMobEntity* PMob, int32 cumulative, int32 volatileEnmity);
 void TransferEnmity(CBattleEntity* PHateReceiver, CBattleEntity* PHateGiver, CMobEntity* PMob, uint8 percentToTransfer);
 auto getBarrageShotCount(CBattleEntity* PBattleEntity) -> uint8;
 auto getStoreTPbonusFromMerit(CBattleEntity* PEntity) -> uint8;

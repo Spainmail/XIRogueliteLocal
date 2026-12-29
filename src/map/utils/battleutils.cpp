@@ -4005,6 +4005,42 @@ void handleSecondaryTargetEnmity(CBattleEntity* PAttacker, CBattleEntity* PTarge
  *                                                                       *
  ************************************************************************/
 
+void DivertEnmity(CBattleEntity* PShooter, CMobEntity* PMob, const int32 cumulative, const int32 volatileEnmity)
+{
+    const auto* PDecoyShot = PShooter->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::DecoyShot);
+    if (PDecoyShot == nullptr || PMob->isDead())
+    {
+        return;
+    }
+
+    CBattleEntity* PDecoy  = nullptr;
+    auto           closest = distance(PShooter->loc.p, PMob->loc.p);
+    PShooter->ForParty(
+        [&](CBattleEntity* PMember)
+        {
+            if (PMember != PShooter && PMember->getZone() == PMob->getZone() && !PMember->isDead() && distance(PMember->loc.p, PMob->loc.p) < closest)
+            {
+                PDecoy  = PMember;
+                closest = distance(PMember->loc.p, PMob->loc.p);
+            }
+        });
+
+    if (PDecoy == nullptr)
+    {
+        return;
+    }
+
+    // Percent
+    const auto divertedCE = std::max(cumulative, 0) * std::min<int32>(PDecoyShot->GetSubPower(), 100) / 100;
+    const auto divertedVE = std::max(volatileEnmity, 0) * std::min<int32>(PDecoyShot->GetPower(), 100) / 100;
+
+    auto& enmity = *PMob->PEnmityContainer;
+    enmity.SetCE(PShooter, enmity.GetCE(PShooter) - divertedCE);
+    enmity.SetVE(PShooter, enmity.GetVE(PShooter) - divertedVE);
+    enmity.SetCE(PDecoy, enmity.GetCE(PDecoy) + divertedCE);
+    enmity.SetVE(PDecoy, enmity.GetVE(PDecoy) + divertedVE);
+}
+
 void TransferEnmity(CBattleEntity* PHateReceiver, CBattleEntity* PHateGiver, CMobEntity* PMob, uint8 percentToTransfer)
 {
     // Ensure the players have a battle target..

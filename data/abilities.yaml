@@ -361,9 +361,8 @@ abilities:
     asylum:
       id:     325
       level:  96
-      target: [hostile]
       aoe:
-        affects: [hostile]
+        affects: [self, party]
         sphere:  {origin: caster, radius: 14}
       animation: 273
       message:   uses_ja
@@ -2515,12 +2514,20 @@ abilities:
     decoy_shot:
       id:        286
       level:     95
-      target:    [hostile]
       animation: 261
       message:   uses_ja
-      recast:    300
+      recast:    180
       recast_id: 52
       content:   abyssea
+
+    hover_shot:
+      id:        395
+      level:     95
+      animation: 261
+      message:   uses_ja
+      recast:    180
+      recast_id: 151
+      content:   rov
 
     overkill:
       id:        333

@@ -2,7 +2,7 @@
 -- Ability: Decoy Shot
 -- Description: Diverts enmity when launching a ranged attack from behind a party member.
 -- Obtained: RNG Level 95
--- Recast Time: 00:05:00
+-- Recast Time: 00:03:00
 -- Duration: 00:03:00
 -----------------------------------
 ---@type TAbility

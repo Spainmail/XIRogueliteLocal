@@ -31,6 +31,7 @@
 
 class CCharEntity;
 class CCompanionController;
+class CWeaponSkill;
 
 // Companions are party members a player makes, levels and dresses. Each is a character with an account of
 // its own, which the server logs in without a game client. CCompanionController plays them.
@@ -106,6 +107,9 @@ auto GetCalled(uint32 masterId) -> std::vector<CCharEntity*>;
 
 // Sets skills, spells, weapon skills and tactics for the current jobs, levels and weapons
 void Prepare(CCharEntity* PChar, CCompanionController& controller);
+
+// Those that this character knows, for the weapon that they fight with. Works for players too.
+auto GetUsableWeaponSkills(CCharEntity* PChar) -> std::vector<CWeaponSkill*>;
 
 // They get up when the player returns to the home point
 void Restore(uint32 masterId);

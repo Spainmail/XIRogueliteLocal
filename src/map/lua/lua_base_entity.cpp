@@ -16300,6 +16300,53 @@ auto CLuaBaseEntity::getTrustID() -> uint32
 }
 
 /************************************************************************
+ *  Function: getSkillchainsWith()
+ *  Purpose : Lists the skillchains that this character can open and another one can close
+ *  Example : for _, chain in ipairs(player:getSkillchainsWith(companion)) do
+ *  Notes   : Each has a type (xi.skillchainType) and the ids of both weapon skills, opener and closer
+ ************************************************************************/
+
+auto CLuaBaseEntity::getSkillchainsWith(const CLuaBaseEntity* PCloser) const -> sol::table
+{
+    auto result = lua.create_table();
+
+    auto* POpenerChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    auto* PCloserChar = dynamic_cast<CCharEntity*>(PCloser->GetBaseEntity());
+    if (!POpenerChar || !PCloserChar)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return result;
+    }
+
+    const auto getProperties = [](CWeaponSkill* PSkill) -> std::list<xi::SkillchainType>
+    {
+        return {
+            static_cast<xi::SkillchainType>(PSkill->getPrimarySkillchain()),
+            static_cast<xi::SkillchainType>(PSkill->getSecondarySkillchain()),
+            static_cast<xi::SkillchainType>(PSkill->getTertiarySkillchain()),
+        };
+    };
+
+    for (auto* POpening : companionutils::GetUsableWeaponSkills(POpenerChar))
+    {
+        for (auto* PClosing : companionutils::GetUsableWeaponSkills(PCloserChar))
+        {
+            const auto skillchain = battleutils::FormSkillchain(getProperties(POpening), getProperties(PClosing));
+            if (skillchain != xi::SkillchainType::None)
+            {
+                auto entry      = lua.create_table();
+                entry["type"]   = std::to_underlying(skillchain);
+                entry["opener"] = POpening->getID();
+                entry["closer"] = PClosing->getID();
+                result.add(entry);
+            }
+        }
+    }
+
+    return result;
+}
+
+/************************************************************************
  *  Function: isCompanion()
  *  Purpose : Returns true if the entity is a player-made companion
  *  Example : if member:isCompanion() then
@@ -21755,6 +21802,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("getTrustID", CLuaBaseEntity::getTrustID);
     SOL_REGISTER("isCompanion", CLuaBaseEntity::isCompanion);
     SOL_REGISTER("getCompanions", CLuaBaseEntity::getCompanions);
+    SOL_REGISTER("getSkillchainsWith", CLuaBaseEntity::getSkillchainsWith);
     SOL_REGISTER("createCompanion", CLuaBaseEntity::createCompanion);
     SOL_REGISTER("deleteCompanion", CLuaBaseEntity::deleteCompanion);
     SOL_REGISTER("setCompanionJobs", CLuaBaseEntity::setCompanionJobs);

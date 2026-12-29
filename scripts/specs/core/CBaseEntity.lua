@@ -3506,6 +3506,13 @@ end
 function CBaseEntity:isCompanion()
 end
 
+-- The skillchains that this character can open and the other one can close
+---@nodiscard
+---@param closer CBaseEntity
+---@return { type: xi.skillchainType, opener: xi.weaponskill, closer: xi.weaponskill }[]
+function CBaseEntity:getSkillchainsWith(closer)
+end
+
 ---@nodiscard
 ---@return TCompanion[]
 function CBaseEntity:getCompanions()

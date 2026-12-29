@@ -823,6 +823,7 @@ public:
     auto getTrustID() -> uint32;
     auto isCompanion() const -> bool;
     auto getCompanions() const -> sol::table;
+    auto getSkillchainsWith(const CLuaBaseEntity* PCloser) const -> sol::table;
     auto createCompanion(const std::string& name, uint8 race, uint8 face, uint8 mainJob) const -> uint8;
     auto deleteCompanion(uint32 companionId) const -> uint8;
     auto setCompanionJobs(uint32 companionId, uint8 mainJob, uint8 subJob) const -> uint8;

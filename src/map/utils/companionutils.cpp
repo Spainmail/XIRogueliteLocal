@@ -592,31 +592,8 @@ void chooseWeaponSkills(CCharEntity* PChar, gambits::CGambitsContainer& gambitsC
     gambitsContainer.tp_trigger = G_TP_TRIGGER::ASAP;
     gambitsContainer.tp_select  = G_SELECT::RANDOM;
 
-    // Rangers and corsairs stay at a distance, so they use what they shoot with
-    const auto* PWeapon = [&]() -> const CItemWeapon*
+    for (auto* PSkill : companionutils::GetUsableWeaponSkills(PChar))
     {
-        const auto* PRanged = dynamic_cast<CItemWeapon*>(PChar->getEquip(SLOT_RANGED));
-        const bool  shoots  = PChar->GetMJob() == xi::Job::RNG || PChar->GetMJob() == xi::Job::COR;
-        if (shoots && PRanged != nullptr && PRanged->getSkillType() != xi::SkillType::Throwing)
-        {
-            return PRanged;
-        }
-
-        return dynamic_cast<CItemWeapon*>(PChar->m_Weapons[SLOT_MAIN]);
-    }();
-
-    if (PWeapon == nullptr || PWeapon->getSkillType() == xi::SkillType::None)
-    {
-        return;
-    }
-
-    for (auto* PSkill : battleutils::GetWeaponSkills(static_cast<uint8>(PWeapon->getSkillType())))
-    {
-        if (!charutils::hasWeaponSkill(PChar, PSkill->getID()) || !charutils::canUseWeaponSkill(PChar, PSkill->getID()))
-        {
-            continue;
-        }
-
         const auto target = [&]
         {
             if (battleutils::isValidSelfTargetWeaponskill(PSkill->getID()))
@@ -779,6 +756,39 @@ auto canCallParty(const CCharEntity* PMaster) -> bool
 }
 
 } // namespace
+
+auto companionutils::GetUsableWeaponSkills(CCharEntity* PChar) -> std::vector<CWeaponSkill*>
+{
+    std::vector<CWeaponSkill*> skills;
+
+    // Rangers and corsairs stay at a distance, so they use what they shoot with
+    const auto* PWeapon = [&]() -> const CItemWeapon*
+    {
+        const auto* PRanged = dynamic_cast<CItemWeapon*>(PChar->getEquip(SLOT_RANGED));
+        const bool  shoots  = PChar->GetMJob() == xi::Job::RNG || PChar->GetMJob() == xi::Job::COR;
+        if (shoots && PRanged != nullptr && PRanged->getSkillType() != xi::SkillType::Throwing)
+        {
+            return PRanged;
+        }
+
+        return dynamic_cast<CItemWeapon*>(PChar->m_Weapons[SLOT_MAIN]);
+    }();
+
+    if (PWeapon == nullptr || PWeapon->getSkillType() == xi::SkillType::None)
+    {
+        return skills;
+    }
+
+    for (auto* PSkill : battleutils::GetWeaponSkills(static_cast<uint8>(PWeapon->getSkillType())))
+    {
+        if (charutils::hasWeaponSkill(PChar, PSkill->getID()) && charutils::canUseWeaponSkill(PChar, PSkill->getID()))
+        {
+            skills.emplace_back(PSkill);
+        }
+    }
+
+    return skills;
+}
 
 auto companionutils::LoadAll(const uint32 masterId) -> std::vector<Companion>
 {

@@ -398,7 +398,6 @@ xi.job_utils.dancer.useAnimatedFlourishAbility = function(player, target, abilit
 end
 
 xi.job_utils.dancer.useDesperateFlourishAbility = function(player, target, ability, action)
-    local numMoves  = getFinishingMoves(player)
     local infoValue = actionInfo[ability:getID()][1]
 
     spendFinishingMoves(player, 1)
@@ -448,7 +447,6 @@ end
 
 -- TODO: This ability needs verification
 xi.job_utils.dancer.useViolentFlourishAbility = function(player, target, ability, action)
-    local numMoves  = getFinishingMoves(player)
     local hitRate   = xi.combat.physicalHitRate.getPhysicalHitRate(player, target, 100, xi.attackAnimation.RIGHT_ATTACK, false)
     local infoValue = actionInfo[ability:getID()][1]
     spendFinishingMoves(player, 1)
@@ -522,7 +520,6 @@ xi.job_utils.dancer.useBuildingFlourishAbility = function(player, target, abilit
 end
 
 xi.job_utils.dancer.useWildFlourishAbility = function(player, target, ability, action)
-    local numMoves  = getFinishingMoves(player)
     local infoValue = actionInfo[ability:getID()][1]
 
     -- TODO: Wild Flourish can miss

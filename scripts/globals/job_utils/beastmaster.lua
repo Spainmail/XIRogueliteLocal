@@ -194,7 +194,11 @@ xi.job_utils.beastmaster.getCharmChance = function(charmer, target, includeMods)
     local dCHR = charmer:getStat(xi.mod.CHR) - target:getStat(xi.mod.CHR)
     charmChance = charmChance + dCHR
 
-    if includeMods and charmer:hasStatusEffect(xi.effect.UNLEASH) and charmChance > 0 then
+    if
+        includeMods and
+        charmChance > 0 and
+        charmer:hasStatusEffect(xi.effect.UNLEASH)
+    then
         return 95
     end
 

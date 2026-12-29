@@ -188,10 +188,15 @@ describe('Roguelite job bonuses', function()
                     player:setHP(player:getMaxHP())
                     player:setMP(player:getMaxMP())
                     player:setTP(2000)
-                    if usedWithoutPet[effect.ability] and player:getPet() then
+                    if
+                        player:getPet() and
+                        (usedWithoutPet[effect.ability] or effect.ability == xi.jobAbility.RUN_WILD) -- After Spur it can be far away
+                    then
                         player:despawnPet()
                         wait(1)
-                    elseif petIds[job] and not usedWithoutPet[effect.ability] and not player:getPet() then
+                    end
+
+                    if petIds[job] and not usedWithoutPet[effect.ability] and not player:getPet() then
                         player:spawnPet(petIds[job])
                         wait(1)
                     end

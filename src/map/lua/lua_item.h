@@ -69,6 +69,8 @@ public:
     auto getName() -> std::string; // get the item's name
     auto getILvl() -> uint16;      // get the item's ilvl
     auto getReqLvl() -> uint16;    // get the item's level
+    auto getDamage() -> uint16;    // get the base damage of a weapon
+    auto getDelay() -> uint16;     // get the base delay of a weapon
 
     auto getMod(uint16 modID) -> int16;     // get the power of a mod
     void addMod(uint16 modID, int16 power); // add mod to item (or add to a mod already applied on item)

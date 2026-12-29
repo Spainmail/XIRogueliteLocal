@@ -37,7 +37,7 @@ close the game. Only `!run start` opens it at other times.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
   ends. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
-- Weapons can't be found yet, so everyone takes less damage in their place (`xi.roguelite.gearMods`).
+- Everyone takes less damage than in the original game (`xi.roguelite.gearMods`).
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
 - Exits are closed. Whoever falls through a hole that has no way back up is put back at the entrance of the room.
@@ -127,9 +127,9 @@ numbers, run the tests of `roguelite.run`: they rewrite that file and fail once.
 
 ## Found gear
 
-The gear chest of a cleared room holds two pieces of armor and an accessory. It appears once someone can wear the
+The gear chest of a cleared room holds a weapon, a piece of armor and an accessory. It appears once someone can wear the
 first sets, at level 7, and not after the last room. Each side objective of an open area leaves one with a single
-piece, and one in three of those is an accessory. Armor comes from the best set that each member can wear, and those
+piece: a weapon, armor or an accessory, a third each. Armor comes from the best set that each member can wear, and those
 that the party doesn't have yet come first.
 
 Each piece of armor rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
@@ -143,6 +143,22 @@ A piece belongs to the whole party until the run ends, and several members can w
 - **Companions** get a copy when they put it on, and give it back for another one. They have two earrings and two
   rings. Each looks at a new piece once, and puts it on when it is worth more to them (`getWorth`) than what they
   wear. What the player chooses for them later stays on. They can't change during a fight.
+
+### Weapons and shields
+
+The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up to Scholar, by type of weapon.
+
+- A chest picks the member with the oldest weapon first, as long as there is something newer for them. Three times in
+  four it gives the type that they use, and otherwise another type of their job (`weaponTypesOfJob`).
+- It gives the newest weapon of the type for their level. It can come again with other augments.
+- Weapons roll augments by their type, and the job can change the list (`jobWeaponAugments`).
+- **Stand-outs** take the place of one in ten weapons. Each skill has four, at about level 20, 35, 50 and 65, and only
+  the newest one for the level can appear, once in a run. They have one or two augments. The shops never have them.
+- A companion only changes to another weapon of the same type by itself. The player can give them any type.
+- A shield can take the place of the armor. A weapon for both hands takes it off until the next one for one hand.
+- **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon, and special kinds
+  have to be found, one time in three in place of a weapon. Each is found once. Companions don't put on the kinds that
+  put enemies to sleep by themselves.
 
 ### Accessories
 
@@ -162,16 +178,18 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
 ## Gil
 
 Runs use the player's own gil. What they had before is put aside in a character variable at the start, and given back
-after the run or at the next login, so every run starts the same. What the run left is lost. All numbers are in one table, `xi.roguelite.gil` in `scripts/globals/roguelite_shop.lua`.
+after the run or at the next login, so every run starts the same. What the run left is lost. All numbers are in one table, `xi.roguelite.gil` in
+`scripts/globals/roguelite_shop.lua`.
 
 - Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
   starts the run with 1,000. The last room pays nothing, because there is no shop after it.
 - Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
 - Each boon chest offers gil in place of a boon, except after the last room.
-- **The gear seller** has new stock after every room: armor with its augments, accessories, a Potion and an Ether.
+- **The gear seller** has new stock after every room: weapons, armor, accessories, a Potion and an Ether.
   The seller buys found gear back for a tenth of its price, from everyone who has it.
-- **The gear smith** rolls all augments of a piece of armor again, for twice as much each time for the same piece. An
-  accessory can become its HQ version. Everyone who wears the piece gets the new one.
+- **The gear smith** rolls all augments of a weapon or a piece of armor again, for twice as much each time for the same piece. An
+  accessory can become its HQ version. Everyone who wears the piece gets the new one. A weapon can be traded for a
+  random one of a type that someone in the party uses.
 - Ordinary enemies drop food at times, for the player only. Food and potions that are left are taken back after the run.
 
 ## The run window
@@ -187,7 +205,7 @@ Each chest has a window of its own for its boons. It opens by itself, and again 
 boons" are the merit upgrades from the launcher.
 
 "Party Equipment" opens a window with what each companion wears, laid out like the equipment menu of the game and with
-its icons. A click on a slot for armor lists what was found for it and fits, and a click on a piece puts it on. The
+its icons. A click on a slot lists what was found for it and fits, and a click on a piece puts it on. The
 player's own armor is in the menu of the game. "Found armor" in the run window only has the pieces from this zone.
 
 "Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on
@@ -212,6 +230,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
 | `scripts/globals/roguelite_shop.lua` | Gil, prices and the shopkeepers |
+| `scripts/globals/roguelite_weapons.lua` | Weapons, shields and ammunition, and how they are found |
 | `scripts/globals/roguelite_accessories.lua` | Accessories, and how they are found |
 | `scripts/globals/roguelite_augments.lua` | Random augments, their numbers and odds |
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |

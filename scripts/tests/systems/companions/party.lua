@@ -294,22 +294,31 @@ describe('Companion party', function()
     end)
 
     it('runs as fast as the player', function()
+        -- Always over the same ground
+        local start = { x = -278, y = -50, z = 283 }
+        player:setPos(start.x, start.y, start.z, 0)
+
         local member = call(make('Mira', xi.job.WAR, 30))
-        local start  = player:getPos()
         local last   = member:getPos()
         local ran    = 0
+        local slow   = {}
         for step = 1, 40 do
             -- A client moves 5 yalms per second, and the server runs every 0.4 seconds
             player:setPos(start.x + step * 2, start.y, start.z, 0)
             xi.test.world:tick()
 
-            local pos = member:getPos()
-            ran  = ran + math.sqrt((pos.x - last.x) ^ 2 + (pos.z - last.z) ^ 2)
+            local pos   = member:getPos()
+            local moved = math.sqrt((pos.x - last.x) ^ 2 + (pos.z - last.z) ^ 2)
+            if moved < 1.5 then
+                table.insert(slow, string.format('%d (%.1f %.1f %.1f, animation %d)', step, pos.x, pos.y, pos.z, member:getAnimation()))
+            end
+
+            ran  = ran + moved
             last = pos
         end
 
         -- It may have to run around things that the player was put through
-        assert(ran > 68, string.format('ran %.1f of 80 yalms', ran))
+        assert(ran > 68, string.format('ran %.1f of 80 yalms, slow in steps %s', ran, table.concat(slow, ', ')))
     end)
 
     it('is in the party list again once the client has settled in', function()

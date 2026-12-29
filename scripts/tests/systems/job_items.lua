@@ -6,6 +6,12 @@ describe('Job items', function()
     ---@type CClientEntityPair
     local player
 
+    -- Leaves no enmity or claim behind for the next test
+    local keepAlive = xi.test.helpers.useUnkillableMob(function(target)
+        DespawnMob(target:getID())
+        xi.test.world:skipTime(5)
+    end)
+
     local function spawn(job)
         player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = job, level = 75 })
         player:capAllSkills()
@@ -20,6 +26,13 @@ describe('Job items', function()
         player.actions:useAbility(target, abilityId)
         xi.test.world:skipTime(2)
         xi.test.world:tick()
+    end
+
+    local function wait(seconds)
+        for _ = 1, seconds do
+            xi.test.world:skipTime(1)
+            xi.test.world:tick()
+        end
     end
 
     local function castUtsusemi()
@@ -64,6 +77,62 @@ describe('Job items', function()
         local pet = assert(player:getPet(), 'no pet came')
         assert(pet:getPetID() == xi.petId.LIFEDRINKER_LARS, string.format('got pet %d', pet:getPetID()))
     end)
+
+    it('calls a pet of level 1 or 2 for a beastmaster of that level', function()
+        for level = 1, 2 do
+            for _ = 1, 10 do
+                player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.BST, level = level })
+                use(player, xi.jobAbility.CALL_BEAST)
+
+                local pet = assert(player:getPet(), 'no pet came')
+                assert(pet:getPetID() == xi.petId.HARE_FAMILIAR, string.format('got pet %d', pet:getPetID()))
+                assert(pet:getMainLvl() >= 1 and pet:getMainLvl() <= level, string.format('the pet is level %d', pet:getMainLvl()))
+            end
+        end
+    end)
+
+    local earlyPets =
+    {
+        { level =  1, petId = xi.petId.HARE_FAMILIAR,    move = xi.jobAbility.FOOT_KICK   },
+        { level =  6, petId = xi.petId.SHEEP_FAMILIAR,   move = xi.jobAbility.LAMB_CHOP   },
+        { level = 11, petId = xi.petId.FLOWERPOT_BILL,   move = xi.jobAbility.HEAD_BUTT   },
+        { level = 17, petId = xi.petId.FUNGUAR_FAMILIAR, move = xi.jobAbility.FROGKICK    },
+    }
+
+    for _, case in ipairs(earlyPets) do
+        it(string.format('calls and commands pet %d at level %d', case.petId, case.level), function()
+            player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.BST, level = case.level })
+            player:setRunBonuses({ abilities = { xi.jobAbility.SIC, xi.jobAbility.READY } })
+
+            local mob = player.entities:get('Wild_Rabbit')
+            mob:respawn()
+            mob:clearPath()
+            keepAlive(mob)
+            player.entities:moveTo(mob:getID())
+            use(player, xi.jobAbility.CALL_BEAST)
+
+            local pet = assert(player:getPet(), 'no pet came')
+            assert(pet:getPetID() == case.petId, string.format('got pet %d', pet:getPetID()))
+            assert(pet:getMainLvl() <= case.level, string.format('the pet is level %d', pet:getMainLvl()))
+
+            local moves = 0
+            player:addListener('ABILITY_USE', 'JOB_ITEMS_TEST', function(_, _, ability)
+                if ability:getID() == case.move then
+                    moves = moves + 1
+                end
+            end)
+
+            wait(3)
+            use(mob, xi.jobAbility.FIGHT)
+            wait(3)
+            assert(pet:getTarget(), 'the pet does not fight')
+
+            use(player, case.move)
+            wait(10)
+
+            assert(moves == 1, string.format('used %d moves', moves))
+        end)
+    end
 
     it('calls the pet of the jug that is worn, and keeps the jug', function()
         spawn(xi.job.BST)

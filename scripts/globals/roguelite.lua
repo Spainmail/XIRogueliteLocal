@@ -254,7 +254,6 @@ local function spawnEnemy(player, enemy)
     mob:setMobMod(xi.mobMod.GIL_MAX, -1)
     mob:setMobMod(xi.mobMod.NO_DESPAWN, 1)
     mob:setMobMod(xi.mobMod.NO_LINK, 1)
-    mob:setMobMod(xi.mobMod.EXP_BONUS, xi.roguelite.enemyExp)
     mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
 
     if enemy.area then
@@ -433,6 +432,7 @@ local spawnRoom =
                 {
                     text   = string.format('Defeat %s', getDisplayName(enemy.template)),
                     points = not isMain and room.optional or nil,
+                    exp    = not isMain and room.sideExp or nil,
                 }
 
                 mob:setMaxHP(isMain and room.mainHP or room.sideHP)
@@ -952,7 +952,7 @@ local function prepareMember(member, run)
         end
     end
 
-    member:addMod(xi.mod.EXP_BONUS, xi.roguelite.expPerRoom * (run.room - 1))
+    member:addMod(xi.mod.EXP_BONUS, xi.roguelite.enemyExp + xi.roguelite.expPerRoom * (run.room - 1))
 
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
         applyChestUpgrade(member, upgrade, run.copies[upgrade.id] or 0)
@@ -1417,6 +1417,10 @@ local function checkObjectives(player, run, left)
                 clearRoom(player, run)
             else
                 payPoints(player, run, objective.points)
+                for _, member in ipairs(getMembers(player)) do
+                    member:addExp(objective.exp)
+                end
+
                 player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
             end
         end

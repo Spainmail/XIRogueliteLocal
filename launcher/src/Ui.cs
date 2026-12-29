@@ -109,7 +109,7 @@ namespace Roguelite
         public static void Outlined(Graphics g, string text, Font font, RectangleF area, StringAlignment side = StringAlignment.Near)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = new GraphicsPath())
+            using (var path = new GraphicsPath(FillMode.Winding))
             using (var format = new StringFormat(StringFormatFlags.NoWrap) { Alignment = side, LineAlignment = StringAlignment.Center })
             using (var pen = new Pen(Color.FromArgb(200, Navy), 2.4f) { LineJoin = LineJoin.Round })
             using (var brush = new SolidBrush(White))

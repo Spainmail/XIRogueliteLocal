@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Makes the launcher's two fonts out of Outfit, a free font whose letters are close to those of the PlayOnline Viewer.
 
-    pip install fonttools ttfautohint-py
+    pip install fonttools skia-pathops ttfautohint-py
     python make_font.py "Outfit[wght].ttf"
 
 The viewer sets its letters bold, large and wide apart. Windows Forms can't change the space between letters, so the
@@ -16,7 +16,7 @@ from fontTools import subset
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 from fontTools.ttLib import TTFont
 from fontTools.ttLib.scaleUpem import scale_upem
-from fontTools.varLib.instancer import instantiateVariableFont
+from fontTools.varLib.instancer import OverlapMode, instantiateVariableFont
 from ttfautohint import ttfautohint
 
 FAMILY = "Roguelite Viewer"
@@ -45,7 +45,7 @@ def add_diamond(font: TTFont, em: int) -> None:
 
 
 def make(source: str, style: str, weight: int) -> None:
-    font = instantiateVariableFont(TTFont(source), {"wght": weight})
+    font = instantiateVariableFont(TTFont(source), {"wght": weight}, overlap=OverlapMode.REMOVE)
     options = subset.Options(layout_features=[], name_IDs=[0, 13, 14], notdef_outline=True)
     subsetter = subset.Subsetter(options)
     subsetter.populate(unicodes=[*range(0x20, 0x7F), *range(0xA0, 0x180), *range(0x2010, 0x2027), 0x20AC, 0x2122])

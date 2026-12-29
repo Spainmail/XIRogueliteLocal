@@ -1189,9 +1189,12 @@ xi.roguelite.updateInstruments = function(member)
         return
     end
 
+    local worn = member:getEquipID(xi.slot.RANGED)
     local new
     for _, itemId in ipairs(xi.roguelite.instruments) do
-        if
+        if itemId == worn then
+            new = nil -- The ones before it are not better
+        elseif
             member:canEquipItem(itemId, true) and
             not member:hasItem(itemId, xi.inv.INVENTORY) and
             xi.roguelite.giveAccessory(member, itemId)

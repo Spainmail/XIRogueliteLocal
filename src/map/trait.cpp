@@ -22,6 +22,7 @@
 #include "trait.h"
 
 #include "blue_trait.h"
+#include "common/types/hash_map.h"
 #include "data/datasets/traits/dataset.h"
 #include "lua/luautils.h"
 #include "utils/dataset_loader.h"
@@ -130,6 +131,20 @@ auto GetTraits(xi::Job JobID) -> TraitList_t*
     }
 
     return &PTraitsList[static_cast<uint8>(JobID)];
+}
+
+auto GetPlainTrait(const xi::Trait trait) -> CTrait*
+{
+    static HashMap<uint16, std::unique_ptr<CTrait>> plainTraits;
+
+    const auto id     = std::to_underlying(trait);
+    auto&      PTrait = plainTraits[id];
+    if (!PTrait)
+    {
+        PTrait = std::make_unique<CTrait>(id);
+    }
+
+    return PTrait.get();
 }
 
 }; // namespace traits

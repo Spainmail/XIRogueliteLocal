@@ -689,6 +689,71 @@ describe('Roguelite run', function()
         assert(#getEnemies() > 0, 'no enemies')
     end)
 
+    it('has no traits that were not bought', function()
+        start()
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            member:setLevel(30) -- Every job has traits by then
+        end
+
+        wait(2)
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            for name, trait in pairs(xi.trait) do
+                assert(not member:hasTrait(trait), string.format('%s has %s', member:getName(), name))
+            end
+        end
+
+        assert(player:getMod(xi.mod.DOUBLE_ATTACK) == 0, 'Double Attack without a purchase')
+    end)
+
+    it('turns bought level bonuses on at their level', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, { 2, 7, 11, 16, 33 }, false)
+        start()
+        assert(#getRun().bonuses == 5, string.format('%d bonuses were read', #getRun().bonuses))
+        assert(not player:hasTrait(xi.trait.DOUBLE_ATTACK), 'too early')
+
+        player:setLevel(15)
+        wait(2)
+        assert(player:hasTrait(xi.trait.DOUBLE_ATTACK), 'not learned')
+        assert(player:hasTrait(xi.trait.SMITE), 'Smite is not learned')
+        assert(player:getMod(xi.mod.DOUBLE_ATTACK) == 1, string.format('Double Attack is %d', player:getMod(xi.mod.DOUBLE_ATTACK)))
+        assert(player:getMod(xi.mod.SMITE) == 13, string.format('Smite is %d', player:getMod(xi.mod.SMITE)))
+
+        player:setLevel(16)
+        wait(2)
+        assert(player:getMod(xi.mod.DOUBLE_ATTACK) == 3, string.format('Double Attack is %d after a level', player:getMod(xi.mod.DOUBLE_ATTACK)))
+
+        -- A new zone makes everyone anew
+        getRun().state = 3
+        assert(xi.roguelite.nextRoom(player))
+        wait(12)
+        assert(player:hasTrait(xi.trait.DOUBLE_ATTACK), 'lost in the next room')
+        assert(player:getMod(xi.mod.DOUBLE_ATTACK) == 3, string.format('Double Attack is %d in the next room', player:getMod(xi.mod.DOUBLE_ATTACK)))
+
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            assert(member:getMainJob() == xi.job.WAR or not member:hasTrait(xi.trait.DOUBLE_ATTACK), 'another job has it')
+        end
+    end)
+
+    it('needs its own purchase for a support job', function()
+        xi.test.world:saveLauncherBonuses(player:getID(), xi.job.THF, { 5, 8 }, true)
+        player:changesJob(xi.job.THF)
+        start()
+        player:setLevel(20)
+        player:setsLevel(10)
+        wait(2)
+        assert(player:getMod(xi.mod.TRIPLE_ATTACK) == 1, 'nothing from the support job')
+        assert(player:hasTrait(xi.trait.GILFINDER), 'Gilfinder is not learned')
+
+        for _, bonus in ipairs(getRun().bonuses) do
+            bonus.support = false
+        end
+
+        player:setLevel(21)
+        wait(2)
+        assert(player:getMod(xi.mod.TRIPLE_ATTACK) == 0, 'the purchase for the main job counts')
+        assert(not player:hasTrait(xi.trait.GILFINDER), 'still learned')
+    end)
+
     it('leaves gear for each side objective, and seldom a boon chest', function()
         goToRoom(3)
         for _, member in ipairs(xi.roguelite.getMembers(player)) do

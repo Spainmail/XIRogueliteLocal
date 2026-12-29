@@ -284,6 +284,30 @@ void CLuaSimulation::saveLauncherParty(const uint32 playerId, const sol::table& 
 }
 
 /************************************************************************
+ *  Function: saveLauncherBonuses()
+ *  Purpose : Buys level bonuses of a job like the launcher does, in place of all others
+ *  Example : sim:saveLauncherBonuses(player:getID(), xi.job.WAR, { 2, 9 }, false)
+ *  Notes   : support is the version for use as a support job
+ ************************************************************************/
+
+void CLuaSimulation::saveLauncherBonuses(const uint32 playerId, const uint8 job, const sol::table& levels, const bool support) const
+{
+    db::preparedStmt("DELETE FROM roguelite_bonuses WHERE accid = (SELECT accid FROM chars WHERE charid = ?)", playerId);
+
+    for (const auto& [_, level] : levels)
+    {
+        if (!db::preparedStmt("INSERT INTO roguelite_bonuses (accid, job, level, support) SELECT accid, ?, ?, ? FROM chars WHERE charid = ?",
+                              job,
+                              level.as<uint8>(),
+                              support,
+                              playerId))
+        {
+            TestError("Could not save the bonuses of {}", playerId);
+        }
+    }
+}
+
+/************************************************************************
  *  Function: setVanaTime()
  *  Purpose : Sets to specific Vana'diel time.
  *  Example : sim:setVanaTime(6, 0) -- set to 6:00am
@@ -861,6 +885,7 @@ void CLuaSimulation::Register()
     SOL_REGISTER("getSetting", CLuaSimulation::getSetting);
     SOL_REGISTER("setSetting", CLuaSimulation::setSetting);
     SOL_REGISTER("saveLauncherParty", CLuaSimulation::saveLauncherParty);
+    SOL_REGISTER("saveLauncherBonuses", CLuaSimulation::saveLauncherBonuses);
     SOL_REGISTER("seed", CLuaSimulation::seed);
     SOL_REGISTER("spawnPlayer", CLuaSimulation::spawnPlayer);
     SOL_REGISTER("getSpawnSlot", CLuaSimulation::getSpawnSlot);

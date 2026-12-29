@@ -839,6 +839,8 @@ public:
     void addRogueliteMerits(uint32 merits) const;
     auto getRogueliteMerits() const -> Maybe<uint32>;
     auto getRogueliteUpgrades() const -> sol::table;
+    auto getRogueliteBonuses() const -> sol::table;
+    void setRunTraits(const sol::table& traits) const;
     auto useRogueliteUpgrade(const std::string& upgrade) const -> bool;
     void returnToHomePoint() const;
     auto getTrustMessagePage() -> std::optional<uint8>;

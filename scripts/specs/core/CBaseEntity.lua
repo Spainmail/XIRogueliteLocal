@@ -3597,6 +3597,22 @@ end
 function CBaseEntity:getRogueliteUpgrades()
 end
 
+---@class TRogueliteBonus
+---@field job xi.job
+---@field level integer
+---@field support boolean # Bought for use as a support job
+---@field effects table<string, integer> # Value by name. Something without a number has 1
+
+---@nodiscard
+---@return TRogueliteBonus[]
+function CBaseEntity:getRogueliteBonuses()
+end
+
+---Replaces the traits of the jobs until the next zone change. They only count as learned, without their modifiers.
+---@param traits xi.trait[]
+function CBaseEntity:setRunTraits(traits)
+end
+
 ---@param upgrade string
 ---@return boolean
 function CBaseEntity:useRogueliteUpgrade(upgrade)

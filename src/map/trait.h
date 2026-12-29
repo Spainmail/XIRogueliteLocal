@@ -121,6 +121,9 @@ void LoadTraitsList();
 void ClearTraitsList();
 
 auto GetTraits(xi::Job JobID) -> TraitList_t*;
+
+// Has no modifier, it only marks the trait as learned
+auto GetPlainTrait(xi::Trait trait) -> CTrait*;
 auto HasBlueTrait(xi::Trait category) -> bool;
 
 }; // namespace traits

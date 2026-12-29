@@ -117,7 +117,7 @@ xi.combat.physicalHitRate.getHitRateModifiers = function(attacker, target, isWea
 
     -- Description calls out both melee and ranged
     if attacker:hasTrait(xi.trait.AMBUSH) and attacker:isBehind(target, 23) then
-        accBonus = accBonus + attacker:getMerit(xi.merit.AMBUSH)
+        accBonus = accBonus + attacker:getMerit(xi.merit.AMBUSH) + attacker:getLocalVar(xi.roguelite.jobBonusVar.AMBUSH)
     end
 
     -- Yonin evasion is likely agnostic to ranged or melee but needs confirmation

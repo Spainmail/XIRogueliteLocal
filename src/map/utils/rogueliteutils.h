@@ -28,6 +28,7 @@
 #include "data/enums/job.h"
 
 #include <string>
+#include <vector>
 
 class CCharEntity;
 
@@ -44,6 +45,17 @@ auto GetMerits(const CCharEntity* PChar) -> Maybe<uint32>;
 
 // Purchased merit upgrades by their id in data/roguelite/rules.json, with their rank
 auto GetUpgrades(const CCharEntity* PChar) -> HashMap<std::string, uint8>;
+
+struct JobBonus
+{
+    xi::Job                     job{};
+    uint8                       level{};
+    bool                        support{}; // Bought for use as a support job
+    HashMap<std::string, int32> effects;   // Value by name. Something without a number has 1
+};
+
+// Purchased level bonuses of all jobs, with what they do from data/roguelite/jobs
+auto GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonus>;
 
 // Uses up an upgrade that lasts for one run. Returns false if the account doesn't own it
 auto UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;

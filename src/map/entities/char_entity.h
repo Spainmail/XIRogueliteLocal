@@ -26,6 +26,7 @@
 #include "data/enums/mount.h"
 #include "data/enums/nation.h"
 #include "data/enums/title.h"
+#include "data/enums/trait.h"
 #include "enums/char_persist.h"
 #include "event_info.h"
 #include "gmcall_container.h"
@@ -437,6 +438,8 @@ public:
     assaultlog_t     m_assaultLog{};                  // Assault mission list
     campaignlog_t    m_campaignLog{};                 // Campaign mission list
     PetInfo_t        petZoningInfo{};                 // Used to repawn dragoons pets ect on zone
+
+    Maybe<std::vector<xi::Trait>> runTraits; // Replaces all traits of the jobs during a roguelite run
 
     void setPetZoningInfo();                            // Set pet zoning info (when zoning and logging out)
     void resetPetZoningInfo();                          // Reset pet zoning info (when changing job ect)

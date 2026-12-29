@@ -22,8 +22,73 @@
 #include "rogueliteutils.h"
 
 #include "common/database.h"
+#include "common/logging.h"
 
 #include "entities/char_entity.h"
+
+#include <nlohmann/json.hpp>
+
+#include <filesystem>
+#include <fstream>
+
+namespace
+{
+
+using Effects = HashMap<std::string, int32>;
+
+// What the entry of each level does, by job
+auto loadJobEffects() -> HashMap<uint8, HashMap<uint8, Effects>>
+{
+    HashMap<uint8, HashMap<uint8, Effects>> jobs;
+
+    std::error_code error;
+    for (const auto& file : std::filesystem::directory_iterator("data/roguelite/jobs", error))
+    {
+        std::ifstream stream(file.path());
+        const auto    job = nlohmann::json::parse(stream, nullptr, false);
+        if (job.is_discarded())
+        {
+            ShowErrorFmt("rogueliteutils: {} is not valid JSON", file.path().string());
+            continue;
+        }
+
+        // Jobs without a list yet have none
+        if (!job.contains("bonuses") || !job["bonuses"].is_array())
+        {
+            continue;
+        }
+
+        auto& levels = jobs[job["id"].get<uint8>()];
+        for (const auto& bonus : job["bonuses"])
+        {
+            auto& effects = levels[bonus["level"].get<uint8>()];
+            for (const auto* key : { "ability", "trait" })
+            {
+                if (bonus.contains(key))
+                {
+                    effects[bonus[key].get<std::string>()] = 1;
+                }
+            }
+
+            if (bonus.contains("effects"))
+            {
+                for (const auto& effect : bonus["effects"])
+                {
+                    effects[effect["name"].get<std::string>()] = effect["value"].get<int32>();
+                }
+            }
+        }
+    }
+
+    if (error)
+    {
+        ShowErrorFmt("rogueliteutils: Could not read data/roguelite/jobs: {}", error.message());
+    }
+
+    return jobs;
+}
+
+} // namespace
 
 void rogueliteutils::AddJobPoints(const CCharEntity* PChar, const xi::Job job, const uint32 points)
 {
@@ -64,6 +129,41 @@ auto rogueliteutils::GetUpgrades(const CCharEntity* PChar) -> HashMap<std::strin
     }
 
     return upgrades;
+}
+
+auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonus>
+{
+    static const auto jobEffects = loadJobEffects();
+
+    std::vector<JobBonus> bonuses;
+
+    const auto rset = db::preparedStmt("SELECT job, level, support FROM roguelite_bonuses WHERE accid = ?", PChar->accid);
+    while (rset && rset->next())
+    {
+        const auto job   = rset->get<uint8>("job");
+        const auto level = rset->get<uint8>("level");
+
+        const auto levels = jobEffects.find(job);
+        if (levels == jobEffects.end())
+        {
+            continue;
+        }
+
+        const auto effects = levels->second.find(level);
+        if (effects == levels->second.end())
+        {
+            continue;
+        }
+
+        bonuses.emplace_back(JobBonus{
+            .job     = static_cast<xi::Job>(job),
+            .level   = level,
+            .support = rset->get<uint8>("support") != 0,
+            .effects = effects->second,
+        });
+    }
+
+    return bonuses;
 }
 
 auto rogueliteutils::UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool

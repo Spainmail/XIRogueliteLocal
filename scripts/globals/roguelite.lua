@@ -4,6 +4,7 @@
 -- See docs/roguelite_runs.md
 -----------------------------------
 require('scripts/globals/roguelite_armor')
+require('scripts/globals/roguelite_job_bonuses')
 require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
@@ -1007,6 +1008,10 @@ local function prepareMember(member, run)
         applyChestUpgrade(member, upgrade, run.copies[upgrade.id] or 0)
     end
 
+    -- A new entity has none of them yet
+    run.jobBonuses[member:getID()] = nil
+    xi.roguelite.updateJobBonuses(member, run)
+
     -- Nobody carries wounds into the next room, but coming back to the same one is not a rest
     if member:isAlive() and run.state == state.TRAVEL then
         member:setHP(member:getMaxHP())
@@ -1605,6 +1610,7 @@ local function tick(player, visit)
         end
 
         xi.roguelite.updateArmor(member)
+        xi.roguelite.updateJobBonuses(member, run)
     end
 
     xi.roguelite.rateFound(player, run)
@@ -1702,6 +1708,8 @@ xi.roguelite.start = function(player, companions)
         companions = {},
         objectives = {},
         upgrades   = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one
+        bonuses    = player:getRogueliteBonuses(), -- Of all jobs
+        jobBonuses = {}, -- What each member has of them right now, by character id
         reraise    = player:useRogueliteUpgrade('reraise'),
         earlyChest = player:useRogueliteUpgrade('early_chest'),
         copies     = {}, -- Of the upgrades from chests, by id

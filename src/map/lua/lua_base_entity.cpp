@@ -16670,6 +16670,65 @@ auto CLuaBaseEntity::getRogueliteUpgrades() const -> sol::table
 }
 
 /************************************************************************
+ *  Function: getRogueliteBonuses()
+ *  Purpose : Returns the purchased level bonuses of all jobs, with what they do from data/roguelite/jobs
+ *  Example : for _, bonus in ipairs(player:getRogueliteBonuses()) do
+ *  Notes   : Each has job, level, support and effects, which are values by name
+ ************************************************************************/
+
+auto CLuaBaseEntity::getRogueliteBonuses() const -> sol::table
+{
+    auto bonuses = lua.create_table();
+
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return bonuses;
+    }
+
+    for (const auto& bonus : rogueliteutils::GetBonuses(PChar))
+    {
+        auto effects = lua.create_table();
+        for (const auto& [name, value] : bonus.effects)
+        {
+            effects[name] = value;
+        }
+
+        bonuses.add(lua.create_table_with("job", static_cast<uint8>(bonus.job), "level", bonus.level, "support", bonus.support, "effects", effects));
+    }
+
+    return bonuses;
+}
+
+/************************************************************************
+ *  Function: setRunTraits()
+ *  Purpose : Replaces the traits of the jobs until the next zone change
+ *  Example : member:setRunTraits({ xi.trait.DOUBLE_ATTACK })
+ *  Notes   : They only count as learned. Their modifiers have to be added by the caller
+ ************************************************************************/
+
+void CLuaBaseEntity::setRunTraits(const sol::table& traits) const
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return;
+    }
+
+    std::vector<xi::Trait> runTraits;
+    for (const auto& [_, trait] : traits)
+    {
+        runTraits.emplace_back(trait.as<xi::Trait>());
+    }
+
+    PChar->runTraits = std::move(runTraits);
+    charutils::BuildingCharTraitsTable(PChar);
+    PChar->pushPacket<GP_SERV_COMMAND_COMMAND_DATA>(PChar);
+}
+
+/************************************************************************
  *  Function: useRogueliteUpgrade()
  *  Purpose : Uses up an upgrade that lasts for one run
  *  Example : if player:useRogueliteUpgrade("reraise") then
@@ -21819,6 +21878,8 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("addRogueliteMerits", CLuaBaseEntity::addRogueliteMerits);
     SOL_REGISTER("getRogueliteMerits", CLuaBaseEntity::getRogueliteMerits);
     SOL_REGISTER("getRogueliteUpgrades", CLuaBaseEntity::getRogueliteUpgrades);
+    SOL_REGISTER("getRogueliteBonuses", CLuaBaseEntity::getRogueliteBonuses);
+    SOL_REGISTER("setRunTraits", CLuaBaseEntity::setRunTraits);
     SOL_REGISTER("useRogueliteUpgrade", CLuaBaseEntity::useRogueliteUpgrade);
     SOL_REGISTER("returnToHomePoint", CLuaBaseEntity::returnToHomePoint);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);

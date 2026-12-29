@@ -84,6 +84,15 @@ end
 function CSimulation:saveLauncherParty(playerId, party, partySizeRank)
 end
 
+---Buys level bonuses of a job like the launcher does, in place of all others.
+---@param playerId integer
+---@param job xi.job
+---@param levels integer[]
+---@param support boolean
+---@return nil
+function CSimulation:saveLauncherBonuses(playerId, job, levels, support)
+end
+
 ---Advances the steady clock.
 ---@param seconds integer
 ---@return nil

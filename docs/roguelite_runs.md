@@ -81,8 +81,21 @@ Endless Chain, Mana Echo, Close Ranks, Bloodlust, Volley and Free Casting.
 They are read when the run starts. These work: party size, max HP, max MP, the seven attributes,
 critical hit rate, enemy critical hit rate, spell interruption rate, EXP, chest options, and the reraise and
 early chest for the next run.
-The others, and everything bought for a job, do nothing yet. Next-run upgrades that do nothing yet are
-kept.
+The others do nothing yet. Next-run upgrades that do nothing yet are kept.
+
+## Job traits
+
+Jobs have no traits of their own during a run. They have what the launcher sold for their level bonuses, once their
+level is reached, and the trait list of the game shows just those. This goes for the player and companions, and for
+main and support jobs, where a support job needs its own purchase. Values add up.
+
+`scripts/globals/roguelite_job_bonuses.lua` says what each name in `data/roguelite/jobs` does. A name that is missing
+there does nothing yet:
+
+- New abilities, Wide Scan, and the ranks of Stealth Shot, Flashy Shot and Aura Steal
+- Recast times, and how long two-hour abilities last
+- What changes Sharpshot, Eagle Eye Shot, Decoy Shot, Warcry's TP bonus, and the penalties of Berserk and Aggressor
+- Dead Aim, True Shot and the magic attack of Ancient Magic
 
 ## Armor
 

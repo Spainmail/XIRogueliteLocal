@@ -3745,12 +3745,25 @@ void BuildingCharTraitsTable(CCharEntity* PChar)
         slvl               = species.level;
     }
 
-    battleutils::AddTraits(PChar, traits::GetTraits(mjob), mlvl);
-    battleutils::AddTraits(PChar, traits::GetTraits(sjob), slvl);
-
-    if (mjob == xi::Job::BLU || sjob == xi::Job::BLU)
+    if (PChar->runTraits)
     {
-        blueutils::CalculateTraits(PChar);
+        for (const auto trait : *PChar->runTraits)
+        {
+            if (!PChar->hasTrait(trait))
+            {
+                PChar->addTrait(traits::GetPlainTrait(trait));
+            }
+        }
+    }
+    else
+    {
+        battleutils::AddTraits(PChar, traits::GetTraits(mjob), mlvl);
+        battleutils::AddTraits(PChar, traits::GetTraits(sjob), slvl);
+
+        if (mjob == xi::Job::BLU || sjob == xi::Job::BLU)
+        {
+            blueutils::CalculateTraits(PChar);
+        }
     }
 
     PChar->delModifier(xi::Mod::MEVA, PChar->m_magicEvasion);

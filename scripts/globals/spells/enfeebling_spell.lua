@@ -344,7 +344,7 @@ xi.spells.enfeebling.calculateDuration = function(caster, target, spellId, spell
         spellEffect == xi.effect.RASP or
         spellEffect == xi.effect.SHOCK
     then
-        duration = duration + caster:getMerit(xi.merit.ELEMENTAL_DEBUFF_DURATION) -- TODO: Add BLM Toban gear effect (duration) here.
+        duration = duration + caster:getMerit(xi.merit.ELEMENTAL_DEBUFF_DURATION) + caster:getLocalVar(xi.roguelite.jobBonusVar.ELEMENTAL_DEBUFF_DURATION) -- TODO: Add BLM Toban gear effect (duration) here.
 
     elseif spellEffect == xi.effect.HELIX then
         local casterLevel = caster:getMainLvl()

@@ -414,6 +414,11 @@ xi.spells.enhancing.calculateEnhancingDuration = function(caster, target, spell,
     --------------------
     duration = duration + duration * caster:getMod(xi.mod.ENH_MAGIC_DURATION) / 100
 
+    -- Bought for a roguelite run
+    if spellEffect == xi.effect.PROTECT or spellEffect == xi.effect.SHELL then
+        duration = duration + duration * caster:getLocalVar(xi.roguelite.jobBonusVar.PROTECT_SHELL_DURATION) / 100
+    end
+
     ------------------------------
     -- Merits and Job Points. (Applicable to all enhancing spells. Prior to multipliers, according to bg-wiki.)
     ------------------------------

@@ -286,6 +286,7 @@ target_link_libraries(xi_ext_map INTERFACE
     RecastNavigation::Detour
     fast_obj
     earcut_hpp
+    nlohmann_json::nlohmann_json
     zlibstatic
 )
 

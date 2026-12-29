@@ -24,6 +24,7 @@
 #include "data/datasets/abilities/dataset.h"
 #include "data/enums/msg_basic.h"
 #include "data/enums/recast.h"
+#include "entities/char_entity.h"
 #include "lua/luautils.h"
 #include "utils/dataset_loader.h"
 
@@ -518,6 +519,10 @@ auto GetAbilities(xi::Job JobID) -> std::vector<CAbility*>
 
 auto GetCharge(CBattleEntity* PUser, uint16 chargeID) -> Charge_t*
 {
+    // In a run abilities can be bought below their level, and then they have the charges of the first tier
+    const auto* PChar = dynamic_cast<CCharEntity*>(PUser);
+    const bool  inRun = PChar && PChar->runBonuses;
+
     Charge_t* charge = nullptr;
     for (auto& PCharge : PChargesList)
     {
@@ -525,7 +530,7 @@ auto GetCharge(CBattleEntity* PUser, uint16 chargeID) -> Charge_t*
         {
             if (PUser->GetMJob() == PCharge->job)
             {
-                if (PUser->GetMLevel() >= PCharge->level)
+                if (PUser->GetMLevel() >= PCharge->level || (inRun && !charge))
                 {
                     charge = PCharge.get();
                 }

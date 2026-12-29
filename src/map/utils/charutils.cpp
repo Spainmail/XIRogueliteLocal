@@ -3342,7 +3342,8 @@ void BuildingCharPetAbilityTable(CCharEntity* PChar, const CPetEntity* PPet)
             }
         }
     }
-    else if (PPet != nullptr && PPet->getPetType() == xi::PetType::JugPet && PChar->GetMLevel() >= 25)
+    else if (PPet != nullptr && PPet->getPetType() == xi::PetType::JugPet &&
+             (PChar->GetMLevel() >= 25 || hasAbility(PChar, std::to_underlying(xi::JobAbility::Ready))))
     {
         // Sic picks the move, so hide the Ready commands.
         const auto* sic = ability::GetAbility(xi::JobAbility::Sic);

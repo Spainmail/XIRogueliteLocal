@@ -217,6 +217,48 @@ describe('Roguelite job bonuses', function()
         end)
     end
 
+    it('teach Quick Draw early, with its two charges', function()
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.COR, 'Quick Draw', 2, false)
+        start(xi.job.COR, 18)
+        local enemy = getEnemy()
+        local uses  = 0
+        player:addListener('ABILITY_USE', 'TEST_CHARGES', function()
+            uses = uses + 1
+        end)
+
+        for _ = 1, 4 do
+            player.actions:useAbility(enemy, xi.jobAbility.FIRE_SHOT)
+            wait(2)
+        end
+
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.COR, 'Quick Draw', 0, false)
+        assert(uses == 2, string.format('%d shots', uses))
+    end)
+
+    it('teach Phantom Roll early, with a roll to use', function()
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.COR, 'Phantom Roll and Double-Up', 2, false)
+        start(xi.job.COR, 1)
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.COR, 'Phantom Roll and Double-Up', 0, false)
+        player.actions:useAbility(player, xi.jobAbility.CORSAIRS_ROLL)
+        wait(2)
+        assert(player:hasStatusEffect(xi.effect.CORSAIRS_ROLL), 'nothing rolled')
+    end)
+
+    it('teach Ready early, with moves to pick', function()
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.BST, 'Sic and Ready', 2, false)
+        start(xi.job.BST, 10)
+        xi.test.world:saveLauncherAbility(player:getID(), xi.job.BST, 'Sic and Ready', 0, false)
+        local enemy = getEnemy()
+        player:spawnPet(xi.petId.HARE_FAMILIAR)
+        wait(1)
+        player:petAttack(enemy)
+        wait(2)
+        player:getPet():setTP(3000)
+        player.actions:useAbility(player, xi.jobAbility.FOOT_KICK)
+        wait(3)
+        assert(player:getPet():getTP() < 3000, 'the pet did nothing')
+    end)
+
     it('strengthen the pets of beastmasters, also charmed ones', function()
         buyAll(xi.job.BST)
         start(xi.job.BST, 75)
@@ -348,7 +390,7 @@ describe('Roguelite job bonuses', function()
 
         -- Everything but one enemy of the main objective is gone
         local last
-        for _, mob in pairs(player:getInstance():getMobs()) do
+        for _, mob in pairs((player:getInstance() or player:getZone()):getMobs()) do
             if mob:isSpawned() and mob:isAlive() and mob:getLocalVar('RogueliteRun') == player:getID() then
                 if mob:getLocalVar('RogueliteGroup') == 1 and not last then
                     last = mob

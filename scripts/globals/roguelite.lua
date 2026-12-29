@@ -204,7 +204,6 @@ local function getDisplayName(template)
     return name
 end
 
--- Some steps from its spot, but only on level ground that is not beside a wall
 -- The game shows 15 letters above an enemy, so the first word of a longer name is cut
 ---@param name string
 ---@return string
@@ -217,6 +216,7 @@ xi.roguelite.shortenName = function(name)
     return string.format('%s.%s', string.gsub(string.sub(first, 1, longestName - 1 - #rest), '%-$', ''), rest)
 end
 
+-- Some steps from its spot, but only on level ground that is not beside a wall
 local function findPlace(mob, enemy)
     local x, y, z = unpack(enemy.spot)
 
@@ -1086,6 +1086,7 @@ local function prepareMember(member, run)
         end
     end
 
+    member:addMod(xi.mod.RECYCLE, 100) -- Ammunition never runs out
     for mod, value in pairs(xi.roguelite.gearMods) do
         member:addMod(mod, value)
     end
@@ -1484,8 +1485,8 @@ xi.roguelite.openGearChestAt = function(player, chestIndex)
     end
 end
 
--- Without armor to give there is no chest, unless only accessories are asked for
-local function placeGearChest(player, run, spot, armor, accessories)
+-- Without armor to give there is no chest, unless only others are asked for
+local function placeGearChest(player, run, spot, armor, accessories, weapons)
     local members = getMembers(player)
     local pieces  = xi.roguelite.rollGear(members, run.found, armor)
     if armor > 0 and #pieces == 0 then
@@ -1493,6 +1494,14 @@ local function placeGearChest(player, run, spot, armor, accessories)
     end
 
     local known = getKnownGear(run)
+    for _ = 1, weapons do
+        local entry = xi.roguelite.rollWeapon(members, known, false)
+        if entry then
+            table.insert(pieces, entry)
+            table.insert(known, entry)
+        end
+    end
+
     for _ = 1, accessories do
         local entry = xi.roguelite.rollAccessory(members, known)
         if entry then
@@ -1597,7 +1606,7 @@ local function payExp(player, run)
     -- Nothing opens by itself, because players are still pressing buttons from the fight
     local isLast  = run.room >= #run.plans
     local spots   = getSpots(player, isLast and 3 or 5)
-    local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.armorPerChest, xi.roguelite.accessoriesPerChest)
+    local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.armorPerChest, xi.roguelite.accessoriesPerChest, xi.roguelite.weaponsPerChest)
     run.roomChest = placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
     if run.extraOption == run.visit then
         addOption(player, run, run.roomChest)
@@ -1719,10 +1728,14 @@ local function checkObjectives(player, run, left)
                 player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
 
                 local spots       = getSpots(player, 2)
-                local accessories = math.randomInt(1, 100) <= xi.roguelite.sideAccessoryOdds and 1 or 0
+                local number      = math.randomInt(1, 100)
+                local accessories = number <= xi.roguelite.sideAccessoryOdds and 1 or 0
+                local isWeapon    = accessories == 0 and number <= xi.roguelite.sideAccessoryOdds + xi.roguelite.sideWeaponOdds
+                local weapons     = isWeapon and 1 or 0
                 if
-                    placeGearChest(player, run, spots[1], 1 - accessories, accessories) or
-                    placeGearChest(player, run, spots[1], accessories, 1 - accessories) -- Nothing left of the first kind
+                    placeGearChest(player, run, spots[1], 1 - accessories - weapons, accessories, weapons) or
+                    placeGearChest(player, run, spots[1], 1, 0, 0) or -- Nothing left of the first kind
+                    placeGearChest(player, run, spots[1], 0, 1, 0)
                 then
                     player:printToPlayer('A gear chest appears beside you.', xi.msg.channel.SYSTEM_3)
                 end
@@ -1779,6 +1792,10 @@ local function tick(player, visit)
 
         xi.roguelite.updateArmor(member)
         xi.roguelite.updateJobBonuses(member, run)
+    end
+
+    for _, member in ipairs(getMembers(player)) do
+        xi.roguelite.updateAmmunition(member)
     end
 
     xi.roguelite.rateFound(player, run)

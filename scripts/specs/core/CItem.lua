@@ -92,6 +92,16 @@ function CItem:getReqLvl()
 end
 
 ---@nodiscard
+---@return integer
+function CItem:getDamage()
+end
+
+---@nodiscard
+---@return integer
+function CItem:getDelay()
+end
+
+---@nodiscard
 ---@param modID integer
 ---@return integer
 function CItem:getMod(modID)

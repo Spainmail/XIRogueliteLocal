@@ -78,6 +78,11 @@ local stats =
     { mod = xi.mod.RACC,                  text = 'Ranged Accuracy%+d',         augment = 'RANGED_ACCURACY'                       },
     { mod = xi.mod.RATT,                  text = 'Ranged Attack%+d',           augment = 'RANGED_ATTACK'                         },
     { mod = xi.mod.EVA,                   text = 'Evasion%+d',                 augment = 'EVASION'                               },
+    { mod = xi.mod.MACC,                  text = 'Magic Accuracy%+d',          augment = 'MAGIC_ACCURACY'                        },
+    { mod = xi.mod.MATT,                  text = 'Magic Attack%+d',            augment = 'MAGIC_ATTACK'                          },
+    { mod = xi.mod.CURE_POTENCY,          text = 'Cure potency%+d%%',          augment = 'CURE_POTENCY'                          },
+    { mod = xi.mod.COUNTER,               text = 'Counter%+d',                 augment = 'COUNTER'                               },
+    { mod = xi.mod.DOUBLE_ATTACK,         text = 'Double Attack%+d%%',         augment = 'DOUBLE_ATTACK'                         },
     { mod = xi.mod.HASTE_GEAR,            text = 'Haste%+d%%',                 augment = 'HASTE', scale = 100                    },
     { mod = xi.mod.STEAL,                 text = 'Steal%+d',                   worth = 0.5                                       },
     { mod = xi.mod.SPELLINTERRUPT,        text = 'Spell interruption rate -%d%%', worth = 0.2                                    },
@@ -93,6 +98,15 @@ xi.roguelite.getAccessoryOfItem = function()
         for _, piece in ipairs(xi.roguelite.accessories) do
             for _, itemId in ipairs(piece.items) do
                 pieceOfItem[itemId] = piece
+            end
+        end
+
+        -- Ammunition has no augments either, so it is given and taken back in the same way
+        for _, lists in pairs(xi.roguelite.ammunition) do
+            for _, items in pairs(lists) do
+                for _, itemId in ipairs(items) do
+                    pieceOfItem[itemId] = { slots = { xi.slot.AMMO }, items = { itemId }, quantity = 99 }
+                end
             end
         end
     end
@@ -242,7 +256,7 @@ xi.roguelite.giveAccessory = function(member, itemId)
     if
         member:getFreeSlotsCount() == 0 or
         member:hasItem(itemId) or
-        not member:addItem({ id = itemId, silent = true })
+        not member:addItem({ id = itemId, quantity = xi.roguelite.getAccessoryOfItem()[itemId].quantity or 1, silent = true })
     then
         return false
     end
@@ -270,7 +284,7 @@ xi.roguelite.takeAccessory = function(member, itemId)
 
     local item = member:findItems(itemId)[1]
     if item then
-        member:delItemAt(itemId, 1, item:getLocationID(), item:getSlotID())
+        member:delItemAt(itemId, item:getQuantity(), item:getLocationID(), item:getSlotID())
     end
 
     member:setCharVar(varName, 0)

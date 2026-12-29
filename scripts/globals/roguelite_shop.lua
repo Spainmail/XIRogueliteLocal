@@ -34,18 +34,21 @@ xi.roguelite.gil =
     percentPerGilfinder = 12.5, -- More gil from enemies for each point of the best Gilfinder, as in the original game
 
     -- Gear seller
+    weapon              = 400,
     armor               = 500,
     accessory           = 300,
     accessoryHQ         = 450,
     potion              = 50,
     ether               = 50,
     sellPercent         = 10, -- Of the price
-    armorStock          = 4,
+    weaponStock         = 2,
+    armorStock          = 2,
     accessoryStock      = 2,
 
     -- Gear smith
     reroll              = 250, -- Doubles each time for the same piece
     upgradeToHQ         = 200,
+    trade               = 200, -- A weapon for another one
 }
 
 local prices   = xi.roguelite.gil
@@ -126,6 +129,10 @@ local function pay(player, price)
 end
 
 local function getPrice(entry)
+    if entry.kind or entry.slot == xi.slot.AMMO then
+        return prices.weapon
+    end
+
     local piece = xi.roguelite.getAccessoryOfItem()[entry.item]
     if not piece then
         return prices.armor
@@ -224,11 +231,8 @@ local function dressAgain(player, run, wearers)
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
         local slot = wearers[member:getID()]
         if slot then
-            for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
-                if piece.slot == slot and member:hasItem(piece.item, xi.inv.INVENTORY) then
-                    member:equipItem(piece.item, xi.inv.INVENTORY, slot)
-                end
-            end
+            xi.roguelite.wearKitPiece(member, slot)
+            xi.roguelite.wearKitPiece(member, xi.slot.SUB)
 
             for _, entry in ipairs(run.found) do
                 entry.rated[member:getID()] = nil
@@ -299,12 +303,16 @@ end
 ---@param entry table From run.found
 ---@return boolean success
 xi.roguelite.rerollFound = function(player, run, entry)
-    local wearers = {}
+    local wearers, others = {}, {}
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        local types = xi.roguelite.weaponTypesOfJob[member:getMainJob()] or {}
         if member:canEquipItem(entry.item, true) then
-            table.insert(wearers, member)
+            local isFinder = not entry.kind or utils.contains(entry.kind, types)
+            table.insert(isFinder and wearers or others, member)
         end
     end
+
+    wearers = #wearers > 0 and wearers or others
 
     if
         #entry.augments == 0 or
@@ -315,13 +323,51 @@ xi.roguelite.rerollFound = function(player, run, entry)
         return false
     end
 
+    local wearer = wearers[math.randomInt(1, #wearers)]
     changeFound(player, run, entry,
     {
-        augments = xi.roguelite.rollAugments(wearers[math.randomInt(1, #wearers)], entry.slot, entry.level),
+        augments = entry.kind and xi.roguelite.rollWeaponAugments(wearer, entry) or xi.roguelite.rollAugments(wearer, entry.slot, entry.level),
         rerolls  = (entry.rerolls or 0) + 1,
     })
 
     player:printToPlayer(string.format('It is now %s. You have %d gil left.', xi.roguelite.describeFound(entry), player:getGil()), xi.msg.channel.SYSTEM_3)
+
+    return true
+end
+
+-- Gives a weapon away for a random one of a type that someone in the party uses. Stand-outs can't be had this way.
+---@param player CBaseEntity
+---@param run table
+---@param entry table From run.found
+---@return boolean success
+xi.roguelite.tradeFound = function(player, run, entry)
+    if
+        not entry.kind or
+        not utils.contains(entry, run.found) or
+        isFighting(player)
+    then
+        return false
+    end
+
+    local members = xi.roguelite.getMembers(player)
+    local member  = members[math.randomInt(1, #members)]
+    local new     = xi.roguelite.rollWeaponFor(member, run.found, true, xi.roguelite.getUsedType(member))
+    if not new or not pay(player, prices.trade) then
+        return false
+    end
+
+    for i, other in ipairs(run.found) do
+        if other == entry then
+            table.remove(run.found, i)
+            break
+        end
+    end
+
+    local wearers = xi.roguelite.takeFromAll(player, run, entry)
+    xi.roguelite.findGear(player, run, new)
+    dressAgain(player, run, wearers)
+    xi.roguelite.fillBag(player, run)
+    player:printToPlayer(string.format('You have %d gil left.', player:getGil()), xi.msg.channel.SYSTEM_3)
 
     return true
 end
@@ -442,6 +488,14 @@ xi.roguelite.stockShop = function(player, run, known)
     local members = xi.roguelite.getMembers(player)
     known         = { unpack(known) }
     local stock   = xi.roguelite.rollGear(members, known, prices.armorStock)
+    for _ = 1, prices.weaponStock do
+        local entry = xi.roguelite.rollWeapon(members, known, true)
+        if entry then
+            table.insert(stock, entry)
+            table.insert(known, entry)
+        end
+    end
+
     for _ = 1, prices.accessoryStock do
         local entry = xi.roguelite.rollAccessory(members, known)
         if entry then
@@ -561,12 +615,20 @@ local function getFound(fits)
     end
 end
 
-local function isArmor(_, entry)
+local function hasAugments(_, entry)
     return #entry.augments > 0
 end
 
 local function describeReroll(_, entry)
     return xi.roguelite.describeFound(entry), xi.roguelite.getRerollPrice(entry)
+end
+
+local function isWeapon(_, entry)
+    return entry.kind ~= nil
+end
+
+local function describeTrade(_, entry)
+    return xi.roguelite.describeFound(entry), prices.trade
 end
 
 local function describeHQ(run, entry)
@@ -654,9 +716,16 @@ xi.roguelite.openSmith = function(player, visit)
                 end,
             },
             {
-                'New augments for armor',
+                'New augments',
                 function(playerArg)
-                    openList(playerArg, visit, 'New augments for which one?', 1, getFound(isArmor), describeReroll, xi.roguelite.rerollFound)
+                    openList(playerArg, visit, 'New augments for which one?', 1, getFound(hasAugments), describeReroll, xi.roguelite.rerollFound)
+                end,
+            },
+            {
+                'Trade a weapon',
+                function(playerArg)
+                    playerArg:printToPlayer('You get a random weapon of a type that someone in the party uses.', xi.msg.channel.SYSTEM_3)
+                    openList(playerArg, visit, 'Trade which one?', 1, getFound(isWeapon), describeTrade, xi.roguelite.tradeFound)
                 end,
             },
             {

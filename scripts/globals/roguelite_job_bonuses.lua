@@ -406,7 +406,7 @@ xi.roguelite.jobEffects =
     ['"Quick Draw": Magic Accuracy']                = { mods = { [xi.mod.QUICK_DRAW_MACC] = 1 } },
     ['"Quick Draw": recast']                        = { mods = { [xi.mod.QUICK_DRAW_RECAST] = -1 } },
     ['"Rampart": duration']                         = { mods = { [xi.mod.RAMPART_DURATION] = 1 } },
-    ['"Rampart": party\'s spell interruption rate'] = { var = bonusVar.RAMPART_INTERRUPTION, factor = -1 },
+    [ [["Rampart": party's spell interruption rate]] ] = { var = bonusVar.RAMPART_INTERRUPTION, factor = -1 },
     ['"Random Deal": chance of success']            = { trait = xi.trait.LOADED_DECK, merits = { [xi.merit.LOADED_DECK] = 1 } },
     ['Sambas: duration']                            = { mods = { [xi.mod.SAMBA_DURATION] = 1 } },
     ['"Sange": accuracy']                           = { merits = { [xi.merit.SANGE] = 1 / 25 } },
@@ -735,6 +735,41 @@ local function getEarlyAbilities(member, abilities)
     return known
 end
 
+-- Adds what a member bought under one name to what they get
+local function addEffect(member, effect, total, mods, petMods, bonuses)
+    for mod, factor in pairs(effect.mods or {}) do
+        mods[mod] = (mods[mod] or 0) + math.floor(total * factor + 0.5)
+    end
+
+    for mod, factor in pairs(effect.petMods or {}) do
+        petMods[mod] = (petMods[mod] or 0) + total * factor
+    end
+
+    for merit, factor in pairs(effect.merits or {}) do
+        bonuses.merits[merit] = (bonuses.merits[merit] or 0) + total * factor
+    end
+
+    if effect.var then
+        member:setLocalVar(effect.var, total * (effect.factor or 1))
+    end
+
+    if effect.ability then
+        table.insert(bonuses.abilities, effect.ability)
+    end
+
+    if effect.recast then
+        bonuses.recasts[effect.recast] = -total
+    end
+
+    if effect.spell and not member:hasSpell(effect.spell) then
+        member:addSpell(effect.spell, { silentLog = true, saveToDB = true, sendUpdate = true })
+    end
+
+    if effect.wideScan then
+        bonuses.wideScan = 100 + 50 * total
+    end
+end
+
 -- Counts again after a change of level, job or weapon, so it can be called at any time
 ---@param member CBaseEntity
 ---@param run table
@@ -783,37 +818,7 @@ xi.roguelite.updateJobBonuses = function(member, run)
     for name, total in pairs(totals) do
         local effect = xi.roguelite.jobEffects[name]
         if effect and (not effect.skill or effect.skill == weapon) then
-            for mod, factor in pairs(effect.mods or {}) do
-                mods[mod] = (mods[mod] or 0) + math.floor(total * factor + 0.5)
-            end
-
-            for mod, factor in pairs(effect.petMods or {}) do
-                petMods[mod] = (petMods[mod] or 0) + total * factor
-            end
-
-            for merit, factor in pairs(effect.merits or {}) do
-                bonuses.merits[merit] = (bonuses.merits[merit] or 0) + total * factor
-            end
-
-            if effect.var then
-                member:setLocalVar(effect.var, total * (effect.factor or 1))
-            end
-
-            if effect.ability then
-                table.insert(bonuses.abilities, effect.ability)
-            end
-
-            if effect.recast then
-                bonuses.recasts[effect.recast] = -total
-            end
-
-            if effect.spell and not member:hasSpell(effect.spell) then
-                member:addSpell(effect.spell, { silentLog = true, saveToDB = true, sendUpdate = true })
-            end
-
-            if effect.wideScan then
-                bonuses.wideScan = 100 + 50 * total
-            end
+            addEffect(member, effect, total, mods, petMods, bonuses)
         end
     end
 

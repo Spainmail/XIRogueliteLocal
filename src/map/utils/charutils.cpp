@@ -3342,8 +3342,7 @@ void BuildingCharPetAbilityTable(CCharEntity* PChar, const CPetEntity* PPet)
             }
         }
     }
-    else if (PPet != nullptr && PPet->getPetType() == xi::PetType::JugPet &&
-             (PChar->GetMLevel() >= 25 || hasAbility(PChar, std::to_underlying(xi::JobAbility::Ready))))
+    else if (PPet != nullptr && PPet->getPetType() == xi::PetType::JugPet && (PChar->GetMLevel() >= 25 || hasAbility(PChar, std::to_underlying(xi::JobAbility::Ready))))
     {
         // Sic picks the move, so hide the Ready commands.
         const auto* sic = ability::GetAbility(xi::JobAbility::Sic);
@@ -3780,11 +3779,11 @@ void BuildingCharTraitsTable(CCharEntity* PChar)
     {
         battleutils::AddTraits(PChar, traits::GetTraits(mjob), mlvl);
         battleutils::AddTraits(PChar, traits::GetTraits(sjob), slvl);
-    }
 
-    if (mjob == xi::Job::BLU || sjob == xi::Job::BLU)
-    {
-        blueutils::CalculateTraits(PChar);
+        if (mjob == xi::Job::BLU || sjob == xi::Job::BLU)
+        {
+            blueutils::CalculateTraits(PChar);
+        }
     }
 
     PChar->delModifier(xi::Mod::MEVA, PChar->m_magicEvasion);

@@ -190,7 +190,7 @@ describe('Roguelite job bonuses', function()
                     player:setTP(2000)
                     if
                         player:getPet() and
-                        (usedWithoutPet[effect.ability] or effect.ability == xi.jobAbility.RUN_WILD) -- After Spur it can be far away
+                        usedWithoutPet[effect.ability]
                     then
                         player:despawnPet()
                         wait(1)
@@ -206,7 +206,7 @@ describe('Roguelite job bonuses', function()
                     elseif effect.ability == xi.jobAbility.KONZEN_ITTAI then
                         player.actions:engage(enemy)
                         wait(1)
-                    elseif effect.ability == xi.jobAbility.SPUR then
+                    elseif effect.ability == xi.jobAbility.SPUR or effect.ability == xi.jobAbility.RUN_WILD then
                         player:petAttack(enemy)
                         wait(1)
                     elseif effect.ability == xi.jobAbility.FOLD then

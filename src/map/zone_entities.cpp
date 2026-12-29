@@ -902,7 +902,8 @@ void CZoneEntities::tapMobAggro(CCharEntity* PChar, CMobEntity* PCurrentMob)
         return;
     }
 
-    bool validAggro = mobCheck > EMobDifficulty::TooWeak || PChar->isSitting() || PCurrentMob->getMobMod(xi::MobMod::AlwaysAggro);
+    // In a roguelite run no enemy is too weak to attack
+    bool validAggro = mobCheck > EMobDifficulty::TooWeak || PChar->runBonuses || PChar->isSitting() || PCurrentMob->getMobMod(xi::MobMod::AlwaysAggro);
     if (validAggro && PController->CanAggroTarget(PChar))
     {
         PCurrentMob->PAI->Engage(PChar->entityId());

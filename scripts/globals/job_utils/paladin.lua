@@ -130,6 +130,8 @@ xi.job_utils.paladin.useIntervene = function(player, target, ability)
     damage = damage * jpValue
 
     target:addStatusEffect(xi.effect.INTERVENE, { power = 1, duration = 30, origin = player })
+    target:takeDamage(damage, player, xi.attackType.PHYSICAL, xi.damageType.BLUNT)
+    target:updateEnmityFromDamage(player, damage)
 
     return damage
 end

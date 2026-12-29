@@ -38,6 +38,7 @@ local roguelite = T{
     settings    = settings.load(default_settings),
     read        = protocol.new_reader(),
     state       = nil,
+    near        = T{ }, -- By the id of the objective
     next_try    = 0,    -- When to ask the server again
     tries       = 0,    -- Since the last answer. An older server doesn't know this window.
 };
@@ -53,6 +54,14 @@ end
 local function ask_again()
     roguelite.next_try  = os.clock() + try_delay;
     roguelite.tries     = max_tries;
+end
+
+-- How far away the objectives are comes in messages of its own, which are small and frequent
+local function apply_near()
+    for _, objective in ipairs(roguelite.state ~= nil and roguelite.state.objectives or {}) do
+        local near = roguelite.near[objective.id];
+        objective.distance, objective.point = near ~= nil and near.distance or 0, near ~= nil and near.point or '';
+    end
 end
 
 local function apply_settings(s)
@@ -124,6 +133,9 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         local state = text and protocol.parse(text);
         if (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
+        elseif (state and state.near) then
+            roguelite.near = state.near;
+            apply_near();
         elseif (state and state.mark) then
             marker.set(state.mark[1], state.mark[2], state.mark[3]);
         elseif (state and state.show) then
@@ -132,6 +144,7 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
             banner.add(state.banner);
         elseif (state) then
             roguelite.state = state;
+            apply_near();
         end
     end
 end);

@@ -223,12 +223,12 @@ local function mayTry(member, key)
     return true
 end
 
--- Abilities that need a pet are not in the list of what the member knows
+-- Abilities that need a pet or arts are not in the list of what the member knows, but bought ones are, below their level
 local function useAbility(member, abilityId, target)
     local ability = GetAbility(abilityId)
     if
         not ability or
-        ability:getLevel() > member:getMainLvl() or
+        (ability:getLevel() > member:getMainLvl() and not member:knowsAbility(abilityId)) or
         member:hasRecast(xi.recast.ABILITY, ability:getRecastID(), ability:getRecast()) or
         not mayTry(member, string.format('[Companion]Ability%d', abilityId))
     then
@@ -237,6 +237,11 @@ local function useAbility(member, abilityId, target)
 
     member:useJobAbility(abilityId, target)
     return true
+end
+
+-- For abilities that a level alone does not give
+local function useBought(member, abilityId, target)
+    return member:knowsAbility(abilityId) and useAbility(member, abilityId, target)
 end
 
 local function castSpell(member, spellId, target)
@@ -333,7 +338,9 @@ local actions = {}
 actions[xi.job.BST] = function(member, target)
     local pet = member:getPet()
     if not pet then
-        return member:canUseMisc(xi.zoneMisc.PET) and useAbility(member, xi.jobAbility.CALL_BEAST, member)
+        return member:canUseMisc(xi.zoneMisc.PET) and
+            (useAbility(member, xi.jobAbility.CALL_BEAST, member) or
+            useBought(member, xi.jobAbility.BESTIAL_LOYALTY, member))
     end
 
     if commandPet(member, target, xi.jobAbility.FIGHT, xi.jobAbility.REWARD) then
@@ -342,6 +349,16 @@ actions[xi.job.BST] = function(member, target)
 
     if not target or not pet:getTarget() or pet:checkDistance(target) > 5 then
         return false
+    end
+
+    local enemy = target:getTarget()
+    if
+        (enemy and enemy:getID() == member:getID() and useAbility(member, xi.jobAbility.SNARL, member)) or
+        (target:getCurrentAction() == xi.action.category.MAGIC_START and useBought(member, xi.jobAbility.FERAL_HOWL, target)) or
+        (not member:hasStatusEffect(xi.effect.KILLER_INSTINCT) and useBought(member, xi.jobAbility.KILLER_INSTINCT, member)) or
+        useBought(member, xi.jobAbility.SPUR, member)
+    then
+        return true
     end
 
     for _, abilityId in ipairs(readyMoves[pet:getPetID()] or {}) do
@@ -364,7 +381,28 @@ actions[xi.job.DRG] = function(member, target)
         return useAbility(member, xi.jobAbility.SPIRIT_LINK, member)
     end
 
-    return false
+    return target ~= nil and useBought(member, xi.jobAbility.DEEP_BREATHING, member)
+end
+
+-- The avatar whose element the enemy resists least, or Carbuncle for cures
+local function callAvatar(member, target)
+    local known = {}
+    for _, avatar in ipairs(avatars) do
+        if member:hasSpell(avatar.spell) then
+            table.insert(known, avatar)
+        end
+    end
+
+    local wanted = getWeakness(known, target)
+    if
+        wanted and
+        (partyHas(member, healerJobs) or not getHurt(member, 60)) and
+        castSpell(member, wanted.spell, member)
+    then
+        return true
+    end
+
+    return castSpell(member, carbuncle.spell, member)
 end
 
 actions[xi.job.SMN] = function(member, target)
@@ -379,23 +417,7 @@ actions[xi.job.SMN] = function(member, target)
             return false
         end
 
-        local known = {}
-        for _, avatar in ipairs(avatars) do
-            if member:hasSpell(avatar.spell) then
-                table.insert(known, avatar)
-            end
-        end
-
-        local wanted = getWeakness(known, target)
-        if
-            wanted and
-            (partyHas(member, healerJobs) or not getHurt(member, 60)) and
-            castSpell(member, wanted.spell, member)
-        then
-            return true
-        end
-
-        return castSpell(member, carbuncle.spell, member)
+        return callAvatar(member, target)
     end
 
     local avatar = carbuncle
@@ -408,6 +430,14 @@ actions[xi.job.SMN] = function(member, target)
     if
         not pet:getTarget() and
         useAbility(member, xi.jobAbility.ASSAULT, target)
+    then
+        return true
+    end
+
+    -- Both cost MP, which only a rested summoner can spare
+    if
+        (member:getMPP() > 50 and not member:hasStatusEffect(xi.effect.AVATARS_FAVOR) and useAbility(member, xi.jobAbility.AVATARS_FAVOR, member)) or
+        (member:getMPP() > 70 and not member:hasStatusEffect(xi.effect.APOGEE) and useBought(member, xi.jobAbility.APOGEE, member))
     then
         return true
     end
@@ -465,7 +495,7 @@ actions[xi.job.BLU] = function(member, target)
         if
             isSet[buff.spell] and
             not member:hasStatusEffect(buff.effect) and
-            castSpell(member, buff.spell, member)
+            (useBought(member, xi.jobAbility.DIFFUSION, member) or castSpell(member, buff.spell, member))
         then
             return true
         end
@@ -474,6 +504,13 @@ actions[xi.job.BLU] = function(member, target)
     -- The rest of the MP is for cures
     if member:getMPP() < 35 or member:checkDistance(target) > 5 then
         return false
+    end
+
+    if
+        useBought(member, xi.jobAbility.EFFLUX, member) or
+        (member:getTP() >= 1000 and useAbility(member, xi.jobAbility.CHAIN_AFFINITY, member))
+    then
+        return true
     end
 
     for _, spellId in ipairs(blueAttacks) do
@@ -490,14 +527,27 @@ actions[xi.job.COR] = function(member, target)
         return false
     end
 
-    -- Below 6 it can't bust. Stops at the lucky number.
+    if
+        member:numBustEffects() > 0 and
+        useBought(member, xi.jobAbility.FOLD, member)
+    then
+        return true
+    end
+
+    -- Below 6 it can't bust. Stops at the lucky number. Snake Eye makes the next step 1.
     local rolling = member:getStatusEffect(xi.effect.DOUBLE_UP_CHANCE)
     if rolling then
         local powers = xi.job_utils.corsair.rollData[rolling:getSourceTypeParam()].powers
         local total  = member:getLocalVar('corsairRollTotal')
+        local lucky  = math.max(unpack(powers, 1, 10))
+        local isOneShort = total < 11 and powers[total] < lucky and (total == 10 or powers[total + 1] == lucky)
+        if isOneShort and useBought(member, xi.jobAbility.SNAKE_EYE, member) then
+            return true
+        end
+
         if
-            total < 6 and
-            powers[total] < math.max(unpack(powers, 1, 10)) and
+            (total < 6 or (isOneShort and member:hasStatusEffect(xi.effect.SNAKE_EYE))) and
+            powers[total] < lucky and
             useAbility(member, xi.jobAbility.DOUBLE_UP, member)
         then
             return true
@@ -527,8 +577,14 @@ actions[xi.job.COR] = function(member, target)
         end
     end
 
-    return member:getWeaponSkillType(xi.slot.AMMO) == xi.skill.MARKSMANSHIP and
+    if
+        member:getWeaponSkillType(xi.slot.AMMO) == xi.skill.MARKSMANSHIP and
         useAbility(member, getWeakness(quickDraws, target).ability, target)
+    then
+        return true
+    end
+
+    return useAbility(member, xi.jobAbility.RANDOM_DEAL, member)
 end
 
 actions[xi.job.PUP] = function(member, target)
@@ -550,6 +606,16 @@ actions[xi.job.PUP] = function(member, target)
         member:hasStatusEffect(xi.effect.OVERLOAD)
     then
         return false
+    end
+
+    local enemy = target:getTarget()
+    if
+        (member:getHPP() < 40 and pet:getHP() > member:getHP() * 1.5 and useBought(member, xi.jobAbility.ROLE_REVERSAL, member)) or
+        (member:getHPP() < 60 and enemy and enemy:getID() == member:getID() and useBought(member, xi.jobAbility.VENTRILOQUY, target)) or
+        (member:getTP() < 500 and pet:getTP() >= 1500 and useBought(member, xi.jobAbility.TACTICAL_SWITCH, member)) or
+        (pet:hasStatusEffectByFlag(xi.effectFlag.ERASABLE) and useBought(member, xi.jobAbility.MAINTENANCE, member))
+    then
+        return true
     end
 
     local maneuvers = harlequinManeuvers
@@ -585,8 +651,30 @@ actions[xi.job.DNC] = function(member, target)
         return true
     end
 
-    local hasMany = member:hasStatusEffect(xi.effect.FINISHING_MOVE_4) or member:hasStatusEffect(xi.effect.FINISHING_MOVE_5)
-    return hasMany and member:getTP() < 1000 and useAbility(member, xi.jobAbility.REVERSE_FLOURISH, member)
+    -- No waltzes during Saber Dance
+    if
+        partyHas(member, healerJobs) and
+        not member:hasStatusEffect(xi.effect.SABER_DANCE) and
+        not member:hasStatusEffect(xi.effect.FAN_DANCE) and
+        useBought(member, xi.jobAbility.SABER_DANCE, member)
+    then
+        return true
+    end
+
+    local finishing = member:getStatusEffect(xi.effect.FINISHING_MOVE_1)
+    if not finishing then
+        return useBought(member, xi.jobAbility.NO_FOOT_RISE, member)
+    end
+
+    if
+        member:getTP() >= 1000 and
+        not member:hasStatusEffect(xi.effect.BUILDING_FLOURISH) and
+        useAbility(member, xi.jobAbility.BUILDING_FLOURISH, member)
+    then
+        return true
+    end
+
+    return finishing:getPower() >= 4 and member:getTP() < 1000 and useAbility(member, xi.jobAbility.REVERSE_FLOURISH, member)
 end
 
 -- Cures with Light Arts, unless someone else in the party does
@@ -602,6 +690,28 @@ actions[xi.job.SCH] = function(member, target)
         elseif useAbility(member, addendum, member) then
             return true
         end
+    end
+
+    -- For the cure or the nuke that comes next
+    local hurt = getHurt(member, 60)
+    if member:hasStatusEffect(xi.effect.ADDENDUM_WHITE) then
+        if
+            hurt and
+            hurt:getHPP() > 25 and
+            not member:hasStatusEffect(xi.effect.RAPTURE) and
+            useAbility(member, xi.jobAbility.RAPTURE, member)
+        then
+            return true
+        end
+    elseif
+        target and
+        member:getMPP() > 40 and
+        member:hasStatusEffect(xi.effect.ADDENDUM_BLACK) and
+        not member:hasStatusEffect(xi.effect.EBULLIENCE) and
+        not member:hasStatusEffect(xi.effect.FOCALIZATION) and
+        (useAbility(member, xi.jobAbility.EBULLIENCE, member) or useBought(member, xi.jobAbility.FOCALIZATION, member))
+    then
+        return true
     end
 
     -- Once it is complete it gives back more MP than it took HP

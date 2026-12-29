@@ -181,7 +181,7 @@ namespace Roguelite
             playInfo = new Columns(90) { Bounds = new Rectangle(20, 259, 400, 52) };
             play = Look.Button("PLAY", 520, 338, 360, (_, e) => PressPlay(), 64);
             play.Font = Look.Big; play.ForeColor = Look.Bright;
-            playText = Look.Label("", 425, 410, 550, 20, Look.White); playText.TextAlign = ContentAlignment.MiddleCenter; playText.Font = Look.Bold;
+            playText = Look.Label("", 425, 410, 550, 40, Look.White); playText.TextAlign = ContentAlignment.TopCenter; playText.Font = Look.Bold;
             panel.Controls.AddRange(new Control[] { play, playText, playInfo });
         }
 
@@ -190,6 +190,7 @@ namespace Roguelite
             if (playing) { if (!Ashita.GameRunning || MessageBox.Show(this, "Stop the world while you are playing? You will be disconnected.", App.Name, MessageBoxButtons.YesNo) == DialogResult.Yes) { Say("Stopping..."); work?.Cancel(); } return; }
             if (work != null) return;
             if (!world.Ready) { Show("SETUP"); return; }
+            if (world.Server.Differs != null && MessageBox.Show(this, world.Server.Differs + "\n\nNew things will be missing or not work until both are the same version. Play anyway?", App.Name, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) { Show("SETUP"); return; }
             playing = true;
             Do(world.Play, () => { if (NeedsProgress) Show(page); });   // the run may have paid something
         }
@@ -199,7 +200,7 @@ namespace Roguelite
             var ready = world.Ready;
             play.Text = playing ? "STOP" : ready ? "PLAY" : "SET UP";
             play.Enabled = playing || work == null;
-            playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? "" : "Not installed yet.";
+            playText.Text = playing ? "The world is running. It stops when you close the game." : world.Server.AnyRunning ? "The world is still running. PLAY joins it again." : ready ? world.Server.Differs ?? "" : "Not installed yet.";
             party.Fresh();
             var mine = world.Progress;
             scene.Bare = !ready || mine == null;

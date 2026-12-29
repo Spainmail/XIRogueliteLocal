@@ -76,7 +76,7 @@ These come from the job's level, without the quests, scrolls, dice or fights tha
 A pet goes along to the next zone. `scripts/globals/companion_jobs.lua` has all of this.
 
 `CONSUME_JOB_ITEMS` in `settings/default/map.lua` is off. Nobody needs or uses up ninja tools, Quick Draw cards, pet
-jugs, pet food or automaton oil, players included. One that is equipped still decides which pet comes or how much is
+jugs, pet food, automaton oil or angons, players included. One that is equipped still decides which pet comes or how much is
 healed. Without one it is the best for the level.
 
 ## Knockouts

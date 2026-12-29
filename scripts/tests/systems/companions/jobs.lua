@@ -249,6 +249,69 @@ describe('Companion jobs', function()
         end), 'no Absorb-STR')
     end)
 
+    -- What the launcher sells, far below the levels of the abilities
+    local bought =
+    {
+        { name = 'bards',         job = xi.job.BRD, abilities = { xi.jobAbility.NIGHTINGALE, xi.jobAbility.TROUBADOUR, xi.jobAbility.MARCATO } },
+        { name = 'beastmasters',  job = xi.job.BST, abilities = { xi.jobAbility.KILLER_INSTINCT, xi.jobAbility.SPUR } },
+        { name = 'blue mages',    job = xi.job.BLU, abilities = { xi.jobAbility.EFFLUX, xi.jobAbility.DIFFUSION } },
+        { name = 'corsairs',      job = xi.job.COR, abilities = { xi.jobAbility.TRIPLE_SHOT, xi.jobAbility.RANDOM_DEAL }, gear = { { xi.slot.RANGED, xi.item.FIREFLY }, { xi.slot.AMMO, xi.item.BRONZE_BULLET } } },
+        { name = 'dancers',       job = xi.job.DNC, abilities = { xi.jobAbility.PRESTO, xi.jobAbility.NO_FOOT_RISE, xi.jobAbility.HASTE_SAMBA }, healer = true },
+        { name = 'dark knights',  job = xi.job.DRK, abilities = { xi.jobAbility.DIABOLIC_EYE, xi.jobAbility.SCARLET_DELIRIUM } },
+        { name = 'dragoons',      job = xi.job.DRG, abilities = { xi.jobAbility.SPIRIT_JUMP, xi.jobAbility.SOUL_JUMP, xi.jobAbility.ANGON, xi.jobAbility.DEEP_BREATHING }, gear = { { xi.slot.MAIN, xi.item.HARPOON } } },
+        { name = 'ninjas',        job = xi.job.NIN, abilities = { xi.jobAbility.INNIN } },
+        { name = 'paladins',      job = xi.job.PLD, abilities = { xi.jobAbility.DIVINE_EMBLEM }, level = 37 },
+        { name = 'samurai',       job = xi.job.SAM, abilities = { xi.jobAbility.HAGAKURE, xi.jobAbility.SEKKANOKI, xi.jobAbility.SENGIKORI } },
+        { name = 'scholars',      job = xi.job.SCH, abilities = { xi.jobAbility.EBULLIENCE }, healer = true, level = 35 },
+        { name = 'summoners',     job = xi.job.SMN, abilities = { xi.jobAbility.AVATARS_FAVOR, xi.jobAbility.APOGEE } },
+    }
+
+    for _, case in ipairs(bought) do
+        it(string.format('uses the abilities that are bought for %s', case.name), function()
+            local member = call(case.job, case.level or 30, case.gear)
+            if case.healer then
+                call(xi.job.WHM, 30, nil, 'Nola')
+            end
+
+            member:setRunBonuses({ abilities = case.abilities })
+
+            local used    = listen(member, 'ABILITY_USE')
+            local missing = nil
+            assert(fight(120, function()
+                missing = nil
+                for _, abilityId in ipairs(case.abilities) do
+                    if not used[abilityId] then
+                        missing = abilityId
+                    end
+                end
+
+                return missing == nil
+            end), string.format('did not use ability %d', missing or 0))
+        end)
+    end
+
+    it('swaps its HP with a healthier automaton', function()
+        local member = call(xi.job.PUP, 30)
+        member:setRunBonuses({ abilities = { xi.jobAbility.ROLE_REVERSAL } })
+        assert(fight(40, function()
+            return member:getPet() ~= nil
+        end), 'no automaton came')
+
+        local used = listen(member, 'ABILITY_USE')
+        member:setHP(1)
+        assert(fight(20, function()
+            return used[xi.jobAbility.ROLE_REVERSAL] ~= nil
+        end), 'no Role Reversal')
+    end)
+
+    it('trades finishing moves for TP', function()
+        local member = call(xi.job.DNC, 50)
+        local used   = listen(member, 'ABILITY_USE')
+        assert(fight(120, function()
+            return used[xi.jobAbility.REVERSE_FLOURISH] ~= nil
+        end), 'no Reverse Flourish')
+    end)
+
     -- Abilities from merits come at 75, and one that it never got must not stop the rest
     it('still shoots at level 75', function()
         local member = call(xi.job.RNG, 75, { { xi.slot.RANGED, xi.item.SHORTBOW }, { xi.slot.AMMO, xi.item.WOODEN_ARROW } })

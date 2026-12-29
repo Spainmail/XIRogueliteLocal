@@ -169,9 +169,10 @@ xi.job_utils.dragoon.abilityCheckDeepBreathing = function(player, target, abilit
 end
 
 xi.job_utils.dragoon.abilityCheckAngon = function(player, target, ability)
-    local id = player:getEquipID(xi.slot.AMMO)
-
-    if id == xi.item.ANGON then
+    if
+        not xi.settings.map.CONSUME_JOB_ITEMS or
+        player:getEquipID(xi.slot.AMMO) == xi.item.ANGON
+    then
         return 0, 0
     else
         return xi.msg.basic.CANNOT_PERFORM, 0
@@ -504,7 +505,9 @@ xi.job_utils.dragoon.useAngon = function(player, target, ability)
     end
 
     target:updateClaim(player)
-    player:removeAmmo(1)
+    if xi.settings.map.CONSUME_JOB_ITEMS then
+        player:removeAmmo(1)
+    end
 
     return xi.effect.DEFENSE_DOWN
 end

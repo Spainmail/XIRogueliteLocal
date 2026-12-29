@@ -914,6 +914,10 @@ describe('Roguelite run', function()
         player:addItem(xi.item.BRONZE_AXE) -- Owned before, so it stays
         start()
 
+        -- They would wear what an enemy drops
+        local chance = xi.roguelite.enemyAccessoryChance
+        xi.roguelite.enemyAccessoryChance = 0
+
         for _ = 1, 2 do
             local party = player:getPartyWithTrusts()
             assert(#party == 3, 'the companions are missing')
@@ -931,6 +935,8 @@ describe('Roguelite run', function()
                 wait(12)
             end
         end
+
+        xi.roguelite.enemyAccessoryChance = chance
 
         local party = player:getPartyWithTrusts()
         xi.roguelite.endRun(player)

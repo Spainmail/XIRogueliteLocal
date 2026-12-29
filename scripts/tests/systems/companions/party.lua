@@ -149,6 +149,13 @@ describe('Companion party', function()
         player.entities:moveTo(mob:getID())
     end)
 
+    it('shows nobody as a new adventurer', function()
+        call(make('Aldo', xi.job.WHM, 75))
+        pass(3)
+        expectEqual(false, player:getNewPlayer(), 'the player')
+        expectEqual(false, members()[1]:getNewPlayer(), 'the companion')
+    end)
+
     it('joins with its own name, jobs and level', function()
         local companion = make('Mira', xi.job.WHM, 40)
         player:setCompanionJobs(companion.id, xi.job.WHM, xi.job.BLM)

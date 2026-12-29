@@ -15180,6 +15180,38 @@ void CLuaBaseEntity::doWildCard(CLuaBaseEntity* PEntity, uint8 total)
 }
 
 /************************************************************************
+ *  Function: shortenRecast()
+ *  Purpose : Takes a part off the time that is left of a cooldown
+ *  Example : target:shortenRecast(xi.recast.ABILITY, xi.recastID.SPECIAL, 50)
+ *  Notes   : Used by Cutting Cards
+ ************************************************************************/
+
+void CLuaBaseEntity::shortenRecast(const uint8 rType, const uint16 recastID, const uint8 percent)
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (!PChar)
+    {
+        return;
+    }
+
+    const auto  type    = static_cast<xi::RecastType>(rType);
+    const auto  id      = static_cast<xi::Recast>(recastID);
+    const auto* PRecast = PChar->PRecastContainer->GetRecast(type, id);
+    if (!PRecast)
+    {
+        return;
+    }
+
+    const auto left = PRecast->TimeStamp + PRecast->RecastTime - timer::now();
+    if (left > 0s)
+    {
+        PChar->PRecastContainer->Del(type, id);
+        PChar->PRecastContainer->Add(type, id, left * (100 - std::min<uint8>(percent, 100)) / 100);
+        PChar->pushPacket<GP_SERV_COMMAND_ABIL_RECAST>(PChar);
+    }
+}
+
+/************************************************************************
  *  Function: doRandomDeal()
  *  Purpose : Executes the Random Deal job ability
  *  Example : player:doRandomDeal(target)
@@ -21902,6 +21934,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("hasAllLatentsActive", CLuaBaseEntity::hasAllLatentsActive);
 
     SOL_REGISTER("doWildCard", CLuaBaseEntity::doWildCard);
+    SOL_REGISTER("shortenRecast", CLuaBaseEntity::shortenRecast);
     SOL_REGISTER("doRandomDeal", CLuaBaseEntity::doRandomDeal);
     SOL_REGISTER("hasBustEffect", CLuaBaseEntity::hasBustEffect);
     SOL_REGISTER("numBustEffects", CLuaBaseEntity::numBustEffects);

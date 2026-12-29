@@ -15,7 +15,12 @@ abilityObject.onAbilityCheck = function(player, target, ability)
 end
 
 abilityObject.onUseAbility = function(player, target, ability)
-    target:addStatusEffect(xi.effect.GRAND_PAS, { power = 19, duration = 30, origin = player, tick = 1 })
+    player:resetRecast(xi.recast.ABILITY, xi.recastID.FLOURISHES_I)
+    player:resetRecast(xi.recast.ABILITY, xi.recastID.FLOURISHES_II)
+    player:resetRecast(xi.recast.ABILITY, xi.recastID.FLOURISHES_III)
+
+    -- For three flourishes
+    target:addStatusEffect(xi.effect.GRAND_PAS, { power = 3, duration = 30, origin = player })
 end
 
 return abilityObject

@@ -17,6 +17,9 @@ values:
   quickdraw:       195
   random_deal:     196
   activate:        205
+  flourishes_i:    221
+  flourishes_ii:   222
+  flourishes_iii:  226
   stratagem:       231
   special2:        254 # Level 96 1HR abilities
   mount:           256

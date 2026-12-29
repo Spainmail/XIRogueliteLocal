@@ -1947,6 +1947,21 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
                 baseChargeTime = 0s;
             }
         }
+        else if (PAbility->getRecastId() == xi::Recast::FlourishesI || PAbility->getRecastId() == xi::Recast::FlourishesIi || PAbility->getRecastId() == xi::Recast::FlourishesIii)
+        {
+            if (this->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::GrandPas))
+            {
+                action.recast = 0s;
+            }
+        }
+        else if (PAbility->getRecastId() == xi::Recast::Sic || PAbility->getID() == xi::JobAbility::CallBeast)
+        {
+            if (this->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Unleash))
+            {
+                action.recast  = 0s;
+                baseChargeTime = 0s;
+            }
+        }
         else if (PAbility->getRecastId() == xi::Recast::BloodPactRage || PAbility->getRecastId() == xi::Recast::BloodPactWard)
         {
             uint16 favorReduction          = 0;

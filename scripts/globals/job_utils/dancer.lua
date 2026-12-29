@@ -134,6 +134,26 @@ local function setFinishingMoves(player, numMoves)
     end
 end
 
+-- Grand Pas needs no finishing moves. Its flourishes act as if five were there.
+local function getFinishingMoves(player)
+    local finishingEffect = player:getStatusEffect(xi.effect.FINISHING_MOVE_1)
+    local numMoves        = finishingEffect and finishingEffect:getPower() or 0
+
+    return player:hasStatusEffect(xi.effect.GRAND_PAS) and math.max(numMoves, 5) or numMoves
+end
+
+-- Grand Pas ends with its third flourish
+local function spendFinishingMoves(player, numMoves)
+    local grandPas = player:getStatusEffect(xi.effect.GRAND_PAS)
+    if not grandPas then
+        setFinishingMoves(player, getFinishingMoves(player) - numMoves)
+    elseif grandPas:getPower() > 1 then
+        grandPas:setPower(grandPas:getPower() - 1)
+    else
+        player:delStatusEffect(xi.effect.GRAND_PAS)
+    end
+end
+
 local function getStepAnimation(weaponSkillType)
     if weaponSkillType <= 12 then
         return animationTable[weaponSkillType][1]
@@ -191,13 +211,7 @@ xi.job_utils.dancer.checkFlourishAbility = function(player, target, ability, com
     end
 
     -- Finishing Move check.
-    local numFinishingMoves = 0
-    local flourishEffect = player:getStatusEffect(xi.effect.FINISHING_MOVE_1)
-    if flourishEffect then
-        numFinishingMoves = flourishEffect:getPower()
-    end
-
-    if numFinishingMoves >= minimumCost then
+    if getFinishingMoves(player) >= minimumCost then
         return 0, 0
     else
         return xi.msg.basic.NO_FINISHINGMOVES, 0
@@ -359,33 +373,33 @@ xi.job_utils.dancer.useReverseFlourishAbility = function(player, target, ability
     local reverseFlourishBonus = player:getJobPointLevel(xi.jp.FLOURISH_II_EFFECT)
     local numMerits            = player:getMerit(xi.merit.REVERSE_FLOURISH_EFFECT)
     local gearMod              = player:getMod(xi.mod.REVERSE_FLOURISH_EFFECT)
-    local numMoves             = player:getStatusEffect(xi.effect.FINISHING_MOVE_1):getPower()
+    local numMoves             = getFinishingMoves(player)
     local tpGained             = 0
 
     local usedMoves = math.min(numMoves, 5)
     tpGained = (95 + reverseFlourishBonus) * usedMoves + (5 + gearMod) * usedMoves ^ 2 + 30 * numMerits
 
     player:addTP(tpGained)
-    setFinishingMoves(player, numMoves - usedMoves)
+    spendFinishingMoves(player, usedMoves)
 
     return tpGained
 end
 
 xi.job_utils.dancer.useAnimatedFlourishAbility = function(player, target, ability, action)
     local jpBonusVE = player:getJobPointLevel(xi.jp.FLOURISH_I_EFFECT) * 10
-    local numMoves  = player:getStatusEffect(xi.effect.FINISHING_MOVE_1):getPower()
+    local numMoves  = getFinishingMoves(player)
     local veGranted = numMoves >= 2 and 1500 or 1000
     local usedMoves = numMoves >= 2 and 2 or 1
 
     target:addEnmity(player, 0, veGranted + jpBonusVE)
-    setFinishingMoves(player, numMoves - usedMoves)
+    spendFinishingMoves(player, usedMoves)
 end
 
 xi.job_utils.dancer.useDesperateFlourishAbility = function(player, target, ability, action)
-    local numMoves  = player:getStatusEffect(xi.effect.FINISHING_MOVE_1):getPower()
+    local numMoves  = getFinishingMoves(player)
     local infoValue = actionInfo[ability:getID()][1]
 
-    setFinishingMoves(player, numMoves - 1)
+    spendFinishingMoves(player, 1)
 
     -- TODO: does PD modify the message?
     if
@@ -432,10 +446,10 @@ end
 
 -- TODO: This ability needs verification
 xi.job_utils.dancer.useViolentFlourishAbility = function(player, target, ability, action)
-    local numMoves  = player:getStatusEffect(xi.effect.FINISHING_MOVE_1):getPower()
+    local numMoves  = getFinishingMoves(player)
     local hitRate   = xi.combat.physicalHitRate.getPhysicalHitRate(player, target, 100, xi.attackAnimation.RIGHT_ATTACK, false)
     local infoValue = actionInfo[ability:getID()][1]
-    setFinishingMoves(player, numMoves - 1)
+    spendFinishingMoves(player, 1)
 
     if
         math.randomFloat(0, 1) <= hitRate or
@@ -498,15 +512,15 @@ end
 
 xi.job_utils.dancer.useBuildingFlourishAbility = function(player, target, ability)
     local flourishMerits = player:getMerit(xi.merit.BUILDING_FLOURISH_EFFECT)
-    local availableMoves = player:getStatusEffect(xi.effect.FINISHING_MOVE_1):getPower()
+    local availableMoves = getFinishingMoves(player)
     local power          = utils.clamp(availableMoves, 0, 3)
 
     player:addStatusEffect(xi.effect.BUILDING_FLOURISH, { power = power, duration = 60, origin = player, subPower = flourishMerits })
-    setFinishingMoves(player, availableMoves - power)
+    spendFinishingMoves(player, power)
 end
 
 xi.job_utils.dancer.useWildFlourishAbility = function(player, target, ability, action)
-    local numMoves  = player:getStatusEffect(xi.effect.FINISHING_MOVE_1):getPower()
+    local numMoves  = getFinishingMoves(player)
     local infoValue = actionInfo[ability:getID()][1]
 
     -- TODO: Wild Flourish can miss
@@ -522,7 +536,7 @@ xi.job_utils.dancer.useWildFlourishAbility = function(player, target, ability, a
 
     action:setAnimation(target:getID(), getFlourishAnimation(player:getWeaponSkillType(xi.slot.MAIN)))
     action:info(target:getID(), infoValue)
-    setFinishingMoves(player, numMoves - 2)
+    spendFinishingMoves(player, 2)
 
     return 0
 end

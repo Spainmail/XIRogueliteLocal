@@ -194,6 +194,10 @@ xi.job_utils.beastmaster.getCharmChance = function(charmer, target, includeMods)
     local dCHR = charmer:getStat(xi.mod.CHR) - target:getStat(xi.mod.CHR)
     charmChance = charmChance + dCHR
 
+    if includeMods and charmer:hasStatusEffect(xi.effect.UNLEASH) and charmChance > 0 then
+        return 95
+    end
+
     return utils.clamp(charmChance, 0, 95)
 end
 
@@ -659,7 +663,8 @@ xi.job_utils.beastmaster.useReward = function(player, target, ability, action)
 end
 
 xi.job_utils.beastmaster.useUnleash = function(player, target, ability)
-    player:addStatusEffect(xi.effect.UNLEASH, { power = 9, duration = 60, origin = player })
+    player:resetRecast(xi.recast.ABILITY, xi.recastID.SIC)
+    player:addStatusEffect(xi.effect.UNLEASH, { duration = 60, origin = player, tick = 3 })
 
     return xi.effect.UNLEASH
 end

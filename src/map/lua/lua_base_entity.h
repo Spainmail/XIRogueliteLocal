@@ -760,6 +760,7 @@ public:
     auto hasAllLatentsActive(uint8 slot) -> bool;
 
     void doWildCard(CLuaBaseEntity* PEntity, uint8 total);
+    void shortenRecast(uint8 rType, uint16 recastID, uint8 percent);
     auto doRandomDeal(CLuaBaseEntity* PTarget) -> bool;
     auto hasBustEffect(uint16 id) -> bool; // Checks to see if a character has a specified busted corsair roll
     auto numBustEffects() -> uint8;        // Gets the number of bust effects on the player

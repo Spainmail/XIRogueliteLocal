@@ -1152,6 +1152,11 @@ end
 xi.job_utils.corsair.useCuttingCards = function(caster, target, ability, action)
     local total = math.randomInt(1, 6)
 
+    -- Percent off the time that is left of both special abilities: https://www.bg-wiki.com/ffxi/Cutting_Cards
+    local percent = ({ 5, 10, 20, 30, 40, 50 })[total]
+    target:shortenRecast(xi.recast.ABILITY, xi.recastID.SPECIAL, percent)
+    target:shortenRecast(xi.recast.ABILITY, xi.recastID.SPECIAL2, percent)
+
     ability:setMsg(xi.msg.basic.USES_JA)
     action:setAnimation(target:getID(), 320 + total)
 

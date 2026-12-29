@@ -3223,6 +3223,14 @@ end
 function CBaseEntity:doWildCard(PEntity, total)
 end
 
+---Takes percent off the time that is left of a cooldown
+---@param rType integer
+---@param recastID integer
+---@param percent integer
+---@return nil
+function CBaseEntity:shortenRecast(rType, recastID, percent)
+end
+
 ---@nodiscard
 ---@param PTarget CBaseEntity
 ---@return boolean

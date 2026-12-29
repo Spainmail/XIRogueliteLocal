@@ -1530,6 +1530,32 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
                 PChar->updatemask |= UPDATE_HP;
             }
         }
+        else if (enspell == ENSPELL_SOUL_ENSLAVEMENT)
+        {
+            // Slower weapons drain more, and the other hits of a round less: https://www.bg-wiki.com/ffxi/Soul_Enslavement
+            // The wiki measured a few delays only, the numbers between them are a guess.
+            const auto  firstHit = 65.0f + 1.17f * weapon->getBaseDelay();
+            const int16 limit    = [&]
+            {
+                if (isFirstSwing)
+                {
+                    return static_cast<int16>(firstHit);
+                }
+
+                return static_cast<int16>(firstHit * 0.6f);
+            }();
+
+            const int16 drained = std::min<int16>(limit, PDefender->health.tp);
+            if (drained > 0)
+            {
+                PDefender->addTP(-drained);
+                PAttacker->addTP(drained);
+
+                Action->additionalEffect = ActionProcAddEffect::TPDrain;
+                Action->addEffectMessage = xi::MsgBasic::AddEffectTpDrain;
+                Action->addEffectParam   = drained;
+            }
+        }
         else if (PAttacker->StatusEffectContainer->GetActiveRuneCount() > 0) // Rune Enhancement enspell damage, takes priority over all but blood weapon.
         {
             xi::StatusEffect highestRuneEffect = PAttacker->StatusEffectContainer->GetHighestRuneEffect();

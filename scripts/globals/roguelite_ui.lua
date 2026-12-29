@@ -159,7 +159,7 @@ local function describeObjectives(add, player, run, left)
             local amount          = objective.needed or left[id] and #left[id] or 0
             local isTracked       = run.tracked and run.tracked.visit == run.visit and run.tracked.id == id
             local distance, point = xi.roguelite.findNearest(player, left[id])
-            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, distance or 0, point or '', id, isTracked and 1 or 0)
+            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, distance or 0, point or '', id, isTracked and 1 or 0, objective.failed and 1 or 0)
         end
     end
 end

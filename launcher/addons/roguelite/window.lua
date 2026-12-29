@@ -165,9 +165,14 @@ local function render_objectives(state, width, send, now)
 
     for _, objective in ipairs(state.objectives) do
         local is_side = objective.points > 0;
-        imgui.TextColored(objective.done and colors.dim or colors.text, (is_side and 'Side: ' or '') .. objective.text);
+        local is_over = objective.done or objective.failed;
+        wrapped_text(is_over and colors.dim or colors.text, (is_side and 'Side: ' or '') .. objective.text, width - imgui.CalcTextSize('On map  '));
         if (objective.done) then
             right_text(colors.good, 'Done', width);
+        elseif (objective.failed) then
+            right_text(colors.dim, 'Failed', width);
+        elseif (objective.left == 0 and is_side) then
+            imgui.TextColored(colors.dim, ('  %d job points'):format(objective.points)); -- Nothing to look for
         elseif (objective.left > 0) then
             local label         = objective.tracked and 'On map' or 'Map';
             local label_width   = imgui.CalcTextSize(label);

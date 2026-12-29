@@ -96,7 +96,7 @@ function protocol.parse(text)
             state.points, state.merits, state.exp = f[2], f[3], f[4];
         end,
         objective = function (f)
-            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7], id = f[8], tracked = f[9] == 1 });
+            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7], id = f[8], tracked = f[9] == 1, failed = f[10] == 1 });
         end,
         chest = function (f)
             table.insert(state.chests, { index = f[2], options = {} });

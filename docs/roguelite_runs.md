@@ -89,17 +89,20 @@ A piece belongs to the whole party until the run ends, and several members can w
 
 The launcher loads an Ashita add-on with the game, which shows the zone, its objectives, chests and boons.
 Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures and
-mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, and `!run wear` for
-the armor of companions. It works beside the menus of the crystal and the chest. It can be made small with its button
+mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, `!run wear` for the
+armor of companions, `!run track` for the map and `!run finish` after the results. It works beside the menus of the crystal and the chest. It can be made small with its button
 or `/roguelite`, but not closed or moved off the screen.
 
-Each chest has a window of its own for its boons. Several can be open at once, and each can be made small to choose
-later. Chests that are left behind are lost, and the window warns about them before it leaves the zone. "Permanent
+Each chest has a window of its own for its boons. It opens by itself, and again when the player touches the chest
+(`xi.roguelite.showChest`). Several can be open at once, and each can be made small to choose later. Chests that are left behind are lost, and the window warns about them before it leaves the zone. "Permanent
 boons" are the merit upgrades from the launcher.
 
 "Party Equipment" opens a window with what each companion wears, laid out like the equipment menu of the game and with
 its icons. A click on a slot for armor lists what was found for it and fits, and a click on a piece puts it on. The
-player's own armor is in the menu of the game.
+player's own armor is in the menu of the game. "Found armor" in the run window only has the pieces from this zone.
+
+"Map" beside an objective shows its nearest enemy with the marker of the wide scan, on the map and the compass of the
+game. There is only one marker. At the end, the results take the place of the window until the player clicks "Finish".
 
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It

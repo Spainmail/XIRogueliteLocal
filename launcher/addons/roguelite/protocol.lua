@@ -11,7 +11,7 @@ local protocol = {
 };
 
 -- xi.roguelite.state in scripts/globals/roguelite.lua
-protocol.state = { TRAVEL = 1, FIGHT = 2, CLEARED = 3 };
+protocol.state = { TRAVEL = 1, FIGHT = 2, CLEARED = 3, RESULTS = 4 };
 
 --[[
 * Returns the bytes of a packet that says a command such as "!run next", as if the player had typed it.
@@ -79,6 +79,12 @@ function protocol.parse(text)
         banner = function (f)
             state.banner = tostring(f[2]);
         end,
+        show = function (f)
+            state.show = f[2];
+        end,
+        results = function (f)
+            state.results = { won = f[2] == 1, cleared = f[3], zones = f[4], points = f[5], merits = f[6], kills = f[7], seconds = f[8] };
+        end,
         idle = function (f)
             state.idle, state.party, state.starting = true, tostring(f[2]), f[3] == 1;
         end,
@@ -90,7 +96,7 @@ function protocol.parse(text)
             state.points, state.merits, state.exp = f[2], f[3], f[4];
         end,
         objective = function (f)
-            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7] });
+            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7], id = f[8], tracked = f[9] == 1, failed = f[10] == 1 });
         end,
         chest = function (f)
             table.insert(state.chests, { index = f[2], options = {} });
@@ -102,7 +108,7 @@ function protocol.parse(text)
             table.insert(state.gear_chests, { index = f[2], pieces = f[3] });
         end,
         armor = function (f)
-            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5] });
+            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5], is_new = f[6] == 1 });
         end,
         companion = function (f)
             local fits = {};

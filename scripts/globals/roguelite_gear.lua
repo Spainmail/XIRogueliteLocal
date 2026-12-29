@@ -522,6 +522,12 @@ xi.roguelite.fillBag = function(player, run)
                 player:printToPlayer(string.format('%s waits until your bag has room, without another one that is Rare.', entry.name), xi.msg.channel.SYSTEM_3)
             end
         end
+
+        -- The player wore it before the smith changed it
+        if entry.wearIn and entry.inBag then
+            player:equipItem(entry.item, xi.inv.INVENTORY, entry.wearIn)
+            entry.wearIn = nil
+        end
     end
 end
 

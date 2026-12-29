@@ -172,6 +172,7 @@ describe('Roguelite shop', function()
             local before = player:getGil()
             assert(xi.roguelite.rerollFound(player, run, vest), 'no new augments')
             assert(before - player:getGil() == prices.reroll * 2 ^ i, string.format('paid %d', before - player:getGil()))
+            wait(2)
             assert(#vest.augments == 1, string.format('%d augments', #vest.augments))
             for _, member in ipairs({ player, companion }) do
                 local worn   = assert(member:getEquippedItem(xi.slot.BODY), 'wears nothing')
@@ -194,6 +195,7 @@ describe('Roguelite shop', function()
         assert(xi.roguelite.upgradeFound(player, run, ring), 'not upgraded')
         assert(ring.item == xi.item.LEATHER_RING_P1 and ring.text == 'DEF:2', ring.text)
         assert(player:getGil() == 5000 - prices.upgradeToHQ, 'wrong price')
+        wait(2)
         assert(player:getEquipID(xi.slot.RING2) == ring.item and not player:hasItem(xi.item.LEATHER_RING), 'the player has the old one')
 
         -- An enemy can have dropped another ring, which takes the first finger

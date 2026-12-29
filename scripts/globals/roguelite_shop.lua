@@ -254,17 +254,16 @@ local function changeFound(player, run, entry, changes)
         entry[key] = value
     end
 
-    entry.waits = nil
-    entry.rated = {}
-    xi.roguelite.fillBag(player, run)
+    -- The player gets it with the next tick. The game could mix it up with the old one, which had the same place in the bag.
+    entry.waits  = nil
+    entry.rated  = {}
+    entry.wearIn = wearers[player:getID()]
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
         local slot = wearers[member:getID()]
         if slot and member:isCompanion() then
             entry.rated[member:getID()] = true
             xi.roguelite.wearFound(member, run, entry, slot)
-        elseif slot and entry.inBag then
-            member:equipItem(entry.item, xi.inv.INVENTORY, slot)
         end
     end
 

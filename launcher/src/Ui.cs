@@ -405,10 +405,13 @@ namespace Roguelite
     class Bar : Control
     {
         double value;
+        bool ready;
         int busy;
         readonly Timer timer = new Timer { Interval = 60 };
         public Bar() { SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint, true); timer.Tick += (_, e) => { busy++; Invalidate(); }; }
         public double Value { set { if (Math.Abs(this.value - value) < 0.002 && value != 0) return; this.value = value; timer.Enabled = value < 0; Invalidate(); } }
+        /// <summary>Full and golden while there is no work: the game can be played.</summary>
+        public bool Ready { set { if (ready == value) return; ready = value; Invalidate(); } }
 
         protected override void OnPaint(PaintEventArgs e)
         {
@@ -416,7 +419,11 @@ namespace Roguelite
             Sky.Draw(g, this);
             var all = new RectangleF(0.5f, 0.5f, Width - 2, Height - 2);
             Look.Fill(g, all, Height / 2f, Color.FromArgb(120, 24, 42, 84), Color.FromArgb(120, 70, 96, 146), Color.FromArgb(210, 222, 240));
-            if (value == 0) return;
+            if (value == 0)
+            {
+                if (ready) Look.Fill(g, all, Height / 2f, Color.FromArgb(255, 238, 168), Color.FromArgb(214, 158, 42), Look.White);
+                return;
+            }
             var wide = value < 0 ? all.Width * 0.18f : Math.Max(all.Height, all.Width * (float)Math.Min(1, value));
             var from = value < 0 ? (all.Width - wide) * (float)(0.5 - 0.5 * Math.Cos(busy * 0.09)) : 0;
             Look.Fill(g, new RectangleF(all.X + from, all.Y, wide, all.Height), Height / 2f, Color.FromArgb(226, 244, 255), Color.FromArgb(96, 164, 220), Look.White);

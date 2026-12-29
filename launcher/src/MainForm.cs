@@ -89,6 +89,7 @@ namespace Roguelite
         /// <summary>Reads what the visible page shows. Cheap, and only for the page in front.</summary>
         void Fresh()
         {
+            bar.Ready = work == null && world.Ready;
             if (page == "PLAY") FreshPlay();
             else if (page == "SETUP") FreshSetup();
             else if (page == "ADD-ONS") FreshAddons();

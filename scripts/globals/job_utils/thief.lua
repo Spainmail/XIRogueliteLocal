@@ -352,7 +352,9 @@ xi.job_utils.thief.useMug = function(player, target, ability, action)
     local thfLevel = utils.getActiveJobLevel(player, xi.job.THF)
     local gil      = 0
     -- TODO: Need to verify if there's a message associated with this
-    local jpValue = player:getJobPointLevel(xi.jp.MUG_EFFECT)
+    local jpValue  = player:getJobPointLevel(xi.jp.MUG_EFFECT)
+    local runOwner = GetPlayerByID(target:getLocalVar('RogueliteRun'))
+    local run      = runOwner and xi.roguelite.runs[runOwner:getID()]
 
     if jpValue > 0 and player:getMainJob() == xi.job.THF then
         local hpSteal = ((player:getStat(xi.mod.AGI) + player:getStat(xi.mod.DEX)) * jpValue) * 0.05
@@ -386,7 +388,8 @@ xi.job_utils.thief.useMug = function(player, target, ability, action)
             gil = fatpurse
         end
 
-        if gil > purse then
+        -- Enemies of a run carry nothing else, so all of it is taken
+        if run or gil > purse then
             gil = purse
         end
 
@@ -395,8 +398,15 @@ xi.job_utils.thief.useMug = function(player, target, ability, action)
         else
             gil = math.floor(gil * (1 + player:getMod(xi.mod.MUG_EFFECT) + player:getLocalVar(xi.roguelite.jobBonusVar.MUG_GIL) / 100))
 
-            player:addGil(gil)
-            target:setMobMod(xi.mobMod.MUG_GIL, target:getMobMod(xi.mobMod.MUG_GIL) - gil)
+            if run then
+                xi.roguelite.earnGil(runOwner, run, gil)
+                purse = 0
+            else
+                player:addGil(gil)
+                purse = purse - gil
+            end
+
+            target:setMobMod(xi.mobMod.MUG_GIL, purse)
             ability:setMsg(xi.msg.basic.MUG_SUCCESS)
         end
     else

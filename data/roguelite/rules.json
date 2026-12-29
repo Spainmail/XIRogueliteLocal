@@ -383,7 +383,7 @@
         {
           "id": "extra_gil",
           "name": "Extra gil",
-          "text": "More gil at the start of the run. The amount is not settled yet.",
+          "text": "1,000 gil at the start of the run.",
           "prices": [25]
         },
         {

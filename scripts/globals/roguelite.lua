@@ -8,6 +8,7 @@ require('scripts/globals/roguelite_job_bonuses')
 require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_chests')
+require('scripts/globals/roguelite_shop')
 require('scripts/globals/roguelite_ui')
 require('scripts/globals/roguelite_bonus')
 -----------------------------------
@@ -46,6 +47,8 @@ local arrivalTicks     = 4 -- Companions follow a little after the player
 local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
+local sellerLook       = 82 -- A moogle
+local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
 local resultsBind      = 24 * 60 * 60 -- Seconds, much longer than anyone reads
@@ -222,6 +225,32 @@ local function findPlace(mob, enemy)
     return { x = x, y = y, z = z }
 end
 
+-- What the party has and what waits in a chest, because each accessory is found once
+local function getKnownGear(run)
+    local known = { unpack(run.found) }
+    for _, chest in ipairs(run.gearChests) do
+        for _, entry in ipairs(chest.visit == run.visit and not chest.taken and chest.pieces or {}) do
+            table.insert(known, entry)
+        end
+    end
+
+    for _, entry in ipairs(run.shop and run.shop.visit == run.visit and run.shop.stock or {}) do
+        table.insert(known, entry)
+    end
+
+    return known
+end
+
+-- Everyone gets it with the next tick, or after the fight
+---@param player CBaseEntity
+---@param run table
+---@param entry table
+xi.roguelite.findGear = function(player, run, entry)
+    entry.visit = run.visit
+    table.insert(run.found, entry)
+    player:printToPlayer(string.format('Your party finds %s.', xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+end
+
 local function spawnEnemy(player, enemy)
     local room    = player:getInstance() or player:getZone()
     local x, y, z = unpack(enemy.spot)
@@ -257,6 +286,7 @@ local function spawnEnemy(player, enemy)
     mob:setLocalVar(groupVar, enemy.group)
     mob:setMobMod(xi.mobMod.NO_DROPS, 1)
     mob:setMobMod(xi.mobMod.GIL_MAX, -1)
+    mob:setMobMod(xi.mobMod.MUG_GIL, xi.roguelite.gil.mug)
     mob:setMobMod(xi.mobMod.NO_DESPAWN, 1)
     mob:setMobMod(xi.mobMod.NO_LINK, 1)
     mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
@@ -283,6 +313,16 @@ local function spawnEnemy(player, enemy)
 
         run.kills = run.kills + 1
         payPoints(owner, run, xi.roguelite.pointsPerKill)
+        xi.roguelite.earnEnemyGil(owner, run)
+        if enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.gil.foodChance then
+            xi.roguelite.dropFood(owner)
+        end
+
+        local isLucky = enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.enemyAccessoryChance
+        local dropped = isLucky and xi.roguelite.rollAccessory(getMembers(owner), getKnownGear(run))
+        if dropped then
+            xi.roguelite.findGear(owner, run, dropped)
+        end
 
         local objective = run.objectives[enemy.group]
         if objective and objective.needed then
@@ -326,6 +366,7 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
 
     return spawnEnemy(player,
     {
+        canDrop  = true,
         area     = area,
         zone     = kind.zone,
         template = kind.template,
@@ -719,6 +760,7 @@ local function closeRun(player)
     xi.roguelite.offers[player:getID()] = 'again'
     player:setCharVar(roomVar, 0)
     player:setLocalVar(closedVar, 0)
+    xi.roguelite.returnGil(player)
 end
 
 -- The run window sends this with its button, and the menu for players without it does the same
@@ -1087,6 +1129,8 @@ local function clearRoom(player, run)
 
     if run.room >= #run.plans then
         xi.roguelite.showBanner(player, 'RUN COMPLETE!')
+    else
+        player:printToPlayer(string.format('%d gil for completing the zone.', xi.roguelite.earnGil(player, run, xi.roguelite.gil.room[room.type])), xi.msg.channel.SYSTEM_3)
     end
 
     player:printToPlayer(string.format('Zone %d of %d is completed! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
@@ -1214,7 +1258,12 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
         chest.npc = nil
     end
 
-    chest.taken            = true
+    chest.taken = true
+    if upgrade == xi.roguelite.gilBoon then
+        player:printToPlayer(string.format('Your party gains %d gil.', xi.roguelite.earnGil(player, run, xi.roguelite.gil.boon)), xi.msg.channel.SYSTEM_3)
+        return true
+    end
+
     run.copies[upgrade.id] = (run.copies[upgrade.id] or 0) + 1
 
     for _, member in ipairs(getMembers(player)) do
@@ -1229,6 +1278,19 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
     return true
 end
 
+-- The boons, and gil in place of one while there is still a shop to come
+---@param run table
+---@param chest table
+---@return table[]
+xi.roguelite.getOptions = function(run, chest)
+    local options = { unpack(chest.options) }
+    if run.room < #run.plans then
+        table.insert(options, xi.roguelite.gilBoon)
+    end
+
+    return options
+end
+
 -- What the run window does with a click on an option
 ---@param player CBaseEntity
 ---@param chestIndex integer
@@ -1237,7 +1299,7 @@ end
 xi.roguelite.pickUpgrade = function(player, chestIndex, optionIndex)
     local run     = xi.roguelite.runs[player:getID()]
     local chest   = run and run.chests[chestIndex]
-    local upgrade = chest and chest.options[optionIndex]
+    local upgrade = chest and xi.roguelite.getOptions(run, chest)[optionIndex]
     if not upgrade then
         return false
     end
@@ -1276,7 +1338,7 @@ xi.roguelite.openChest = function(player, chest)
         },
     }
 
-    for _, upgrade in ipairs(chest.options) do
+    for _, upgrade in ipairs(xi.roguelite.getOptions(run, chest)) do
         player:printToPlayer(string.format('%s: %s.', upgrade.name, upgrade.text), xi.msg.channel.SYSTEM_3)
         table.insert(options,
         {
@@ -1391,9 +1453,7 @@ xi.roguelite.openGearChest = function(player, chest)
     chest.npc:setStatus(xi.status.DISAPPEAR)
 
     for _, entry in ipairs(chest.pieces) do
-        entry.visit = run.visit
-        table.insert(run.found, entry)
-        player:printToPlayer(string.format('Your party finds %s.', xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+        xi.roguelite.findGear(player, run, entry)
     end
 
     xi.roguelite.rateFound(player, run)
@@ -1419,14 +1479,7 @@ local function placeGearChest(player, run, spot, armor, accessories)
         return false
     end
 
-    -- Each accessory is there once, so those in other chests count too
-    local known = { unpack(run.found) }
-    for _, other in ipairs(run.gearChests) do
-        for _, entry in ipairs(other.visit == run.visit and not other.taken and other.pieces or {}) do
-            table.insert(known, entry)
-        end
-    end
-
+    local known = getKnownGear(run)
     for _ = 1, accessories do
         local entry = xi.roguelite.rollAccessory(members, known)
         if entry then
@@ -1530,7 +1583,7 @@ local function payExp(player, run)
 
     -- Nothing opens by itself, because players are still pressing buttons from the fight
     local isLast  = run.room >= #run.plans
-    local spots   = getSpots(player, 3)
+    local spots   = getSpots(player, isLast and 3 or 5)
     local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.armorPerChest, xi.roguelite.accessoriesPerChest)
     run.roomChest = placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
     if run.extraOption == run.visit then
@@ -1547,6 +1600,34 @@ local function payExp(player, run)
         end,
     }, spots[2])
     player:printToPlayer(string.format('%s appear beside you. Touch the crystal when you are ready to leave.', hasGear and 'A boon chest, a gear chest and a crystal' or 'A boon chest and a crystal'), xi.msg.channel.SYSTEM_3)
+
+    if isLast then
+        return
+    end
+
+    local visit = run.visit
+    xi.roguelite.stockShop(player, run, getKnownGear(run))
+    placeNpc(player,
+    {
+        name       = 'Run_Gear_Seller',
+        packetName = 'Gear Seller',
+        look       = sellerLook,
+        onTrigger  = function(playerArg)
+            xi.roguelite.openSeller(playerArg, visit)
+        end,
+    }, spots[4])
+
+    placeNpc(player,
+    {
+        name       = 'Run_Gear_Smith',
+        packetName = 'Gear Smith',
+        look       = smithLook,
+        onTrigger  = function(playerArg)
+            xi.roguelite.openSmith(playerArg, visit)
+        end,
+    }, spots[5])
+
+    player:printToPlayer(string.format('A gear seller and a gear smith are here too. You have %d gil, and it is lost after the run.', player:getGil()), xi.msg.channel.SYSTEM_3)
 end
 
 -- Whoever enters a passage out of the room is put back, and whoever falls through a hole
@@ -1617,6 +1698,7 @@ local function checkObjectives(player, run, left)
                 clearRoom(player, run)
             else
                 payPoints(player, run, objective.points)
+                xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
                 for _, member in ipairs(getMembers(player)) do
                     member:addExp(objective.exp)
                 end
@@ -1789,6 +1871,7 @@ xi.roguelite.start = function(player, companions)
         earlyChest = player:useRogueliteUpgrade('early_chest'),
         copies     = {}, -- Of the upgrades from chests, by id
         chests     = {},
+        gilPart    = 0, -- Less than one gil, see roguelite_shop.lua
         kits       = {}, -- Who has their starting gear, by character id
         gearChests = {},
         found      = {}, -- Gear for the whole party, see roguelite_gear.lua
@@ -1821,6 +1904,7 @@ xi.roguelite.start = function(player, companions)
     xi.roguelite.runs[player:getID()]   = run
     xi.roguelite.offers[player:getID()] = nil
     player:setCharVar(roomVar, run.room)
+    xi.roguelite.putGilAside(player, player:useRogueliteUpgrade('extra_gil') and xi.roguelite.gil.start or 0)
     player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
     xi.roguelite.updateWindow(player, run, {})
 
@@ -1915,6 +1999,10 @@ xi.roguelite.onGameIn = function(player, zoning)
         xi.roguelite.runs[player:getID()] = nil
         if not zoning then
             xi.roguelite.offers[player:getID()] = 'login'
+
+            -- They left during the results
+            xi.roguelite.takeKit(player)
+            xi.roguelite.returnGil(player)
         elseif xi.roguelite.offers[player:getID()] == 'again' then
             resetLevels(player, homeTicks)
         end

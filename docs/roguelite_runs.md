@@ -15,6 +15,7 @@ close the game. Only `!run start` opens it at other times.
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run gear` | Changes what companions wear of the gear you found. The crystal offers it too |
+| `!run traits` | Tells the traits of the party with their ranks. Each bought bonus of a trait is a rank. The game itself can only list the names |
 | `!run end` | Ends the run and shows the results. The crystal offers this too, with everything earned kept |
 | `!run finish` | Leaves the results |
 
@@ -24,12 +25,14 @@ close the game. Only `!run start` opens it at other times.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
 - Enemies of the second and the fourth room have more HP, so that a skillchain is possible, and hit less hard in return.
-- No enemy is too weak to attack, however low its level is. Only those of the first room never attack first.
+- Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
+  Nobody is too strong for them, however low their level is. Those of the first room never attack first.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
 - Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
   player has left. Doors stay.
-- A cleared room leaves an upgrade chest, a gear chest and a crystal beside the player. None of them opens by itself.
+- A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
+  None of them opens by itself.
 - Small areas give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
   ends. What they wore before comes off at the start, and stays in the bag.
@@ -150,10 +153,26 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
   still empty on someone come first.
 - Each is found once in a run. A quarter are the HQ version if there is one. After the normal version the HQ one can
   still appear, but not the other way round. In the list, an HQ version always comes with its normal version.
+- Each ordinary enemy has a small chance to drop one (`enemyAccessoryChance`), straight into the gear of the party.
 - `lastLevel` is the highest level in the party at which a piece is still found, so that weak ones don't come up late.
   Pieces that stay good leave it out. What was found before can still be worn.
 - They have no augments to tell them from what somebody owned before, so a character variable remembers each that was
   given. Nobody gets a second one of what they own.
+
+## Gil
+
+Runs use the player's own gil. What they had before is put aside in a character variable at the start, and given back
+after the run or at the next login, so every run starts the same. What the run left is lost. All numbers are in one table, `xi.roguelite.gil` in `scripts/globals/roguelite_shop.lua`.
+
+- Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
+  starts the run with 1,000. The last room pays nothing, because there is no shop after it.
+- Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
+- Each boon chest offers gil in place of a boon, except after the last room.
+- **The gear seller** has new stock after every room: armor with its augments, accessories, a Potion and an Ether.
+  The seller buys found gear back for a tenth of its price, from everyone who has it.
+- **The gear smith** rolls all augments of a piece of armor again, for twice as much each time for the same piece. An
+  accessory can become its HQ version. Everyone who wears the piece gets the new one.
+- Ordinary enemies drop food at times, for the player only. Food and potions that are left are taken back after the run.
 
 ## The run window
 
@@ -192,6 +211,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
+| `scripts/globals/roguelite_shop.lua` | Gil, prices and the shopkeepers |
 | `scripts/globals/roguelite_accessories.lua` | Accessories, and how they are found |
 | `scripts/globals/roguelite_augments.lua` | Random augments, their numbers and odds |
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |

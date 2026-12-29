@@ -586,6 +586,12 @@ local function render_effects(state, width)
         heading('Permanent boons', width);
         wrapped_text(colors.text, table.concat(state.bought, ', '), width);
     end
+
+    -- With their ranks, which the list of the game can't show
+    if (#state.traits > 0) then
+        heading('Traits', width);
+        wrapped_text(colors.text, table.concat(state.traits, ', '), width);
+    end
 end
 
 --[[
@@ -671,6 +677,7 @@ local function render_run(state, width, items, send, now)
     render_progress(state, width);
     imgui.TextColored(colors.text, state.zone);
     right_text(colors.dim, state.kind, width);
+    imgui.TextColored(colors.title, ('Gil: %d'):format(state.gil));
     render_objectives(state, width, send, now);
     render_rewards(state, width, now);
     render_gear(state, width, items, send, now);

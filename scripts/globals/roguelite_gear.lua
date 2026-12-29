@@ -158,6 +158,7 @@ xi.roguelite.takeKit = function(member)
     end
 
     xi.roguelite.takeAccessories(member)
+    xi.roguelite.takeSupplies(member)
 
     xi.roguelite.takeFoundFromBag(member)
 
@@ -517,7 +518,9 @@ xi.roguelite.rateFound = function(player, run)
 end
 
 -- The game closes a menu after its option has run, so the next one waits a moment
-local function openLater(player, menu)
+---@param player CBaseEntity
+---@param menu table
+xi.roguelite.openLater = function(player, menu)
     player:timer(50, function(playerArg)
         playerArg:customMenu(menu)
     end)
@@ -585,7 +588,7 @@ local function openPieces(player, run, memberId, page)
         })
     end
 
-    openLater(player, { title = string.format('Gear for %s', member:getName()), options = options })
+    xi.roguelite.openLater(player, { title = string.format('Gear for %s', member:getName()), options = options })
 end
 
 -- Lets the player choose for the companions
@@ -611,5 +614,5 @@ xi.roguelite.openGear = function(player)
         end
     end
 
-    openLater(player, { title = 'Whose gear?', options = options })
+    xi.roguelite.openLater(player, { title = 'Whose gear?', options = options })
 end

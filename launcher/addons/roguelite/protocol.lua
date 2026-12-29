@@ -70,7 +70,7 @@ end
 * Turns the text into a table for the window. Lines that a newer server may add are left out.
 --]]
 function protocol.parse(text)
-    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {} };
+    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {} };
 
     local add = {
         quit = function (f)
@@ -97,7 +97,7 @@ function protocol.parse(text)
             state.busy = f[7] == 1;
         end,
         earned = function (f)
-            state.points, state.merits, state.exp = f[2], f[3], f[4];
+            state.points, state.merits, state.exp, state.gil = f[2], f[3], f[4], f[5] or 0;
         end,
         objective = function (f)
             table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], distance = f[6], point = f[7], id = f[8], tracked = f[9] == 1, failed = f[10] == 1 });
@@ -130,6 +130,9 @@ function protocol.parse(text)
         end,
         bought = function (f)
             table.insert(state.bought, f[2]);
+        end,
+        trait = function (f)
+            table.insert(state.traits, f[2]);
         end,
     };
 

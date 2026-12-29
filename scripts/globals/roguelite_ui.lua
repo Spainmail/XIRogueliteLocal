@@ -68,6 +68,32 @@ local function getZoneName(zoneId)
     return ''
 end
 
+-- What they wear, and which of the found armor they can wear
+local function describeCompanion(add, run, member)
+    local fitting = {}
+    for index, entry in ipairs(run.found) do
+        if member:canEquipItem(entry.item, true) then
+            table.insert(fitting, index)
+        end
+    end
+
+    local canChange = member:isAlive() and not member:isEngaged()
+    add('companion', member:getID(), member:getName(), canChange and 1 or 0, table.concat(fitting, ','))
+
+    for slot = xi.slot.HEAD, xi.slot.FEET do
+        local item  = member:getEquippedItem(slot)
+        local name  = item and string.gsub(string.gsub(item:getName(), '_', ' '), '%f[%a]%a', string.upper) or ''
+        local found = 0
+        for index, entry in ipairs(run.found) do
+            if xi.roguelite.getWornFound(member, run, slot) == entry then
+                found = index
+            end
+        end
+
+        add('worn', slot, name, found)
+    end
+end
+
 local function describeRun(player, run, left)
     local lines = {}
     local function add(...)
@@ -105,16 +131,15 @@ local function describeRun(player, run, left)
         end
     end
 
-    local members = xi.roguelite.getMembers(player)
     for _, entry in ipairs(run.found) do
-        local wearers = {}
-        for _, member in ipairs(members) do
-            if xi.roguelite.getWornFound(member, run, entry.slot) == entry then
-                table.insert(wearers, member:getName())
-            end
-        end
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot)
+    end
 
-        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), table.concat(wearers, ', '))
+    -- The player wears armor with the menu of the game
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        if member:isCompanion() then
+            describeCompanion(add, run, member)
+        end
     end
 
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
@@ -189,4 +214,25 @@ xi.roguelite.connectWindow = function(player, isThere)
     if not xi.roguelite.runs[player:getID()] then
         xi.roguelite.updateWindow(player, nil, {})
     end
+end
+
+-- What the window does with a click on armor for a companion
+---@param player CBaseEntity
+---@param companionId integer
+---@param index integer In run.found
+---@return boolean success
+xi.roguelite.wearFromWindow = function(player, companionId, index)
+    local run   = xi.roguelite.runs[player:getID()]
+    local entry = run and run.found[index]
+    if not entry then
+        return false
+    end
+
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        if member:getID() == companionId and member:isCompanion() then
+            return xi.roguelite.wearFound(member, run, entry)
+        end
+    end
+
+    return false
 end

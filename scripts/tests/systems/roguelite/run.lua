@@ -761,8 +761,8 @@ describe('Roguelite run', function()
         assert(getRun().room == 2, 'did not go on')
     end)
 
-    it('opens a gear chest from the window, and shows who wears the armor', function()
-        local menu = stub('xi.roguelite.openGear') -- Needs a game client
+    it('opens a gear chest from the window, and changes the armor of a companion', function()
+        stub('xi.roguelite.openGear') -- Needs a game client
         goToRoom(2) -- Nobody can wear a set after the first room
         kill(getEnemies())
         wait(20)
@@ -776,7 +776,6 @@ describe('Roguelite run', function()
         sendFromWindow('!run open 9')
         assert(#getRun().found == 0, 'opened a chest that is not there')
         sendFromWindow('!run open 1')
-        menu:called(1)
         wait(2)
 
         state = assert(readWindow(), 'no news')
@@ -785,10 +784,34 @@ describe('Roguelite run', function()
 
         local piece = getRun().found[1]
         assert(state.armor[1].name == piece.name and state.armor[1].text ~= '', state.armor[1].name)
-        for i, entry in ipairs(getRun().found) do
-            for _, member in ipairs(player:getPartyWithTrusts()) do
-                local wears = xi.roguelite.getWornFound(member, getRun(), entry.slot) == entry
-                assert(wears == (string.find(state.armor[i].wearers, member:getName(), 1, true) ~= nil), 'wrong wearers')
+        assert(state.armor[1].slot == piece.slot, 'wrong slot')
+        assert(#state.companions == 2, string.format('%d companions', #state.companions))
+
+        -- A second body for someone, so that there is a choice
+        local shown  = state.companions[1]
+        local member = assert(GetPlayerByID(shown.id))
+        assert(member:getName() == shown.name and #shown.worn == 5 and shown.can_change, 'wrong companion')
+
+        local index
+        for number in pairs(shown.fits) do
+            index = index or number
+        end
+
+        assert(index, 'nothing fits')
+        local entry = getRun().found[index]
+        local other = { item = entry.item, slot = entry.slot, level = entry.level, name = entry.name, augments = { { name = 'HP', value = 1 } }, rated = { [shown.id] = true } }
+        table.insert(getRun().found, other)
+
+        sendFromWindow(string.format('!run wear %d %d', player:getID(), #getRun().found))
+        sendFromWindow(string.format('!run wear %d 99', shown.id))
+        sendFromWindow(string.format('!run wear %d %d', shown.id, #getRun().found))
+        wait(2)
+        assert(xi.roguelite.getWornFound(member, getRun(), entry.slot) == other, 'did not change')
+
+        state = assert(readWindow(), 'no news')
+        for _, worn in ipairs(state.companions[1].worn) do
+            if worn.slot == entry.slot then
+                assert(worn.found == #getRun().found and worn.name == entry.name, string.format('wears %s, %s', worn.found, worn.name))
             end
         end
     end)

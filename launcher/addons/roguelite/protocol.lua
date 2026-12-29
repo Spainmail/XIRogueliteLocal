@@ -70,7 +70,7 @@ end
 * Turns the text into a table for the window. Lines that a newer server may add are left out.
 --]]
 function protocol.parse(text)
-    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, effects = {}, bought = {} };
+    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {} };
 
     local add = {
         idle = function (f)
@@ -96,7 +96,18 @@ function protocol.parse(text)
             table.insert(state.gear_chests, { index = f[2], pieces = f[3] });
         end,
         armor = function (f)
-            table.insert(state.armor, { name = f[2], text = f[3], wearers = f[4] });
+            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4] });
+        end,
+        companion = function (f)
+            local fits = {};
+            for index in tostring(f[5]):gmatch('%d+') do
+                fits[tonumber(index)] = true;
+            end
+            table.insert(state.companions, { id = f[2], name = f[3], can_change = f[4] == 1, fits = fits, worn = {} });
+        end,
+        worn = function (f)
+            -- found is the number of the piece in armor, or 0 for their own
+            table.insert(state.companions[#state.companions].worn, { slot = f[2], name = f[3], found = f[4] });
         end,
         effect = function (f)
             table.insert(state.effects, { name = f[2], text = f[3], rarity = f[4], copies = f[5] });

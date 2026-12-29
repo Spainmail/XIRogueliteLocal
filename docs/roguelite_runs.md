@@ -83,8 +83,13 @@ bag can't wear the found one.
 ## The run window
 
 The launcher loads an Ashita add-on with the game, which shows the zone, its objectives, chests and boons.
-Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures and mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, and it works beside the menus of the
-crystal and the chest. It can be made small with its button or `/roguelite`, but not closed or moved off the screen.
+Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures and
+mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, and `!run wear` for
+the armor of companions. It works beside the menus of the crystal and the chest. It can be made small with its button
+or `/roguelite`, but not closed or moved off the screen.
+
+"Party Equipment" opens a second window with what each companion wears. A click on a slot lists the found armor that
+they can wear there, and a click on a piece puts it on. The player's own armor is in the menu of the game.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on

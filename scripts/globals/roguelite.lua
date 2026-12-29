@@ -46,6 +46,7 @@ local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
+local resultsBind      = 24 * 60 * 60 -- Seconds, much longer than anyone reads
 local resultsTicks     = 6 -- Until the results open as a menu, for a game without the run window
 local maxTP            = 3000
 local supportMaxLevel  = 37 -- Half of 75. The server keeps a support job at half the level of the main job
@@ -697,7 +698,8 @@ local function showResults(player, run)
     end
 
     player:disengage()
-    player:addStatusEffect(xi.effect.BIND, { duration = 0, icon = 0, origin = player, silent = true })
+    -- Without a duration, this effect ends after a second
+    player:addStatusEffect(xi.effect.BIND, { duration = resultsBind, icon = 0, origin = player, flag = bit.bor(xi.effectFlag.LOGOUT, xi.effectFlag.ON_ZONE), silent = true })
 
     local visit = run.visit
     local ticks = 0

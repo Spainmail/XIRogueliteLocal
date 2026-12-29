@@ -64,8 +64,8 @@ settings.register('settings', 'settings_update', apply_settings);
 --]]
 ashita.events.register('load', 'load_cb', function (e)
     apply_settings();
-    window.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-medium.ttf'), 20);
-    banner.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-extrabold.ttf'), 60);
+    window.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-medium-italic.ttf'), 20);
+    banner.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-extrabold-italic.ttf'), 60);
 
     -- Loaded with: /addon load roguelite <music> <effects>
     local args = e and e:args() or {};

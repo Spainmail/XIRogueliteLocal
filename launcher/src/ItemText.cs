@@ -40,6 +40,7 @@ namespace Roguelite
                 }
                 if (changed > 0) to.Say($"Updated {changed} item descriptions in the game.");
                 else if (found == 0) to.Say(Failed + "The armor was not found in the game's files.");
+                else to.Say($"The item descriptions were already changed ({found} found).");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is PlayerException) { to.Say(Failed + e.Message); }
         }

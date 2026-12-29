@@ -239,7 +239,7 @@ namespace Roguelite
         /// <summary>Only ever in the separate copy. At every start, because a server or game update can bring other numbers or files.</summary>
         void WriteItemTexts(Reporter to)
         {
-            if (!Config.UseCopy) return;
+            if (!Config.UseCopy) { if (Config.ItemTexts) to.Say("Item descriptions show the usual defense, because the game is not a separate copy (SETUP page)."); return; }
             var backup = Install.At("item-texts");
             if (Config.ItemTexts) ItemText.Apply(Config.FfxiDir, Install.Server, backup, to);
             else if (Directory.Exists(backup)) { ItemText.Restore(Config.FfxiDir, backup, to); Files.DeleteFolder(backup); }

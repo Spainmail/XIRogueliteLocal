@@ -55,6 +55,7 @@ local resultsBind      = 24 * 60 * 60 -- Seconds, much longer than anyone reads
 local homeTicks        = 10 -- Until all companions are there after a run
 local resultsTicks     = 6 -- Until the results open as a menu, for a game without the run window
 local maxTP            = 3000
+local longestName      = 15
 local supportMaxLevel  = 37 -- Half of 75. The server keeps a support job at half the level of the main job
 local lastLearnedSpell = xi.magic.spell.DEATH -- Later ids are blue magic, geomancy and trusts
 
@@ -204,6 +205,18 @@ local function getDisplayName(template)
 end
 
 -- Some steps from its spot, but only on level ground that is not beside a wall
+-- The game shows 15 letters above an enemy, so the first word of a longer name is cut
+---@param name string
+---@return string
+xi.roguelite.shortenName = function(name)
+    local first, rest = string.match(name, '^(%S+)( .+)$')
+    if #name <= longestName or not first or #rest > longestName - 2 then
+        return name
+    end
+
+    return string.format('%s.%s', string.gsub(string.sub(first, 1, longestName - 1 - #rest), '%-$', ''), rest)
+end
+
 local function findPlace(mob, enemy)
     local x, y, z = unpack(enemy.spot)
 
@@ -258,7 +271,7 @@ local function spawnEnemy(player, enemy)
     local mob = room:insertDynamicEntity({
         objtype              = xi.objType.MOB,
         name                 = string.format('Run_%s', enemy.template),
-        packetName           = enemy.name or getDisplayName(enemy.template),
+        packetName           = xi.roguelite.shortenName(enemy.name or getDisplayName(enemy.template)),
         template             = enemy.template,
         templateZone         = enemy.zone,
         x                    = x,

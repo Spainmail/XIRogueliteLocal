@@ -377,7 +377,8 @@ describe('Roguelite run', function()
         local bounty = getEnemies(5)
         local room   = xi.roguelite.rooms[2]
         assert(#bounty == 1 and bounty[1]:getMainLvl() == room.levels[2] + 2, 'no bounty')
-        assert(bonus.text == string.format('Defeat the bounty: %s', bounty[1]:getPacketName()), bonus.text)
+        local name = string.match(bonus.text, '^Defeat the bounty: (.+)$')
+        assert(name and xi.roguelite.shortenName(name) == bounty[1]:getPacketName(), bonus.text)
         kill(bounty)
         wait(3)
         assert(bonus.done and getRun().state == 2, 'not paid')
@@ -628,6 +629,21 @@ describe('Roguelite run', function()
     end)
 
     it('closes the game when asked', function()
+    it('shortens names that the game would cut off', function()
+        local names =
+        {
+            ['Orcish Mesmerizer']  = 'Orc. Mesmerizer',
+            ['Jaggedy-Eared Jack'] = 'Jaggedy-E. Jack',
+            ['Goblin Thug']        = 'Goblin Thug',
+            ['Orcish Champion']    = 'Orcish Champion',
+        }
+
+        for name, short in pairs(names) do
+            local result = xi.roguelite.shortenName(name)
+            assert(result == short, string.format('%s became %s', name, result))
+        end
+    end)
+
         xi.roguelite.connectWindow(player, true)
         readWindow()
         xi.roguelite.quit(player)

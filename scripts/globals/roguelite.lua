@@ -52,6 +52,7 @@ local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
+local damageOffset     = 2 -- As in the original regions
 local bigAttackMatt    = -35 -- The big attack of an avatar is made for level 20, in percent
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
@@ -310,11 +311,15 @@ local function spawnEnemy(player, enemy)
     mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
 
     -- The multiplier is only for weapons, so magic needs its own. Some templates have a multiplier already.
-    local run        = xi.roguelite.runs[player:getID()]
-    local share      = run.plans[run.room].room.enemyDamage
+    local current    = xi.roguelite.runs[player:getID()]
+    local share      = current.plans[current.room].room.enemyDamage
     local multiplier = mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER)
     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor((multiplier == 0 and 100 or multiplier) * share / 100))
     mob:addMod(xi.mod.MATT, share - 100)
+
+    -- The game adds this to the damage of every hit. Later regions have up to 11, which is far too much for low levels.
+    mob:setMobMod(xi.mobMod.DAMAGE_OFFSET, damageOffset)
+    mob:setMobMod(xi.mobMod.RANGED_DAMAGE_OFFSET, damageOffset + 2)
 
     if enemy.area then
         mob:setMobMod(xi.mobMod.ROAM_COOL, roamPause)

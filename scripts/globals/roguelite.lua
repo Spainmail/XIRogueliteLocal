@@ -588,6 +588,7 @@ local spawnRoom =
                 local pos = #enemies > 1 and mob:getPos() or { x = x, y = y, z = z }
                 mob:setSpawn(pos.x, pos.y, pos.z, rotation)
                 mob:setPos(pos.x, pos.y, pos.z, rotation)
+                mob:clearPath() -- Some start to wander as they spawn
                 mob:setRoamFlags(xi.roamFlag.SCRIPTED)
                 mob:setMobMod(xi.mobMod.ROAM_RESET_FACING, 1)
                 mob:setMobMod(xi.mobMod.NO_AGGRO, 1)

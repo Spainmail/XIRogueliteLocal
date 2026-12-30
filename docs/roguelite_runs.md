@@ -122,7 +122,7 @@ He waits in the Throne Room, and is the boss of the chapter. The numbers are not
 - While he ignores magic he casts, and blinds whoever hits him.
 - His spells are one tier lower than on retail, which has him at level 60, and he casts about half as often.
 - After each special move he waits 15 seconds before the next one. A large party would give him the TP for far more.
-- His HP is the same for every party size (`hpPerExtra`). Other bosses have 25% more for each member beyond three
+- His HP is the same for every party size (`hpPerExtra`). Other bosses have 15% more for each member beyond three
   (`xi.roguelite.bossHPPerExtra`). Most of his attacks hit everyone, so a large party already pays for its size.
 - Once he falls he comes back in a second form with 28% of the HP. As on retail it only uses Implosion, every 9 seconds,
   and takes 12 seconds to fall after its last HP.

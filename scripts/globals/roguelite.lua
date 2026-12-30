@@ -52,6 +52,7 @@ local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
+local bigAttackMatt    = -35 -- The big attack of an avatar is made for level 20, in percent
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
@@ -308,6 +309,13 @@ local function spawnEnemy(player, enemy)
     mob:setMobMod(xi.mobMod.NO_LINK, 1)
     mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
 
+    -- The multiplier is only for weapons, so magic needs its own. Some templates have a multiplier already.
+    local run        = xi.roguelite.runs[player:getID()]
+    local share      = run.plans[run.room].room.enemyDamage
+    local multiplier = mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER)
+    mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor((multiplier == 0 and 100 or multiplier) * share / 100))
+    mob:addMod(xi.mod.MATT, share - 100)
+
     if enemy.area then
         mob:setMobMod(xi.mobMod.ROAM_COOL, roamPause)
         if not enemy.area.blocked then
@@ -460,7 +468,7 @@ local function spawnAvatar(player, enemy, avatar)
     mob:setMod(avatar.absorb, 100)
     mob:setMod(xi.mod.UDMGPHYS, -2500)
     mob:setMod(xi.mod.UDMGRANGE, -2500)
-    mob:setMod(xi.mod.MATT, -50) -- The big attack is made for level 20
+    mob:addMod(xi.mod.MATT, bigAttackMatt)
 
     for _, immunity in ipairs({ xi.immunity.BLIND, xi.immunity.SLOW, xi.immunity.PARALYZE, xi.immunity.GRAVITY, xi.immunity.BIND, xi.immunity.SILENCE, xi.immunity.LIGHT_SLEEP, xi.immunity.DARK_SLEEP, xi.immunity.TERROR }) do
         mob:addImmunity(immunity)
@@ -1108,9 +1116,6 @@ local function prepareMember(member, run)
     end
 
     member:addMod(xi.mod.RECYCLE, 100) -- Ammunition never runs out
-    for mod, value in pairs(xi.roguelite.gearMods) do
-        member:addMod(mod, value)
-    end
 
     for upgrade, rank in pairs(run.upgrades) do
         local bonus = xi.roguelite.upgradeMods[upgrade]

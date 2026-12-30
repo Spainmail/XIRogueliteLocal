@@ -18,16 +18,17 @@ local roomType = xi.roguelite.roomType
 -- Rooms in order. points are job points for each job in the party, optional is for each side objective.
 -- levels is what ordinary enemies have. Clearing the room gives exp (sideExp for a side objective), and brings everyone to levelAfter who is still
 -- below. enemies is how many have to fall in a small room, some more are there. mainDamage is in percent.
+-- enemyDamage is how hard enemies hit and cast, in percent of what they would in the original game.
 -- Small rooms have packs of packSize. enemyHP and enemyAttack are in percent. Enemies live long enough for a skillchain,
 -- and hit less hard in return. calm enemies don't attack first.
 -- hard adds the harder enemies of a small room.
 xi.roguelite.rooms =
 {
-    { type = roomType.SMALL,     levels = {  1,  2 }, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, calm = true },
-    { type = roomType.SMALL,     levels = {  3,  5 }, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -30 },
-    { type = roomType.OPEN,      levels = {  6,  8 }, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 112, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000 },
-    { type = roomType.SMALL,     levels = { 10, 12 }, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -30, hard = true },
-    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 800 },
+    { type = roomType.SMALL,     levels = {  1,  2 }, enemyDamage = 50, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, enemyHP = 85, enemyAttack = -20, calm = true },
+    { type = roomType.SMALL,     levels = {  3,  5 }, enemyDamage = 65, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -30 },
+    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 70, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000 },
+    { type = roomType.SMALL,     levels = { 10, 12 }, enemyDamage = 68, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -30, hard = true },
+    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 58, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 800 },
 }
 
 xi.roguelite.pointsPerKill   = 1
@@ -180,12 +181,6 @@ xi.roguelite.avatars =
     { zone = xi.zone.CLOISTER_OF_TREMORS, template = 'Titan_Prime_TSTBE',     name = 'Titan',     bigAttack = xi.mobSkill.EARTHEN_FURY_1,  element = xi.element.EARTH,   absorb = xi.mod.EARTH_ABSORB },
     { zone = xi.zone.CLOISTER_OF_STORMS,  template = 'Ramuh_Prime_TSTBL',     name = 'Ramuh',     bigAttack = xi.mobSkill.JUDGMENT_BOLT_1, element = xi.element.THUNDER, absorb = xi.mod.LTNG_ABSORB  },
     { zone = xi.zone.CLOISTER_OF_TIDES,   template = 'Leviathan_Prime_TSTBW', name = 'Leviathan', bigAttack = xi.mobSkill.TIDAL_WAVE_1,    element = xi.element.WATER,   absorb = xi.mod.WATER_ABSORB },
-}
-
--- Everyone in the party has these. With half of it, practice runs were won half as often, also with found weapons.
-xi.roguelite.gearMods =
-{
-    [xi.mod.DMG] = -3000, -- Damage taken, in hundredths of a percent
 }
 
 -- What a purchased merit upgrade does to everyone in the party, for each rank.

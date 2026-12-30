@@ -497,6 +497,47 @@ describe('Roguelite run', function()
         assert(bonus.done, 'not seen')
     end)
 
+    it('has bosses that wait in the middle of each arena, and never the arena of the last run', function()
+        local last = #xi.roguelite.rooms
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.MINI_BOSS]) do
+            start()
+            getRun().plans[last].area  = area
+            getRun().plans[last].start = area.start
+            getRun().room              = last - 1
+            getRun().state             = 3
+            assert(xi.roguelite.nextRoom(player), 'could not go on')
+            wait(10)
+            player.assert:inZone(area.zone)
+
+            local boss    = assert(getEnemies(1)[1], 'no boss')
+            local x, _, z = unpack(area.spots[1])
+            wait(90)
+            local pos = boss:getPos()
+            assert(math.abs(pos.x - x) < 0.5 and math.abs(pos.z - z) < 0.5, string.format('%s wandered to %.1f, %.1f', player:getZoneName(), pos.x, pos.z))
+
+            for _ = 1, 20 do
+                xi.roguelite.runs[player:getID()] = nil
+                player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+                wait(2)
+                assert(xi.roguelite.start(player, companions))
+                assert(getRun().plans[last].area ~= area, 'the arena of the last run')
+            end
+
+            xi.roguelite.runs[player:getID()] = nil
+            player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+            wait(5)
+        end
+    end)
+
+    it('has enemies that hit less hard in place of a party that takes less', function()
+        start()
+        assert(player:getMod(xi.mod.DMG) == 0, 'the party takes less')
+        local share = getRun().plans[1].room.enemyDamage
+        for _, mob in ipairs(getEnemies()) do
+            assert(mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER) == share, string.format('%s has %d', mob:getName(), mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER)))
+        end
+    end)
+
     it('has bonus objectives for bosses', function()
         local last = #xi.roguelite.rooms
         start()

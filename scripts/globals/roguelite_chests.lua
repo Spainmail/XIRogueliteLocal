@@ -26,6 +26,7 @@ xi.roguelite.chestOdds =
     [roomType.SMALL]     = { rare = 10, legendary = 0 },
     [roomType.OPEN]      = { rare = 15, legendary = 1 },
     [roomType.MINI_BOSS] = { rare = 37, legendary = 8 },
+    [roomType.BOSS]      = { rare = 37, legendary = 8 },
 }
 
 -- For side objectives of an open area

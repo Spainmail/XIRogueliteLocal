@@ -1,5 +1,5 @@
 -----------------------------------
--- Roguelite mini-bosses: who waits in the arena, and how each of them fights
+-- Roguelite bosses: who waits in the arena, and how each of them fights
 -- The arenas and the numbers of each room are in scripts/globals/roguelite_rooms.lua
 -----------------------------------
 require('scripts/globals/roguelite_rooms')
@@ -8,6 +8,7 @@ xi = xi or {}
 xi.roguelite = xi.roguelite or {}
 
 local cureIIILevel = 20
+local roomType     = xi.roguelite.roomType
 
 -- Retail bosses are made for long fights of six players. Here an effect from a boss lasts at most this many seconds.
 -- It counts for what they do to the party and to themselves.
@@ -297,14 +298,132 @@ local function setupApis(mob)
 end
 
 -----------------------------------
+-- The Shadow Lord
+-----------------------------------
+
+-- Below half of his HP he ignores either magic or weapons. On retail he changes after losing 1000 HP or 5 minutes,
+-- which would leave a party without mages waiting for too long.
+local lordStance      = { FIRST = 0, MAGIC = 1, WEAPON = 2 } -- The animation sub
+local lordStanceHPP   = 10
+local lordStanceTime  = 60
+local lordImplodeTime = 9
+local lordFallTime    = 12 -- As long as his last animation
+
+local function setLordStance(mob, stance)
+    mob:setAnimationSub(stance)
+    mob:setAutoAttackEnabled(stance == lordStance.WEAPON)
+    mob:setMagicCastingEnabled(stance == lordStance.MAGIC)
+    mob:setMobMod(xi.mobMod.MAGIC_COOL, 8)
+
+    mob:delStatusEffectSilent(xi.effect.PHYSICAL_SHIELD)
+    mob:delStatusEffectSilent(xi.effect.ARROW_SHIELD)
+    mob:delStatusEffectSilent(xi.effect.MAGIC_SHIELD)
+
+    if stance == lordStance.WEAPON then
+        mob:addStatusEffect(xi.effect.PHYSICAL_SHIELD, { power = 1, origin = mob, icon = 0 })
+        mob:addStatusEffect(xi.effect.ARROW_SHIELD, { power = 1, origin = mob, icon = 0 })
+    else
+        mob:addStatusEffect(xi.effect.MAGIC_SHIELD, { power = 1, origin = mob, icon = 0 })
+    end
+
+    mob:setLocalVar('changeTime', mob:getBattleTime() + lordStanceTime)
+    mob:setLocalVar('changeHPP', math.max(0, mob:getHPP() - lordStanceHPP))
+end
+
+local function addLordImmunities(mob)
+    mob:addImmunity(xi.immunity.DARK_SLEEP)
+    mob:addImmunity(xi.immunity.LIGHT_SLEEP)
+    mob:addImmunity(xi.immunity.SILENCE)
+end
+
+local function setupLord(mob)
+    addLordImmunities(mob)
+    mob:setAnimationSub(lordStance.FIRST)
+    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+    mob:setMobMod(xi.mobMod.NO_SPELL_COST, 1)
+
+    -- Whoever hits him while he casts is blinded
+    mob:addListener('TAKE_DAMAGE', 'ROGUELITE_LORD_BLIND', function(lord, amount, attacker)
+        if
+            attacker and
+            lord:getAnimationSub() == lordStance.MAGIC and
+            not xi.combat.behavior.isEntityBusy(lord) and
+            not attacker:hasStatusEffect(xi.effect.BLINDNESS)
+        then
+            lord:castSpell(xi.magic.spell.BLIND, attacker)
+        end
+    end)
+
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_LORD_TICK', function(lord)
+        local stance = lord:getAnimationSub()
+        if stance == lordStance.FIRST then
+            if lord:getHPP() <= 50 then
+                setLordStance(lord, lordStance.MAGIC)
+            end
+
+            return
+        end
+
+        if
+            lord:getHPP() > lord:getLocalVar('changeHPP') and
+            lord:getBattleTime() < lord:getLocalVar('changeTime')
+        then
+            return
+        end
+
+        if stance == lordStance.MAGIC then
+            setLordStance(lord, lordStance.WEAPON)
+            return
+        end
+
+        lord:useMobAbility(xi.mobSkill.DARK_NOVA)
+        setLordStance(lord, lordStance.MAGIC)
+    end)
+end
+
+-- He only uses Implosion. At 1 HP he falls by himself.
+local function setupLastLord(mob)
+    addLordImmunities(mob)
+    mob:setUnkillable(true)
+    mob:setAutoAttackEnabled(false)
+    mob:setMagicCastingEnabled(false)
+    mob:setMobAbilityEnabled(false)
+
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_LORD_TICK', function(lord)
+        local fallTime = lord:getLocalVar('fallTime')
+        if fallTime > 0 then
+            if lord:getBattleTime() >= fallTime then
+                lord:setUnkillable(false)
+                lord:setHP(0)
+            end
+
+            return
+        end
+
+        if xi.combat.behavior.isEntityBusy(lord) then
+            return
+        end
+
+        if lord:getHP() <= 1 then
+            lord:setLocalVar('fallTime', lord:getBattleTime() + lordFallTime)
+            lord:useMobAbility(xi.mobSkill.SHADOW_LORD_DEATH, lord)
+        elseif lord:getBattleTime() >= lord:getLocalVar('implodeTime') then
+            lord:setLocalVar('implodeTime', lord:getBattleTime() + lordImplodeTime)
+            lord:useMobAbility(xi.mobSkill.IMPLOSION)
+        end
+    end)
+end
+
+-----------------------------------
 -- The list
 -----------------------------------
 
--- A run draws from these, each at most once. rooms are those it can wait in, without it any of them.
+-- A run draws from these, each at most once. rooms are those it can wait in, without it any with a mini-boss.
 -- The enemies of a boss share the HP of the room, hp is the part of each in percent. damage is in percent of what the
 -- room gives its enemies. Magic doesn't go by it, so setup can add to MATT, but never set it.
 -- Functions other than setup are bound to the zone and the template, so they can't depend on the run.
 -- versions replaces enemies: the one of the arena, or else a random one.
+-- nextForm takes the place of a boss that fell, and attacks at once.
 ---@type table[]
 xi.roguelite.bosses =
 {
@@ -478,6 +597,67 @@ xi.roguelite.bosses =
             { zone = xi.zone.BEARCLAW_PINNACLE, template = 'Apis', setup = setupApis },
         },
     },
+
+    -- Mission 5-2, with weaker spells
+    {
+        name  = 'Shadow Lord',
+        text  = 'Defeat the Shadow Lord',
+        rooms = { 10 },
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.THRONE_ROOM,
+                template = 'Shadow_Lord_1',
+                name     = 'Shadow Lord',
+                setup    = setupLord,
+
+                onMobMobskillChoose = function(mob)
+                    local roll = math.randomInt(1, 100)
+                    if roll <= 25 then
+                        return xi.mobSkill.KICK_BACK
+                    elseif roll <= 60 then
+                        return xi.mobSkill.UMBRA_SMASH
+                    elseif roll <= 85 then
+                        return xi.mobSkill.GIGA_SLASH
+                    end
+
+                    return xi.mobSkill.DARK_NOVA
+                end,
+
+                onMobSpellChoose = function(mob, target)
+                    local spells =
+                    {
+                        { xi.magic.spell.AEROGA,     target, false, xi.action.type.DAMAGE_TARGET,        nil,                  0, 100 },
+                        { xi.magic.spell.BLIZZAGA,   target, false, xi.action.type.DAMAGE_TARGET,        nil,                  0, 100 },
+                        { xi.magic.spell.FIRAGA,     target, false, xi.action.type.DAMAGE_TARGET,        nil,                  0, 100 },
+                        { xi.magic.spell.STONEGA,    target, false, xi.action.type.DAMAGE_TARGET,        nil,                  0, 100 },
+                        { xi.magic.spell.WATERGA,    target, false, xi.action.type.DAMAGE_TARGET,        nil,                  0, 100 },
+                        { xi.magic.spell.DRAIN,      target, false, xi.action.type.DRAIN_HP,             nil,                  0, 100 },
+                        { xi.magic.spell.BLIND,      target, false, xi.action.type.ENFEEBLING_TARGET,    xi.effect.BLINDNESS,  0, 100 },
+                        { xi.magic.spell.DROWN,      target, false, xi.action.type.ENFEEBLING_TARGET,    xi.effect.DROWN,      0, 100 },
+                        { xi.magic.spell.FROST,      target, false, xi.action.type.ENFEEBLING_TARGET,    xi.effect.FROST,      0, 100 },
+                        { xi.magic.spell.RASP,       target, false, xi.action.type.ENFEEBLING_TARGET,    xi.effect.RASP,       0, 100 },
+                        { xi.magic.spell.ICE_SPIKES, mob,    false, xi.action.type.ENHANCING_FORCE_SELF, xi.effect.ICE_SPIKES, 0, 100 },
+                    }
+
+                    return xi.combat.behavior.chooseAction(mob, target, nil, spells)
+                end,
+            },
+        },
+
+        nextForm =
+        {
+            text    = 'Defeat the Shadow Lord\'s last form',
+            message = 'The Shadow Lord rises again!',
+            isForm  = true,
+
+            enemies =
+            {
+                { zone = xi.zone.THRONE_ROOM, template = 'Shadow_Lord_2', name = 'Shadow Lord', hp = 28, setup = setupLastLord },
+            },
+        },
+    },
 }
 
 -----------------------------------
@@ -489,11 +669,12 @@ xi.roguelite.bosses =
 ---@param taken table<integer, boolean>
 ---@return integer[]
 xi.roguelite.listBosses = function(room, taken)
+    local isLast  = xi.roguelite.rooms[room].type == roomType.BOSS
     local numbers = {}
     for number, boss in ipairs(xi.roguelite.bosses) do
         if
             not taken[number] and
-            (not boss.rooms or utils.contains(room, boss.rooms))
+            (boss.rooms and utils.contains(room, boss.rooms) or not boss.rooms and not isLast)
         then
             table.insert(numbers, number)
         end
@@ -575,8 +756,19 @@ xi.roguelite.prepareBoss = function(mob, boss, kind, hp)
     end
 end
 
--- Whoever attacks one of them has to fight all, until the whole party is down. Without any enmity of their own, the
--- others would go back to waiting once their only target falls.
+-- Without any enmity against each of them, a boss would go back to waiting once its only target falls
+---@param mob CBaseEntity
+---@param target CBaseEntity
+xi.roguelite.sendBoss = function(mob, target)
+    for _, member in ipairs(target:getPartyWithTrusts()) do
+        mob:addEnmity(member, 1, 0)
+    end
+
+    mob:updateClaim(target)
+    mob:updateEnmity(target)
+end
+
+-- Whoever attacks one of them has to fight all, until the whole party is down
 ---@param mobs CBaseEntity[]
 xi.roguelite.linkBosses = function(mobs)
     local ids = {}
@@ -593,12 +785,7 @@ xi.roguelite.linkBosses = function(mobs)
         for _, id in ipairs(ids) do
             local other = GetMobByID(id, caller:getInstance())
             if other and other:isAlive() and not other:isEngaged() then
-                for _, member in ipairs(target:getPartyWithTrusts()) do
-                    other:addEnmity(member, 1, 0)
-                end
-
-                other:updateClaim(target)
-                other:updateEnmity(target)
+                xi.roguelite.sendBoss(other, target)
             end
         end
     end

@@ -5,7 +5,8 @@
 describe('Roguelite mini-boss', function()
     ---@type CClientEntityPair
     local player
-    local bossRoom        = #xi.roguelite.rooms
+    local bossRoom        = 5
+    local lastRoom        = #xi.roguelite.rooms
     local arenas          = xi.roguelite.areas[xi.roguelite.roomType.MINI_BOSS]
     local bonusObjectives = xi.roguelite.bonusObjectives
 
@@ -45,20 +46,20 @@ describe('Roguelite mini-boss', function()
     end
 
     -- Goes to an arena with this boss, also if the boss belongs to a later room
-    local function meet(name, arena)
+    local function meet(name, arena, room)
         if not getRun() then
             assert(xi.roguelite.start(player, player:getCompanions()))
             wait(12)
         end
 
         local run  = getRun()
-        local plan = run.plans[bossRoom]
+        local plan = run.plans[room or bossRoom]
         plan.boss  = findBoss(name)
-        plan.area  = arena or arenas[1]
+        plan.area  = arena or xi.roguelite.areas[plan.room.type][1]
         plan.start = plan.area.start
 
         -- On the way
-        run.room  = bossRoom
+        run.room  = room or bossRoom
         run.state = 1
         player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
         wait(20)
@@ -115,14 +116,17 @@ describe('Roguelite mini-boss', function()
         assert(not has(early, 'Dragon') and not has(early, 'Apis'), 'room 5 has a boss of room 8')
 
         local late = xi.roguelite.listBosses(8, { [findBoss('Shiva')] = true })
+        assert(#xi.roguelite.listBosses(lastRoom, {}) == 1 and not has(late, 'Shadow Lord') and not has(early, 'Shadow Lord'), 'the boss of the chapter is not at the end')
         assert(has(late, 'Maat') and has(late, 'Dragon') and has(late, 'Snoll Tzar') and has(late, 'Bitoso'), 'one is missing in room 8')
         assert(not has(late, 'Gessho') and not has(late, 'Shiva'), 'room 8 has a boss of room 5 or an earlier one')
     end)
 
     for _, boss in ipairs(xi.roguelite.bosses) do
         it(string.format('stands in the middle of every arena: %s', boss.name), function()
-            for _, arena in ipairs(arenas) do
-                local bosses   = meet(boss.name, arena)
+            local isLast = boss.name == 'Shadow Lord'
+            local room   = isLast and lastRoom or bossRoom
+            for _, arena in ipairs(xi.roguelite.areas[xi.roguelite.rooms[room].type]) do
+                local bosses   = meet(boss.name, arena, room)
                 local expected = #xi.roguelite.listBossEnemies(player, boss, arena.zone)
                 local hp       = 0
                 assert(#bosses == expected, string.format('%d of %d in zone %d', #bosses, expected, arena.zone))
@@ -139,7 +143,7 @@ describe('Roguelite mini-boss', function()
                 end
 
                 -- Some jobs have a trait for more
-                local wanted = xi.roguelite.rooms[bossRoom].bossHP / (1 - (boss.givesUp or 0) / 100)
+                local wanted = xi.roguelite.rooms[room].bossHP / (1 - (boss.givesUp or 0) / 100)
                 assert(math.abs(hp - wanted) <= wanted * 0.1, string.format('%d HP in place of %d', hp, wanted))
             end
         end)
@@ -276,5 +280,53 @@ describe('Roguelite mini-boss', function()
         assert(fight(bitoso, 200, function()
             return bitoso:getHP() > before + 30
         end), 'never heals')
+    end)
+
+    it('has a Shadow Lord who ignores magic or weapons below half of his HP, but never for long', function()
+        local lord = meet('Shadow Lord', nil, lastRoom)[1]
+        assert(not fight(lord, 10, function()
+            return lord:hasStatusEffect(xi.effect.MAGIC_SHIELD)
+        end), 'too early')
+
+        lord:setHP(math.floor(lord:getMaxHP() * 0.45))
+        local first = fight(lord, 5, function()
+            return lord:hasStatusEffect(xi.effect.MAGIC_SHIELD)
+        end)
+        assert(first, 'never ignores magic')
+
+        local second = fight(lord, 90, function()
+            return lord:hasStatusEffect(xi.effect.PHYSICAL_SHIELD) and not lord:hasStatusEffect(xi.effect.MAGIC_SHIELD)
+        end)
+        assert(second, 'never ignores weapons')
+
+        lord:setHP(math.floor(lord:getMaxHP() * 0.3))
+        local third = fight(lord, 10, function()
+            return lord:hasStatusEffect(xi.effect.MAGIC_SHIELD) and not lord:hasStatusEffect(xi.effect.PHYSICAL_SHIELD)
+        end)
+        assert(third, 'does not change after losing HP')
+    end)
+
+    it('has a Shadow Lord who comes back once, and falls by himself', function()
+        meet('Shadow Lord', nil, lastRoom)[1]:setHP(0)
+        wait(3)
+        local lord = assert(getBosses()[1], 'did not come back')
+        assert(getRun().state == 2, 'completed too early')
+        assert(lord:isEngaged(), 'waits')
+
+        local hp      = player:getMaxHP()
+        local imploded = fight(lord, 30, function()
+            return player:getHP() < hp
+        end)
+        assert(imploded, 'never uses Implosion')
+
+        lord:setHP(1)
+        assert(not fight(lord, 4, function()
+            return not lord:isAlive()
+        end), 'fell at once')
+
+        fight(lord, 30, function()
+            return getRun().state == 3
+        end)
+        assert(getRun().state == 3, 'never falls')
     end)
 end)

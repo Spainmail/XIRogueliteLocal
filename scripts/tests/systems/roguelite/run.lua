@@ -509,7 +509,7 @@ describe('Roguelite run', function()
     end)
 
     it('has bosses that wait in the middle of each arena, and never the arena of the last run', function()
-        local last = #xi.roguelite.rooms
+        local last = 8
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.MINI_BOSS]) do
             start()
             getRun().plans[last].area  = area
@@ -532,7 +532,7 @@ describe('Roguelite run', function()
                 player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
                 wait(2)
                 assert(xi.roguelite.start(player, companions))
-                assert(getRun().plans[last].area ~= area, 'the arena of the last run')
+                assert(getRun().plans[5].area ~= area, 'the arena of the last run')
             end
 
             xi.roguelite.runs[player:getID()] = nil
@@ -570,7 +570,7 @@ describe('Roguelite run', function()
     end)
 
     it('has bonus objectives for bosses', function()
-        local last = #xi.roguelite.rooms
+        local last = 5
         start()
         getRun().plans[last].boss = 2 -- Shiva
         useBonus('finish')
@@ -609,7 +609,7 @@ describe('Roguelite run', function()
     end)
 
     it('counts what an avatar is weak to', function()
-        local last = #xi.roguelite.rooms
+        local last = 5
         useBonus('weakness')
         start()
         player:addSpell(xi.magic.spell.FIRE)
@@ -1510,6 +1510,16 @@ describe('Roguelite run', function()
             assert(#getEnemies(1) > 0, string.format('no enemies in room %d', number))
             kill(getEnemies(1))
             wait(20)
+
+            -- The boss of the chapter comes back
+            for _, mob in ipairs(getEnemies(1)) do
+                if getRun().state == 2 then
+                    mob:setUnkillable(false)
+                    mob:setHP(0)
+                    wait(20)
+                end
+            end
+
             assert(xi.roguelite.nextRoom(player), string.format('could not go on from room %d', number))
             wait(12)
         end
@@ -1520,6 +1530,63 @@ describe('Roguelite run', function()
         wait(12)
         assert(not getRun(), 'the run did not end')
         player.assert:inZone(xi.zone.WEST_RONFAURE)
+    end)
+
+    it('never uses an area or a boss twice in a run', function()
+        start()
+        for _, plan in ipairs(getRun().plans) do
+            for _, other in ipairs(getRun().plans) do
+                if plan ~= other then
+                    assert(plan.area ~= other.area, string.format('zone %d twice', plan.area.zone))
+                    assert(not plan.boss or plan.boss ~= other.boss, 'the same boss twice')
+                end
+            end
+        end
+    end)
+
+    it('has stronger enemies in later open areas, with a name of their own', function()
+        goToRoom(9, xi.zone.VALKURM_DUNES)
+        local names = {}
+        for _, mob in ipairs(getEnemies()) do
+            names[mob:getName()] = true
+        end
+
+        assert(names.DE_Run_Goblin_Mugger or names.DE_Run_Goblin_Gambler or names.DE_Run_Goblin_Leecher, 'no goblins')
+        for id = 1, 4 do
+            local template = string.gsub(getEnemies(id)[1]:getName(), '^DE_Run_', '')
+            local isListed = false
+            for _, enemy in ipairs(xi.roguelite.notorious[3]) do
+                isListed = isListed or enemy.template == template
+            end
+
+            assert(isListed, string.format('%s is from another room', template))
+        end
+    end)
+
+    it('pays more merits for the first win of the chapter, once', function()
+        local lastRoom = xi.roguelite.rooms[#xi.roguelite.rooms]
+        for i = 1, 2 do
+            goToRoom(#xi.roguelite.rooms)
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do
+                member:setLevel(75)
+            end
+
+            for _ = 1, 2 do
+                for _, mob in ipairs(getEnemies(1)) do
+                    mob:setUnkillable(false)
+                    mob:setHP(0)
+                end
+
+                wait(6)
+            end
+
+            local expected = lastRoom.merits + (i == 1 and xi.roguelite.firstWinMerits or 0)
+            assert(getRun().state == 3, string.format('state %d in run %d', getRun().state, i))
+            assert(getRun().merits == expected, string.format('%d merits in place of %d', getRun().merits, expected))
+            xi.roguelite.runs[player:getID()] = nil
+            player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+            wait(12)
+        end
     end)
 
     it('pays for optional objectives', function()
@@ -2027,7 +2094,7 @@ describe('Roguelite run', function()
 
     it('shows big words for the boss at the end', function()
         local last = #xi.roguelite.rooms
-        assert(xi.roguelite.rooms[last].type == xi.roguelite.roomType.MINI_BOSS, 'the last room has no boss')
+        assert(xi.roguelite.rooms[last].type == xi.roguelite.roomType.BOSS, 'the last room has no boss')
         goToRoom(last)
         sendFromWindow('!run ui 1')
         wait(2)
@@ -2038,6 +2105,12 @@ describe('Roguelite run', function()
         end
 
         wait(2)
+        kill(getEnemies())
+        wait(3)
+        local _, noBanners = readWindow()
+        assert(noBanners == '', string.format('%s before his last form', noBanners))
+
+        getEnemies(1)[1]:setUnkillable(false)
         kill(getEnemies())
         wait(3)
         local _, banners = readWindow()

@@ -11,6 +11,7 @@ xi.roguelite.roomType =
     SMALL     = 1, -- Defeat everyone
     OPEN      = 2, -- One main objective, and optional ones
     MINI_BOSS = 3, -- Defeat the boss
+    BOSS      = 4, -- The same with the boss of the chapter
 }
 
 local roomType = xi.roguelite.roomType
@@ -21,16 +22,22 @@ local roomType = xi.roguelite.roomType
 -- enemyDamage is how hard enemies hit and cast, in percent of what they would in the original game.
 -- Small rooms have packs of packSize. enemyHP and enemyAttack are in percent. Enemies live long enough for a skillchain,
 -- and hit less hard in return. calm enemies don't attack first.
--- hard adds the harder enemies of a small room.
+-- hard adds the harder enemies of an area. notorious is the list of xi.roguelite.notorious for the objectives.
 xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemyDamage = 100, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, calm = true },
     { type = roomType.SMALL,     levels = {  3,  5 }, enemyDamage = 100, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -15 },
-    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 70, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000 },
+    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 70, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000, notorious = 1 },
     { type = roomType.SMALL,     levels = { 10, 12 }, enemyDamage = 100, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
-    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 58, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 800 },
+    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 58, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 15, bossHP = 800 },
+    { type = roomType.OPEN,      levels = { 14, 16 }, enemyDamage = 70, enemies = 50, points = 60, optional = 20, merits = 15, exp = 4200, levelAfter = 18, mainLevel = 18, mainHP = 1000, mainDamage = 78, sideLevels = { 16, 17 }, sideHP = 620, sideExp = 1700, notorious = 2 },
+    { type = roomType.SMALL,     levels = { 18, 20 }, enemyDamage = 100, enemies = 10, points = 32, optional = 0,  merits = 8,  exp = 4300, levelAfter = 21, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
+    { type = roomType.MINI_BOSS, levels = { 23, 23 }, enemyDamage = 40, enemies = 0,  points = 102, optional = 0, merits = 26, exp = 3400, levelAfter = 24, bossHP = 1300 },
+    { type = roomType.OPEN,      levels = { 23, 26 }, enemyDamage = 70, enemies = 50, points = 72, optional = 24, merits = 18, exp = 5800, levelAfter = 27, mainLevel = 28, mainHP = 1800, mainDamage = 78, sideLevels = { 25, 26 }, sideHP = 1000, sideExp = 2300, notorious = 3, hard = true },
+    { type = roomType.BOSS,      levels = { 31, 31 }, enemyDamage = 60, enemies = 0,  points = 190, optional = 0, merits = 76, exp = 5000, levelAfter = 30, bossHP = 3500 },
 }
 
+xi.roguelite.firstWinMerits  = 50 -- Once for each account
 xi.roguelite.pointsPerKill   = 1
 xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
 xi.roguelite.enemyExp        = 150 -- More EXP from each enemy, in percent
@@ -91,6 +98,17 @@ xi.roguelite.areas =
                 { zone = xi.zone.ZERUHN_MINES, template = 'River_Crab' },
             },
         },
+
+        -- The rooms of the first layout of the assault. Its closed doors are the way out.
+        {
+            zone     = xi.zone.NYZUL_ISLE,
+            map      = xi.keyItem.MAP_OF_NYZUL_ISLE,
+            instance = 'roguelite_room',
+            spots    = { { 420, -0.5, -500 }, { 380, -0.5, -540 }, { 420, -0.5, -580 } },
+            secrets  = { { 468, -0.5, -488 }, { 493, -0.5, -500 }, { 498, -0.2, -540 }, { 420, -0.5, -536 }, { 469, -0.6, -591 } },
+            easy     = { 'Marsh_Murre', 'Sand_Lizard', 'Wild_Karakul', 'Greatclaw', 'Stygian_Pugil', 'Bouncing_Ball_NI' },
+            hard     = { 'Imp', 'Draugar', 'Peryton', 'Wajaom_Tiger', 'Deinonychus', 'Friars_Lantern', 'Killing_Weapon_NI' },
+        },
     },
 
     [roomType.OPEN] =
@@ -102,6 +120,12 @@ xi.roguelite.areas =
             {
                 'Steppe_Hare', 'Strolling_Sapling_LTP_KH', 'Rock_Eater', 'Mad_Sheep', 'Huge_Wasp', 'Akbaba_LTP',
                 'Orcish_Fodder', 'Orcish_Grappler', 'Orcish_Mesmerizer', 'Goblin_Thug', 'Goblin_Weaver',
+            },
+
+            hard =
+            {
+                'Poison_Funguar_LTP', 'Thickshell', 'Orcish_Grunt', 'Orcish_Neckchopper', 'Goblin_Ambusher', 'Goblin_Butcher',
+                'Battering_Ram',
             },
 
             -- The player starts at one, and the main objective is near another
@@ -129,6 +153,7 @@ xi.roguelite.areas =
         {
             zone = xi.zone.VALKURM_DUNES,
             easy = { 'Sand_Hare', 'Hill_Lizard', 'Damselfly', 'Snipper', 'Brutal_Sheep', 'Thread_Leech' },
+            hard = { 'Goblin_Leecher', 'Goblin_Gambler', 'Goblin_Mugger', 'Ghoul_blm', 'Ghoul_war', 'Beach_Pugil' },
 
             entrances =
             {
@@ -164,6 +189,14 @@ xi.roguelite.areas =
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Royal_Leech'  },
             },
 
+            hard =
+            {
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Brook_Sahagin'   },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Rivulet_Sahagin' },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Marsh_Sahagin'   },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Bog_Sahagin'     },
+            },
+
             entrances =
             {
                 { start = { -150, -0.1, -20, 0 },  objective = { -87.0, -0.2, -20.1 }  }, -- Western Adoulin
@@ -193,22 +226,62 @@ xi.roguelite.areas =
         { zone = xi.zone.SPIRE_OF_VAHZL,    start = { -240, 58, 36, 64 },     spots = { { -240, 60.75, 0, 187 }       } },
         { zone = xi.zone.BEARCLAW_PINNACLE, start = { -440, 0, 836, 192 },    spots = { { -460, 0, 903, 64 }          } },
     },
+
+    [roomType.BOSS] =
+    {
+        { zone = xi.zone.THRONE_ROOM, start = { -442, -167, -240, 128 }, spots = { { -464.5, -167.2, -240, 0 } } },
+    },
 }
 
--- Main and side objectives of open areas, each at most once in a room
+-- Main and side objectives of open areas, each at most once in a room. Which list it is comes from the room.
 xi.roguelite.notorious =
 {
-    { zone = xi.zone.WEST_RONFAURE,     template = 'Jaggedy-Eared_Jack' },
-    { zone = xi.zone.WEST_SARUTABARUTA, template = 'Tom_Tit_Tat' },
-    { zone = xi.zone.NORTH_GUSTABERG,   template = 'Stinging_Sophie' },
-    { zone = xi.zone.EAST_SARUTABARUTA, template = 'Spiny_Spipi' },
-    { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Bubbly_Bernie' },
-    { zone = xi.zone.EAST_RONFAURE,     template = 'Swamfisk' },
-    { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Leaping_Lizzy' },
-    { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Carnero' },
-    { zone = xi.zone.EAST_RONFAURE,     template = 'Rambukk' },
-    { zone = xi.zone.LA_THEINE_PLATEAU, template = 'Nihniknoovi' },
-    { zone = xi.zone.GIDDEUS,           template = 'Juu_Duzu_the_Whirlwind' },
+    {
+        { zone = xi.zone.WEST_RONFAURE,     template = 'Jaggedy-Eared_Jack' },
+        { zone = xi.zone.WEST_SARUTABARUTA, template = 'Tom_Tit_Tat' },
+        { zone = xi.zone.NORTH_GUSTABERG,   template = 'Stinging_Sophie' },
+        { zone = xi.zone.EAST_SARUTABARUTA, template = 'Spiny_Spipi' },
+        { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Bubbly_Bernie' },
+        { zone = xi.zone.EAST_RONFAURE,     template = 'Swamfisk' },
+        { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Leaping_Lizzy' },
+        { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Carnero' },
+        { zone = xi.zone.EAST_RONFAURE,     template = 'Rambukk' },
+        { zone = xi.zone.LA_THEINE_PLATEAU, template = 'Nihniknoovi' },
+        { zone = xi.zone.GIDDEUS,           template = 'Juu_Duzu_the_Whirlwind' },
+    },
+
+    {
+        { zone = xi.zone.LA_THEINE_PLATEAU,     template = 'Slumbering_Samwell' },
+        { zone = xi.zone.LA_THEINE_PLATEAU,     template = 'Tumbling_Truffle' },
+        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Stray_Mary' },
+        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Ghillie_Dhu' },
+        { zone = xi.zone.TAHRONGI_CANYON,       template = 'Habrok' },
+        { zone = xi.zone.TAHRONGI_CANYON,       template = 'Serpopard_Ishtar' },
+        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Forger' },
+        { zone = xi.zone.OUTER_HORUTOTO_RUINS,  template = 'Bomb_King' },
+        { zone = xi.zone.GIDDEUS,               template = 'Hoo_Mjuu_the_Torrent' },
+        { zone = xi.zone.PALBOROUGH_MINES,      template = 'ZiGhi_Boneeater', name = 'Zi\'Ghi Boneeater' },
+        { zone = xi.zone.DANGRUF_WADI,          template = 'Teporingo' },
+        { zone = xi.zone.FORT_GHELSBA,          template = 'Orcish_Panzer' },
+    },
+
+    {
+        { zone = xi.zone.LA_THEINE_PLATEAU,     template = 'Lumbering_Lambert' },
+        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Rampaging_Ram' },
+        { zone = xi.zone.VALKURM_DUNES,         template = 'Valkurm_Emperor' },
+        { zone = xi.zone.VALKURM_DUNES,         template = 'Golden_Bat' },
+        { zone = xi.zone.PASHHOW_MARSHLANDS,    template = 'Jolly_Green' },
+        { zone = xi.zone.GUSGEN_MINES,          template = 'Blind_Moby' },
+        { zone = xi.zone.JUGNER_FOREST,         template = 'Panzer_Percival' },
+        { zone = xi.zone.MERIPHATAUD_MOUNTAINS, template = 'Daggerclaw_Dracos' },
+        { zone = xi.zone.SAUROMUGUE_CHAMPAIGN,  template = 'Old_Sabertooth' },
+        { zone = xi.zone.BATALLIA_DOWNS,        template = 'Tottering_Toby' },
+        { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Buburimboo' },
+        { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Helldiver' },
+        { zone = xi.zone.DANGRUF_WADI,          template = 'Geyser_Lizard' },
+        { zone = xi.zone.VALKURM_DUNES,         template = 'Metal_Shears' },
+        { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Wake_Warder_Wanda' },
+    },
 }
 
 -- Maat takes the job of the player. For those he has no version of, he takes any of these.

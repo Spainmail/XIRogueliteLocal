@@ -37,6 +37,7 @@ local roomNames =
     [xi.roguelite.roomType.SMALL]     = 'Mission',
     [xi.roguelite.roomType.OPEN]      = 'Adventure',
     [xi.roguelite.roomType.MINI_BOSS] = 'Boss',
+    [xi.roguelite.roomType.BOSS]      = 'Boss',
 }
 
 -- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods

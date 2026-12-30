@@ -21,6 +21,7 @@ xi.roguelite.gil =
         [roomType.SMALL]     = 200,
         [roomType.OPEN]      = 300,
         [roomType.MINI_BOSS] = 500,
+        [roomType.BOSS]      = 500,
     },
 
     side                = 100,  -- For each side objective

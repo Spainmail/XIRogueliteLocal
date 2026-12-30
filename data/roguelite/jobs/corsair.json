@@ -38,7 +38,7 @@
     { "level": 11, "effects": [{ "name": "Snapshot", "value": 2, "unit": "%" }] },
     { "level": 12, "effects": [{ "name": "Ranged Attack", "value": 10 }] },
     { "level": 13, "effects": [{ "name": "\"Phantom Roll\": recast", "value": -2, "unit": " sec" }] },
-    { "level": 14, "effects": [{ "name": "Recycle", "value": 5, "unit": "%" }] },
+    { "level": 14, "effects": [{ "name": "Conserve TP", "value": 3, "unit": "%" }] },
     { "level": 15, "effects": [{ "name": "Rapid Shot", "value": 5, "unit": "%" }] },
     { "level": 16, "effects": [{ "name": "Max HP", "value": 25 }] },
     { "level": 17, "effects": [{ "name": "Weapon skill damage", "value": 2, "unit": "%" }] },
@@ -59,7 +59,7 @@
     { "level": 32, "effects": [{ "name": "Ranged Accuracy", "value": 10 }] },
     { "level": 33, "ability": "Triple Shot" },
     { "level": 34, "effects": [{ "name": "Evasion", "value": 8 }] },
-    { "level": 35, "effects": [{ "name": "Recycle", "value": 10, "unit": "%" }] },
+    { "level": 35, "effects": [{ "name": "Store TP", "value": 4 }] },
     { "level": 36, "effects": [{ "name": "Ranged Attack", "value": 15 }] },
     { "level": 37, "effects": [{ "name": "\"Bust\": duration", "value": -20, "unit": " sec" }] },
     { "level": 38, "ability": "Cutting Cards" },
@@ -98,7 +98,7 @@
     { "level": 71, "effects": [{ "name": "\"Phantom Roll\": chance of the job bonus", "value": 10, "unit": "%" }] },
     { "level": 72, "effects": [{ "name": "\"Quick Draw\": recast", "value": -5, "unit": " sec" }] },
     { "level": 73, "effects": [{ "name": "Critical hit rate", "value": 2, "unit": "%" }] },
-    { "level": 74, "effects": [{ "name": "Recycle", "value": 10, "unit": "%" }] },
+    { "level": 74, "effects": [{ "name": "Conserve TP", "value": 5, "unit": "%" }] },
     { "level": 75, "effects": [{ "name": "Snapshot", "value": 3, "unit": "%" }] }
   ]
 }

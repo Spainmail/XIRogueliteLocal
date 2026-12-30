@@ -408,6 +408,14 @@ local function spawnEnemy(player, enemy)
         end
     end)
 
+    -- With pets and some spells the damage of a skillchain comes after everything else
+    mob:addListener('SKILLCHAIN_TAKE', 'ROGUELITE_SKILLCHAIN', function(attacker, target)
+        local run = xi.roguelite.runs[playerId]
+        if run then
+            xi.roguelite.checkFinish(run, target)
+        end
+    end)
+
     mob:addListener('MAGIC_TAKE', 'ROGUELITE_MAGIC', function(target, caster, spell)
         local run = xi.roguelite.runs[playerId]
         if run then
@@ -1036,7 +1044,7 @@ xi.roguelite.printStatus = function(player)
     for id = group.MAIN, group.SIDE + sideObjectives - 1 do
         local objective = run.objectives[id]
         if objective and objective.points then
-            player:printToPlayer(string.format('Side objective (%d job points): %s', objective.points, describe(player, objective, left[id])), xi.msg.channel.SYSTEM_3)
+            player:printToPlayer(string.format('Bonus objective (%d job points): %s', objective.points, describe(player, objective, left[id])), xi.msg.channel.SYSTEM_3)
         elseif objective then
             player:printToPlayer(describe(player, objective, left[id]), xi.msg.channel.SYSTEM_3)
         end

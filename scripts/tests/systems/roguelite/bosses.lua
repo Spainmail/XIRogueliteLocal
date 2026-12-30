@@ -203,6 +203,23 @@ describe('Roguelite mini-boss', function()
         assert(objectives[5].made, 'the last one did not count')
     end)
 
+    it('counts the damage of a skillchain as the last hit', function()
+        for _, bonus in ipairs(bonusObjectives) do
+            if bonus.id == 'finish' then
+                xi.roguelite.bonusObjectives = { bonus }
+            end
+        end
+
+        local boss = meet('Titan')[1]
+        boss:triggerListener('SKILLCHAIN_TAKE', player, boss, 10)
+        assert(not getRun().objectives[5].made, 'done before the last hit')
+
+        boss:setHP(0)
+        boss:triggerListener('SKILLCHAIN_TAKE', player, boss, 10)
+        wait(2)
+        assert(getRun().objectives[5].done, 'not done')
+    end)
+
     it('has shorter effects than on retail', function()
         local dragon = meet('Dragon', arenas[3])[1]
         if not string.find(dragon:getName(), 'Dragon') then

@@ -3621,6 +3621,8 @@ auto TakeSkillchainDamage(CBattleEntity* PAttacker, CBattleEntity* PDefender, in
         }
     }
 
+    PDefender->PAI->EventHandler.triggerListener("SKILLCHAIN_TAKE", PAttacker, PDefender, damage);
+
     return damage;
 }
 

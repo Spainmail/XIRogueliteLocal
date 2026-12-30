@@ -47,7 +47,7 @@ close the game. Only `!run start` opens it at other times.
   job into the character variable `[Run]Jobs` of the player or the companion, and the run deletes it.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
-- Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
+- Most EXP comes from enemies, which give two and a half times the usual amount, and from bonus objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
 - Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
@@ -135,6 +135,8 @@ He waits in the Throne Room, and is the boss of the chapter. The numbers are not
 
 ## Bonus objectives
 
+An open area has three of them, each a stronger enemy with a name.
+
 Each small room and boss arena has one bonus objective at random, never the same twice in a row. It pays a quarter of
 the job points of the room and adds one option to its chest. Most can be finished until the player leaves. They are in `scripts/globals/roguelite_bonus.lua`.
 
@@ -147,7 +149,7 @@ the job points of the room and adds one option to its chest. Most can be finishe
 | Defeat the bounty | The enemy with a name fell. It is two levels above the others, with twice the HP, and doesn't attack first. Small rooms from the second on |
 | Leave none standing | Every enemy fell, also the ones that weren't asked for. Small rooms only |
 | Hit the boss with its weakness | The player hit the avatar three times with the element it is weak to, if they know a spell for it |
-| Finish the boss with a weapon skill | The last hit was a weapon skill, on the last enemy if there are several. Not for Maat, who gives up before that |
+| Finish the boss with a weapon skill or a skillchain | The last hit was a weapon skill or the damage of a skillchain, on the last enemy if there are several. Not for Maat, who gives up before that |
 
 ## Mijin Gakure
 
@@ -159,7 +161,7 @@ any completed zone. The numbers are guesses to be tested, not from retail.
 
 A chest offers three different upgrades, up to five with merits, and the player picks one. It counts for the
 whole party until the run is over, and copies stack. `!run` lists what the party has. There is one chest for
-each cleared room, a 15% chance of one more for each side objective of an open area, and one before the first room
+each cleared room, a 15% chance of one more for each bonus objective of an open area, and one before the first room
 with the early chest upgrade. Chests don't stay when the player leaves the room.
 
 Not built yet: the choice of gil in place of an upgrade, Haggler, and the legendary upgrades Second Wind,
@@ -211,7 +213,7 @@ numbers, run the tests of `roguelite.run`: they rewrite that file and fail once.
 ## Found gear
 
 The gear chest of a cleared room holds a weapon, a piece of armor and an accessory. It appears once someone can wear the
-first sets, at level 7, and not after the last room. Each side objective of an open area leaves one with a single
+first sets, at level 7, and not after the last room. Each bonus objective of an open area leaves one with a single
 piece: a weapon, armor or an accessory, a third each. Armor comes from the best set that each member can wear, and those
 that the party doesn't have yet come first.
 
@@ -275,7 +277,7 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
 Runs use the player's own gil. A run starts with 0 and leaves none, whatever the player had before. All numbers are in one table, `xi.roguelite.gil` in
 `scripts/globals/roguelite_shop.lua`.
 
-- Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
+- Cleared rooms, bonus objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
   starts the run with 1,000. The last room pays nothing, because there is no shop after it.
 - Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
 - The chat tells what every enemy and objective pays.

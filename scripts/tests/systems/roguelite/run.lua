@@ -1022,7 +1022,7 @@ describe('Roguelite run', function()
         assert(not player:hasTrait(xi.trait.GILFINDER), 'still learned')
     end)
 
-    it('leaves gear for each side objective, and seldom a boon chest', function()
+    it('leaves gear for each bonus objective of an open area, and seldom a boon chest', function()
         goToRoom(3)
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             member:setLevel(math.max(7, member:getMainLvl()))
@@ -2407,7 +2407,7 @@ describe('Roguelite run', function()
                 assert(#getEnemies(1) == 1, string.format('%s: no main objective', where))
 
                 for id = 2, 4 do
-                    assert(#getEnemies(id) == 1, string.format('%s: no side objective %d', where, id - 1))
+                    assert(#getEnemies(id) == 1, string.format('%s: no bonus objective %d', where, id - 1))
                 end
 
                 for _, mob in ipairs(getEnemies()) do

@@ -1,7 +1,16 @@
 # Runs
 
-A run takes one player and their companions through a fixed row of rooms. This is the first part of
-chapter 1: five rooms.
+A run takes one player and their companions through chapter 1, a fixed row of ten rooms. Everyone goes from level 1 to
+about 30.
+
+| Room | Kind | Enemies | Where |
+| --- | --- | --- | --- |
+| 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum and Nyzul Isle |
+| 3, 6, 9 | Open area | Level 6 to 10, 14 to 18, 23 to 28 | La Theine Plateau, Valkurm Dunes and Eastern Adoulin |
+| 5, 8 | Mini-boss | Level 15, 23 | Two of five arenas |
+| 10 | Boss of the chapter | Level 31 | Throne Room |
+
+The order of the areas is random, and none comes twice.
 
 ## Playing
 
@@ -24,7 +33,7 @@ close the game. Only `!run start` opens it at other times.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
-- Enemies of the second and the fourth room have more HP, so that a skillchain is possible, and hit less hard in return.
+- Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
   Nobody is too strong for them, however low their level is. Those of the first room never attack first.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
@@ -33,8 +42,8 @@ close the game. Only `!run start` opens it at other times.
   player has left. Doors stay.
 - A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
   None of them opens by itself.
-- The third room is La Theine Plateau, Valkurm Dunes or Eastern Adoulin, at random. The player starts at one entrance, and
-  the main objective is near another.
+- In an open area the player starts at one entrance, and the main objective is near another. The objectives are notorious
+  monsters from a list for the level of the room, and the ninth room adds harder ordinary enemies.
 - In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next one.
 - Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
@@ -66,7 +75,7 @@ home point. Everything earned is already saved by then, so leaving the game lose
 
 ## Mini-bosses
 
-Each arena has one mini-boss at random, never the same twice in a run. All of them can appear in any arena. They wait
+Each arena has one mini-boss at random, never the same twice in a run. All of them can appear in any arena, except for the boss of the chapter. They wait
 at the center until someone attacks. The list is `xi.roguelite.bosses` in `scripts/globals/roguelite_bosses.lua`.
 
 | Mini-boss | Room | How it fights |
@@ -83,11 +92,23 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 
 - Several enemies share the HP of the room, and whoever attacks one fights all of them. The arena is cleared once all
   have fallen.
-- Runs have five rooms so far, so those of room 8 don't appear yet.
 - Their long ailments are cut to between 8 and 45 seconds (`longestEffects`).
 
 The numbers are tuned with practice fights of a party of three, so that each boss is won about as often as an avatar
 (60 to 70%). They are not from retail.
+
+## The Shadow Lord
+
+He waits in the Throne Room, and is the boss of the chapter. The numbers are not from retail, except where it says so.
+
+- Below half of his HP he ignores either magic or weapons. He changes after losing 10% of his HP or after a minute. On
+  retail it is 1000 HP or five minutes, which a party without mages could not wait for.
+- While he ignores magic he casts, and blinds whoever hits him.
+- His spells are one tier lower than on retail, which has him at level 60.
+- Once he falls he comes back in a second form with 28% of the HP. As on retail it only uses Implosion, every 9 seconds,
+  and takes 12 seconds to fall after its last HP.
+- The first win of an account pays 50 merits more. It is saved as the upgrade `chapter_1`, so a reset of the progress in the
+  launcher takes it back too.
 
 ## Bonus objectives
 

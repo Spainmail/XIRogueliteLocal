@@ -2045,6 +2045,50 @@ describe('Roguelite run', function()
         assert(not readWindow(), 'still sent')
     end)
 
+    it('has an adventure in each open area, from every entrance', function()
+        local openRoom = xi.roguelite.rooms[3]
+
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do
+            for i, entrance in ipairs(area.entrances) do
+                start()
+
+                local plan     = getRun().plans[3]
+                plan.area      = area
+                plan.start     = entrance.start
+                plan.objective = area.entrances[i % #area.entrances + 1].objective
+
+                getRun().room  = 2
+                getRun().state = 3 -- Cleared
+                assert(xi.roguelite.nextRoom(player), 'could not go on')
+                wait(10)
+                player.assert:inZone(area.zone)
+
+                local where = string.format('%s, entrance %d', player:getZoneName(), i)
+                assert(player:canUseMisc(xi.zoneMisc.PET), string.format('%s: no pets', where))
+                assert(math.abs(player:getYPos() - entrance.start[2]) < 4, string.format('%s: at height %.1f', where, player:getYPos()))
+                assert(#getEnemies(0) == (area.enemies or openRoom.enemies), string.format('%s: %d enemies', where, #getEnemies(0)))
+                assert(#getEnemies(1) == 1, string.format('%s: no main objective', where))
+
+                for id = 2, 4 do
+                    assert(#getEnemies(id) == 1, string.format('%s: no side objective %d', where, id - 1))
+                end
+
+                for _, mob in ipairs(getEnemies()) do
+                    assert(mob:getMobMod(xi.mobMod.DAMAGE_OFFSET) == 2, string.format('%s: %s hits harder than elsewhere', where, mob:getName()))
+                    assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the entrance', where, mob:getName()))
+                end
+
+                kill(getEnemies(1))
+                wait(5)
+                assert(getRun().state == 3, string.format('%s: not cleared', where))
+
+                xi.roguelite.runs[player:getID()] = nil
+                player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+                wait(12)
+            end
+        end
+    end)
+
     it('has every enemy on ground that can be reached', function()
         local problems = {}
 

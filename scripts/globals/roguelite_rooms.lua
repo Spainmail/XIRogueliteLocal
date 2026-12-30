@@ -51,6 +51,7 @@ xi.roguelite.areas =
     -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
+    -- enemies takes the place of the number for the room.
     [roomType.SMALL] =
     {
         {
@@ -122,6 +123,63 @@ xi.roguelite.areas =
                 { -111, 25.8, -403 }, { 0, 9.9, -248     }, { 475, 24.0, 80   }, { 485, 25.1, -433 }, { -77, 25.1, -367 },
                 { 11, 22.9, -513   }, { -27, 21.6, -461  }, { 435, 24.9, -549 }, { 309, 24.3, -523 }, { 335, 24.8, -437 },
                 { -313, -6.6, 57   }, { -552, -16.5, 165 }, { -593, -15.9, 33 }, { -493, -1.2, -175 },
+            },
+        },
+
+        {
+            zone = xi.zone.VALKURM_DUNES,
+            easy = { 'Sand_Hare', 'Hill_Lizard', 'Damselfly', 'Snipper', 'Brutal_Sheep', 'Thread_Leech' },
+
+            entrances =
+            {
+                { start = { 760.069, -9.949, 409.269, 64 },   objective = { 760.2, -11.4, 235.2 }  }, -- La Theine Plateau
+                { start = { 919.989, -2.101, -436.816, 192 }, objective = { 904.1, -0.1, -279.4 }  }, -- Konschtat Highlands
+                { start = { 60.989, -4.898, -151.001, 192 },  objective = { 136.0, -0.1, -16.0 }   }, -- Selbina
+                { start = { -772.018, -9.873, 19.101, 137 },  objective = { -756.1, -4.9, 144.8 }  }, -- Gustav Tunnel
+            },
+
+            spots =
+            {
+                { -697, -8.5, 201 }, { -561, -16.0, 342 }, { -495, -8.8, 117 }, { -474, -17.1, 301 }, { -388, -14.9, 302 },
+                { -375, -9.3, 203 }, { -344, -0.1, -16 }, { -344, -7.7, 80 }, { -280, -7.8, 144 }, { -216, 0.8, -80 },
+                { -216, -0.2, 16 }, { -152, -2.8, 80 }, { -91, -8.0, 187 }, { -83, -0.9, -24 }, { -54, -8.0, 110 },
+                { 40, -8.0, 112 }, { 168, -7.3, 80 }, { 232, 0.0, -112 }, { 236, -7.9, 158 }, { 264, -7.4, 80 },
+                { 296, -0.2, -16 }, { 332, 3.8, -168 }, { 363, -8.0, 80 }, { 392, 0.1, -16 }, { 392, -16.2, 208 },
+                { 471, -7.9, 20 }, { 485, -16.3, 344 }, { 486, -15.8, 173 }, { 532, -7.7, -80 }, { 584, -15.3, 208 },
+                { 644, 0.1, -7 }, { 661, -2.0, -201 }, { 661, -0.2, -118 }, { 699, -10.5, 213 }, { 822, -7.8, 343 },
+                { 858, -0.1, -173 },
+            },
+        },
+
+        -- A town without enemies. Those of Sea Serpent Grotto have come ashore. It is small, so it has fewer of them.
+        {
+            zone    = xi.zone.EASTERN_ADOULIN,
+            map     = xi.keyItem.MAP_OF_ADOULIN,
+            enemies = 30,
+
+            easy =
+            {
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Rock_Crab'    },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Grotto_Pugil' },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Royal_Leech'  },
+            },
+
+            entrances =
+            {
+                { start = { -150, -0.1, -20, 0 },  objective = { -87.0, -0.2, -20.1 }  }, -- Western Adoulin
+                { start = { -126, 7.9, 28, 128 },  objective = { -100.5, -0.2, 67.1 }  }, -- Rala Waterways, at the harbor
+                { start = { 65, -40.4, -16, 0 },   objective = { 62.3, -40.2, -64.1 }  }, -- Rala Waterways, at the castle
+            },
+
+            spots =
+            {
+                { -124, -0.1, -64 }, { -118, -0.2, -33 }, { -118, -0.2, 59 }, { -102, -0.7, -2 },
+                { -83, -0.3, 68 }, { -82, -0.4, -87 }, { -82, -0.6, -42 }, { -81, -0.4, -65 }, { -81, -0.2, 18 },
+                { -66, -0.3, -21 }, { -59, -0.2, -93 }, { -56, -0.2, -115 }, { -56, -0.3, 84 }, { -56, -0.4, 31 },
+                { -55, -0.8, -146 }, { -51, -0.3, 58 }, { -47, -0.2, -31 }, { -45, -0.5, -63 }, { -34, -0.2, -115 },
+                { -34, -0.4, -92 }, { -19, -0.2, -51 }, { 5, -11.5, -20 }, { 15, -0.7, -58 }, { 18, -16.4, 0 },
+                { 34, -35.6, -24 }, { 34, -22.4, 27 }, { 44, -40.2, -67 }, { 68, -40.6, -123 }, { 68, -40.1, -100 },
+                { 80, -40.2, -62 },
             },
         },
     },

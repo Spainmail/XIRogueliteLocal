@@ -92,9 +92,9 @@ describe('Roguelite run', function()
     local function useSmallArea(fits)
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             if fits(area) then
-                getRun().plans[1].area  = area
-                getRun().plans[1].start = area.start
-                getRun().state          = 1 -- On the way
+                getRun().plans[1].area = area
+                xi.roguelite.planSmallRoom(getRun().plans[1])
+                getRun().state = 1 -- On the way
                 player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
                 wait(20)
                 player.assert:inZone(area.zone)
@@ -671,8 +671,8 @@ describe('Roguelite run', function()
         getRun().room  = 1
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             if area.instance and area ~= getRun().plans[1].area then
-                getRun().plans[2].area  = area
-                getRun().plans[2].start = area.start
+                getRun().plans[2].area = area
+                xi.roguelite.planSmallRoom(getRun().plans[2])
             end
         end
 
@@ -1796,8 +1796,8 @@ describe('Roguelite run', function()
 
         local passage = area.blocked[2]
         local enemy   = assert(getEnemies()[1], 'no enemies')
-        enemy:setPos(passage[1], area.start[2], passage[2])
-        player:setPos(passage[1], area.start[2], passage[2])
+        enemy:setPos(passage[1], area.starts[1][2], passage[2])
+        player:setPos(passage[1], area.starts[1][2], passage[2])
         wait(2)
 
         for _, entity in ipairs({ enemy, player }) do
@@ -1838,8 +1838,8 @@ describe('Roguelite run', function()
         start()
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             if area.zone == xi.zone.MIDDLE_DELKFUTTS_TOWER then
-                getRun().plans[2].area  = area
-                getRun().plans[2].start = area.start
+                getRun().plans[2].area = area
+                xi.roguelite.planSmallRoom(getRun().plans[2])
             end
         end
 
@@ -2336,6 +2336,45 @@ describe('Roguelite run', function()
         assert(not readWindow(), 'still sent')
     end)
 
+    it('has a fight in each small room, from every start, with the harder enemies too', function()
+        local hardRoom = setmetatable({ hard = true, enemies = 13 }, { __index = xi.roguelite.rooms[1] })
+
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
+            for i, first in ipairs(area.starts) do
+                start()
+
+                local plan = getRun().plans[2]
+                plan.area  = setmetatable({ starts = { first } }, { __index = area })
+                plan.room  = hardRoom
+                xi.roguelite.planSmallRoom(plan)
+                assert(#plan.spots == xi.roguelite.smallSpots and #plan.secrets > 1, string.format('%d spots, %d secrets', #plan.spots, #plan.secrets))
+
+                getRun().state = 3 -- Cleared
+                assert(xi.roguelite.nextRoom(player), 'could not go on')
+                wait(12)
+                player.assert:inZone(area.zone)
+
+                local where  = string.format('%s, start %d', player:getZoneName(), i)
+                local pos    = player:getPos()
+                local around = math.sqrt((pos.x - first[1]) ^ 2 + (pos.z - first[3]) ^ 2)
+                assert(around < 1 and math.abs(pos.y - first[2]) < 3, string.format('%s: is at %.1f, %.1f, %.1f', where, pos.x, pos.y, pos.z))
+                assert(player:canUseMisc(xi.zoneMisc.PET), string.format('%s: no pets', where))
+                assert(#getEnemies() == hardRoom.enemies + xi.roguelite.spareEnemies, string.format('%s: %d enemies', where, #getEnemies()))
+                for _, mob in ipairs(getEnemies()) do
+                    assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the start', where, mob:getName()))
+                end
+
+                kill(getEnemies())
+                wait(5)
+                assert(getRun().state == 3, string.format('%s: not cleared', where))
+
+                xi.roguelite.runs[player:getID()] = nil
+                player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+                wait(12)
+            end
+        end
+    end)
+
     it('has an adventure in each open area, from every entrance', function()
         -- A zone only has 512 ids for enemies, and tests don't free them
         local openRoom = setmetatable({ enemies = 25 }, { __index = xi.roguelite.rooms[3] })
@@ -2411,8 +2450,10 @@ describe('Roguelite run', function()
                     table.insert(spots, area.start)
                 end
 
-                for _, spot in ipairs(area.secrets or {}) do
-                    table.insert(spots, spot)
+                for _, places in ipairs({ area.starts or {}, area.secrets or {} }) do
+                    for _, spot in ipairs(places) do
+                        table.insert(spots, spot)
+                    end
                 end
 
                 for _, entrance in ipairs(area.entrances or {}) do

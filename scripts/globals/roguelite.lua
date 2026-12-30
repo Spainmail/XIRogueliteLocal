@@ -163,6 +163,26 @@ local function pickArea(type, used)
     return area
 end
 
+-- Where a small room starts, and where its enemies and its hidden chest can be
+---@param plan table
+xi.roguelite.planSmallRoom = function(plan)
+    local function getFarPlaces(places)
+        local far = {}
+        for _, place in ipairs(utils.shuffle(places)) do
+            local distance = math.sqrt((place[1] - plan.start[1]) ^ 2 + (place[3] - plan.start[3]) ^ 2)
+            if distance >= xi.roguelite.startDistance then
+                table.insert(far, place)
+            end
+        end
+
+        return far
+    end
+
+    plan.start   = plan.area.starts[math.randomInt(1, #plan.area.starts)]
+    plan.secrets = getFarPlaces(plan.area.secrets)
+    plan.spots   = { unpack(getFarPlaces(plan.area.spots), 1, xi.roguelite.smallSpots) }
+end
+
 -- Decides everything random about where the run goes, so that it can be told in advance
 local function planRooms()
     local types  = xi.roguelite.roomType
@@ -177,6 +197,8 @@ local function planRooms()
             local entrances = { unpack(plan.area.entrances) }
             plan.start     = table.remove(entrances, math.randomInt(1, #entrances)).start
             plan.objective = table.remove(entrances, math.randomInt(1, #entrances)).objective
+        elseif room.type == types.SMALL then
+            xi.roguelite.planSmallRoom(plan)
         else
             plan.start = plan.area.start
         end
@@ -438,7 +460,8 @@ end
 ---@return CBaseEntity?
 xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
     local level   = plan.room.levels[2] + levelsAbove
-    local spot    = plan.area.spots[math.randomInt(1, #plan.area.spots)]
+    local spots   = plan.spots or plan.area.spots
+    local spot    = spots[math.randomInt(1, #spots)]
     local changes = { name = name, levels = { level, level } }
     local mob     = spawnOrdinary(player, plan, spot, packDistance, math.randomFloat(0, 2 * math.pi), group.BONUS, changes)
     if mob then
@@ -461,7 +484,7 @@ local spawnRoom =
 {
     [xi.roguelite.roomType.SMALL] = function(player, run, plan)
         local room  = plan.room
-        local spots = plan.area.spots
+        local spots = plan.spots
         local turn  = math.randomFloat(0, 2 * math.pi)
 
         for i = 0, room.enemies + xi.roguelite.spareEnemies - 1 do
@@ -704,6 +727,7 @@ xi.roguelite.onInstanceCreatedCallback = function(player, instance)
         return
     end
 
+    instance:setEntryPos(unpack(run.plans[run.room].start))
     player:setInstance(instance)
     player:setPos(0, 0, 0, 0, instance:getZone():getID())
 end

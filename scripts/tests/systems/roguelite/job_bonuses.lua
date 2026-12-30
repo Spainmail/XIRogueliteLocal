@@ -533,6 +533,12 @@ describe('Roguelite job bonuses', function()
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.RNG, { 9, 18 }, false)
         start(xi.job.RNG, 20)
         wearBow()
+
+        -- More room than at some of the starts
+        local spot = xi.roguelite.runs[player:getID()].plans[1].spots[1]
+        player:setPos(spot[1], spot[2], spot[3])
+        wait(1)
+
         local enemy = getEnemy()
         local x     = player:getXPos()
         local y     = player:getYPos()
@@ -564,6 +570,12 @@ describe('Roguelite job bonuses', function()
         for _ = 1, 5 do -- Some shots miss
             enemy:setHP(enemy:getMaxHP())
             enemy:setCE(tank, 1000)
+            local pos = enemy:getPos()
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do -- They walk, and the closest one to the enemy counts
+                member:setPos(x, y, z)
+            end
+
+            tank:setPos((x + pos.x) / 2, y, (z + pos.z) / 2)
             player.actions:rangedAttack(enemy)
             wait(8)
         end
@@ -621,6 +633,11 @@ describe('Roguelite job bonuses', function()
         wait(12)
         player:release() -- Nyzul Isle begins with an event that a client ends by itself
         assert(#xi.roguelite.getMembers(player) == 2, 'the ranger is missing')
+
+        -- Some starts are farther away from all enemies than a new ranger can scan
+        local spot = xi.roguelite.runs[player:getID()].plans[1].spots[1]
+        player:setPos(spot[1], spot[2], spot[3])
+        wait(1)
 
         local request = ffi.new('uint8_t[8]')
         request[4]    = 1 -- SendFlg

@@ -6,3 +6,11 @@ instances:
     entrance:   batallia_downs_s
     time_limit: 60                             # Capture needed
     start:      [382.000, 0.000, -191.000, 74]
+
+  # A small room of a roguelite run, see scripts/globals/roguelite.lua
+  roguelite_room:
+    entrance:   west_sarutabaruta_s
+    time_limit: 255
+    start:      [-446.000, -2.000, -22.000, 0]
+    npcs:
+      - _3lx

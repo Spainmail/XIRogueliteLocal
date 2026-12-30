@@ -305,7 +305,8 @@ end
 -- which would leave a party without mages waiting for too long.
 local lordStance      = { FIRST = 0, MAGIC = 1, WEAPON = 2 } -- The animation sub
 local lordStanceHPP   = 10
-local lordStanceTime  = 60
+local lordStanceTime  = 30
+local lordSkillTime   = 15 -- A large party gives him TP much faster, but he doesn't hit everyone more often for it
 local lordImplodeTime = 9
 local lordFallTime    = 12 -- As long as his last animation
 
@@ -313,7 +314,7 @@ local function setLordStance(mob, stance)
     mob:setAnimationSub(stance)
     mob:setAutoAttackEnabled(stance == lordStance.WEAPON)
     mob:setMagicCastingEnabled(stance == lordStance.MAGIC)
-    mob:setMobMod(xi.mobMod.MAGIC_COOL, 8)
+    mob:setMobMod(xi.mobMod.MAGIC_COOL, 15) -- 8 on retail
 
     mob:delStatusEffectSilent(xi.effect.PHYSICAL_SHIELD)
     mob:delStatusEffectSilent(xi.effect.ARROW_SHIELD)
@@ -339,8 +340,9 @@ end
 local function setupLord(mob)
     addLordImmunities(mob)
     mob:setAnimationSub(lordStance.FIRST)
-    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+    mob:setMobMod(xi.mobMod.MAGIC_COOL, 35) -- 20 on retail
     mob:setMobMod(xi.mobMod.NO_SPELL_COST, 1)
+    mob:addMod(xi.mod.MATT, -8) -- Nearly all of his spells hit everyone
 
     -- Whoever hits him while he casts is blinded
     mob:addListener('TAKE_DAMAGE', 'ROGUELITE_LORD_BLIND', function(lord, amount, attacker)
@@ -354,8 +356,17 @@ local function setupLord(mob)
         end
     end)
 
+    mob:addListener('WEAPONSKILL_STATE_EXIT', 'ROGUELITE_LORD_SKILL', function(lord)
+        lord:setMobAbilityEnabled(false)
+        lord:setLocalVar('skillTime', lord:getBattleTime() + lordSkillTime)
+    end)
+
     mob:addListener('COMBAT_TICK', 'ROGUELITE_LORD_TICK', function(lord)
         local stance = lord:getAnimationSub()
+        if lord:getBattleTime() >= lord:getLocalVar('skillTime') then
+            lord:setMobAbilityEnabled(true)
+        end
+
         if stance == lordStance.FIRST then
             if lord:getHPP() <= 50 then
                 setLordStance(lord, lordStance.MAGIC)

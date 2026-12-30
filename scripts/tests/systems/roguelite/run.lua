@@ -52,6 +52,7 @@ describe('Roguelite run', function()
         local success, reason = xi.roguelite.start(player, companions)
         assert(success, reason)
         wait(12)
+        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         player.assert:inZone(getRun().plans[1].area.zone)
     end
 
@@ -1544,14 +1545,41 @@ describe('Roguelite run', function()
         end
     end)
 
-    it('has stronger enemies in later open areas, with a name of their own', function()
+    it('does not begin with the last open area of the run before, but can come back to it', function()
+        local lastZone = xi.zone.VALKURM_DUNES
+        local thirds   = {}
+        SetServerVariable(string.format('[Run]LastZone%d', xi.roguelite.roomType.OPEN), lastZone)
+        for _ = 1, 40 do
+            assert(xi.roguelite.start(player, companions))
+            local plans = getRun().plans
+            assert(plans[3].area.zone ~= lastZone, 'the same open area first')
+            thirds[plans[9].area.zone]        = true
+            xi.roguelite.runs[player:getID()] = nil
+        end
+
+        assert(thirds[lastZone], 'never the last one of the run before')
+        assert(utils.sum(thirds, function(isUsed)
+            return isUsed and 1 or 0
+        end) == 3, 'the third open area does not change')
+    end)
+
+    it('has stronger enemies in later open areas, also undead by day', function()
         goToRoom(9, xi.zone.VALKURM_DUNES)
         local names = {}
         for _, mob in ipairs(getEnemies()) do
             names[mob:getName()] = true
         end
 
-        assert(names.DE_Run_Goblin_Mugger or names.DE_Run_Goblin_Gambler or names.DE_Run_Goblin_Leecher, 'no goblins')
+        assert(names.DE_Run_Bogy or names.DE_Run_Ghoul_war or names.DE_Run_Ghoul_blm, 'no undead')
+
+        -- In the original game undead of this zone are only there at night
+        local amount = #getEnemies()
+        xi.test.world:setVanaTime(3, 58)
+        wait(20)
+        xi.test.world:setVanaTime(12, 0)
+        wait(20)
+        assert(#getEnemies() == amount, string.format('%d of %d left at noon', #getEnemies(), amount))
+
         for id = 1, 4 do
             local template = string.gsub(getEnemies(id)[1]:getName(), '^DE_Run_', '')
             local isListed = false

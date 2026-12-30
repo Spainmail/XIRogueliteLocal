@@ -294,6 +294,7 @@ local function spawnEnemy(player, enemy)
         minLevel             = enemy.levels[1],
         maxLevel             = enemy.levels[2],
         releaseIdOnDisappear = true,
+        spawnType            = xi.spawnType.SCRIPTED, -- Undead stay by day
         mixins               = enemy.mixins,
         onMobEngage          = enemy.onMobEngage,
         onAdditionalEffect   = enemy.onAdditionalEffect,
@@ -532,7 +533,7 @@ local spawnRoom =
     [xi.roguelite.roomType.MINI_BOSS] = function(player, run, plan)
         local room    = plan.room
         local boss    = run.form or xi.roguelite.bosses[plan.boss]
-        local hp      = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
+        local hp      = room.bossHP * (1 + (room.hpPerExtra or xi.roguelite.bossHPPerExtra) * math.max(0, #getMembers(player) - basePartySize))
         local enemies = xi.roguelite.listBossEnemies(player, boss, plan.area.zone)
         local mobs    = {}
 

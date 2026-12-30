@@ -10,7 +10,17 @@ about 30.
 | 5, 8 | Mini-boss | Level 15, 23 | Two of five arenas |
 | 10 | Boss of the chapter | Level 31 | Throne Room |
 
-The order of the areas is random, and none comes twice.
+The order of the areas is random, and none comes twice. The first open area is never the last one of the run before.
+
+A party of six should be all but required from the ninth room on. Practice runs without any upgrade from the launcher,
+16 for each number:
+
+| Won by a party of | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- |
+| Room 9 | 0 | 4 | 4 | 11 |
+| Room 10 | not tested | 2 | 6 | 11 |
+
+The practice player attacks and uses weapon skills, but doesn't plan or retreat. No capture backs the numbers of the rooms.
 
 ## Playing
 
@@ -47,7 +57,8 @@ close the game. Only `!run start` opens it at other times.
 - A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
   None of them opens by itself.
 - In an open area the player starts at one entrance, and the main objective is near another. The objectives are notorious
-  monsters from a list for the level of the room, and the ninth room adds harder ordinary enemies.
+  monsters from a list for the level of the room, and the ninth room adds harder ordinary enemies. The undead of Valkurm Dunes stay by day there,
+  unlike in the original game.
 - In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next one.
 - Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
@@ -106,10 +117,13 @@ The numbers are tuned with practice fights of a party of three, so that each bos
 
 He waits in the Throne Room, and is the boss of the chapter. The numbers are not from retail, except where it says so.
 
-- Below half of his HP he ignores either magic or weapons. He changes after losing 10% of his HP or after a minute. On
-  retail it is 1000 HP or five minutes, which a party without mages could not wait for.
+- Below half of his HP he ignores either magic or weapons. He changes after losing 10% of his HP or after 30 seconds.
+  On retail it is 1000 HP or five minutes, which a party without mages could not wait for.
 - While he ignores magic he casts, and blinds whoever hits him.
-- His spells are one tier lower than on retail, which has him at level 60.
+- His spells are one tier lower than on retail, which has him at level 60, and he casts about half as often.
+- After each special move he waits 15 seconds before the next one. A large party would give him the TP for far more.
+- His HP is the same for every party size (`hpPerExtra`). Other bosses have 25% more for each member beyond three
+  (`xi.roguelite.bossHPPerExtra`). Most of his attacks hit everyone, so a large party already pays for its size.
 - Once he falls he comes back in a second form with 28% of the HP. As on retail it only uses Implosion, every 9 seconds,
   and takes 12 seconds to fall after its last HP.
 - The first win of an account pays 50 merits more. It is saved as the upgrade `chapter_1`, so a reset of the progress in the

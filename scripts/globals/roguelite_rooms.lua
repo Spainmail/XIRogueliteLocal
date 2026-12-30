@@ -33,8 +33,8 @@ xi.roguelite.rooms =
     { type = roomType.OPEN,      levels = { 14, 16 }, enemyDamage = 70, enemies = 50, points = 60, optional = 20, merits = 15, exp = 4200, levelAfter = 18, mainLevel = 18, mainHP = 1000, mainDamage = 78, sideLevels = { 16, 17 }, sideHP = 620, sideExp = 1700, notorious = 2 },
     { type = roomType.SMALL,     levels = { 18, 20 }, enemyDamage = 100, enemies = 10, points = 32, optional = 0,  merits = 8,  exp = 4300, levelAfter = 21, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
     { type = roomType.MINI_BOSS, levels = { 23, 23 }, enemyDamage = 40, enemies = 0,  points = 102, optional = 0, merits = 26, exp = 3400, levelAfter = 24, bossHP = 1300 },
-    { type = roomType.OPEN,      levels = { 23, 26 }, enemyDamage = 70, enemies = 50, points = 72, optional = 24, merits = 18, exp = 5800, levelAfter = 27, mainLevel = 28, mainHP = 1800, mainDamage = 78, sideLevels = { 25, 26 }, sideHP = 1000, sideExp = 2300, notorious = 3, hard = true },
-    { type = roomType.BOSS,      levels = { 31, 31 }, enemyDamage = 60, enemies = 0,  points = 190, optional = 0, merits = 76, exp = 5000, levelAfter = 30, bossHP = 3500 },
+    { type = roomType.OPEN,      levels = { 23, 26 }, enemyDamage = 105, enemies = 50, points = 72, optional = 24, merits = 18, exp = 5800, levelAfter = 27, mainLevel = 28, mainHP = 3000, mainDamage = 120, sideLevels = { 25, 26 }, sideHP = 1500, sideExp = 2300, notorious = 3, hard = true },
+    { type = roomType.BOSS,      levels = { 31, 31 }, enemyDamage = 28, enemies = 0,  points = 190, optional = 0, merits = 76, exp = 5000, levelAfter = 30, bossHP = 4000, hpPerExtra = 0 },
 }
 
 xi.roguelite.firstWinMerits  = 50 -- Once for each account
@@ -107,8 +107,10 @@ xi.roguelite.areas =
             instance = 'roguelite_room',
             spots    = { { 434, -0.5, -506 }, { 420, -0.5, -540 }, { 434, -0.6, -581 } },
             secrets  = { { 468, -0.5, -488 }, { 493, -0.5, -500 }, { 498, -0.2, -540 }, { 368, -0.5, -536 }, { 469, -0.6, -591 } },
-            easy     = { 'Marsh_Murre', 'Sand_Lizard', 'Wild_Karakul', 'Greatclaw', 'Stygian_Pugil', 'Bouncing_Ball_NI' },
-            hard     = { 'Imp', 'Draugar', 'Peryton', 'Wajaom_Tiger', 'Deinonychus', 'Friars_Lantern', 'Killing_Weapon_NI' },
+            easy     = { 'Marsh_Murre', 'Sand_Lizard', 'Wild_Karakul', 'Greatclaw', 'Stygian_Pugil' },
+
+            -- Bouncing Balls heal themselves with every bite, which is too much for the second room
+            hard = { 'Bouncing_Ball_NI', 'Imp', 'Draugar', 'Peryton', 'Wajaom_Tiger', 'Deinonychus', 'Friars_Lantern', 'Killing_Weapon_NI' },
         },
     },
 
@@ -154,7 +156,7 @@ xi.roguelite.areas =
         {
             zone = xi.zone.VALKURM_DUNES,
             easy = { 'Sand_Hare', 'Hill_Lizard', 'Damselfly', 'Snipper', 'Brutal_Sheep', 'Thread_Leech' },
-            hard = { 'Goblin_Leecher', 'Goblin_Gambler', 'Goblin_Mugger', 'Ghoul_blm', 'Ghoul_war', 'Beach_Pugil' },
+            hard = { 'Ghoul_blm', 'Ghoul_war', 'Bogy', 'Beach_Pugil' },
 
             -- The only ones that attack first
             loners =

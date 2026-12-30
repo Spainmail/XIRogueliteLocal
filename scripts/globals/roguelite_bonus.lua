@@ -131,7 +131,7 @@ xi.roguelite.bonusObjectives =
         fromRoom = 1,
 
         make = function(player, run, plan)
-            local spots = plan.area.secrets
+            local spots = plan.secrets
             return
             {
                 text     = 'Find the Hidden Coffer',

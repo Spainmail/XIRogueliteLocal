@@ -5,10 +5,14 @@ about 30.
 
 | Room | Kind | Enemies | Where |
 | --- | --- | --- | --- |
-| 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum and Nyzul Isle |
+| 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Four of the nine small zones |
 | 3, 6, 9 | Open area | Level 6 to 10, 14 to 18, 23 to 28 | La Theine Plateau, Valkurm Dunes and Eastern Adoulin |
 | 5, 8 | Mini-boss | Level 15, 23 | Two of five arenas |
 | 10 | Boss of the chapter | Level 31 | Throne Room |
+
+The small zones are Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum, Nyzul Isle, Mamool Ja Training Grounds, Nashmau,
+Everbloom Hollow, Ghoyu's Reverie and Outer Ra'Kaznar. Each has three places to start and at least five for enemies. A run
+picks one start for each, and three places for enemies that are at least 35 yalms from it.
 
 The order of the areas is random, and none comes twice. The first open area is never the last one of the run before.
 

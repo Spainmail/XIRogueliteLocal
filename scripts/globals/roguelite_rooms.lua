@@ -39,6 +39,8 @@ xi.roguelite.rooms =
 
 xi.roguelite.firstWinMerits  = 50 -- Once for each account
 xi.roguelite.pointsPerKill   = 1
+xi.roguelite.smallSpots      = 3
+xi.roguelite.startDistance   = 35 -- From the start of a small room to its enemies and its hidden chest
 xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
 xi.roguelite.enemyExp        = 150 -- More EXP from each enemy, in percent
 xi.roguelite.expPerRoom      = 3 -- More EXP for each cleared room, in percent
@@ -58,6 +60,7 @@ xi.roguelite.areas =
     -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
+    -- A small room starts at one of starts. Its enemies are at smallSpots of the spots. Neither they nor the chest are near the start.
     -- enemies takes the place of the number for the room.
     -- loners are never two at the same spot. There have to be fewer of them than spots, without those of the side objectives.
     [roomType.SMALL] =
@@ -65,8 +68,8 @@ xi.roguelite.areas =
         {
             zone    = xi.zone.MIDDLE_DELKFUTTS_TOWER,
             map     = xi.keyItem.MAP_OF_DELKFUTTS_TOWER,
-            start   = { -420, -128, 100, 64 },
-            spots   = { { -460, -128, 20 }, { -384, -128, 20 }, { -420, -128, -15 } },
+            starts  = { { -420, -128, 100, 64 }, { -455, -128, 20, 64 }, { -387, -128, 20, 64 } },
+            spots   = { { -460, -128, 20 }, { -384, -128, 20 }, { -420, -128, -15 }, { -434, -127.9, 47 }, { -399, -127.9, 44 } },
             secrets = { { -442, -127.6, 11 }, { -399, -128, 12 }, { -436, -128, 50 }, { -399, -128, 52 } },
             easy    = { 'Goblin_Pathfinder', 'Goblin_Furrier', 'Goblin_Smithy', 'Goblin_Shaman' },
             hard    = { 'Gigas_Jailer', 'Gigas_Wallwatcher', 'Gigas_Quarrier', 'Gigas_Kettlemaster', 'Jagd_Doll' },
@@ -76,7 +79,8 @@ xi.roguelite.areas =
             zone     = xi.zone.PERIQIA,
             map      = xi.keyItem.MAP_OF_PERIQIA,
             instance = 'roguelite_room',
-            spots    = { { -322, -16.5, 380 }, { -330, -16, 340 }, { -372, -16, 300 } },
+            starts   = { { -350, -15.2, 380, 0 }, { -214, -16.3, 418, 128 }, { -370, -15.8, 302, 0 } },
+            spots    = { { -296, -16.6, 378 }, { -330, -16, 340 }, { -339, -16.2, 297 }, { -296, -16.3, 428 }, { -248, -16.2, 421 } },
             secrets  = { { -298, -15.9, 431 }, { -261, -16.4, 435 }, { -247, -16, 418 }, { -284, -16.1, 343 }, { -292, -16.5, 380 } },
             easy     = { 'Periqia_Pugil', 'Arrapago_Crab', 'Qiqirn_Miner' },
             hard     = { 'Wight_war', 'Draconic_Draugar', 'Merrow_Shadowdancer', 'Lamia_No14', 'Qutrub_drk' },
@@ -86,7 +90,8 @@ xi.roguelite.areas =
             map      = xi.keyItem.MAP_OF_LEUJAOAM_SANCTUM,
             instance = 'roguelite_room',
             bottom   = -20,
-            spots    = { { -378, -28, 178 }, { -434, -24.5, 237 }, { -372, -28, 219 } },
+            starts   = { { -432, -27.6, 169, 131 }, { -318, -28.4, 243, 128 }, { -323, -27.7, 164, 128 } },
+            spots    = { { -378, -28, 178 }, { -372, -28, 219 }, { -441, -28.4, 205 }, { -323, -27.7, 164 }, { -458, -28.1, 137 } },
             secrets  = { { -456, -28.8, 143 }, { -342, -27.9, 179 }, { -311, -27.9, 160 }, { -327, -28.4, 244 }, { -308, -30, 247 } },
             hard     = { 'Imp', 'Frozen_Bones', 'Gelid_Bhoot', 'Kudagitsune' },
 
@@ -105,12 +110,126 @@ xi.roguelite.areas =
             zone     = xi.zone.NYZUL_ISLE,
             map      = xi.keyItem.MAP_OF_NYZUL_ISLE,
             instance = 'roguelite_room',
-            spots    = { { 434, -0.5, -506 }, { 420, -0.5, -540 }, { 434, -0.6, -581 } },
+            starts   = { { 380, -0.5, -500, 64 }, { 380, -0.5, -580, 192 }, { 505, -0.2, -540, 128 } },
+            spots    = { { 434, -0.5, -506 }, { 420, -0.5, -540 }, { 434, -0.6, -581 }, { 463, -0.3, -486 }, { 463, -0.3, -594 }, { 490, -0.3, -498 } },
             secrets  = { { 468, -0.5, -488 }, { 493, -0.5, -500 }, { 498, -0.2, -540 }, { 368, -0.5, -536 }, { 469, -0.6, -591 } },
             easy     = { 'Marsh_Murre', 'Sand_Lizard', 'Wild_Karakul', 'Greatclaw', 'Stygian_Pugil' },
 
             -- Bouncing Balls heal themselves with every bite, which is too much for the second room
             hard = { 'Bouncing_Ball_NI', 'Imp', 'Draugar', 'Peryton', 'Wajaom_Tiger', 'Deinonychus', 'Friars_Lantern', 'Killing_Weapon_NI' },
+        },
+
+        -- Closed doors and one closed passage leave the paths in the west
+        {
+            zone     = xi.zone.MAMOOL_JA_TRAINING_GROUNDS,
+            map      = xi.keyItem.MAP_OF_THE_TRAINING_GROUNDS,
+            instance = 'roguelite_room',
+            starts   = { { -60, -5, 27, 46 }, { -97, -5.1, -86, 192 }, { -168, -5, -16, 0 } },
+            spots    = { { -102, -6, -16 }, { -91, -5.1, -60 }, { -139, -5, -11 }, { -145, -5.2, -66 }, { -176, -5.1, -64 }, { -146, -5.2, -95 } },
+            secrets  = { { -60, -7, 0 }, { -170, -5, -16 }, { -97, -5, -88 }, { -128, -5, -48 }, { -162, -5, -115 } },
+            easy     = { 'Huge_Spider', 'Pit_Puk', 'Slavering_Lizard', 'Leech' },
+            hard     = { 'Mamool_Ja_Recruit', 'Mamool_Ja_Trainee_blu', 'Mamool_Ja_Trainee_nin', 'Pit_Bugard' },
+            blocked  = { { -195, -78, 5 } },
+        },
+
+        -- A town without enemies. Those of Caedarva Mire have come in through the gates.
+        {
+            zone    = xi.zone.NASHMAU,
+            map     = xi.keyItem.MAP_OF_NASHMAU,
+            starts  = { { 16, -6, 71, 64 }, { -27, -6.2, 28, 0 }, { 27, -6.2, -34, 128 } },
+            spots   = { { 11, 0, -40 }, { -18, 0, -46 }, { -11, -0.2, 35 }, { 10, 0, 58 }, { 20, 0, 21 } },
+            secrets = { { -27, -6.8, -80 }, { 27, -6.5, -80 }, { -27, -6.7, 64 }, { -15, -6, 0 }, { 15, 0, -45 } },
+            blocked = { { 36, -26, 4 }, { -36, 24, 4 }, { 16, 78, 3 }, { 0, -65, 3 }, { 20, -55, 3 } },
+
+            easy =
+            {
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Marsh_Murre'    },
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Slough_Skua'    },
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Wild_Karakul'   },
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Caedarva_Leech' },
+            },
+
+            hard =
+            {
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Orderly_Imp'         },
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Lamia_Fatedealer'    },
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Draugar_Servant_drk' },
+                { zone = xi.zone.CAEDARVA_MIRE, template = 'Qiqirn_Mireguide'    },
+            },
+        },
+
+        -- Connected caves without another way out. Its own monsters are placeholders without a look.
+        {
+            zone     = xi.zone.EVERBLOOM_HOLLOW,
+            map      = xi.keyItem.MAP_OF_EVERBLOOM_HOLLOW,
+            instance = 'roguelite_room',
+            starts   = { { 402, -1, 336, 192 }, { 400, -1.3, 444, 64 }, { 448, -0.2, 402, 128 } },
+            spots    = { { 404, -0.4, 395 }, { 436, -0.4, 394 }, { 402, -0.2, 432 }, { 419, -1.4, 363 }, { 400, -1, 338 } },
+            secrets  = { { 446, -0.3, 398 }, { 388, -0.5, 412 }, { 392, 0.7, 450 }, { 425, -0.6, 418 }, { 420, -1.4, 366 } },
+
+            easy =
+            {
+                { zone = xi.zone.EAST_RONFAURE_S, template = 'Forest_Hare'    },
+                { zone = xi.zone.EAST_RONFAURE_S, template = 'River_Crab'     },
+                { zone = xi.zone.EAST_RONFAURE_S, template = 'Mouse_Bat_past' },
+                { zone = xi.zone.EAST_RONFAURE_S, template = 'Scarab_Beetle'  },
+            },
+
+            hard =
+            {
+                'Orcish_Grunt',
+                'Orcish_Trooper_past',
+                'Orcish_Gladiator_past',
+                { zone = xi.zone.JUGNER_FOREST_S, template = 'War_Smilodon' },
+            },
+        },
+
+        -- Here too, most of its own monsters are placeholders
+        {
+            zone     = xi.zone.GHOYUS_REVERIE,
+            map      = xi.keyItem.MAP_OF_GHOYUS_REVERIE,
+            instance = 'roguelite_room',
+            starts   = { { -446, -2, -22, 0 }, { -312, -0.8, 45, 128 }, { -350, -1.1, -48, 192 } },
+            spots    = { { -376, -4, 5 }, { -345, 0, 45 }, { -352, -0.6, -25 }, { -410, -1.2, 10 }, { -350, -0.7, 2 } },
+            secrets  = { { -420, -1.8, 24 }, { -312, -0.8, 45 }, { -376, -4, 5 }, { -405, -0.5, -10 }, { -350, -1, -50 } },
+            blocked  = { { -421, 45, 7 }, { -297, 60, 8 }, { -338, -55, 7 }, { -460, -32, 6 } },
+
+            easy =
+            {
+                { zone = xi.zone.WEST_SARUTABARUTA_S,     template = 'Crawler'          },
+                { zone = xi.zone.JUGNER_FOREST_S,         template = 'Biddybug'         },
+                { zone = xi.zone.JUGNER_FOREST_S,         template = 'Snipper'          },
+                { zone = xi.zone.MERIPHATAUD_MOUNTAINS_S, template = 'Hill_Lizard_past' },
+            },
+
+            hard =
+            {
+                'Gigas_Flanker',
+                'Gigas_Trebucket',
+                { zone = xi.zone.JUGNER_FOREST_S,         template = 'Lobison'      }, -- A gnole
+                { zone = xi.zone.MERIPHATAUD_MOUNTAINS_S, template = 'Scolopendrid' },
+            },
+        },
+
+        -- The hall at the entrance
+        {
+            zone    = xi.zone.OUTER_RAKAZNAR,
+            map     = xi.keyItem.MAP_OF_RAKAZNAR,
+            starts  = { { -42, -180, -20, 128 }, { -146, -171, -20, 0 }, { -60, -180, -66, 192 } },
+            spots   = { { -135, -171, 15 }, { -135, -171, -55 }, { -90, -179.3, -20 }, { -75, -179.5, 12 }, { -47, -180.6, -56 }, { -45, -180.5, 10 } },
+            secrets = { { -140, -170.7, -66 }, { -140, -170.6, 26 }, { -45, -180.6, 25 }, { -45, -180.6, -65 } },
+            blocked = { { -60, 38, 5 }, { -60, -85, 5 }, { -162, -20, 6 }, { -158, -60, 5 }, { -158, 20, 5 } },
+
+            -- In practice runs, the draugar with a sword (Legionless_Draugar_drk) was too much for the fourth room
+            hard = { 'Legionless_Draugar_drg', 'Dreadhound', 'Horrific_Bhoot' },
+
+            easy =
+            {
+                'Bristlehair_Bat',
+                { zone = xi.zone.RALA_WATERWAYS, template = 'Skittering_Spider'  },
+                { zone = xi.zone.RALA_WATERWAYS, template = 'Stillwater_Funguar' },
+                { zone = xi.zone.RALA_WATERWAYS, template = 'Weatherworn_Leech'  },
+            },
         },
     },
 

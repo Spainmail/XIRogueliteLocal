@@ -71,8 +71,22 @@ local function getTotal(upgrade, copies)
     return text
 end
 
+-- The enum has no apostrophes
+local zoneNames =
+{
+    [xi.zone.BALGAS_DAIS]            = 'Balga\'s Dais',
+    [xi.zone.GHOYUS_REVERIE]         = 'Ghoyu\'s Reverie',
+    [xi.zone.MIDDLE_DELKFUTTS_TOWER] = 'Middle Delkfutt\'s Tower',
+    [xi.zone.OUTER_RAKAZNAR]         = 'Outer Ra\'Kaznar',
+    [xi.zone.QUBIA_ARENA]            = 'Qu\'Bia Arena',
+}
+
 -- From the enum, because a zone isn't loaded before someone enters it
 local function getZoneName(zoneId)
+    if zoneNames[zoneId] then
+        return zoneNames[zoneId]
+    end
+
     for name, id in pairs(xi.zone) do
         if id == zoneId then
             local words = string.gsub(name, '(%a)(%a*)', function(first, rest)

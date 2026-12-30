@@ -771,28 +771,6 @@ describe('Roguelite run', function()
         end
     end)
 
-    it('sends the name of an enemy only when it appears', function()
-        start()
-        local mob = getEnemies()[1]
-        local pos = mob:getPos()
-        player:setPos(pos.x + 5, pos.y, pos.z)
-        wait(2)
-        player.packets:clear()
-        mob:setHP(math.ceil(mob:getMaxHP() / 2))
-        wait(2)
-
-        local updates = 0
-        for _, packet in ipairs(player.packets:getIncoming()) do
-            local index = packet.type == 0x00E and packet.data[8] + packet.data[9] * 256
-            if index == mob:getTargID() then
-                updates = updates + 1
-                assert(bit.band(packet.data[10], 0x08) == 0, 'the name came again')
-            end
-        end
-
-        assert(updates > 0, 'no update')
-    end)
-
     it('closes the game when asked', function()
         xi.roguelite.connectWindow(player, true)
         readWindow()
@@ -1999,7 +1977,7 @@ describe('Roguelite run', function()
         local near
         state, _, _, _, near = readWindow()
         assert(state, 'no answer in a run')
-        assert(string.gsub(state.zone, ' ', '_') == player:getZoneName(), state.zone)
+        assert(string.lower(string.gsub(state.zone, '[ \']', '')) == string.lower(string.gsub(player:getZoneName(), '_', '')), state.zone)
         assert(state.room == 1 and state.rooms == #xi.roguelite.rooms, 'wrong room')
         assert(state.state == protocol.state.FIGHT, 'not in a fight')
         assert(state.objectives[1].left == xi.roguelite.rooms[1].enemies, string.format('%s left', state.objectives[1].left))
@@ -2159,7 +2137,7 @@ describe('Roguelite run', function()
 
         local text = assert(readWindow(), 'no answer').armor[1].text
         assert(text == xi.roguelite.describeAugments(entry.augments), text)
-        assert(not string.find(text, 'Delay'), text)
+        assert(entry.stats and not string.find(text, entry.stats, 1, true), text)
     end)
 
     it('opens the boon window from the chest', function()

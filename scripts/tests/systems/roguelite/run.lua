@@ -1719,6 +1719,13 @@ describe('Roguelite run', function()
             assert(player:getEquipID(xi.slot.MAIN) == case.main, string.format('%d in the main hand in case %d', player:getEquipID(xi.slot.MAIN), i))
             assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d in the other hand in case %d', player:getEquipID(xi.slot.SUB), i))
 
+            -- The game loads the gear before the run gives the trait again
+            getRun().state = 1 -- On the way
+            player:gotoZone(xi.zone.WEST_RONFAURE)
+            assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d after zoning in case %d', player:getEquipID(xi.slot.SUB), i))
+            wait(20)
+            assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d in the next zone in case %d', player:getEquipID(xi.slot.SUB), i))
+
             xi.roguelite.endRun(player)
             assert(xi.roguelite.confirmResults(player), 'no results')
             assert(#player:findItems(case.main, xi.inv.INVENTORY) == 0, string.format('kept a weapon in case %d', i))

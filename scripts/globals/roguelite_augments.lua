@@ -85,6 +85,7 @@ xi.roguelite.augments =
     AGI                 = { id = 515, text = 'AGI+%d',                        worth = 2,   values = attributes                                                },
     INT                 = { id = 516, text = 'INT+%d',                        worth = 3,   values = attributes                                                },
     MND                 = { id = 517, text = 'MND+%d',                        worth = 3,   values = attributes                                                },
+    CHR                 = { id = 518, text = 'CHR+%d',                        worth = 3,   values = attributes, jobs = { [xi.job.BRD] = true }                },
     ACCURACY            = { id = 23,  text = 'Accuracy+%d',                   worth = 1.5, values = accuracies                                                },
     RANGED_ACCURACY     = { id = 27,  text = 'Ranged Accuracy+%d',            worth = 1.5, values = accuracies, jobs = rangedJobs                             },
     EVASION             = { id = 31,  text = 'Evasion+%d',                    worth = 1,   values = accuracies                                                },
@@ -226,6 +227,82 @@ xi.roguelite.augmentsOf =
     },
 }
 
+-- In place of those of the archetype, for jobs that it doesn't quite fit. Without an entry here, a job rolls the shared ones.
+xi.roguelite.jobAugments =
+{
+    [xi.job.DRK] =
+    {
+        basic   = { 'STR', 'VIT', 'HP', 'ACCURACY', 'ATTACK' },
+        special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'PHYSICAL_DAMAGE' },
+    },
+
+    [xi.job.DRG] =
+    {
+        basic   = { 'STR', 'VIT', 'HP', 'ACCURACY', 'ATTACK' },
+        special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'PHYSICAL_DAMAGE' },
+    },
+
+    [xi.job.SAM] =
+    {
+        basic   = { 'STR', 'DEX', 'HP', 'ACCURACY', 'ATTACK' },
+        special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'SUBTLE_BLOW' },
+    },
+
+    [xi.job.NIN] =
+    {
+        basic   = { 'DEX', 'AGI', 'HP', 'ACCURACY', 'ATTACK', 'EVASION' },
+        special = { 'DUAL_WIELD', 'CRITICAL_HIT_RATE', 'STORE_TP', 'SUBTLE_BLOW' },
+    },
+
+    [xi.job.BST] =
+    {
+        basic   = { 'STR', 'DEX', 'HP', 'ACCURACY', 'ATTACK' },
+        special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'PHYSICAL_DAMAGE' },
+    },
+
+    [xi.job.RNG] =
+    {
+        basic   = { 'STR', 'AGI', 'HP', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
+        special = { 'SNAPSHOT', 'RAPID_SHOT', 'BARRAGE', 'CRITICAL_HIT_RATE', 'STORE_TP', 'ENMITY_DOWN' },
+    },
+
+    [xi.job.COR] =
+    {
+        basic   = { 'STR', 'AGI', 'HP', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
+        special = { 'SNAPSHOT', 'RAPID_SHOT', 'CRITICAL_HIT_RATE', 'STORE_TP', 'ENMITY_DOWN' },
+    },
+
+    [xi.job.BRD] =
+    {
+        basic   = { 'CHR', 'HP', 'EVASION', 'MAGIC_EVASION' },
+        special = { 'FAST_CAST', 'ENMITY_DOWN' },
+    },
+
+    [xi.job.SMN] =
+    {
+        basic   = { 'HP', 'MP', 'EVASION', 'MAGIC_EVASION' },
+        special = { 'FAST_CAST', 'CONSERVE_MP', 'REFRESH', 'ENMITY_DOWN' },
+    },
+
+    [xi.job.SCH] =
+    {
+        basic   = { 'INT', 'MND', 'HP', 'MP', 'MAGIC_ACCURACY', 'MAGIC_ATTACK' },
+        special = { 'FAST_CAST', 'CONSERVE_MP', 'REFRESH', 'MAGIC_BURST_DAMAGE' },
+    },
+
+    [xi.job.RDM] =
+    {
+        basic   = { 'INT', 'MND', 'HP', 'MP', 'MAGIC_ACCURACY', 'MAGIC_ATTACK' },
+        special = { 'FAST_CAST', 'CONSERVE_MP', 'REFRESH', 'MAGIC_BURST_DAMAGE' },
+    },
+
+    [xi.job.BLU] =
+    {
+        basic   = { 'STR', 'DEX', 'HP', 'MP', 'ACCURACY', 'ATTACK' },
+        special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'STORE_TP', 'FAST_CAST', 'REFRESH' },
+    },
+}
+
 local shooting =
 {
     basic   = { 'RANGED_DAMAGE', 'STR', 'AGI', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
@@ -236,6 +313,25 @@ local casting =
 {
     basic   = { 'INT', 'HP', 'MP', 'MAGIC_ACCURACY', 'MAGIC_ATTACK', 'MAGIC_DAMAGE' },
     special = { 'FAST_CAST', 'CONSERVE_MP', 'ENMITY_DOWN', 'MAGIC_BURST_DAMAGE' },
+}
+
+local summoning =
+{
+    basic   = { 'HP', 'MP', 'EVASION' },
+    special = { 'FAST_CAST', 'CONSERVE_MP', 'ENMITY_DOWN' },
+}
+
+local singing =
+{
+    basic   = { 'DAMAGE', 'DEX', 'CHR', 'ACCURACY', 'ATTACK' },
+    special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'FAST_CAST', 'ENMITY_DOWN', 'DELAY' },
+}
+
+-- For a dagger that is only held while shooting
+local besideShooting =
+{
+    basic   = { 'STR', 'AGI', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
+    special = { 'SNAPSHOT', 'RAPID_SHOT', 'CRITICAL_HIT_RATE', 'STORE_TP', 'ENMITY_DOWN' },
 }
 
 local curing =
@@ -334,23 +430,59 @@ xi.roguelite.jobWeaponAugments =
         },
     },
 
-    [xi.job.RNG] =
+    [xi.job.WAR] =
     {
-        [weaponType.DAGGER] =
+        [weaponType.SWORD] =
         {
-            basic   = { 'DAMAGE', 'DEX', 'AGI', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
-            special = { 'TRIPLE_ATTACK', 'CRITICAL_HIT_RATE', 'CRITICAL_HIT_DAMAGE', 'TP_BONUS', 'DELAY' },
+            basic   = { 'DAMAGE', 'STR', 'VIT', 'ACCURACY', 'ATTACK' },
+            special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'DELAY' },
         },
     },
+
+    [xi.job.BLU] =
+    {
+        [weaponType.SWORD] =
+        {
+            basic   = { 'DAMAGE', 'STR', 'DEX', 'ACCURACY', 'ATTACK' },
+            special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
+        },
+    },
+
+    [xi.job.BST] =
+    {
+        [weaponType.SCYTHE] =
+        {
+            basic   = { 'DAMAGE', 'STR', 'DEX', 'ACCURACY', 'ATTACK' },
+            special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
+        },
+    },
+
+    [xi.job.BRD] =
+    {
+        [weaponType.SWORD ] = singing,
+        [weaponType.DAGGER] = singing,
+    },
+
+    [xi.job.RNG] = { [weaponType.DAGGER] = besideShooting },
+    [xi.job.COR] = { [weaponType.DAGGER] = besideShooting },
+    [xi.job.SMN] = { [weaponType.WAND] = summoning, [weaponType.STAFF] = summoning },
 }
 
--- Only those that suit the job
+-- What armor can roll for a job
+---@param job xi.job
+---@return { basic: string[], special: string[] }
+xi.roguelite.getArmorAugments = function(job)
+    return xi.roguelite.jobAugments[job] or xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+end
+
+-- Only those that suit the job. Accessories have some that armor doesn't roll for it.
 ---@param job xi.job
 ---@return table<string, boolean>
 xi.roguelite.getUsefulAugments = function(job)
-    local lists  = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+    local shared = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+    local own    = xi.roguelite.getArmorAugments(job)
     local useful = {}
-    for _, names in ipairs({ lists.basic, lists.special, { 'HASTE' } }) do
+    for _, names in ipairs({ shared.basic, shared.special, own.basic, own.special, { 'HASTE' } }) do
         for _, name in ipairs(names) do
             local jobs   = xi.roguelite.augments[name].jobs
             useful[name] = not jobs or jobs[job] or false
@@ -467,7 +599,7 @@ xi.roguelite.rollAugments = function(member, slot, setLevel)
         return {}
     end
 
-    local lists = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[member:getMainJob()]]
+    local lists = xi.roguelite.getArmorAugments(member:getMainJob())
 
     return roll(member, slot, nil, rolls.tier, rolls.amount, rolls.special, lists)
 end

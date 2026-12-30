@@ -23,11 +23,13 @@
 
 #include "ability.h"
 #include "ai/ai_container.h"
+#include "ai/states/attack_state.h"
 #include "data/enums/msg_basic.h"
 #include "entities/char_entity.h"
 #include "items/item_weapon.h"
 #include "latent_effect_container.h"
 #include "map_session.h"
+#include "packets/char_status.h"
 #include "packets/s2c/0x029_battle_message.h"
 #include "packets/s2c/0x058_assist.h"
 #include "recast_container.h"
@@ -94,18 +96,21 @@ auto CPlayerController::Engage(const EntityId& target) -> bool
     {
         if (distance(PChar->loc.p, PTarget->loc.p) < 30)
         {
-            if (timer::now() >= m_engageLockedUntil)
+            const bool wasEngaged = PChar->PAI->IsEngaged();
+            if (CController::Engage(target))
             {
-                if (CController::Engage(target))
+                // Retail refuses to engage until then. Here only the first swing has to wait.
+                if (auto* PState = dynamic_cast<CAttackState*>(PChar->PAI->GetCurrentState()); PState && !wasEngaged)
                 {
-                    PChar->PLatentEffectContainer->CheckLatentsWeaponDraw(true);
-                    PChar->pushPacket<GP_SERV_COMMAND_ASSIST>(PChar, PTarget);
-                    return true;
+                    PState->DelayFirstSwing(m_engageLockedUntil - timer::now());
                 }
-            }
-            else
-            {
-                errMsg = std::make_unique<GP_SERV_COMMAND_BATTLE_MESSAGE>(PChar, PTarget, 0, 0, xi::MsgBasic::WaitLonger);
+
+                PChar->PLatentEffectContainer->CheckLatentsWeaponDraw(true);
+                PChar->pushPacket<GP_SERV_COMMAND_ASSIST>(PChar, PTarget);
+
+                // The client draws the weapon with this one. The next tick of the zone would send it too late.
+                PChar->pushPacket<CCharStatusPacket>(PChar);
+                return true;
             }
         }
         else

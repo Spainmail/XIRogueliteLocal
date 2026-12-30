@@ -35,6 +35,7 @@ public:
     auto CanFollowPath() -> bool override;
     auto CanInterrupt() -> bool override;
     void ResetAttackTimer();
+    void DelayFirstSwing(timer::duration delay);
     auto EngageLockout() const -> timer::duration;
 
 protected:

@@ -119,7 +119,6 @@ describe('Companion party', function()
     end
 
     local function fight(seconds)
-        player:setCharVar('TrustEngageType', 1)
         mob:updateClaim(player)
         mob:updateEnmity(player)
 
@@ -154,6 +153,35 @@ describe('Companion party', function()
         pass(3)
         expectEqual(false, player:getNewPlayer(), 'the player')
         expectEqual(false, members()[1]:getNewPlayer(), 'the companion')
+    end)
+
+    it('goes into the fight with the player, before the first swing', function()
+        local member = call(make('Aldo', xi.job.WAR, 75))
+        pass(3)
+        player.actions:engage(mob)
+        assert(player:isEngaged(), 'precondition: the player is fighting')
+
+        assert(pass(1, function()
+            return member:isEngaged()
+        end), 'waits')
+    end)
+
+    it('lets the player draw the weapon at once, also right after another fight', function()
+        for _ = 1, 2 do
+            player.packets:clear()
+            player.actions:engage(mob)
+            assert(player:isEngaged(), 'has to wait')
+
+            local received = {}
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                received[packet.type] = true
+            end
+
+            assert(received[0x058] and received[0x037], 'the game is not told before the next tick')
+            player:disengage()
+            pass(1)
+            assert(not player:isEngaged(), 'precondition: the fight is over')
+        end
     end)
 
     it('joins with its own name, jobs and level', function()

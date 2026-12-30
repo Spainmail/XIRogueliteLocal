@@ -50,6 +50,13 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 | `!companion delete (name)` | Removes them for good. They can't hold gear |
 | `!companion level (name) (level)` | GM only |
 
+## Going into a fight
+
+Companions attack as soon as the player does. They don't wait for the player's first swing, as trusts do.
+
+On retail, nobody can engage again until some time after a fight. Here the player draws the weapon at once, and that time
+is added to the first swing. A first swing takes 3 seconds, as on retail.
+
 ## Rangers
 
 - They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and
@@ -77,8 +84,11 @@ These come from the job's level, without the quests, scrolls, dice or fights tha
 A pet goes along to the next zone. `scripts/globals/companion_jobs.lua` has all of this.
 
 `CONSUME_JOB_ITEMS` in `settings/default/map.lua` is off. Nobody needs or uses up ninja tools, Quick Draw cards, pet
-jugs, pet food, automaton oil or angons, players included. One that is equipped still decides which pet comes or how much is
-healed. Without one it is the best for the level.
+food, automaton oil or angons, players included. Food or oil that is equipped still decides how much is healed. Without
+any it is the best for the level.
+
+Call Beast needs a jug in the ammunition slot, which decides the pet and is never used up. The hare, sheep, mandragora
+and funguar come earlier than in FFXI: their jugs need level 1, 6, 11 and 17.
 
 ## Knockouts
 

@@ -37,7 +37,7 @@ namespace
 {
 
 constexpr timer::duration kEngageDelay    = 3s;     // time from engaging to the first swing
-constexpr timer::duration kEngageCooldown = 1500ms; // shortest wait before engaging again after a fight ends
+constexpr timer::duration kEngageCooldown = 1500ms; // shortest wait that a fight adds to the first swing of the next one
 
 } // namespace
 
@@ -136,6 +136,11 @@ void CAttackState::Cleanup(timer::time_point tick)
 void CAttackState::ResetAttackTimer()
 {
     m_attackTime = std::chrono::milliseconds(m_PEntity->GetWeaponDelay(false));
+}
+
+void CAttackState::DelayFirstSwing(const timer::duration delay)
+{
+    m_attackTime += std::max<timer::duration>(delay, 0ms);
 }
 
 auto CAttackState::EngageLockout() const -> timer::duration

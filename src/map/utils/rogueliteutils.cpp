@@ -327,6 +327,13 @@ auto rogueliteutils::GetAbilities(const CCharEntity* PChar) -> std::vector<JobAb
     return abilities;
 }
 
+auto rogueliteutils::AddUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool
+{
+    const auto rset = db::preparedStmt("INSERT IGNORE INTO roguelite_upgrades (accid, upgrade) VALUES (?, ?)", PChar->accid, upgrade);
+
+    return rset && rset->rowsAffected() > 0;
+}
+
 auto rogueliteutils::UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool
 {
     const auto rset = db::preparedStmt("DELETE FROM roguelite_upgrades WHERE accid = ? AND upgrade = ?", PChar->accid, upgrade);

@@ -80,6 +80,9 @@ struct JobAbility
 // Abilities of all jobs that were bought for a lower level
 auto GetAbilities(const CCharEntity* PChar) -> std::vector<JobAbility>;
 
+// Adds something that can't be bought, such as the first win of a chapter. Returns false if the account has it already
+auto AddUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;
+
 // Uses up an upgrade that lasts for one run. Returns false if the account doesn't own it
 auto UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;
 

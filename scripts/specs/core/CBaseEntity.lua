@@ -3658,6 +3658,12 @@ end
 function CBaseEntity:setRunBonuses(bonuses)
 end
 
+---Remembers something that an account did once. Returns false if it has it already.
+---@param upgrade string
+---@return boolean
+function CBaseEntity:addRogueliteUpgrade(upgrade)
+end
+
 ---@param upgrade string
 ---@return boolean
 function CBaseEntity:useRogueliteUpgrade(upgrade)

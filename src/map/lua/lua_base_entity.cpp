@@ -16922,6 +16922,25 @@ void CLuaBaseEntity::setRunBonuses(const sol::table& bonuses) const
 }
 
 /************************************************************************
+ *  Function: addRogueliteUpgrade()
+ *  Purpose : Remembers something that an account did once, such as the first win of a chapter
+ *  Example : if player:addRogueliteUpgrade("chapter_1") then
+ *  Notes   : Returns false if the account has it already
+ ************************************************************************/
+
+auto CLuaBaseEntity::addRogueliteUpgrade(const std::string& upgrade) const -> bool
+{
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return false;
+    }
+
+    return rogueliteutils::AddUpgrade(PChar, upgrade);
+}
+
+/************************************************************************
  *  Function: useRogueliteUpgrade()
  *  Purpose : Uses up an upgrade that lasts for one run
  *  Example : if player:useRogueliteUpgrade("reraise") then
@@ -22078,6 +22097,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("getRogueliteSkills", CLuaBaseEntity::getRogueliteSkills);
     SOL_REGISTER("getRogueliteAbilities", CLuaBaseEntity::getRogueliteAbilities);
     SOL_REGISTER("setRunBonuses", CLuaBaseEntity::setRunBonuses);
+    SOL_REGISTER("addRogueliteUpgrade", CLuaBaseEntity::addRogueliteUpgrade);
     SOL_REGISTER("useRogueliteUpgrade", CLuaBaseEntity::useRogueliteUpgrade);
     SOL_REGISTER("returnToHomePoint", CLuaBaseEntity::returnToHomePoint);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);

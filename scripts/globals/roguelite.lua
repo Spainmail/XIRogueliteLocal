@@ -378,14 +378,14 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
 
     local kind = names[math.randomInt(1, #names)]
     if type(kind) == 'string' then
-        kind = { zone = area.zone, template = kind }
+        kind = { template = kind }
     end
 
-    return spawnEnemy(player,
+    local mob = spawnEnemy(player,
     {
         canDrop  = true,
         area     = area,
-        zone     = kind.zone,
+        zone     = kind.zone or area.zone,
         template = kind.template,
         name     = changes and changes.name,
         spot     = spot,
@@ -394,6 +394,13 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
         levels   = changes and changes.levels or plan.room.levels,
         group    = enemyGroup,
     })
+
+    if mob and kind.hp then
+        mob:setMaxHP(math.floor(mob:getMaxHP() * kind.hp / 100))
+        mob:setHP(mob:getMaxHP())
+    end
+
+    return mob
 end
 
 -- A stronger enemy with a name, for a bonus objective. It waits until someone attacks it.

@@ -295,19 +295,21 @@ xi.roguelite.notorious =
 }
 
 -- Maat takes the job of the player. For those he has no version of, he takes any of these.
+-- He uses the ability once. White mages, ninjas and dragoons have none, as theirs would start the fight over or end it, or
+-- needs a wyvern.
 xi.roguelite.maats =
 {
-    [xi.job.WAR] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_war' },
-    [xi.job.MNK] = { zone = xi.zone.BALGAS_DAIS,        template = 'Maat_mnk' },
+    [xi.job.WAR] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_war', ability = xi.mobSkill.MIGHTY_STRIKES_MAAT },
+    [xi.job.MNK] = { zone = xi.zone.BALGAS_DAIS,        template = 'Maat_mnk', ability = xi.mobSkill.HUNDRED_FISTS_MAAT },
     [xi.job.WHM] = { zone = xi.zone.BALGAS_DAIS,        template = 'Maat_whm' },
-    [xi.job.BLM] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_blm' },
-    [xi.job.RDM] = { zone = xi.zone.WAUGHROON_SHRINE,   template = 'Maat_rdm' },
-    [xi.job.THF] = { zone = xi.zone.WAUGHROON_SHRINE,   template = 'Maat_thf' },
-    [xi.job.PLD] = { zone = xi.zone.QUBIA_ARENA,        template = 'Maat_pld' },
-    [xi.job.DRK] = { zone = xi.zone.QUBIA_ARENA,        template = 'Maat_drk' },
-    [xi.job.BRD] = { zone = xi.zone.QUBIA_ARENA,        template = 'Maat_brd' },
-    [xi.job.RNG] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_rng' },
-    [xi.job.SAM] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_sam' },
+    [xi.job.BLM] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_blm', ability = xi.mobSkill.MANAFONT_MAAT },
+    [xi.job.RDM] = { zone = xi.zone.WAUGHROON_SHRINE,   template = 'Maat_rdm', ability = xi.mobSkill.CHAINSPELL_MAAT, damage = 165 },
+    [xi.job.THF] = { zone = xi.zone.WAUGHROON_SHRINE,   template = 'Maat_thf', ability = xi.mobSkill.PERFECT_DODGE_MAAT },
+    [xi.job.PLD] = { zone = xi.zone.QUBIA_ARENA,        template = 'Maat_pld', ability = xi.mobSkill.INVINCIBLE_MAAT },
+    [xi.job.DRK] = { zone = xi.zone.QUBIA_ARENA,        template = 'Maat_drk', ability = xi.mobSkill.BLOOD_WEAPON_MAAT },
+    [xi.job.BRD] = { zone = xi.zone.QUBIA_ARENA,        template = 'Maat_brd', ability = xi.mobSkill.SOUL_VOICE_MAAT },
+    [xi.job.RNG] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_rng', ability = xi.mobSkill.EES_MAAT },
+    [xi.job.SAM] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_sam', ability = xi.mobSkill.MEIKYO_SHISUI_MAAT },
     [xi.job.NIN] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_nin' },
     [xi.job.DRG] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_drg' },
 }

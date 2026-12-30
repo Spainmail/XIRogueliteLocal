@@ -178,7 +178,15 @@ describe('Roguelite master', function()
         assert(not success and getNpc(), 'taught')
     end)
 
-    for name, ability in pairs({ Zeid = xi.mobSkill.BLOOD_WEAPON_1, Tenzen = xi.mobSkill.MEIKYO_SHISUI_1, Prishe = xi.mobSkill.HUNDRED_FISTS_1 }) do
+    local abilities =
+    {
+        Maat   = xi.mobSkill.MIGHTY_STRIKES_MAAT, -- As the player is a warrior
+        Prishe = xi.mobSkill.HUNDRED_FISTS_1,
+        Tenzen = xi.mobSkill.MEIKYO_SHISUI_1,
+        Zeid   = xi.mobSkill.BLOOD_WEAPON_1,
+    }
+
+    for name, ability in pairs(abilities) do
         it(string.format('uses the two-hour ability of the job (%s)', name), function()
             local boss = meet(name)
             local pos  = boss:getPos()

@@ -96,7 +96,7 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 
 | Mini-boss | Room | How it fights |
 | --- | --- | --- |
-| Maat | Any | Has the player's job, and gives up at 20% HP |
+| Maat | Any | Has the player's job with its two-hour ability, and gives up at 20% HP. Harder than the others |
 | Ifrit, Shiva, Garuda, Titan, Ramuh, Leviathan | Any | Use their big attack once at around half HP |
 | Colo-colo and two Furies | 5 | All three heal themselves with Drain |
 | The Waughroon Kid | 5 | Uses Blow and Blank Gaze twice in a row, and counters below 40% HP |

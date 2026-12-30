@@ -19,14 +19,17 @@ local longestEffects =
     [xi.effect.ATTACK_DOWN   ] = 45,
     [xi.effect.BIND          ] = 15,
     [xi.effect.BLINDNESS     ] = 45,
+    [xi.effect.CHAINSPELL    ] = 10,
     [xi.effect.CURSE_I       ] = 45,
     [xi.effect.DEFENSE_BOOST ] = 45,
     [xi.effect.DEFENSE_DOWN  ] = 45,
     [xi.effect.EVASION_BOOST ] = 45,
     [xi.effect.EVASION_DOWN  ] = 45,
     [xi.effect.FROST         ] = 30,
+    [xi.effect.INVINCIBLE    ] = 15,
     [xi.effect.MAGIC_SHIELD  ] = 20,
     [xi.effect.PARALYSIS     ] = 30,
+    [xi.effect.PERFECT_DODGE ] = 15,
     [xi.effect.PETRIFICATION ] = 8,
     [xi.effect.PLAGUE        ] = 30,
     [xi.effect.POISON        ] = 30,
@@ -432,7 +435,7 @@ end
 -----------------------------------
 
 local givesUpAt   = 20 -- Of Maat too, HP in percent
-local prisheCures = 40 -- After Hundred Fists, or else a cure could keep it away
+local masterCures = 40 -- After Hundred Fists, or else a cure could keep it away
 
 -- They use the two-hour ability of their job once, at around half HP
 local function setupMaster(ability)
@@ -444,6 +447,22 @@ end
 local function chooseFrom(moves)
     return function()
         return moves[math.randomInt(1, #moves)]
+    end
+end
+
+-- The cure is for low HP. Before the fight they cast what the game chooses, or else they get stuck on a spell without
+-- a target.
+local function chooseSpell(spells, cure)
+    return function(mob)
+        if not mob:isEngaged() then
+            return
+        end
+
+        if cure and mob:getHPP() <= masterCures then
+            return cure
+        end
+
+        return spells[math.randomInt(1, #spells)]
     end
 end
 
@@ -721,13 +740,7 @@ xi.roguelite.bosses =
                     mob:setMobMod(xi.mobMod.MAGIC_COOL, 25)
                 end,
 
-                onMobSpellChoose = function(mob)
-                    if mob:getHPP() > prisheCures then
-                        return xi.magic.spell.BANISH
-                    end
-
-                    return xi.magic.spell.CURE_II
-                end,
+                onMobSpellChoose = chooseSpell({ xi.magic.spell.BANISH }, xi.magic.spell.CURE_II),
 
                 -- Without the dropkick, which only takes shields away
                 onMobMobskillChoose = chooseFrom({ xi.mobSkill.AURORAL_UPPERCUT_1, xi.mobSkill.COMBO_MAAT, xi.mobSkill.BACKHAND_BLOW_MAAT, xi.mobSkill.HOWLING_FIST_MAAT }),
@@ -854,6 +867,21 @@ local function getMaat(player)
         zone     = maat.zone,
         template = maat.template,
         name     = 'Maat',
+        damage   = maat.damage or 205,
+        hp       = 125,
+        mixins   = maat.ability and { require('scripts/mixins/job_special') } or nil,
+        setup    = maat.ability and setupMaster(maat.ability) or nil,
+
+        -- Without Asuran Fists, which is for those who take too long
+        onMobMobskillChoose = chooseFrom({
+            xi.mobSkill.COMBO_MAAT,
+            xi.mobSkill.TACKLE_MAAT,
+            xi.mobSkill.ONE_ILM_PUNCH_MAAT,
+            xi.mobSkill.BACKHAND_BLOW_MAAT,
+            xi.mobSkill.SPINNING_ATTACK_MAAT,
+            xi.mobSkill.HOWLING_FIST_MAAT,
+            xi.mobSkill.DRAGON_KICK_MAAT,
+        }),
     }
 end
 

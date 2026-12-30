@@ -127,8 +127,14 @@ describe('Roguelite mini-boss', function()
             local room   = isLast and lastRoom or bossRoom
             for _, arena in ipairs(xi.roguelite.areas[xi.roguelite.rooms[room].type]) do
                 local bosses   = meet(boss.name, arena, room)
-                local expected = #xi.roguelite.listBossEnemies(player, boss, arena.zone)
+                local kinds    = xi.roguelite.listBossEnemies(player, boss, arena.zone)
+                local expected = #kinds
                 local hp       = 0
+                local share    = 0
+                for _, kind in ipairs(kinds) do
+                    share = share + (kind.hp or 100) / 100
+                end
+
                 assert(#bosses == expected, string.format('%d of %d in zone %d', #bosses, expected, arena.zone))
 
                 local x, _, z = unpack(arena.spots[1])
@@ -143,7 +149,7 @@ describe('Roguelite mini-boss', function()
                 end
 
                 -- Some jobs have a trait for more
-                local wanted = xi.roguelite.rooms[room].bossHP / (1 - (boss.givesUp or 0) / 100)
+                local wanted = xi.roguelite.rooms[room].bossHP * share / (1 - (boss.givesUp or 0) / 100)
                 assert(math.abs(hp - wanted) <= wanted * 0.1, string.format('%d HP in place of %d', hp, wanted))
             end
         end)

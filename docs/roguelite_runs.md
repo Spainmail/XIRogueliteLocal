@@ -307,7 +307,8 @@ Runs use the player's own gil. A run starts with 0 and leaves none, whatever the
 - Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
 - The chat tells what every enemy and objective pays.
 - Each boon chest offers gil in place of a boon, with the bonus already in the number, except after the last room.
-- **The gear seller** has new stock after every room: weapons, armor, accessories, a Potion and an Ether.
+- **The gear seller** has new stock after every room: weapons, armor, accessories, and under "Supplies" a Potion, an Ether,
+  and new ammunition or a jug for each member who can use one.
   The seller buys found gear back for a tenth of its price, from everyone who has it.
 - **The gear smith** rolls all augments of a weapon or a piece of armor again, for twice as much each time for the same piece. An
   accessory can become its HQ version. Everyone who wears the piece gets the new one. A weapon can be traded for a

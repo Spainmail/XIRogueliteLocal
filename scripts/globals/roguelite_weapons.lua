@@ -978,6 +978,7 @@ local function rollJug(member, known, family)
         level    = jug.level,
         augments = {},
         text     = string.format('Calls a pet that grows up to level %d, never runs out', jug.petMaxLevel),
+        note     = string.format('Its pet grows up to level %d. Never runs out', jug.petMaxLevel),
         rated    = {},
         name     = xi.roguelite.getItemName(jug.item),
     }
@@ -996,7 +997,11 @@ xi.roguelite.rollFamilyJug = function(members, known, family)
     end
 end
 
-local function rollAmmunition(member, known)
+-- Ammunition for the weapon that this member holds, or a jug for a beastmaster, as long as there is a new one
+---@param member CBaseEntity
+---@param known table[] What the party has, and what is in the chests
+---@return table? entry For run.found
+xi.roguelite.rollAmmunition = function(member, known)
     if member:getMainJob() == xi.job.BST then
         return rollJug(member, known)
     end
@@ -1056,7 +1061,7 @@ xi.roguelite.rollWeaponFor = function(member, known, isOrdinary, kind)
         (xi.roguelite.ammunition[used] or member:getMainJob() == xi.job.BST) and
         math.randomInt(1, 100) <= xi.roguelite.ammoOdds
     then
-        local ammunition = rollAmmunition(member, known)
+        local ammunition = xi.roguelite.rollAmmunition(member, known)
         if ammunition then
             return ammunition
         end

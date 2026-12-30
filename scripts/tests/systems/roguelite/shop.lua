@@ -417,6 +417,42 @@ describe('Roguelite shop', function()
         assert(not shop.name and not run.shopWindow, 'still open')
     end)
 
+    it('sells jugs and ammunition with the potions', function()
+        goToShop()
+        local run   = getRun()
+        local lists = xi.roguelite.shopLists.seller
+        player:changeJob(xi.job.RNG)
+        player:setLevel(30)
+        player:addItem(xi.item.SELF_BOW)
+        player:equipItem(xi.item.SELF_BOW, nil, xi.slot.RANGED)
+        xi.roguelite.stockShop(player, run, {})
+        assert(#lists[2].getEntries(run) == 3, 'no arrows for the archer')
+
+        player:changeJob(xi.job.BST)
+        player:setLevel(30)
+        xi.roguelite.stockShop(player, run, {})
+        for _, entry in ipairs(lists[1].getEntries(run)) do
+            assert(entry.slot ~= xi.slot.AMMO, string.format('%s is with the gear', entry.name))
+        end
+
+        local supplies = lists[2].getEntries(run)
+        assert(#supplies == 3, string.format('%d supplies', #supplies))
+        local jug = nil
+        for _, entry in ipairs(supplies) do
+            local text, price = lists[2].describe(run, entry, player)
+            assert(text ~= '' and price > 0, entry.name)
+            if xi.roguelite.getJug(entry.item) then
+                jug = entry
+            end
+        end
+
+        assert(jug, 'no jug for the beastmaster')
+        player:setGil(5000)
+        assert(lists[2].onPick(player, run, jug), 'not bought')
+        assert(run.found[1] == jug and player:getGil() == 5000 - prices.weapon, 'not found, or a wrong price')
+        assert(#lists[2].getEntries(run) == 2, 'still for sale')
+    end)
+
     it('lets a thief mug for the purse', function()
         assert(xi.roguelite.start(player, companions))
         wait(12)

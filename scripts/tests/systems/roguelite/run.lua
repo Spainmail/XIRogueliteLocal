@@ -1575,9 +1575,7 @@ describe('Roguelite run', function()
         for _ = 1, 40 do
             local areas = xi.roguelite.areas[xi.roguelite.roomType.OPEN]
             for number, area in ipairs(areas) do
-                if area.zone == lastZone then
-                    SetServerVariable(string.format('[Run]SeenAreas%d', xi.roguelite.roomType.OPEN), bit.lshift(1, number))
-                end
+                SetServerVariable(string.format('[Run]SeenArea%d_%d', xi.roguelite.roomType.OPEN, number), area.zone == lastZone and 1 or 0)
             end
 
             assert(xi.roguelite.start(player, companions))
@@ -1594,7 +1592,10 @@ describe('Roguelite run', function()
     end)
 
     it('meets every mini-boss before one comes back, over several runs', function()
-        SetServerVariable('[Run]SeenBosses', 0)
+        for number = 1, #xi.roguelite.bosses do
+            SetServerVariable(string.format('[Run]SeenBoss%d', number), 0)
+        end
+
         local chance              = xi.roguelite.masterChance
         xi.roguelite.masterChance = 0
         local amount = #xi.roguelite.listBosses(5, {})

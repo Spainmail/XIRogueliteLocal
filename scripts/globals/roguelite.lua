@@ -139,17 +139,16 @@ end
 -- Planning
 -----------------------------------
 
--- Areas and bosses that players saw, a bit for each number in its list. They outlive a server restart.
-local seenAreasVar  = '[Run]SeenAreas%d' -- By type of room
-local seenBossesVar = '[Run]SeenBosses'
+-- Areas and bosses that players saw, by their number in the list. They outlive a server restart.
+local seenAreasVar  = '[Run]SeenArea%d_%%d' -- By type of room
+local seenBossesVar = '[Run]SeenBoss%d'
 
 -- Chance alone often brings the same one several runs in a row, so all others come first. Where the last new one is always
 -- left for the same room of a run, isLater mixes it with the others.
 local function pickNew(varName, numbers, isLater)
-    local seen = GetServerVariable(varName)
-    local new  = {}
+    local new = {}
     for _, number in ipairs(numbers) do
-        if not utils.mask.getBit(seen, number) then
+        if GetServerVariable(string.format(varName, number)) == 0 then
             table.insert(new, number)
         end
     end
@@ -161,19 +160,16 @@ end
 
 -- After the last new one all of them can come again, but not this one right away
 local function setSeen(varName, number, numbers)
-    local seen = utils.mask.setBit(GetServerVariable(varName), number, true)
+    SetServerVariable(string.format(varName, number), 1)
     for _, other in ipairs(numbers) do
-        if not utils.mask.getBit(seen, other) then
-            SetServerVariable(varName, seen)
+        if GetServerVariable(string.format(varName, other)) == 0 then
             return
         end
     end
 
     for _, other in ipairs(numbers) do
-        seen = utils.mask.setBit(seen, other, other == number)
+        SetServerVariable(string.format(varName, other), other == number and 1 or 0)
     end
-
-    SetServerVariable(varName, seen)
 end
 
 -- Numbers of the areas that this run has not used

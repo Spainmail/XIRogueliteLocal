@@ -44,7 +44,7 @@ namespace
 
 constexpr uint8       kPointsPerBlueRank = 8;
 constexpr uint8       kGiftRanks         = 2;
-constexpr std::size_t kTraitMaskBits     = 18 * 8; // CCharEntity::m_TraitList, sent in 0x0AC
+constexpr std::size_t kTraitMaskBits     = 32 * 8; // CCharEntity::m_TraitList, sent in 0x0AC
 
 auto resolveMods(const wire::Mods& mods) -> std::vector<std::pair<xi::Mod, int16>>
 {

@@ -269,6 +269,8 @@ set closer together.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
 How far away the objectives are is a small message of its own, twice a second (`xi.roguelite.updateDistances`).
+The names of enemies with more than 15 letters go in another one, because the packets of the game have no room for
+them. The add-on writes them into the game, which keeps up to 23 (`launcher/addons/roguelite/names.lua`).
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on
 keeps the packets from the game. When you change what is sent, change `scripts/globals/roguelite_ui.lua` and
 `launcher/addons/roguelite/protocol.lua` together.

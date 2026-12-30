@@ -25,6 +25,7 @@ local marker    = require('marker');
 local protocol  = require('protocol');
 local volume    = require('volume');
 local report    = require('report');
+local names     = require('names');
 local traits    = require('traits');
 local window    = require('window');
 
@@ -112,17 +113,13 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
     if (e.id == 0x000A) then
         marker.set();
         window.set_shop(nil);
+        names.set({});
 
         -- Results that were closed are over, and the server sends others again
         if (roguelite.state ~= nil and roguelite.state.results ~= nil) then
             roguelite.state = nil;
         end
         ask_again();
-        return;
-    end
-
-    if (e.id == traits.packet_id and not e.injected) then
-        traits.received(e);
         return;
     end
 
@@ -134,6 +131,8 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         local state = text and protocol.parse(text);
         if (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
+        elseif (state and state.names) then
+            names.set(state.names);
         elseif (state and state.near) then
             roguelite.near = state.near;
             apply_near();
@@ -172,7 +171,7 @@ ashita.events.register('command', 'command_cb', function (e)
 
     if (args[2] == 'traits') then
         e.blocked = true;
-        print(chat.header(addon.name):append(chat.message(traits.toggle(os.clock()))));
+        print(chat.header(addon.name):append(chat.message(traits.toggle(send, os.clock()))));
         return;
     end
 
@@ -195,6 +194,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
 
     local now = os.clock();
     volume.tick(now);
+    names.tick();
     for _, text in ipairs(news.tick(now)) do
         print(chat.header(addon.name):append(chat.message(text)));
     end

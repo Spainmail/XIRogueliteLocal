@@ -50,22 +50,36 @@ local blueAttacks =
     xi.magic.spell.FOOT_KICK,
 }
 
--- Without a jug, xi.job_utils.beastmaster picks one of these by level
--- Sleep is left out, because the party would wake the enemy at once
+-- What the pet of each jug does with Ready. Sleep is left out, because the party would wake the enemy at once.
 local readyMoves =
 {
     [xi.petId.HARE_FAMILIAR   ] = { xi.jobAbility.FOOT_KICK, xi.jobAbility.WHIRL_CLAWS },
+    [xi.petId.KEENEARED_STEFFI] = { xi.jobAbility.FOOT_KICK, xi.jobAbility.WHIRL_CLAWS },
     [xi.petId.SHEEP_FAMILIAR  ] = { xi.jobAbility.LAMB_CHOP, xi.jobAbility.SHEEP_CHARGE },
+    [xi.petId.LULLABY_MELODIA ] = { xi.jobAbility.LAMB_CHOP, xi.jobAbility.SHEEP_CHARGE },
     [xi.petId.FLOWERPOT_BILL  ] = { xi.jobAbility.HEAD_BUTT, xi.jobAbility.LEAF_DAGGER },
+    [xi.petId.HOMUNCULUS      ] = { xi.jobAbility.HEAD_BUTT, xi.jobAbility.LEAF_DAGGER },
+    [xi.petId.FLOWERPOT_BEN   ] = { xi.jobAbility.HEAD_BUTT, xi.jobAbility.LEAF_DAGGER },
     [xi.petId.FUNGUAR_FAMILIAR] = { xi.jobAbility.QUEASYSHROOM, xi.jobAbility.FROGKICK },
+    [xi.petId.CRAB_FAMILIAR   ] = { xi.jobAbility.BIG_SCISSORS },
     [xi.petId.COURIER_CARRIE  ] = { xi.jobAbility.BIG_SCISSORS },
     [xi.petId.TIGER_FAMILIAR  ] = { xi.jobAbility.RAZOR_FANG, xi.jobAbility.CLAW_CYCLONE },
-    [xi.petId.LIZARD_FAMILIAR ] = { xi.jobAbility.BRAIN_CRUSH, xi.jobAbility.TAIL_BLOW },
-    [xi.petId.ANTLION_FAMILIAR] = { xi.jobAbility.MANDIBULAR_BITE },
-    [xi.petId.KEENEARED_STEFFI] = { xi.jobAbility.FOOT_KICK, xi.jobAbility.WHIRL_CLAWS },
     [xi.petId.SABER_SIRAVARDE ] = { xi.jobAbility.RAZOR_FANG, xi.jobAbility.CLAW_CYCLONE },
-    [xi.petId.LIFEDRINKER_LARS] = { xi.jobAbility.DOUBLE_CLAW, xi.jobAbility.SPINNING_TOP },
+    [xi.petId.FLYTRAP_FAMILIAR] = { xi.jobAbility.GLOEOSUCCUS, xi.jobAbility.PALSY_POLLEN },
+    [xi.petId.VORACIOUS_AUDREY] = { xi.jobAbility.GLOEOSUCCUS, xi.jobAbility.PALSY_POLLEN },
+    [xi.petId.EFT_FAMILIAR    ] = { xi.jobAbility.NIMBLE_SNAP, xi.jobAbility.CYCLOTAIL },
+    [xi.petId.AMBUSHER_ALLIE  ] = { xi.jobAbility.NIMBLE_SNAP, xi.jobAbility.CYCLOTAIL },
+    [xi.petId.LIZARD_FAMILIAR ] = { xi.jobAbility.BRAIN_CRUSH, xi.jobAbility.TAIL_BLOW },
+    [xi.petId.COLDBLOOD_COMO  ] = { xi.jobAbility.BRAIN_CRUSH, xi.jobAbility.TAIL_BLOW },
+    [xi.petId.MAYFLY_FAMILIAR ] = { xi.jobAbility.CURSED_SPHERE, xi.jobAbility.VENOM },
+    [xi.petId.SHELLBUSTER_OROB] = { xi.jobAbility.CURSED_SPHERE, xi.jobAbility.VENOM },
+    [xi.petId.BEETLE_FAMILIAR ] = { xi.jobAbility.POWER_ATTACK, xi.jobAbility.RHINO_ATTACK },
+    [xi.petId.PANZER_GALAHAD  ] = { xi.jobAbility.POWER_ATTACK, xi.jobAbility.RHINO_ATTACK },
+    [xi.petId.ANTLION_FAMILIAR] = { xi.jobAbility.MANDIBULAR_BITE },
     [xi.petId.CHOPSUEY_CHUCKY ] = { xi.jobAbility.MANDIBULAR_BITE },
+    [xi.petId.MITE_FAMILIAR   ] = { xi.jobAbility.DOUBLE_CLAW, xi.jobAbility.SPINNING_TOP },
+    [xi.petId.LIFEDRINKER_LARS] = { xi.jobAbility.DOUBLE_CLAW, xi.jobAbility.SPINNING_TOP },
+    [xi.petId.AMIGO_SABOTENDER] = { xi.jobAbility.NEEDLESHOT },
 }
 
 -- Rage: by level, the best first. Ward: what helps the whole party, with the effect it leaves.

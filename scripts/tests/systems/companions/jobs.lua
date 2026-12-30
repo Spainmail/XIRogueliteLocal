@@ -61,7 +61,6 @@ describe('Companion jobs', function()
 
     -- Until the condition holds
     local function fight(seconds, condition)
-        player:setCharVar('TrustEngageType', 1)
         mob:updateClaim(player)
         mob:addEnmity(player, 5000, 5000)
 
@@ -97,7 +96,7 @@ describe('Companion jobs', function()
 
     local petJobs =
     {
-        { name = 'beastmasters',  job = xi.job.BST, level = 30, petId = xi.petId.TIGER_FAMILIAR  },
+        { name = 'beastmasters',  job = xi.job.BST, level = 30, petId = xi.petId.TIGER_FAMILIAR,  gear = { { xi.slot.AMMO, xi.item.JUG_OF_MEAT_BROTH } } },
         { name = 'dragoons',      job = xi.job.DRG, level =  1, petId = xi.petId.WYVERN          },
         { name = 'summoners',     job = xi.job.SMN, level =  1, petId = xi.petId.CARBUNCLE       },
         { name = 'puppetmasters', job = xi.job.PUP, level =  1, petId = xi.petId.HARLEQUIN_FRAME },
@@ -105,7 +104,7 @@ describe('Companion jobs', function()
 
     for _, case in ipairs(petJobs) do
         it(string.format('calls and sends the pets of %s', case.name), function()
-            local member = call(case.job, case.level)
+            local member = call(case.job, case.level, case.gear)
             assert(fight(40, function()
                 local pet = member:getPet()
                 return pet ~= nil and pet:getTarget() ~= nil and pet:getTarget():getID() == mob:getID()
@@ -117,15 +116,15 @@ describe('Companion jobs', function()
 
     local earlyPets =
     {
-        { level =  1, petId = xi.petId.HARE_FAMILIAR,    move = xi.jobAbility.FOOT_KICK    },
-        { level =  6, petId = xi.petId.SHEEP_FAMILIAR,   move = xi.jobAbility.LAMB_CHOP    },
-        { level = 11, petId = xi.petId.FLOWERPOT_BILL,   move = xi.jobAbility.HEAD_BUTT    },
-        { level = 17, petId = xi.petId.FUNGUAR_FAMILIAR, move = xi.jobAbility.QUEASYSHROOM },
+        { level =  1, jug = xi.item.JUG_OF_CARROT_BROTH,  petId = xi.petId.HARE_FAMILIAR,    move = xi.jobAbility.FOOT_KICK    },
+        { level =  6, jug = xi.item.JUG_OF_HERBAL_BROTH,  petId = xi.petId.SHEEP_FAMILIAR,   move = xi.jobAbility.LAMB_CHOP    },
+        { level = 11, jug = xi.item.JUG_OF_HUMUS,         petId = xi.petId.FLOWERPOT_BILL,   move = xi.jobAbility.HEAD_BUTT    },
+        { level = 17, jug = xi.item.JUG_OF_SEEDBED_SOIL,  petId = xi.petId.FUNGUAR_FAMILIAR, move = xi.jobAbility.QUEASYSHROOM },
     }
 
     for _, case in ipairs(earlyPets) do
         it(string.format('uses the moves of pet %d at level %d with Ready', case.petId, case.level), function()
-            local member = call(xi.job.BST, case.level)
+            local member = call(xi.job.BST, case.level, { { xi.slot.AMMO, case.jug } })
             member:setRunBonuses({ abilities = { xi.jobAbility.SIC, xi.jobAbility.READY } })
 
             local used = listen(member, 'ABILITY_USE')
@@ -151,7 +150,7 @@ describe('Companion jobs', function()
     end)
 
     it('uses the jug pet\'s own moves', function()
-        local member = call(xi.job.BST, 30)
+        local member = call(xi.job.BST, 30, { { xi.slot.AMMO, xi.item.JUG_OF_MEAT_BROTH } })
         local used   = listen(member, 'ABILITY_USE')
         assert(fight(60, function()
             return used[xi.jobAbility.RAZOR_FANG] ~= nil
@@ -283,7 +282,7 @@ describe('Companion jobs', function()
     local bought =
     {
         { name = 'bards',         job = xi.job.BRD, abilities = { xi.jobAbility.NIGHTINGALE, xi.jobAbility.TROUBADOUR, xi.jobAbility.MARCATO } },
-        { name = 'beastmasters',  job = xi.job.BST, abilities = { xi.jobAbility.KILLER_INSTINCT, xi.jobAbility.SPUR } },
+        { name = 'beastmasters',  job = xi.job.BST, abilities = { xi.jobAbility.KILLER_INSTINCT, xi.jobAbility.SPUR }, gear = { { xi.slot.AMMO, xi.item.JUG_OF_MEAT_BROTH } } },
         { name = 'blue mages',    job = xi.job.BLU, abilities = { xi.jobAbility.EFFLUX, xi.jobAbility.DIFFUSION } },
         { name = 'corsairs',      job = xi.job.COR, abilities = { xi.jobAbility.TRIPLE_SHOT, xi.jobAbility.RANDOM_DEAL }, gear = { { xi.slot.RANGED, xi.item.FIREFLY }, { xi.slot.AMMO, xi.item.BRONZE_BULLET } } },
         { name = 'dancers',       job = xi.job.DNC, abilities = { xi.jobAbility.PRESTO, xi.jobAbility.NO_FOOT_RISE, xi.jobAbility.HASTE_SAMBA }, healer = true },

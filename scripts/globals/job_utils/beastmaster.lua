@@ -23,21 +23,36 @@ xi.job_utils.beastmaster.petFoodData =
     [xi.item.PET_FOOD_THETA_BISCUIT]   = { level = 96, minHealing = 1600, regen = 20, mndMult = 4, mndThreshold = 55 },
 }
 
--- The jug pets that come without a jug, see CONSUME_JOB_ITEMS in settings/default/map.lua
-local jugPets =
+-- The jugs up to level 75: the level to wear one, and the highest level of its pet, as in data/pets.yaml
+xi.job_utils.beastmaster.jugs =
 {
-    { level =  1, petId = xi.petId.HARE_FAMILIAR     },
-    { level =  6, petId = xi.petId.SHEEP_FAMILIAR    },
-    { level = 11, petId = xi.petId.FLOWERPOT_BILL    },
-    { level = 17, petId = xi.petId.FUNGUAR_FAMILIAR  },
-    { level = 23, petId = xi.petId.COURIER_CARRIE    },
-    { level = 28, petId = xi.petId.TIGER_FAMILIAR    },
-    { level = 33, petId = xi.petId.LIZARD_FAMILIAR   },
-    { level = 38, petId = xi.petId.ANTLION_FAMILIAR  },
-    { level = 43, petId = xi.petId.KEENEARED_STEFFI  },
-    { level = 51, petId = xi.petId.SABER_SIRAVARDE   },
-    { level = 63, petId = xi.petId.LIFEDRINKER_LARS  },
-    { level = 76, petId = xi.petId.CHOPSUEY_CHUCKY   },
+    { item = xi.item.JUG_OF_CARROT_BROTH,            level =  1, petId = xi.petId.HARE_FAMILIAR,    petMaxLevel = 35 },
+    { item = xi.item.JUG_OF_HERBAL_BROTH,            level =  6, petId = xi.petId.SHEEP_FAMILIAR,   petMaxLevel = 35 },
+    { item = xi.item.JUG_OF_HUMUS,                   level = 11, petId = xi.petId.FLOWERPOT_BILL,   petMaxLevel = 40 },
+    { item = xi.item.JUG_OF_SEEDBED_SOIL,            level = 17, petId = xi.petId.FUNGUAR_FAMILIAR, petMaxLevel = 65 },
+    { item = xi.item.JUG_OF_ALCHEMISTS_WATER,        level = 23, petId = xi.petId.HOMUNCULUS,       petMaxLevel = 75 },
+    { item = xi.item.JUG_OF_FISH_BROTH,              level = 23, petId = xi.petId.CRAB_FAMILIAR,    petMaxLevel = 55 },
+    { item = xi.item.JUG_OF_FISH_OIL_BROTH,          level = 23, petId = xi.petId.COURIER_CARRIE,   petMaxLevel = 75 },
+    { item = xi.item.JUG_OF_GRASSHOPPER_BROTH,       level = 28, petId = xi.petId.FLYTRAP_FAMILIAR, petMaxLevel = 40 },
+    { item = xi.item.JUG_OF_MEAT_BROTH,              level = 28, petId = xi.petId.TIGER_FAMILIAR,   petMaxLevel = 40 },
+    { item = xi.item.JUG_OF_BUG_BROTH,               level = 33, petId = xi.petId.MAYFLY_FAMILIAR,  petMaxLevel = 45 },
+    { item = xi.item.JUG_OF_CARRION_BROTH,           level = 33, petId = xi.petId.LIZARD_FAMILIAR,  petMaxLevel = 45 },
+    { item = xi.item.JUG_OF_MOLE_BROTH,              level = 33, petId = xi.petId.EFT_FAMILIAR,     petMaxLevel = 45 },
+    { item = xi.item.JUG_OF_ANTICA_BROTH,            level = 38, petId = xi.petId.ANTLION_FAMILIAR, petMaxLevel = 50 },
+    { item = xi.item.JUG_OF_TREE_SAP,                level = 38, petId = xi.petId.BEETLE_FAMILIAR,  petMaxLevel = 45 },
+    { item = xi.item.JUG_OF_BLOOD_BROTH,             level = 43, petId = xi.petId.MITE_FAMILIAR,    petMaxLevel = 55 },
+    { item = xi.item.JUG_OF_FAMOUS_CARROT_BROTH,     level = 43, petId = xi.petId.KEENEARED_STEFFI, petMaxLevel = 55 },
+    { item = xi.item.JUG_OF_SINGING_HERBAL_BROTH,    level = 43, petId = xi.petId.LULLABY_MELODIA,  petMaxLevel = 55 },
+    { item = xi.item.JUG_OF_RICH_HUMUS,              level = 51, petId = xi.petId.FLOWERPOT_BEN,    petMaxLevel = 63 },
+    { item = xi.item.JUG_OF_WARM_MEAT_BROTH,         level = 51, petId = xi.petId.SABER_SIRAVARDE,  petMaxLevel = 63 },
+    { item = xi.item.JUG_OF_COLD_CARRION_BROTH,      level = 53, petId = xi.petId.COLDBLOOD_COMO,   petMaxLevel = 65 },
+    { item = xi.item.JUG_OF_NOISY_GRASSHOPPER_BROTH, level = 53, petId = xi.petId.VORACIOUS_AUDREY, petMaxLevel = 75 },
+    { item = xi.item.JUG_OF_QUADAV_BUG_BROTH,        level = 53, petId = xi.petId.SHELLBUSTER_OROB, petMaxLevel = 65 },
+    { item = xi.item.JUG_OF_LIVELY_MOLE_BROTH,       level = 58, petId = xi.petId.AMBUSHER_ALLIE,   petMaxLevel = 75 },
+    { item = xi.item.JUG_OF_CLEAR_BLOOD_BROTH,       level = 63, petId = xi.petId.LIFEDRINKER_LARS, petMaxLevel = 75 },
+    { item = xi.item.JUG_OF_FRAGRANT_ANTICA_BROTH,   level = 63, petId = xi.petId.CHOPSUEY_CHUCKY,  petMaxLevel = 85 },
+    { item = xi.item.JUG_OF_SCARLET_SAP,             level = 63, petId = xi.petId.PANZER_GALAHAD,   petMaxLevel = 75 },
+    { item = xi.item.JUG_OF_SUN_WATER,               level = 75, petId = xi.petId.AMIGO_SABOTENDER, petMaxLevel = 85 },
 }
 
 -----------------------------------
@@ -119,18 +134,7 @@ local getValidJugPetID = function(player)
         return petId
     end
 
-    if xi.settings.map.CONSUME_JOB_ITEMS then
-        return nil
-    end
-
-    local best = nil
-    for _, jugPet in ipairs(jugPets) do
-        if player:getMainLvl() >= jugPet.level then
-            best = jugPet.petId
-        end
-    end
-
-    return best
+    return nil
 end
 
 local function doSic(mob)

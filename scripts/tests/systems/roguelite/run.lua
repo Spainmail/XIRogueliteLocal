@@ -2498,6 +2498,8 @@ describe('Roguelite run', function()
 
                 local zone  = GetZone(area.zone)
                 local spots = { unpack(area.spots) }
+                assert(zones[area.zone].text.ITEM_OBTAINED, string.format('%s: no message for a found item', zone:getName()))
+
                 for _, spot in ipairs(area.wilds or {}) do
                     table.insert(spots, spot)
                 end

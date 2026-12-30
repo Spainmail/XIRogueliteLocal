@@ -340,7 +340,10 @@ end
 xi.roguelite.findGear = function(player, run, entry)
     entry.visit = run.visit
     table.insert(run.found, entry)
-    player:printToPlayer(string.format('Your party finds %s (%s).', xi.roguelite.colorItem(entry.name), xi.roguelite.describeStats(entry)), xi.msg.channel.SYSTEM_3)
+
+    -- The game only shows a name in green in its own messages
+    player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, entry.item)
+    player:printToPlayer(xi.roguelite.describeFound(entry), xi.msg.channel.SYSTEM_3)
 end
 
 local function spawnEnemy(player, enemy)

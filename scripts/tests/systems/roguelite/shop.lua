@@ -2,8 +2,9 @@
 -- Gil and the shops of a run, see docs/roguelite_runs.md
 -----------------------------------
 
-local ffi      = require('ffi')
-local protocol = require('launcher/addons/roguelite/protocol') -- Of the run window
+local ffi          = require('ffi')
+local packetReader = require('scripts.tests.helpers.packet_reader')
+local protocol     = require('launcher/addons/roguelite/protocol') -- Of the run window
 
 describe('Roguelite shop', function()
     ---@type CClientEntityPair
@@ -289,6 +290,7 @@ describe('Roguelite shop', function()
         assert(xi.roguelite.start(player, companions))
         wait(12)
         local before = #getRun().found
+        player.packets:clear()
         killAll()
         wait(2)
         xi.roguelite.enemyAccessoryChance = chances[1]
@@ -306,7 +308,7 @@ describe('Roguelite shop', function()
 
         assert(#getRun().found > before and accessories > 0, 'no accessory')
         assert(food > 0, 'no food')
-        assert(xi.roguelite.colorItem('Apple Pie') == '\30\2Apple Pie\30\1', 'not green')
+        assert(packetReader.saidMessage(player, zones[player:getZoneID()].text.ITEM_OBTAINED), 'not in a message of the game')
     end)
 
     it('is there after each zone, and its menus go on', function()

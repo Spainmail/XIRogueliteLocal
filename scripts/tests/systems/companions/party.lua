@@ -2,8 +2,9 @@
 -- Companions in the party: calling, stats, fighting and experience
 -----------------------------------
 
-local ffi    = require('ffi')
-local zoning = require('scripts.tests.helpers.zoning')
+local ffi          = require('ffi')
+local packetReader = require('scripts.tests.helpers.packet_reader')
+local zoning       = require('scripts.tests.helpers.zoning')
 
 ffi.cdef [[
     #pragma pack(push, 1)
@@ -182,6 +183,35 @@ describe('Companion party', function()
             pass(1)
             assert(not player:isEngaged(), 'precondition: the fight is over')
         end
+    end)
+
+    it('tells the game the state of each member once, and answers an attack first', function()
+        call(make('Aldo', xi.job.WAR, 10))
+        call(make('Mira', xi.job.WHM, 10))
+        pass(3)
+        player.packets:clear()
+        call(make('Nola', xi.job.THF, 10))
+        call(make('Rilo', xi.job.MNK, 10))
+        player:setLevel(74)
+        player:setLevel(75)
+        pass(1)
+
+        player.actions:engage(mob)
+
+        local packets = player.packets:getIncoming()
+        local seen    = {}
+        for _, packet in ipairs(packets) do
+            if packet.type == 0x0C8 or packet.type == 0x062 then
+                seen[packet.type] = (seen[packet.type] or 0) + 1
+            elseif packet.type == 0x0DD then
+                local id = packetReader.readU32(packet.data, 0x04)
+                assert(not seen[id], 'the same member twice')
+                seen[id] = 1
+            end
+        end
+
+        assert(seen[0x0C8] == 1 and seen[0x062] == 1, string.format('%s times the party, %s times the skills', seen[0x0C8], seen[0x062]))
+        assert(packets[1].type == 0x058 and packets[2].type == 0x037, 'the answer to the attack waits')
     end)
 
     it('joins with its own name, jobs and level', function()
@@ -522,9 +552,10 @@ describe('Companion party', function()
             shots = shots + 1
         end)
 
-        -- An enemy that is after it catches up in the end
+        -- It would not move back from an enemy that is after it
         local farthest = 0
         for _ = 1, 8 do
+            mob:addEnmity(player, 5000, 5000)
             fight(5)
             farthest = math.max(farthest, member:checkDistance(mob))
         end
@@ -532,6 +563,41 @@ describe('Companion party', function()
         assert(shots > 1, string.format('shot %d times', shots))
         expectEqual(xi.item.WOODEN_ARROW, member:getEquipID(xi.slot.AMMO), 'ammo')
         assert(farthest > 5, 'did not keep its distance')
+    end)
+
+    it('keeps a shooter in place while the enemy is after it', function()
+        local companion = make('Mira', xi.job.RNG, 30)
+        local member    = call(companion)
+        equip(companion, xi.slot.RANGED, xi.item.LONGBOW)
+        equip(companion, xi.slot.AMMO, xi.item.WOODEN_ARROW)
+        fight(3)
+
+        mob:addEnmity(member, 20000, 20000)
+        assert(pass(20, function()
+            return mob:getTarget() ~= nil and mob:getTarget():getID() == member:getID() and member:checkDistance(mob) < 4
+        end), 'precondition: the enemy did not come')
+
+        local shots = 0
+        member:addListener('RANGE_STATE_EXIT', 'TEST_RANGED', function()
+            shots = shots + 1
+        end)
+
+        local x = member:getXPos()
+        local z = member:getZPos()
+        for _ = 1, 20 do
+            mob:addEnmity(member, 20000, 20000)
+            pass(1)
+            local moved = math.max(math.abs(member:getXPos() - x), math.abs(member:getZPos() - z))
+            assert(moved < 0.5, string.format('moved %.1f', moved))
+        end
+
+        assert(shots > 0, 'stopped shooting')
+
+        mob:resetEnmity(member)
+        mob:addEnmity(player, 20000, 20000)
+        assert(pass(20, function()
+            return member:checkDistance(mob) > 5
+        end), string.format('did not move back, at %.1f', member:checkDistance(mob)))
     end)
 
     local rangedWeapons =

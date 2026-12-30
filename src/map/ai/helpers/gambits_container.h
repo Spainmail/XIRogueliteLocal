@@ -44,7 +44,9 @@ namespace gambits
 enum class GambitScope : uint8
 {
     All,
-    RaiseOnly, // Out of combat, where the others have no target
+    RaiseOnly,     // Out of combat, where the others have no target
+    RemoveEffects, // Out of combat, spells for party members with a harmful effect
+    Cure,          // Out of combat, spells for party members who are hurt
 };
 
 enum class G_TARGET : uint16
@@ -312,6 +314,7 @@ public:
     void RemoveGambit(const std::string& id);
     void RemoveAllGambits();
     auto Tick(timer::time_point tick, GambitScope scope = GambitScope::All) -> Task<void>;
+    auto isInScope(const Gambit_t& gambit, GambitScope scope) const -> bool;
 
     // TODO: make private
     std::vector<TrustSkill_t> tp_skills;

@@ -14,11 +14,14 @@ namespace Roguelite
     {
         const int Record = 0x1400, Icon = 0x280;              // Each item has its data and text, then the size of its icon and the icon
 
-        // In the order of the jobs, from Warrior to Rune Fencer
+        /// <summary>In place of a job: Maat's Cap, for the merits.</summary>
+        public const int Merits = 23;
+
+        // In the order of the jobs, from Warrior to Rune Fencer, and then Maat's Cap
         static readonly int[] Hats =
         {
             12511, 12512, 13855, 13856, 12513, 12514, 12515, 12516, 12517, 13857, 12518,
-            13868, 13869, 12519, 12520, 15265, 15266, 15267, 16138, 16140, 27786, 27787,
+            13868, 13869, 12519, 12520, 15265, 15266, 15267, 16138, 16140, 27786, 27787, 15194,
         };
 
         static readonly string[] Armor = { "ROM/118/109.DAT", "ROM/286/73.DAT" };

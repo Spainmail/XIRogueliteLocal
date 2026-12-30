@@ -83,6 +83,7 @@ namespace Roguelite
             filling = true;
             jobs.Rows.Clear();
             var merits = jobs.Rows[jobs.Rows.Add("Merits", "")];
+            Look.JobIcon(merits.Cells[0], JobIcons.Merits, 18);
             merits.Cells[1].Value = Progress.Merits.ToString("N0");
             if (job == null) jobs.CurrentCell = merits.Cells[0];
             var gap = jobs.Rows[jobs.Rows.Add("", "")];
@@ -112,7 +113,7 @@ namespace Roguelite
                 pair.Value.ForeColor = pair.Key == view ? Look.Bright : Look.Dim;
             }
             list.Visible = job == null || job.Playable;
-            hat.Image = job == null ? null : JobIcons.Of(job.id);
+            hat.Image = job == null ? null : JobIcons.Of(job.id);                  // the merits have no buttons, so no room for it
             hat.Visible = hat.Image != null;
             var room = hat.Visible ? 44 : 0;                   // for the hat, beside the title and the buttons
             title.SetBounds(190 + room, 0, 746 - room, 18);

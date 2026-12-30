@@ -182,10 +182,16 @@ local function render_objectives(state, width, send, now)
         return;
     end
 
+    local has_heading = false;
     for _, objective in ipairs(state.objectives) do
         local is_side = objective.points > 0;
+        if (is_side and not has_heading) then
+            has_heading = true;
+            heading('Bonus Objectives', width);
+        end
+
         local is_over = objective.done or objective.failed;
-        wrapped_text(is_over and colors.dim or colors.text, (is_side and 'Side: ' or '') .. objective.text, width - imgui.CalcTextSize('Shown   '));
+        wrapped_text(is_over and colors.dim or colors.text, objective.text, width - imgui.CalcTextSize('Shown   '));
         if (objective.done) then
             right_text(colors.good, 'Done', width);
         elseif (objective.failed) then
@@ -350,7 +356,7 @@ local function render_item(items, item_id, name, label, bonuses, note)
     end
 
     imgui.Indent(side);
-    imgui.TextColored(colors.text, item ~= nil and item.name or name);
+    imgui.TextColored(colors.text, items.get_name(item_id, name));
     if (item ~= nil and (item.rare or item.ex)) then
         right_text(colors.title, (item.rare and 'Rare ' or '') .. (item.ex and 'Ex' or ''), width);
     end
@@ -367,7 +373,11 @@ local function render_item(items, item_id, name, label, bonuses, note)
         imgui.TextColored(colors.augment, (bonus:gsub('^ ', '')));
     end
     if (note ~= nil and note ~= '') then
-        wrapped_text(colors.dim, note, width);
+        -- An item in braces is told by its number
+        local text = note:gsub('{(%d+)}', function (number)
+            return items.get_name(tonumber(number), 'another piece');
+        end);
+        wrapped_text(colors.dim, text, width);
     end
     imgui.Unindent(side);
     imgui.Dummy({ width, 1 });
@@ -503,7 +513,7 @@ local function render_choices(state, companion, width, items, send, now)
         if (piece.slot == (first_slot[window.slot] or window.slot) and companion.fits[index]) then
             any = true;
             local is_worn = worn ~= nil and worn.found == index;
-            local clicked, hovered = render_choice(items, piece.item, piece.name, is_worn and colors.good or colors.text, ('##choice%d'):format(index), width);
+            local clicked, hovered = render_choice(items, piece.item, items.get_name(piece.item, piece.name), is_worn and colors.good or colors.text, ('##choice%d'):format(index), width);
             if (clicked and not is_worn) then
                 window.waiting = now + 1;
                 send(('!run wear %d %d %d'):format(companion.id, index, window.slot));
@@ -557,7 +567,7 @@ local function render_bag(state, player, width, items, now)
             any = true;
             local slot  = worn_in[piece.index];
             local color = slot == window.slot and colors.good or slot ~= nil and colors.dim or colors.text;
-            local clicked, hovered = render_choice(items, piece.item, piece.name, color, ('##bag%d'):format(piece.index), width);
+            local clicked, hovered = render_choice(items, piece.item, items.get_name(piece.item, piece.name), color, ('##bag%d'):format(piece.index), width);
             -- The game doesn't move a piece from one ear, finger or hand to the other either
             if (clicked and slot == nil) then
                 window.waiting = now + 1;
@@ -918,7 +928,7 @@ local function render_goods(shop, list, width, items, send, now)
         end
 
         imgui.SetCursorScreenPos({ x + size + 6, y + 6 });
-        imgui.TextColored(colors.text, good.name);
+        imgui.TextColored(colors.text, items.get_name(good.item, good.name));
         right_text((list.is_sale or good.price <= shop.gil) and colors.title or colors.warning, ('%d gil'):format(good.price), width - 8);
         imgui.SetCursorScreenPos({ after_x, after_y });
         if (is_hovered) then
@@ -944,8 +954,8 @@ local function render_goods(shop, list, width, items, send, now)
     if (good == nil) then
         imgui.TextColored(colors.dim, #list.goods > 0 and 'Click a piece to choose it.' or '');
     elseif (not list.is_sale and good.price > shop.gil) then
-        imgui.TextColored(colors.warning, ('You need %d more gil for %s.'):format(good.price - shop.gil, good.name));
-    elseif (button(('%s %s for %d gil##pay'):format(list.button, good.name, good.price), { width, 0 }, now)) then
+        imgui.TextColored(colors.warning, ('You need %d more gil for %s.'):format(good.price - shop.gil, items.get_name(good.item, good.name)));
+    elseif (button(('%s %s for %d gil##pay'):format(list.button, items.get_name(good.item, good.name), good.price), { width, 0 }, now)) then
         window.waiting = now + 1;
         send(('!run shop %d %d %d'):format(window.list, window.good, shop.number));
     end

@@ -42,6 +42,7 @@ can see. Press **Publish release** on it to make it public. Launchers download t
 | `data/catalog.json` | The add-ons on the ADD-ONS page |
 | `addons/roguelite/` | The run window. It is in the server's package, and copied into Ashita at every start |
 | `item_levels.txt` | Levels that `src/ItemText.cs` writes into the items of the game, so that its menu lets players equip them. Keep them the same as in `sql/item_equipment.sql` |
+| `trait_ranks.txt` | The ranks that `src/TraitText.cs` names in the trait list of the game, such as Defense Bonus II |
 | `item_text.txt` | The defense that `src/ItemText.cs` writes into the item descriptions of the game. A test makes it, see [the guide](../docs/roguelite_runs.md#armor) |
 | `../data/roguelite/` | Prices and lists on the UPGRADES page, see [the guide](../docs/roguelite_upgrades.md) |
 | `../tools/player_migrate.py` | Updates a player's database without git |

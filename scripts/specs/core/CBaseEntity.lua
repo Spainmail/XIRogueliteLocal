@@ -3660,7 +3660,8 @@ end
 
 ---Sets what launcher upgrades change about the jobs, until the next zone change. Everything not given is nothing.
 ---Traits only count as learned, without their modifiers.
----@param bonuses { traits: xi.trait[]?, abilities: xi.jobAbility[]?, recasts: table<xi.jobAbility, integer>?, merits: table<xi.merit, integer>?, skills: table<xi.skill, integer>?, wideScan: integer? }
+---Hidden traits work, but the list in the game leaves them out.
+---@param bonuses { traits: xi.trait[]?, hiddenTraits: xi.trait[]?, abilities: xi.jobAbility[]?, recasts: table<xi.jobAbility, integer>?, merits: table<xi.merit, integer>?, skills: table<xi.skill, integer>?, wideScan: integer? }
 function CBaseEntity:setRunBonuses(bonuses)
 end
 

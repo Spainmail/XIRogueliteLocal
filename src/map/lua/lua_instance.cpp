@@ -133,6 +133,11 @@ auto CLuaInstance::getEntryPos() -> sol::table
     return table;
 }
 
+void CLuaInstance::setEntryPos(const float x, const float y, const float z, const uint8 rotation)
+{
+    m_PLuaInstance->SetEntryLoc(x, y, z, rotation);
+}
+
 auto CLuaInstance::getLevelCap() -> uint8
 {
     return m_PLuaInstance->GetLevelCap();
@@ -256,6 +261,7 @@ void CLuaInstance::Register()
     SOL_REGISTER("getTimeLimit", CLuaInstance::getTimeLimit);
     SOL_REGISTER("setTimeLimit", CLuaInstance::setTimeLimit);
     SOL_REGISTER("getEntryPos", CLuaInstance::getEntryPos);
+    SOL_REGISTER("setEntryPos", CLuaInstance::setEntryPos);
     SOL_REGISTER("getLevelCap", CLuaInstance::getLevelCap);
     SOL_REGISTER("getLastTimeUpdate", CLuaInstance::getLastTimeUpdate);
     SOL_REGISTER("setLastTimeUpdate", CLuaInstance::setLastTimeUpdate);

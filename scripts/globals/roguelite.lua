@@ -54,6 +54,7 @@ local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
+local barrierLook      = 1580 -- A fortification from Campaign battles
 local damageOffset     = 2 -- As in the original regions
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
@@ -137,30 +138,73 @@ end
 -- Planning
 -----------------------------------
 
--- The zone where the last room of this type was, by type. It outlives a server restart.
-local lastZoneVar = '[Run]LastZone%d'
+-- Areas and bosses that players saw, a bit for each number in its list. They outlive a server restart.
+local seenAreasVar  = '[Run]SeenAreas%d' -- By type of room
+local seenBossesVar = '[Run]SeenBosses'
 
--- One that this run has not used. The first of a type is not the last one of the run before. Later ones can be,
--- or the third open area would be the same in every run.
-local function pickArea(type, used)
-    local lastZone = GetServerVariable(string.format(lastZoneVar, type))
-    local areas    = {}
-    local others   = {}
-    for _, area in ipairs(xi.roguelite.areas[type]) do
-        if not used[area] then
-            table.insert(area.zone == lastZone and not used[type] and others or areas, area)
+-- Chance alone often brings the same one several runs in a row, so all others come first. Where the last new one is always
+-- left for the same room of a run, isLater mixes it with the others.
+local function pickNew(varName, numbers, isLater)
+    local seen = GetServerVariable(varName)
+    local new  = {}
+    for _, number in ipairs(numbers) do
+        if not utils.mask.getBit(seen, number) then
+            table.insert(new, number)
         end
     end
 
-    if #areas == 0 then
-        areas = others
+    local pool = #new > (isLater and 1 or 0) and new or numbers
+
+    return pool[math.randomInt(1, #pool)]
+end
+
+-- After the last new one all of them can come again, but not this one right away
+local function setSeen(varName, number, numbers)
+    local seen = utils.mask.setBit(GetServerVariable(varName), number, true)
+    for _, other in ipairs(numbers) do
+        if not utils.mask.getBit(seen, other) then
+            SetServerVariable(varName, seen)
+            return
+        end
     end
 
-    local area = areas[math.randomInt(1, #areas)]
-    used[area] = true
-    used[type] = true
+    for _, other in ipairs(numbers) do
+        seen = utils.mask.setBit(seen, other, other == number)
+    end
 
-    return area
+    SetServerVariable(varName, seen)
+end
+
+-- Numbers of the areas that this run has not used
+local function listAreas(type, used)
+    local numbers = {}
+    for number, area in ipairs(xi.roguelite.areas[type]) do
+        if not used[area] then
+            table.insert(numbers, number)
+        end
+    end
+
+    return numbers
+end
+
+-- Where a small room starts, and where its enemies and its hidden chest can be
+---@param plan table
+xi.roguelite.planSmallRoom = function(plan)
+    local function getFarPlaces(places)
+        local far = {}
+        for _, place in ipairs(utils.shuffle(places)) do
+            local distance = math.sqrt((place[1] - plan.start[1]) ^ 2 + (place[3] - plan.start[3]) ^ 2)
+            if distance >= xi.roguelite.startDistance then
+                table.insert(far, place)
+            end
+        end
+
+        return far
+    end
+
+    plan.start   = plan.area.starts[math.randomInt(1, #plan.area.starts)]
+    plan.secrets = getFarPlaces(plan.area.secrets)
+    plan.spots   = { unpack(getFarPlaces(plan.area.spots), 1, xi.roguelite.smallSpots) }
 end
 
 -- Decides everything random about where the run goes, so that it can be told in advance
@@ -173,12 +217,17 @@ local function planRooms(player)
     local jobs     = player:getRogueliteJobs()
 
     for number, room in ipairs(xi.roguelite.rooms) do
-        local plan = { room = room, area = pickArea(room.type, used) }
+        local areaNumber = pickNew(string.format(seenAreasVar, room.type), listAreas(room.type, used), used[room.type])
+        local plan       = { room = room, area = xi.roguelite.areas[room.type][areaNumber] }
+        used[plan.area]  = true
+        used[room.type]  = true
 
         if room.type == types.OPEN then
             local entrances = { unpack(plan.area.entrances) }
             plan.start     = table.remove(entrances, math.randomInt(1, #entrances)).start
             plan.objective = table.remove(entrances, math.randomInt(1, #entrances)).objective
+        elseif room.type == types.SMALL then
+            xi.roguelite.planSmallRoom(plan)
         else
             plan.start = plan.area.start
         end
@@ -194,7 +243,7 @@ local function planRooms(player)
                 choices = masters
             end
 
-            plan.boss         = choices[math.randomInt(1, #choices)]
+            plan.boss         = pickNew(seenBossesVar, choices)
             bosses[plan.boss] = true
         end
 
@@ -229,7 +278,7 @@ local function getDisplayName(template)
     return name
 end
 
--- The packets have room for 15 letters, so the first word of a longer name is cut
+-- The packets have room for 15 letters, so the first word of a longer name is cut, or its end if that isn't enough
 ---@param name string
 ---@param limit integer?
 ---@return string
@@ -237,8 +286,10 @@ xi.roguelite.shortenName = function(name, limit)
     limit = limit or longestName
 
     local first, rest = string.match(name, '^(%S+)( .+)$')
-    if #name <= limit or not first or #rest > limit - 2 then
+    if #name <= limit then
         return name
+    elseif not first or #rest > limit - 2 then
+        return (string.gsub(string.sub(name, 1, limit), ' $', ''))
     end
 
     return string.format('%s.%s', string.gsub(string.sub(first, 1, limit - 1 - #rest), '%-$', ''), rest)
@@ -289,7 +340,7 @@ end
 xi.roguelite.findGear = function(player, run, entry)
     entry.visit = run.visit
     table.insert(run.found, entry)
-    player:printToPlayer(string.format('Your party finds %s.', xi.roguelite.describeFound(entry)), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Your party finds %s (%s).', xi.roguelite.colorItem(entry.name), xi.roguelite.describeStats(entry)), xi.msg.channel.SYSTEM_3)
 end
 
 local function spawnEnemy(player, enemy)
@@ -385,6 +436,11 @@ local function spawnEnemy(player, enemy)
             xi.roguelite.findGear(owner, run, dropped)
         end
 
+        local jug = math.randomInt(1, 100) <= xi.roguelite.jugChance and xi.roguelite.rollFamilyJug(getMembers(owner), getKnownGear(run), mob:getFamily())
+        if jug then
+            xi.roguelite.findGear(owner, run, jug)
+        end
+
         local objective = run.objectives[enemy.group]
         if objective and objective.needed then
             objective.needed = objective.needed - 1
@@ -395,6 +451,14 @@ local function spawnEnemy(player, enemy)
         local run = xi.roguelite.runs[playerId]
         if run then
             xi.roguelite.checkWeaponskill(run, target)
+        end
+    end)
+
+    -- With pets and some spells the damage of a skillchain comes after everything else
+    mob:addListener('SKILLCHAIN_TAKE', 'ROGUELITE_SKILLCHAIN', function(attacker, target)
+        local run = xi.roguelite.runs[playerId]
+        if run then
+            xi.roguelite.checkFinish(run, target)
         end
     end)
 
@@ -450,7 +514,8 @@ end
 ---@return CBaseEntity?
 xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
     local level   = plan.room.levels[2] + levelsAbove
-    local spot    = plan.area.spots[math.randomInt(1, #plan.area.spots)]
+    local spots   = plan.spots or plan.area.spots
+    local spot    = spots[math.randomInt(1, #spots)]
     local changes = { name = name, levels = { level, level } }
     local mob     = spawnOrdinary(player, plan, spot, packDistance, math.randomFloat(0, 2 * math.pi), group.BONUS, changes)
     if mob then
@@ -473,7 +538,7 @@ local spawnRoom =
 {
     [xi.roguelite.roomType.SMALL] = function(player, run, plan)
         local room  = plan.room
-        local spots = plan.area.spots
+        local spots = plan.spots
         local turn  = math.randomFloat(0, 2 * math.pi)
 
         for i = 0, room.enemies + xi.roguelite.spareEnemies - 1 do
@@ -533,6 +598,10 @@ local spawnRoom =
                     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
                 end
             end
+        end
+
+        for _, spot in ipairs(area.wilds or {}) do
+            table.insert(spots, spot)
         end
 
         spots = utils.shuffle(spots)
@@ -719,6 +788,7 @@ xi.roguelite.onInstanceCreatedCallback = function(player, instance)
         return
     end
 
+    instance:setEntryPos(unpack(run.plans[run.room].start))
     player:setInstance(instance)
     player:setPos(0, 0, 0, 0, instance:getZone():getID())
 end
@@ -1031,7 +1101,7 @@ xi.roguelite.printStatus = function(player)
     for id = group.MAIN, group.SIDE + sideObjectives - 1 do
         local objective = run.objectives[id]
         if objective and objective.points then
-            player:printToPlayer(string.format('Side objective (%d job points): %s', objective.points, describe(player, objective, left[id])), xi.msg.channel.SYSTEM_3)
+            player:printToPlayer(string.format('Bonus objective (%d job points): %s', objective.points, describe(player, objective, left[id])), xi.msg.channel.SYSTEM_3)
         elseif objective then
             player:printToPlayer(describe(player, objective, left[id]), xi.msg.channel.SYSTEM_3)
         end
@@ -1153,17 +1223,6 @@ local function prepareMember(member, run)
     end
 end
 
-local function arrive(player, run)
-    for _, companion in ipairs(player:getCompanions()) do
-        if run.companions[companion.id] and companion.position == 0 then
-            local success, reason = xi.companion.call(player, companion)
-            if not success then
-                player:printToPlayer(string.format('%s could not come along. %s', companion.name, reason), xi.msg.channel.SYSTEM_3)
-            end
-        end
-    end
-end
-
 local function clearRoom(player, run)
     local room = run.plans[run.room].room
     local boss = xi.roguelite.bosses[run.plans[run.room].boss]
@@ -1236,8 +1295,10 @@ local function placeNpc(player, npcInfo, spot)
         x          = spot.x,
         y          = spot.y,
         z          = spot.z,
-        rotation   = player:getPos().rot,
+        rotation   = spot.rot or player:getPos().rot,
         onTrigger  = npcInfo.onTrigger,
+
+        releaseIdOnDisappear = npcInfo.isScenery,
     })
 
     if not npc then
@@ -1576,6 +1637,21 @@ local function placeGearChest(player, run, spot, armor, accessories, weapons)
     }, spot)
 
     return true
+end
+
+local function arrive(player, run)
+    for _, passage in ipairs(run.plans[run.room].area.blocked or {}) do
+        placeNpc(player, { name = 'Run_Barricade', packetName = 'Barricade', look = barrierLook, isScenery = true }, { x = passage[1], y = passage[4], z = passage[2], rot = passage[5] })
+    end
+
+    for _, companion in ipairs(player:getCompanions()) do
+        if run.companions[companion.id] and companion.position == 0 then
+            local success, reason = xi.companion.call(player, companion)
+            if not success then
+                player:printToPlayer(string.format('%s could not come along. %s', companion.name, reason), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
 end
 
 local function startRoom(player, run)
@@ -2195,8 +2271,15 @@ xi.roguelite.onGameIn = function(player, zoning)
         return
     end
 
-    if plan.room.type ~= xi.roguelite.roomType.SMALL then
-        SetServerVariable(string.format(lastZoneVar, plan.room.type), plan.area.zone)
+    for number, area in ipairs(xi.roguelite.areas[plan.room.type]) do
+        if area == plan.area then
+            setSeen(string.format(seenAreasVar, plan.room.type), number, listAreas(plan.room.type, {}))
+        end
+    end
+
+    if plan.boss then
+        local isMaster = xi.roguelite.bosses[plan.boss].master
+        setSeen(seenBossesVar, plan.boss, isMaster and xi.roguelite.listMasters({}, {}, {}) or xi.roguelite.listBosses(run.room, {}))
     end
 
     run.visit    = run.visit + 1

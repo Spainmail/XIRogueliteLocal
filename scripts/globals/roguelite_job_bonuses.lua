@@ -641,16 +641,53 @@ local rankAboveAPlus =
     ['S+'] = { { 1, 3 }, { 30, 7 }, { 50, 10 }, { 75, 24 } },
 }
 
--- The game only knows whether someone has a trait, and has a name for a higher rank of these. The list of traits in the
--- game shows them, and the run window and !run traits tell the rank of every trait.
+-- The game only knows whether someone has a trait. The launcher gives free numbers the names of higher ranks, from
+-- launcher/trait_ranks.txt. The list of traits in the game shows the highest rank that has one, and the run window and
+-- !run traits tell the rank of every trait.
 local higherRanks =
 {
-    [xi.trait.TREASURE_HUNTER] = { xi.trait.TREASURE_HUNTER_II, xi.trait.TREASURE_HUNTER_III },
-    [xi.trait.MAX_HP_BOOST]    = { xi.trait.MAX_HP_BOOST_II },
+    [xi.trait.ACCURACY_BONUS]           = { 139, 140, 141, 142, 143 },
+    [xi.trait.EVASION_BONUS]            = { 144, 145, 146, 147 },
+    [xi.trait.ATTACK_BONUS]             = { 148, 149, 150, 151 },
+    [xi.trait.DEFENSE_BONUS]            = { 152, 153, 154, 155 },
+    [xi.trait.MAGIC_ATTACK_BONUS]       = { 156, 157, 158, 159, 160 },
+    [xi.trait.MAGIC_DEFENSE_BONUS]      = { 161, 162 },
+    [xi.trait.MAX_HP_BOOST]             = { xi.trait.MAX_HP_BOOST_II, 163, 164, 165 },
+    [xi.trait.MAX_MP_BOOST]             = { 166, 167, 168, 169, 170, 171 },
+    [xi.trait.AUTO_REGEN]               = { 172 },
+    [xi.trait.RAPID_SHOT]               = { 173, 174, 175, 176 },
+    [xi.trait.FAST_CAST]                = { 177, 178, 179, 180 },
+    [xi.trait.CONSERVE_MP]              = { 181, 182 },
+    [xi.trait.STORE_TP]                 = { 183, 184, 185 },
+    [xi.trait.DOUBLE_ATTACK]            = { 186, 187, 188, 189 },
+    [xi.trait.TRIPLE_ATTACK]            = { 190, 191 },
+    [xi.trait.COUNTER]                  = { 192, 193, 194 },
+    [xi.trait.DUAL_WIELD]               = { 195, 196, 197, 198 },
+    [xi.trait.TREASURE_HUNTER]          = { xi.trait.TREASURE_HUNTER_II, xi.trait.TREASURE_HUNTER_III },
+    [xi.trait.MARTIAL_ARTS]             = { 199, 200, 201, 202, 203 },
+    [xi.trait.CLEAR_MIND]               = { 204, 205, 206, 207 },
+    [xi.trait.SHIELD_MASTERY]           = { 208 },
+    [xi.trait.SUBTLE_BLOW]              = { 209, 210, 211, 212 },
+    [xi.trait.ZANSHIN]                  = { 213, 214, 215 },
+    [xi.trait.AMBUSH]                   = { 216 },
+    [xi.trait.SNAPSHOT]                 = { 217, 218, 219, 220, 221, 222 },
+    [xi.trait.ASSIMILATION]             = { 223 },
+    [xi.trait.CRITICAL_ATTACK_BONUS]    = { 224, 225 },
+    [xi.trait.TACTICAL_PARRY]           = { 226, 227 },
+    [xi.trait.SHIELD_DEFENSE_BONUS]     = { 228 },
+    [xi.trait.SKILLCHAIN_BONUS]         = { 229, 230 },
+    [xi.trait.FENCER]                   = { 231, 232, 233 },
+    [xi.trait.CONSERVE_TP]              = { 234 },
+    [xi.trait.OCCULT_ACUMEN]            = { 235 },
+    [xi.trait.MAGIC_BURST_BONUS]        = { 236 },
+    [xi.trait.DIVINE_BENISON]           = { 237 },
+    [xi.trait.ELEMENTAL_CELERITY]       = { 238, 239 },
+    [xi.trait.DAKEN]                    = { 240, 241 },
+    [xi.trait.MAGIC_ACCURACY_BONUS]     = { 242, 243, 244, 245 },
+    [xi.trait.SMITE]                    = { 246, 247, 248 },
+    [xi.trait.WEAPONSKILL_DAMAGE_BOOST] = { 249, 250 },
+    [xi.trait.TANDEM_STRIKE]            = { 251 },
 }
-
--- For testing: the launcher names those after the first in the game's files, see launcher/src/TraitText.cs. They do nothing.
-local testTraits = { 1, 26, 27, 139, 200 }
 
 -- Everything that is active, as { [name] = total }. An entry of the support job needs its own purchase.
 -- Each bought entry with a trait is one rank of it.
@@ -800,27 +837,29 @@ xi.roguelite.updateJobBonuses = function(member, run)
     local petMods = {}
     local bonuses =
     {
-        traits    = {},
-        abilities = getEarlyAbilities(member, run.abilities),
-        recasts   = {},
-        merits    = {},
-        skills    = getSkillPoints(member, run.skills),
-        wideScan  = 0,
+        traits       = {},
+        hiddenTraits = {},
+        abilities    = getEarlyAbilities(member, run.abilities),
+        recasts      = {},
+        merits       = {},
+        skills       = getSkillPoints(member, run.skills),
+        wideScan     = 0,
     }
 
     local totals, ranks = getTotals(member, run.bonuses)
     for trait, rank in pairs(ranks) do
         table.insert(bonuses.traits, trait)
+        local shown = trait
         for i, higher in ipairs(higherRanks[trait] or {}) do
             if rank > i then
-                table.insert(bonuses.traits, higher)
-            end
-        end
-    end
+                -- The game needs Dual Wield itself for the second weapon
+                if shown ~= xi.trait.DUAL_WIELD then
+                    table.insert(bonuses.hiddenTraits, shown)
+                end
 
-    if run.hasTestTraits and not member:isCompanion() then
-        for _, trait in ipairs(testTraits) do
-            table.insert(bonuses.traits, trait)
+                table.insert(bonuses.traits, higher)
+                shown = higher
+            end
         end
     end
 
@@ -889,21 +928,6 @@ xi.roguelite.describeJobBonuses = function(member, run)
     table.sort(texts)
 
     return texts
-end
-
--- For testing: whether the game lists traits that only have a name because of the launcher
----@param player CBaseEntity
-xi.roguelite.toggleTestTraits = function(player)
-    local run     = xi.roguelite.runs[player:getID()]
-    local applied = run and run.jobBonuses[player:getID()]
-    if not applied then
-        player:printToPlayer('Start a run first, then try the test traits again.', xi.msg.channel.SYSTEM_3)
-        return
-    end
-
-    run.hasTestTraits = not run.hasTestTraits
-    applied.key       = nil
-    xi.roguelite.updateJobBonuses(player, run)
 end
 
 local numerals = { '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X' }

@@ -86,7 +86,6 @@ describe('Roguelite job bonuses', function()
         local success, reason = xi.roguelite.start(player, player:getCompanions())
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             member:setLevel(level)
         end
@@ -501,6 +500,40 @@ describe('Roguelite job bonuses', function()
         assert(not string.find(listed, 'Max HP'), listed)
     end)
 
+    for name, case in pairs({ warrior = { xi.job.WAR, xi.trait.DEFENSE_BONUS }, ninja = { xi.job.NIN, xi.trait.DUAL_WIELD } }) do
+        it(string.format('show the highest rank of each trait of a %s in the list of the game', name), function()
+            local job, trait = unpack(case)
+            local ranks      = {}
+            for line in io.lines('launcher/trait_ranks.txt') do
+                local base, id = string.match(line, '^(%d+) %d+ (%d+)$')
+                if tonumber(base) == trait then
+                    table.insert(ranks, tonumber(id))
+                end
+            end
+
+            buyAll(job)
+            start(job, 75)
+
+            local list
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                list = packet.type == 0x0AC and packet.data or list
+            end
+
+            local function isListed(id)
+                return bit.band(list[4 + 192 + math.floor(id / 8)], bit.lshift(1, id % 8)) ~= 0
+            end
+
+            local count = 0
+            for _, id in ipairs(ranks) do
+                count = count + (isListed(id) and 1 or 0)
+            end
+
+            assert(count == 1, string.format('%d ranks of trait %d', count, trait))
+            assert(isListed(trait) == (trait == xi.trait.DUAL_WIELD), 'the first rank is wrong')
+            assert(player:hasTrait(trait), 'the trait itself is gone')
+        end)
+    end
+
     it('raise skills, and every rank counts', function()
         start(xi.job.RNG, 10)
         local last = player:getSkillLevel(xi.skill.ARCHERY)
@@ -533,6 +566,12 @@ describe('Roguelite job bonuses', function()
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.RNG, { 9, 18 }, false)
         start(xi.job.RNG, 20)
         wearBow()
+
+        -- More room than at some of the starts
+        local spot = xi.roguelite.runs[player:getID()].plans[1].spots[1]
+        player:setPos(spot[1], spot[2], spot[3])
+        wait(1)
+
         local enemy = getEnemy()
         local x     = player:getXPos()
         local y     = player:getYPos()
@@ -564,6 +603,12 @@ describe('Roguelite job bonuses', function()
         for _ = 1, 5 do -- Some shots miss
             enemy:setHP(enemy:getMaxHP())
             enemy:setCE(tank, 1000)
+            local pos = enemy:getPos()
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do -- They walk, and the closest one to the enemy counts
+                member:setPos(x, y, z)
+            end
+
+            tank:setPos((x + pos.x) / 2, y, (z + pos.z) / 2)
             player.actions:rangedAttack(enemy)
             wait(8)
         end
@@ -619,8 +664,12 @@ describe('Roguelite job bonuses', function()
         local success, reason = xi.roguelite.start(player, { assert(xi.companion.find(player, 'Robin')) })
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         assert(#xi.roguelite.getMembers(player) == 2, 'the ranger is missing')
+
+        -- Some starts are farther away from all enemies than a new ranger can scan
+        local spot = xi.roguelite.runs[player:getID()].plans[1].spots[1]
+        player:setPos(spot[1], spot[2], spot[3])
+        wait(1)
 
         local request = ffi.new('uint8_t[8]')
         request[4]    = 1 -- SendFlg

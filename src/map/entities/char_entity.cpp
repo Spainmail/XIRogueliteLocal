@@ -418,7 +418,37 @@ void CCharEntity::pushPacket(std::unique_ptr<CBasicPacket>&& packet)
         }
     }
 
+    eraseOutdatedPackets(*packet);
     PacketList.emplace_back(std::move(packet));
+}
+
+// Some packets hold the whole state, so a newer one makes those that still wait useless. A level gained by a full
+// party queues dozens, more than fit in one datagram, and everything after them has to wait.
+void CCharEntity::eraseOutdatedPackets(CBasicPacket& newer)
+{
+    const auto type = newer.getType();
+    switch (static_cast<PacketS2C>(type))
+    {
+        case PacketS2C::GP_SERV_COMMAND_GROUP_TBL:
+        case PacketS2C::GP_SERV_COMMAND_COMMAND_DATA:
+        case PacketS2C::GP_SERV_COMMAND_ABIL_RECAST:
+        case PacketS2C::GP_SERV_COMMAND_CLISTATUS:
+        case PacketS2C::GP_SERV_COMMAND_CLISTATUS2:
+            erasePacketsOfType(std::array{ type });
+            break;
+        case PacketS2C::GP_SERV_COMMAND_GROUP_LIST:
+        case PacketS2C::GP_SERV_COMMAND_GROUP_ATTR:
+            // One for each member
+            std::erase_if(
+                PacketList,
+                [&](const auto& PPacket)
+                {
+                    return PPacket->getType() == type && PPacket->template ref<uint32>(0x04) == newer.ref<uint32>(0x04);
+                });
+            break;
+        default:
+            break;
+    }
 }
 
 void CCharEntity::updateEntityPacket(CBaseEntity* PEntity, ENTITYUPDATE type, uint8 updatemask)

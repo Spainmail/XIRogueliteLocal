@@ -86,7 +86,6 @@ describe('Roguelite job bonuses', function()
         local success, reason = xi.roguelite.start(player, player:getCompanions())
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             member:setLevel(level)
         end
@@ -631,7 +630,6 @@ describe('Roguelite job bonuses', function()
         local success, reason = xi.roguelite.start(player, { assert(xi.companion.find(player, 'Robin')) })
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         assert(#xi.roguelite.getMembers(player) == 2, 'the ranger is missing')
 
         -- Some starts are farther away from all enemies than a new ranger can scan

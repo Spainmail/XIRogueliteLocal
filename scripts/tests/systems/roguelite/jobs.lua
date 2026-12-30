@@ -34,7 +34,6 @@ describe('Roguelite jobs', function()
         local success, reason = xi.roguelite.start(player, {})
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         assert(player:getMainJob() == job and player:getMainLvl() == 1, 'the wrong job or level')
         if level > 1 then
             setLevel(level)

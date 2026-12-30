@@ -52,7 +52,6 @@ describe('Roguelite run', function()
         local success, reason = xi.roguelite.start(player, companions)
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         player.assert:inZone(getRun().plans[1].area.zone)
     end
 
@@ -73,7 +72,6 @@ describe('Roguelite run', function()
         getRun().state = 3 -- Cleared
         assert(xi.roguelite.nextRoom(player), 'could not go on')
         wait(10)
-        player:release() -- As in start
         player.assert:inZone(getRun().plans[room].area.zone)
     end
 

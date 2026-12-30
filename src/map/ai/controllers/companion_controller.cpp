@@ -72,6 +72,10 @@ constexpr auto  kRetreatTurns = std::to_array<float>({ 0.0f, kEighthTurn, -kEigh
 
 constexpr auto kRestAfter       = 5s; // Without a step from the player
 constexpr auto kJobActionPeriod = 2s;
+constexpr auto kHealAfter       = 1s; // Without a step from the player
+constexpr auto kHealPause       = 3s; // From one spell to the next
+
+constexpr uint8 kHealAgainMPP = 50; // Those who rest get up to heal from here on
 
 } // namespace
 
@@ -310,6 +314,11 @@ auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
     }
 
     POwner->PAI->PathFind->Clear();
+    if (co_await recoverTick(tick))
+    {
+        co_return;
+    }
+
     if (POwner->animation != xi::Animation::Healing && jobTick(tick))
     {
         co_return;
@@ -332,6 +341,33 @@ void CCompanionController::matchSpeed(const float apart) const
 
         return speed;
     }();
+}
+
+// Heals the party while the player stands still, with the rules for a fight. Whether it is at it, and should not rest.
+auto CCompanionController::recoverTick(const timer::time_point tick) -> Task<bool>
+{
+    const bool resting = POwner->animation == xi::Animation::Healing;
+    if (tick - m_masterMoved < kHealAfter || (resting && POwner->GetMPP() < kHealAgainMPP))
+    {
+        co_return false;
+    }
+
+    if (tick - m_lastRecovery < kHealPause)
+    {
+        co_return true;
+    }
+
+    for (const auto scope : { gambits::GambitScope::RemoveEffects, gambits::GambitScope::Cure })
+    {
+        co_await m_gambits->Tick(tick, scope);
+        if (POwner->PAI->IsCurrentState<CMagicState>())
+        {
+            m_lastRecovery = tick;
+            co_return true;
+        }
+    }
+
+    co_return false;
 }
 
 // After a fight, or with nothing near. Goes up to the fallen if needed.
@@ -672,6 +708,7 @@ auto CCompanionController::Cast(const EntityId target, const xi::Spell spellid) 
         return false;
     }
 
+    standUp();
     POwner->PAI->PathFind->Clear();
     POwner->PAI->PathFind->LookAt(PTarget->loc.p);
 

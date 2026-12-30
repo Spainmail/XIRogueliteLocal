@@ -77,6 +77,7 @@ private:
     auto combatTick(timer::time_point tick) -> Task<void>;
     auto idleTick(timer::time_point tick) -> Task<void>;
     auto raiseTick(timer::time_point tick) -> Task<bool>;
+    auto recoverTick(timer::time_point tick) -> Task<bool>;
     auto jobTick(timer::time_point tick) -> bool;
     void restTick(timer::time_point tick);
     void matchSpeed(float apart) const;
@@ -106,6 +107,7 @@ private:
     timer::time_point m_nextJobAction{};
     timer::time_point m_lastRangedAttack{};
     timer::time_point m_lastReposition{};
+    timer::time_point m_lastRecovery{};
 
     position_t        m_masterPosition{};
     timer::time_point m_masterMoved{};

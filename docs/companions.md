@@ -100,6 +100,9 @@ and funguar come earlier than in FFXI: their jugs need level 1, 6, 11 and 17.
 - White mages (level 25), red mages (38) and paladins (50) cast Raise on the player and on companions.
   In a fight they first heal anyone below half HP, and they don't start while the enemy is on them.
   After a fight they walk up to the fallen.
+- After a fight, white mages, red mages, scholars and paladins remove status effects and then cure everyone below the
+  HP where they cure in a fight, as far as they know the spells. They do it while the player stands still. Then they
+  rest. Those who rest only get up to heal again with half of their MP back.
 - A battlefield counts as lost once the player and all companions are down.
 - They take a raise at once, and stand up with full HP when the player returns to the home point.
 - Nobody earns experience from an enemy that dies while the player is down.

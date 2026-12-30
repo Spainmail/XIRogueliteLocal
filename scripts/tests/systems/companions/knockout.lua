@@ -299,6 +299,41 @@ describe('Companion knockouts', function()
         assert(members()[1]:getHPP() == 100, 'is not rested')
     end)
 
+    it('heals the party without a fight, and rests after it', function()
+        local member = call('Mira', xi.job.WHM, 30)
+        player:addStatusEffect(xi.effect.POISON, { power = 1, duration = 300, origin = player })
+        player:setHP(math.floor(player:getMaxHP() / 3))
+
+        local spells = {}
+        member:addListener('MAGIC_USE', 'KNOCKOUT_TEST', function(_, _, spell)
+            table.insert(spells, spell:getID())
+        end)
+
+        assert(pass(60, function()
+            return not player:hasStatusEffect(xi.effect.POISON) and player:getHPP() >= 75
+        end), string.format('did not heal, HP %d%%', player:getHPP()))
+
+        assert(spells[1] == xi.magic.spell.POISONA, 'cured first')
+        assert(pass(20, function()
+            return member:getAnimation() == xi.animation.HEALING
+        end), 'does not rest')
+    end)
+
+    it('keeps resting while it has little MP', function()
+        local member = call('Mira', xi.job.WHM, 30)
+        member:setMP(8)
+        player:setHP(player:getMaxHP())
+        assert(pass(15, function()
+            return member:getAnimation() == xi.animation.HEALING
+        end), 'does not rest')
+
+        player:setHP(math.floor(player:getMaxHP() / 3))
+        for _ = 1, 10 do
+            pass(1)
+            assert(member:getAnimation() == xi.animation.HEALING, 'got up')
+        end
+    end)
+
     it('rests after a fight, and gets up to follow', function()
         local member = call('Mira', xi.job.WHM, 30)
         member:setHP(10)

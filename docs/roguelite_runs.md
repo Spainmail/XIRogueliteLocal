@@ -16,7 +16,7 @@ picks one start for each, and three places for enemies that are at least 40 yalm
 
 Rows of statues stand in open passages out of a small zone. They don't stop anyone, so whoever walks past them is put back.
 
-La Theine Plateau has 170 enemies, about one every 70 yalms, and the other open areas have 50.
+La Theine Plateau has 170 enemies and Valkurm Dunes 120, about one every 70 yalms in both.
 
 The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
 first, over all runs of the server, and the last one never comes back right away. The server variables that begin with
@@ -68,9 +68,12 @@ close the game. Only `!run start` opens it at other times.
 - A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
   None of them opens by itself.
 - In an open area the player starts at one entrance, and the main objective is near another. The objectives are notorious
-  monsters from a list for the level of the room, and the ninth room adds harder ordinary enemies. The undead of Valkurm Dunes stay by day there,
-  unlike in the original game.
-- In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next one.
+  monsters. Each area has its own, in three lists: for the third, the sixth and the ninth room. Many come from zones
+  nearby, and all take the level of the room. The ninth room adds harder ordinary enemies. The undead of Valkurm Dunes
+  stay by day there, unlike in the original game.
+- No enemy of an open area is placed within 40 yalms of the start, and none attacks first until the player is 20 yalms
+  away from it.
+- In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next goblin.
 - Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
 - Small areas and Eastern Adoulin give the map of their zone.

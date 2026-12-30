@@ -45,6 +45,7 @@ local packDistance     = 12 -- Of a pack from its spot, so that two at the same 
 local wallDistance     = 2 -- Of an enemy from walls and ledges, so that it can be reached with a sword
 local spotHeight       = 1 -- Most between an enemy and its spot
 local roamDistance     = 4
+local calmDistance     = 20 -- From the start of an open area. Beyond it, enemies attack first
 local wideRoamDistance = 8 -- Of ordinary enemies in areas without open passages
 local roamPause        = 10 -- Seconds between two walks of an ordinary enemy
 local bossDistance     = 5 -- Of bosses that fight together from the center of the arena
@@ -184,24 +185,25 @@ local function listAreas(type, used)
     return numbers
 end
 
+-- Those that are not close to the start, in random order
+local function getFarPlaces(plan, places)
+    local far = {}
+    for _, place in ipairs(utils.shuffle(places)) do
+        local distance = math.sqrt((place[1] - plan.start[1]) ^ 2 + (place[3] - plan.start[3]) ^ 2)
+        if distance >= xi.roguelite.startDistance then
+            table.insert(far, place)
+        end
+    end
+
+    return far
+end
+
 -- Where a small room starts, and where its enemies and its hidden chest can be
 ---@param plan table
 xi.roguelite.planSmallRoom = function(plan)
-    local function getFarPlaces(places)
-        local far = {}
-        for _, place in ipairs(utils.shuffle(places)) do
-            local distance = math.sqrt((place[1] - plan.start[1]) ^ 2 + (place[3] - plan.start[3]) ^ 2)
-            if distance >= xi.roguelite.startDistance then
-                table.insert(far, place)
-            end
-        end
-
-        return far
-    end
-
     plan.start   = plan.area.starts[math.randomInt(1, #plan.area.starts)]
-    plan.secrets = getFarPlaces(plan.area.secrets)
-    plan.spots   = { unpack(getFarPlaces(plan.area.spots), 1, xi.roguelite.smallSpots) }
+    plan.secrets = getFarPlaces(plan, plan.area.secrets)
+    plan.spots   = { unpack(getFarPlaces(plan, plan.area.spots), 1, xi.roguelite.smallSpots) }
 end
 
 -- Decides everything random about where the run goes, so that it can be told in advance
@@ -564,8 +566,8 @@ local spawnRoom =
     [xi.roguelite.roomType.OPEN] = function(player, run, plan)
         local room      = plan.room
         local area      = plan.area
-        local spots     = { unpack(area.spots) }
-        local notorious = { unpack(xi.roguelite.notorious[room.notorious]) }
+        local spots     = getFarPlaces(plan, area.spots)
+        local notorious = { unpack(area.notorious[room.notorious]) }
 
         for i = 0, sideObjectives do
             local enemy  = table.remove(notorious, math.randomInt(1, #notorious))
@@ -577,7 +579,7 @@ local spawnRoom =
                 zone     = enemy.zone,
                 template = enemy.template,
                 name     = enemy.name,
-                spot     = isMain and plan.objective or table.remove(spots, math.randomInt(1, #spots)),
+                spot     = isMain and plan.objective or table.remove(spots),
                 levels   = isMain and { room.mainLevel, room.mainLevel } or room.sideLevels,
                 group    = id,
             })
@@ -600,11 +602,17 @@ local spawnRoom =
             end
         end
 
-        for _, spot in ipairs(area.wilds or {}) do
-            table.insert(spots, spot)
+        -- The loners come first, and the wilds would be too close together for them
+        local loners = area.loners and { unpack(spots, 1, area.loners.amount) } or {}
+        local others = { unpack(spots, #loners + 1) }
+        for _, spot in ipairs(getFarPlaces(plan, area.wilds or {})) do
+            table.insert(others, spot)
         end
 
-        spots = utils.shuffle(spots)
+        spots = loners
+        for _, spot in ipairs(utils.shuffle(others)) do
+            table.insert(spots, spot)
+        end
 
         -- Two guards for the main objective, the others are on the way
         for i = 1, area.enemies or room.enemies do
@@ -714,6 +722,15 @@ local function sweep(player)
     end
 
     return left
+end
+
+-- Nothing in an open area attacks first, until the player leaves the start. The bonus enemy never does.
+local function setCalm(player, isCalm)
+    for id, enemies in pairs(sweep(player)) do
+        for _, mob in ipairs(id ~= group.BONUS and enemies or {}) do
+            mob:setMobMod(xi.mobMod.NO_AGGRO, isCalm and 1 or 0)
+        end
+    end
 end
 
 -- Leaves nothing to fight
@@ -1675,6 +1692,11 @@ local function startRoom(player, run)
 
     run.state = state.FIGHT
     spawnRoom[plan.room.type](player, run, plan)
+    run.isCalm = plan.room.type == xi.roguelite.roomType.OPEN
+    if run.isCalm then
+        setCalm(player, true)
+    end
+
     xi.roguelite.addBonus(player, run, plan)
     xi.roguelite.printStatus(player)
 
@@ -2005,6 +2027,11 @@ local function tick(player, visit)
     end
 
     checkBlocked(player, run, left)
+
+    if run.isCalm and player:checkDistance(run.entrance) > calmDistance then
+        run.isCalm = false
+        setCalm(player, false)
+    end
 
     checkGivesUp(player, run, left)
 

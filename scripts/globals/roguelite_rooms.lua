@@ -22,7 +22,7 @@ local roomType = xi.roguelite.roomType
 -- enemyDamage is how hard enemies hit and cast, in percent of what they would in the original game.
 -- Small rooms have packs of packSize. enemyHP and enemyAttack are in percent. Enemies live long enough for a skillchain,
 -- and hit less hard in return. calm enemies don't attack first.
--- hard adds the harder enemies of an area. notorious is the list of xi.roguelite.notorious for the objectives.
+-- hard adds the harder enemies of an area. notorious is which list of the area the objectives come from.
 xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemyDamage = 100, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, calm = true },
@@ -40,7 +40,7 @@ xi.roguelite.rooms =
 xi.roguelite.firstWinMerits  = 50 -- Once for each account
 xi.roguelite.pointsPerKill   = 1
 xi.roguelite.smallSpots      = 3
-xi.roguelite.startDistance   = 40 -- From the start of a small room to its enemies and its hidden chest
+xi.roguelite.startDistance   = 40 -- From the start of a room to its enemies, and to the hidden chest of a small one
 xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
 xi.roguelite.enemyExp        = 150 -- More EXP from each enemy, in percent
 xi.roguelite.expPerRoom      = 3 -- More EXP for each cleared room, in percent
@@ -63,6 +63,7 @@ xi.roguelite.areas =
     -- secrets are places for a hidden chest.
     -- A small room starts at one of starts. Its enemies are at smallSpots of the spots. Neither they nor the chest are near the start.
     -- enemies takes the place of the number for the room. wilds are more places for them, but not for objectives.
+    -- notorious are the main and side objectives of an open area, each at most once in a room. Early rooms use the first list.
     -- loners are never two at the same spot. There have to be fewer of them than spots, without those of the side objectives.
     [roomType.SMALL] =
     {
@@ -251,6 +252,45 @@ xi.roguelite.areas =
                 'Battering_Ram',
             },
 
+            notorious =
+            {
+                {
+                    { zone = xi.zone.WEST_RONFAURE,     template = 'Jaggedy-Eared_Jack' },
+                    { zone = xi.zone.WEST_RONFAURE,     template = 'Amanita' },
+                    { zone = xi.zone.WEST_RONFAURE,     template = 'Fungus_Beetle' },
+                    { zone = xi.zone.EAST_RONFAURE,     template = 'Bigmouth_Billy' },
+                    { zone = xi.zone.EAST_RONFAURE,     template = 'Rambukk' },
+                    { zone = xi.zone.LA_THEINE_PLATEAU, template = 'Nihniknoovi' },
+                    { zone = xi.zone.NORTH_GUSTABERG,   template = 'Stinging_Sophie' },
+                    { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Carnero' },
+                    { zone = xi.zone.GHELSBA_OUTPOST,   template = 'Warchief_Vatgit' },
+                },
+
+                {
+                    { zone = xi.zone.LA_THEINE_PLATEAU,   template = 'Slumbering_Samwell' },
+                    { zone = xi.zone.LA_THEINE_PLATEAU,   template = 'Tumbling_Truffle' },
+                    { zone = xi.zone.KONSCHTAT_HIGHLANDS, template = 'Stray_Mary' },
+                    { zone = xi.zone.KONSCHTAT_HIGHLANDS, template = 'Ghillie_Dhu' },
+                    { zone = xi.zone.EAST_RONFAURE,       template = 'Gawky_Gawain' },
+                    { zone = xi.zone.FORT_GHELSBA,        template = 'Orcish_Panzer' },
+                    { zone = xi.zone.GHELSBA_OUTPOST,     template = 'Fodderchief_Vokdek' },
+                    { zone = xi.zone.GHELSBA_OUTPOST,     template = 'Thousandarm_Deshglesh' },
+                    { zone = xi.zone.YUGHOTT_GROTTO,      template = 'Ashmaker_Gotblut' },
+                },
+
+                {
+                    { zone = xi.zone.LA_THEINE_PLATEAU,    template = 'Lumbering_Lambert' },
+                    { zone = xi.zone.KONSCHTAT_HIGHLANDS,  template = 'Rampaging_Ram' },
+                    { zone = xi.zone.JUGNER_FOREST,        template = 'Panzer_Percival' },
+                    { zone = xi.zone.JUGNER_FOREST,        template = 'Fraelissa' },
+                    { zone = xi.zone.JUGNER_FOREST,        template = 'Meteormauler_Zhagtegg' },
+                    { zone = xi.zone.BATALLIA_DOWNS,       template = 'Tottering_Toby' },
+                    { zone = xi.zone.SAUROMUGUE_CHAMPAIGN, template = 'Old_Sabertooth' },
+                    { zone = xi.zone.PASHHOW_MARSHLANDS,   template = 'Jolly_Green' },
+                    { zone = xi.zone.FORT_GHELSBA,         template = 'Chariotbuster_Byakzak' },
+                },
+            },
+
             -- The player starts at one, and the main objective is near another
             entrances =
             {
@@ -318,6 +358,47 @@ xi.roguelite.areas =
                 names  = { 'Goblin_Ambusher', 'Goblin_Butcher', 'Goblin_Tinkerer', 'Goblin_Gambler', 'Goblin_Leecher', 'Goblin_Mugger' },
             },
 
+            notorious =
+            {
+                {
+                    { zone = xi.zone.VALKURM_DUNES,     template = 'Heike_Crab' },
+                    { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Leaping_Lizzy' },
+                    { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Bubbly_Bernie' },
+                    { zone = xi.zone.EAST_RONFAURE,     template = 'Swamfisk' },
+                    { zone = xi.zone.WEST_SARUTABARUTA, template = 'Tom_Tit_Tat' },
+                    { zone = xi.zone.EAST_SARUTABARUTA, template = 'Spiny_Spipi' },
+                    { zone = xi.zone.GIDDEUS,           template = 'Juu_Duzu_the_Whirlwind' },
+                    { zone = xi.zone.MAZE_OF_SHAKHRAMI, template = 'Wyrmfly' },
+                },
+
+                {
+                    { zone = xi.zone.VALKURM_DUNES,        template = 'Metal_Shears' },
+                    { zone = xi.zone.VALKURM_DUNES,        template = 'Golden_Bat' },
+                    { zone = xi.zone.VALKURM_DUNES,        template = 'Beach_Monk' },
+                    { zone = xi.zone.TAHRONGI_CANYON,      template = 'Habrok' },
+                    { zone = xi.zone.TAHRONGI_CANYON,      template = 'Serpopard_Ishtar' },
+                    { zone = xi.zone.DANGRUF_WADI,         template = 'Teporingo' },
+                    { zone = xi.zone.DANGRUF_WADI,         template = 'Geyser_Lizard' },
+                    { zone = xi.zone.KONSCHTAT_HIGHLANDS,  template = 'Forger' },
+                    { zone = xi.zone.OUTER_HORUTOTO_RUINS, template = 'Bomb_King' },
+                    { zone = xi.zone.GIDDEUS,              template = 'Hoo_Mjuu_the_Torrent' },
+                    { zone = xi.zone.PALBOROUGH_MINES,     template = 'ZiGhi_Boneeater', name = 'Zi\'Ghi Boneeater' },
+                },
+
+                {
+                    { zone = xi.zone.VALKURM_DUNES,         template = 'Valkurm_Emperor' },
+                    { zone = xi.zone.VALKURM_DUNES,         template = 'Hippomaritimus' },
+                    { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Buburimboo' },
+                    { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Helldiver' },
+                    { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Wake_Warder_Wanda' },
+                    { zone = xi.zone.MERIPHATAUD_MOUNTAINS, template = 'Daggerclaw_Dracos' },
+                    { zone = xi.zone.GUSGEN_MINES,          template = 'Blind_Moby' },
+                    { zone = xi.zone.KORROLOKA_TUNNEL,      template = 'Cargo_Crab_Colin' },
+                    { zone = xi.zone.KORROLOKA_TUNNEL,      template = 'Falcatus_Aranei' },
+                    { zone = xi.zone.KORROLOKA_TUNNEL,      template = 'Dame_Blanche' },
+                },
+            },
+
             entrances =
             {
                 { start = { 760.069, -9.949, 409.269, 64 },   objective = { 760.2, -11.4, 235.2 }  }, -- La Theine Plateau
@@ -336,6 +417,32 @@ xi.roguelite.areas =
                 { 471, -7.9, 20 }, { 485, -16.3, 344 }, { 486, -15.8, 173 }, { 532, -7.7, -80 }, { 584, -15.3, 208 },
                 { 644, 0.1, -7 }, { 661, -2.0, -201 }, { 661, -0.2, -118 }, { 699, -10.5, 213 }, { 822, -7.8, 343 },
                 { 858, -0.1, -173 },
+            },
+
+            enemies = 120,
+
+            -- More places for wandering enemies, about 60 yalms or more from any other
+            wilds =
+            {
+                { -555, -25.7, 139 },   { 66, -8.2, 55 },       { -515, -33.0, 254 },   { -410, -23.9, 50 },    { -699, -24.7, 263 },
+                { 809, -17.2, -269 },   { 650, -25.0, 83 },     { -502, -17.6, 361 },   { 744, -11.4, -260 },   { 994, -17.5, -247 },
+                { 273, -25.3, 232 },    { 556, -16.1, 323 },    { -806, -16.3, 311 },   { 17, -3.9, -216 },     { -433, -9.9, 109 },
+                { -272, -7.4, -277 },   { -152, 0.0, 17 },      { -630, -26.2, 234 },   { 582, -25.5, 81 },     { -845, -15.1, -21 },
+                { -178, -24.7, 151 },   { 357, -0.9, -111 },    { 990, -17.1, -421 },   { -846, -15.4, 43 },    { -156, 2.2, -107 },
+                { 739, -25.7, 165 },    { 71, 0.6, -70 },       { 402, -0.8, -209 },    { 715, -18.8, -151 },   { 170, -16.8, -101 },
+                { -6, -26.9, 233 },     { -438, -10.1, 171 },   { -643, -24.7, 166 },   { 521, -7.8, -18 },     { 520, -9.0, 80 },
+                { -698, -20.7, 107 },   { 965, -1.4, -364 },    { 72, -25.0, 171 },     { -782, -18.8, 229 },   { 642, -15.3, 239 },
+                { 690, -17.9, 35 },     { -235, 4.1, -145 },    { -84, -7.8, -171 },    { -280, -7.9, 82 },     { -504, -24.6, 56 },
+                { -366, -17.2, -75 },   { 1, -1.7, -8 },        { 166, -7.5, -239 },    { 741, -19.7, -6 },     { 458, -7.7, 81 },
+                { -36, -7.3, -285 },    { 115, -7.0, -286 },    { 808, -23.8, 473 },    { 550, -16.2, 261 },    { -279, -2.2, -85 },
+                { 668, -32.6, 296 },    { 901, -16.6, -365 },   { -24, -1.9, 53 },      { 71, 0.3, -7 },        { 805, -1.6, -206 },
+                { 912, 0.3, -209 },     { 294, -0.1, -119 },    { 218, 0.4, 11 },       { -593, -34.9, 285 },   { 488, -16.7, 236 },
+                { -86, -0.9, 56 },      { 212, -10.1, -184 },   { 102, -7.8, 114 },     { -90, -15.7, -106 },   { 297, -8.0, 167 },
+                { -1, -9.4, 168 },      { -142, -0.2, -46 },    { 819, -17.9, -125 },   { 640, -9.0, 145 },     { 835, -25.2, 404 },
+                { -272, -6.0, -212 },   { -282, -0.9, -16 },    { 914, -19.5, -137 },   { -215, -4.0, 83 },     { 832, -24.4, 281 },
+                { 962, -1.3, -301 },    { -321, -10.1, 238 },   { 394, -14.9, 146 },    { 525, -32.9, 392 },    { -446, -33.1, 389 },
+                { 10, -17.7, -106 },    { 709, -1.3, -75 },     { 597, -16.6, -114 },   { 869, -23.9, 459 },    { -150, -24.3, 208 },
+                { 233, -1.7, -49 },     { 340, -15.2, 242 },    { -47, -8.4, -223 },    { 456, -9.0, -41 },
             },
         },
 
@@ -358,6 +465,44 @@ xi.roguelite.areas =
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Rivulet_Sahagin' },
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Marsh_Sahagin'   },
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Bog_Sahagin'     },
+            },
+
+            notorious =
+            {
+                {
+                    { zone = xi.zone.FORET_DE_HENNETIEL,    template = 'Krabakarpo' },
+                    { zone = xi.zone.FORET_DE_HENNETIEL,    template = 'Divagating_Jagil' },
+                    { zone = xi.zone.YAHSE_HUNTING_GROUNDS, template = 'Startled_Uragnite' },
+                    { zone = xi.zone.BIBIKI_BAY,            template = 'Intuila' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO,    template = 'Sea_Hog' },
+                    { zone = xi.zone.QUFIM_ISLAND,          template = 'Qoofim' },
+                    { zone = xi.zone.QUFIM_ISLAND,          template = 'Slippery_Sucker' },
+                    { zone = xi.zone.VALKURM_DUNES,         template = 'Houu_the_Shoalwader' },
+                },
+
+                {
+                    { zone = xi.zone.BIBIKI_BAY,         template = 'Splacknuck' },
+                    { zone = xi.zone.BIBIKI_BAY,         template = 'Lancet_Jagil' },
+                    { zone = xi.zone.MANACLIPPER,        template = 'Cyclopean_Conch' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Kanavid' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Masan' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Pahh_the_Gullcaller' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Qull_the_Shellbuster' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Wuur_the_Sandcomber' },
+                    { zone = xi.zone.LUFAISE_MEADOWS,    template = 'Ferrocrab' },
+                },
+
+                {
+                    { zone = xi.zone.FORET_DE_HENNETIEL, template = 'Cunning_Craklaw' },
+                    { zone = xi.zone.FORET_DE_HENNETIEL, template = 'Nerrivik' },
+                    { zone = xi.zone.FORET_DE_HENNETIEL, template = 'Insidio' },
+                    { zone = xi.zone.BIBIKI_BAY,         template = 'Shen' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Charybdis' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Worr_the_Clawfisted' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Voll_the_Sharkfinned' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Zuug_the_Shoreleaper' },
+                    { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Fyuu_the_Seabellow' },
+                },
             },
 
             entrances =
@@ -393,57 +538,6 @@ xi.roguelite.areas =
     [roomType.BOSS] =
     {
         { zone = xi.zone.THRONE_ROOM, start = { -442, -167, -240, 128 }, spots = { { -464.5, -167.2, -240, 0 } } },
-    },
-}
-
--- Main and side objectives of open areas, each at most once in a room. Which list it is comes from the room.
-xi.roguelite.notorious =
-{
-    {
-        { zone = xi.zone.WEST_RONFAURE,     template = 'Jaggedy-Eared_Jack' },
-        { zone = xi.zone.WEST_SARUTABARUTA, template = 'Tom_Tit_Tat' },
-        { zone = xi.zone.NORTH_GUSTABERG,   template = 'Stinging_Sophie' },
-        { zone = xi.zone.EAST_SARUTABARUTA, template = 'Spiny_Spipi' },
-        { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Bubbly_Bernie' },
-        { zone = xi.zone.EAST_RONFAURE,     template = 'Swamfisk' },
-        { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Leaping_Lizzy' },
-        { zone = xi.zone.SOUTH_GUSTABERG,   template = 'Carnero' },
-        { zone = xi.zone.EAST_RONFAURE,     template = 'Rambukk' },
-        { zone = xi.zone.LA_THEINE_PLATEAU, template = 'Nihniknoovi' },
-        { zone = xi.zone.GIDDEUS,           template = 'Juu_Duzu_the_Whirlwind' },
-    },
-
-    {
-        { zone = xi.zone.LA_THEINE_PLATEAU,     template = 'Slumbering_Samwell' },
-        { zone = xi.zone.LA_THEINE_PLATEAU,     template = 'Tumbling_Truffle' },
-        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Stray_Mary' },
-        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Ghillie_Dhu' },
-        { zone = xi.zone.TAHRONGI_CANYON,       template = 'Habrok' },
-        { zone = xi.zone.TAHRONGI_CANYON,       template = 'Serpopard_Ishtar' },
-        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Forger' },
-        { zone = xi.zone.OUTER_HORUTOTO_RUINS,  template = 'Bomb_King' },
-        { zone = xi.zone.GIDDEUS,               template = 'Hoo_Mjuu_the_Torrent' },
-        { zone = xi.zone.PALBOROUGH_MINES,      template = 'ZiGhi_Boneeater', name = 'Zi\'Ghi Boneeater' },
-        { zone = xi.zone.DANGRUF_WADI,          template = 'Teporingo' },
-        { zone = xi.zone.FORT_GHELSBA,          template = 'Orcish_Panzer' },
-    },
-
-    {
-        { zone = xi.zone.LA_THEINE_PLATEAU,     template = 'Lumbering_Lambert' },
-        { zone = xi.zone.KONSCHTAT_HIGHLANDS,   template = 'Rampaging_Ram' },
-        { zone = xi.zone.VALKURM_DUNES,         template = 'Valkurm_Emperor' },
-        { zone = xi.zone.VALKURM_DUNES,         template = 'Golden_Bat' },
-        { zone = xi.zone.PASHHOW_MARSHLANDS,    template = 'Jolly_Green' },
-        { zone = xi.zone.GUSGEN_MINES,          template = 'Blind_Moby' },
-        { zone = xi.zone.JUGNER_FOREST,         template = 'Panzer_Percival' },
-        { zone = xi.zone.MERIPHATAUD_MOUNTAINS, template = 'Daggerclaw_Dracos' },
-        { zone = xi.zone.SAUROMUGUE_CHAMPAIGN,  template = 'Old_Sabertooth' },
-        { zone = xi.zone.BATALLIA_DOWNS,        template = 'Tottering_Toby' },
-        { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Buburimboo' },
-        { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Helldiver' },
-        { zone = xi.zone.DANGRUF_WADI,          template = 'Geyser_Lizard' },
-        { zone = xi.zone.VALKURM_DUNES,         template = 'Metal_Shears' },
-        { zone = xi.zone.BUBURIMU_PENINSULA,    template = 'Wake_Warder_Wanda' },
     },
 }
 

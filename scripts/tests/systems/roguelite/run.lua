@@ -12,7 +12,9 @@ describe('Roguelite run', function()
     local startMenu
     local bonusObjectives = xi.roguelite.bonusObjectives
     local plateau         = xi.roguelite.areas[xi.roguelite.roomType.OPEN][1] -- La Theine
+    local dunes           = xi.roguelite.areas[xi.roguelite.roomType.OPEN][2] -- Valkurm
     local plateauEnemies  = plateau.enemies
+    local dunesEnemies    = dunes.enemies
 
     local function getRun()
         return xi.roguelite.runs[player:getID()]
@@ -154,6 +156,7 @@ describe('Roguelite run', function()
         assert(#companions == 2, 'the companions were not made')
         xi.roguelite.bonusObjectives = {} -- Only where a test is about them
         plateau.enemies              = 12 -- A zone only has 512 ids for enemies, and tests don't free them
+        dunes.enemies                = 20
     end)
 
     after_each(function()
@@ -161,6 +164,7 @@ describe('Roguelite run', function()
         xi.roguelite.wakeZone(player:getID())
         xi.roguelite.bonusObjectives = bonusObjectives
         plateau.enemies              = plateauEnemies
+        dunes.enemies                = dunesEnemies
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, {}, false) -- Later tests can get the same account
     end)
 
@@ -1627,20 +1631,27 @@ describe('Roguelite run', function()
         assert(not player:isInEvent(), 'in an event')
     end)
 
-    it('has something to fight everywhere in La Theine Plateau', function()
+    it('has something to fight everywhere in La Theine Plateau and Valkurm Dunes', function()
         plateau.enemies = plateauEnemies
-        goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
-        local enemies = getEnemies(0)
-        assert(#enemies == plateauEnemies, string.format('%d enemies', #enemies))
+        dunes.enemies   = dunesEnemies
+        for _, area in ipairs({ plateau, dunes }) do
+            goToRoom(3, area.zone)
+            local enemies = getEnemies(0)
+            assert(#enemies == area.enemies, string.format('%d enemies', #enemies))
 
-        for _, spot in ipairs(plateau.spots) do
-            local nearest = 1000
-            for _, mob in ipairs(enemies) do
-                local pos = mob:getPos()
-                nearest   = math.min(nearest, math.sqrt((pos.x - spot[1]) ^ 2 + (pos.z - spot[3]) ^ 2))
+            for _, spot in ipairs(area.spots) do
+                local nearest = 1000
+                for _, mob in ipairs(enemies) do
+                    local pos = mob:getPos()
+                    nearest   = math.min(nearest, math.sqrt((pos.x - spot[1]) ^ 2 + (pos.z - spot[3]) ^ 2))
+                end
+
+                assert(nearest < 100, string.format('%s: nothing within %d yalms of %d, %d', player:getZoneName(), nearest, spot[1], spot[3]))
             end
 
-            assert(nearest < 100, string.format('nothing within %d yalms of %d, %d', nearest, spot[1], spot[3]))
+            xi.roguelite.runs[player:getID()] = nil
+            player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+            wait(12)
         end
     end)
 
@@ -1664,11 +1675,57 @@ describe('Roguelite run', function()
         for id = 1, 4 do
             local template = string.gsub(getEnemies(id)[1]:getName(), '^DE_Run_', '')
             local isListed = false
-            for _, enemy in ipairs(xi.roguelite.notorious[3]) do
+            for _, enemy in ipairs(getRun().plans[getRun().room].area.notorious[3]) do
                 isListed = isListed or enemy.template == template
             end
 
             assert(isListed, string.format('%s is from another room', template))
+        end
+    end)
+
+    it('has notorious monsters of its own in each open area, early and late', function()
+        local seen = {}
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do
+            for tier, enemies in ipairs(area.notorious) do
+                assert(#enemies > 5, 'not enough variety')
+                for first = 1, #enemies, 4 do
+                    local group = {}
+                    for i = 0, 3 do -- The last group takes some from the start of the list again
+                        table.insert(group, enemies[(first + i - 1) % #enemies + 1])
+                    end
+
+                    start()
+                    local number   = tier * 3
+                    local plan     = getRun().plans[number]
+                    local entrance = area.entrances[1]
+                    plan.area      = setmetatable({ enemies = 4, notorious = { [tier] = group } }, { __index = area })
+                    plan.start     = entrance.start
+                    plan.objective = entrance.objective
+                    getRun().room  = number - 1
+                    getRun().state = 3 -- Cleared
+                    assert(xi.roguelite.nextRoom(player), 'could not go on')
+                    wait(10)
+                    player.assert:inZone(area.zone)
+
+                    local names = {}
+                    for id = 1, 4 do
+                        local mob = assert(getEnemies(id)[1], 'an enemy is missing')
+                        names[mob:getName()] = true
+                        assert(mob:getModelId() > 0, string.format('%s has no looks', mob:getName()))
+                    end
+
+                    for _, enemy in ipairs(group) do
+                        assert(names[string.format('DE_Run_%s', enemy.template)], string.format('%s is missing', enemy.template))
+                        local other = seen[enemy.template]
+                        assert(not other or other == area.zone, string.format('%s is in two areas', enemy.template))
+                        seen[enemy.template] = area.zone
+                    end
+
+                    xi.roguelite.runs[player:getID()] = nil
+                    player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+                    wait(12)
+                end
+            end
         end
     end)
 
@@ -2481,7 +2538,7 @@ describe('Roguelite run', function()
     end)
 
     it('has a fight in each small room, from every start, with the harder enemies too', function()
-        local hardRoom = setmetatable({ hard = true, enemies = 13 }, { __index = xi.roguelite.rooms[1] })
+        local hardRoom = setmetatable({ hard = true, enemies = 6 }, { __index = xi.roguelite.rooms[1] })
 
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             for i, first in ipairs(area.starts) do
@@ -2552,7 +2609,14 @@ describe('Roguelite run', function()
                 for _, mob in ipairs(getEnemies()) do
                     assert(mob:getMobMod(xi.mobMod.DAMAGE_OFFSET) == 2, string.format('%s: %s hits harder than elsewhere', where, mob:getName()))
                     assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the entrance', where, mob:getName()))
+                    assert(mob:getMobMod(xi.mobMod.NO_AGGRO) == 1, string.format('%s: %s attacks on arrival', where, mob:getName()))
                 end
+
+                -- They do once the player has left the start
+                local first = getEnemies(1)[1]
+                player:setPos(entrance.start[1] + 25, entrance.start[2], entrance.start[3])
+                wait(5)
+                assert(first:getMobMod(xi.mobMod.NO_AGGRO) == 0, string.format('%s: nothing attacks', where))
 
                 local loners = {}
                 for _, mob in ipairs(getEnemies(0)) do

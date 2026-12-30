@@ -341,7 +341,12 @@ xi.roguelite.checkFinish = function(run, target)
 
     -- Of several bosses, the last one counts. It is still in needed until its death.
     local bossesLeft = run.objectives[xi.roguelite.group.MAIN].needed or 1
-    if objective and objective.wantsFinish and target:getHP() <= 0 and bossesLeft <= 1 then
+    if
+        objective and
+        objective.wantsFinish and
+        target:getHP() <= 0 and
+        bossesLeft <= 1
+    then
         objective.made = true
     end
 end

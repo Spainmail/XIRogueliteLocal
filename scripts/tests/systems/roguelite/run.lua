@@ -757,6 +757,7 @@ describe('Roguelite run', function()
         local getName = stub('xi.roguelite.shortenName', function(name, limit)
             return limit and 'Orcish Mesmerizer' or 'Orc.'
         end)
+
         start()
         getName:called()
         xi.roguelite.connectWindow(player, true)

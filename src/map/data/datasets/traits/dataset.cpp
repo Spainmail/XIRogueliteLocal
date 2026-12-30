@@ -155,7 +155,7 @@ auto Dataset::decode(const std::string_view text) -> Records
     {
         yaml::verifyNamedMapEntry<xi::Trait>(name, trait.id);
 
-        if (trait.id >= kTraitMaskBits)
+        if (static_cast<size_t>(trait.id) >= kTraitMaskBits)
         {
             throw std::runtime_error(fmt::format("trait '{}' id {} does not fit the {}-bit trait mask", name, trait.id, kTraitMaskBits));
         }

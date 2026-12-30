@@ -12,15 +12,16 @@ about 30.
 
 The small zones are Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum, Nyzul Isle, Mamool Ja Training Grounds, Nashmau,
 Everbloom Hollow, Ghoyu's Reverie and Outer Ra'Kaznar. Each has three places to start and at least five for enemies. A run
-picks one start for each, and three places for enemies that are at least 35 yalms from it.
+picks one start for each, and three places for enemies that are at least 40 yalms from it.
 
-Barricades stand in open passages out of a small zone. They don't stop anyone, so whoever walks past one is put back.
+Rows of statues stand in open passages out of a small zone. They don't stop anyone, so whoever walks past them is put back.
 
 La Theine Plateau has 170 enemies, about one every 70 yalms, and the other open areas have 50.
 
 The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
-first, over all runs of the server, and the last one never comes back right away. The server variables `[Run]SeenAreas`
-and `[Run]SeenBosses` keep them. They hold places in the lists, so after a change to a list one can come back early.
+first, over all runs of the server, and the last one never comes back right away. The server variables that begin with
+`[Run]SeenArea` and `[Run]SeenBoss` keep them. They hold places in the lists, so after a change to a list one can come back early.
+Later, with a large enough pool of mini-bosses, their draw is meant to be fully random.
 
 A party of six should be all but required from the ninth room on. Practice runs without any upgrade from the launcher,
 16 for each number:
@@ -124,7 +125,7 @@ The numbers are tuned with practice fights of a party of three, so that each bos
 
 ### Masters
 
-In one of four mini-boss arenas a master waits in place of a mini-boss (`xi.roguelite.masterChance`). Only masters whose
+In half of the mini-boss arenas a master waits in place of a mini-boss (`xi.roguelite.masterChance`). Only masters whose
 job can't be the support job of everyone yet are drawn, so none are left once all are won. A run has each at most once.
 
 | Master | Job | How they fight |
@@ -134,6 +135,23 @@ job can't be the support job of everyone yet are drawn, so none are left once al
 | Tenzen | Samurai | Three moves in a row with Meikyo Shisui, once |
 | Prishe | Monk | Hundred Fists once, Banish, and cures below 40% HP |
 | Gessho | Ninja | Ninjutsu and moves that stun |
+| Volker | Warrior | Sword skills that hit harder after his war cry, and Mighty Strikes once |
+| Kupipi | White Mage | Banish, Banishga, Slow and Paralyze, and cures below 40% HP |
+| Shantotto | Black Mage | Can't be silenced, and Manafont once |
+| Nanaa Mihgo | Thief | King Cobra Clamp stuns, and Perfect Dodge once |
+| Semih Lafihna | Ranger | Shoots, and Eagle Eye Shot once |
+| Rainemard | Red Mage | Weakens the party with spells, and Chainspell once |
+| Lewenhart | Bard | Strengthens himself with songs, and Soul Voice once |
+| Raubahn | Blue Mage | Blue magic of low levels, can't be silenced, and Azure Lore once |
+| Qultada | Corsair | Shots of fire, ice and thunder, and Wild Card once, which fills his TP |
+| Lilisette | Dancer | Dagger skills, and heals 15% of her HP once at 50%. The server lacks her own moves |
+| Brutus | Beastmaster | With a hare, which gets half of its HP back when he uses Familiar |
+| Shikaree Z | Dragoon | With a wyvern that breathes, and jumps every 45 seconds |
+| Karaha-Baruha | Summoner | With Carbuncle, who uses Searing Light at his Astral Flow, and cures below 40% HP |
+| Shamarhaan | Puppetmaster | With Valkeng, who weakens the party and attacks faster after Overdrive |
+| Adelheid | Scholar | Spells of all elements, more often after Tabula Rasa, and cures below 40% HP |
+
+Pets (`isPet`) don't have to be defeated. They leave with their master.
 
 - A master gives up at 20% HP, stays in the camp, and gives the job to one member of the party as a support job. That can
   be the player, but nobody whose main job it is. It lasts until the end of the run, and replaces the support job from the launcher.
@@ -339,6 +357,9 @@ current level (`xi.roguelite.describeJobBonuses`). "Found armor" in the run wind
 it. The server also sends the marker of the wide scan, for the map and the compass of the game. Only one objective is
 shown at a time. Where the screen position of the enemy isn't known, the arrow is at the top, and up is where the player
 looks. `/roguelite arrow` tells how the arrow is drawn. At the end, the results take the place of the window until the player clicks "Finish".
+
+For testing, `/roguelite nextboss` lists all mini-bosses and masters. The one that is clicked waits in the next room with a
+mini-boss, once. It can be chosen before a run too. `!run nextboss` does the same in the chat.
 
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It

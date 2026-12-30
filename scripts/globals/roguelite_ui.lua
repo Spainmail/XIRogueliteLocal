@@ -137,7 +137,7 @@ local function describeBag(add, run, player)
     for index = 1, player:getContainerSize(xi.inv.INVENTORY) do
         local item = player:getStorageItem(xi.inv.INVENTORY, index, 255)
         if item and player:canEquipItem(item:getID(), true) then
-            add('bag', index, item:getID(), xi.roguelite.getItemName(item:getID()), findFound(run, item))
+            add('bag', index, item:getID(), xi.roguelite.getItemName(item:getID()), findFound(run, item), item:getReqLvl())
         end
     end
 end
@@ -179,7 +179,7 @@ local function describeMember(add, run, member)
                 end
             end
 
-            add('worn', slot, item:getID(), xi.roguelite.getItemName(item:getID()), found, item:getSlotID())
+            add('worn', slot, item:getID(), xi.roguelite.getItemName(item:getID()), found, item:getSlotID(), item:getReqLvl())
         end
     end
 
@@ -292,9 +292,10 @@ local function describeLoot(add, player, run)
         end
     end
 
+    -- Levels are sent too, because some jugs have a lower one than in the files of the game
     -- Only the augments, because the add-on shows the stats of the item from the files of the game
     for _, entry in ipairs(run.found) do
-        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0, entry.note or '')
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0, entry.note or '', GetReadOnlyItem(entry.item):getReqLvl())
     end
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
@@ -367,7 +368,7 @@ end
 ---@param player CBaseEntity
 ---@param text string
 xi.roguelite.showBanner = function(player, text)
-    if player:getLocalVar(windowVar) == 1 then
+    if xi.roguelite.hasWindow(player) then
         send(player, string.format('banner\t%s', text))
     end
 end
@@ -378,7 +379,7 @@ end
 ---@param chest table
 ---@return boolean success False without the window, the menu of the game is for that
 xi.roguelite.showChest = function(player, run, chest)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return false
     end
 
@@ -419,7 +420,7 @@ end
 ---@param run table
 ---@param left table<integer, CBaseEntity[]> The enemies of each group
 xi.roguelite.updateDistances = function(player, run, left)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return
     end
 
@@ -456,7 +457,8 @@ local function sendShop(player, run)
             local piece    = list.getItem and list.getItem(run, entry) or entry
             local stats    = piece.augments and xi.roguelite.describeAugments(piece.augments) or ''
             local note     = list.getNote and list.getNote(player, run, entry) or piece.note or ''
-            table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s', piece.item, piece.name, piece.slot or -1, price, stats, note))
+            local level    = piece.slot and GetReadOnlyItem(piece.item):getReqLvl() or 0 -- Potions have none
+            table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s\t%d', piece.item, piece.name, piece.slot or -1, price, stats, note, level))
         end
     end
 
@@ -478,7 +480,7 @@ end
 ---@param npc CBaseEntity?
 ---@return boolean success False without the window, the menu of the game is for that
 xi.roguelite.showShop = function(player, run, kind, npc)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return false
     end
 
@@ -518,7 +520,7 @@ end
 ---@param run table?
 ---@param left table<integer, CBaseEntity[]> The enemies of each group
 xi.roguelite.updateWindow = function(player, run, left)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return
     end
 
@@ -554,6 +556,21 @@ xi.roguelite.updateWindow = function(player, run, left)
     end
 end
 
+---@param player CBaseEntity
+---@return boolean
+xi.roguelite.hasWindow = function(player)
+    return player:getLocalVar(windowVar) == 1
+end
+
+-- A new zone forgets that the add-on is there. It asks again, but only after the client has loaded.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.keepWindow = function(player, run)
+    if run.hasWindow and not xi.roguelite.hasWindow(player) then
+        xi.roguelite.connectWindow(player, true)
+    end
+end
+
 -- The add-on asks for the state, or is about to go
 ---@param player CBaseEntity
 ---@param isThere boolean
@@ -564,7 +581,10 @@ xi.roguelite.connectWindow = function(player, isThere)
     player:setLocalVar(windowVar, isThere and 1 or 0)
 
     -- During a run the next tick does it
-    if not xi.roguelite.runs[player:getID()] then
+    local run = xi.roguelite.runs[player:getID()]
+    if run then
+        run.hasWindow = isThere
+    else
         xi.roguelite.updateWindow(player, nil, {})
     end
 end
@@ -572,13 +592,86 @@ end
 -- Only the client can close the game, so the window tells it to
 ---@param player CBaseEntity
 xi.roguelite.quit = function(player)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         player:printToPlayer('Type /shutdown to close the game.', xi.msg.channel.SYSTEM_3)
         return
     end
 
     player:setLocalVar('RogueliteQuit', 1) -- Without the usual 30 seconds, see scripts/effects/leavegame.lua
     send(player, 'quit')
+end
+
+-----------------------------------
+-- For testing: the player chooses the next mini-boss
+-----------------------------------
+
+-- By character id, also before a run. Names stay the same when the list grows, numbers don't.
+local nextBosses = {}
+
+---@param boss table From xi.roguelite.bosses
+---@return boolean
+local function isMiniBoss(boss)
+    return not (boss.rooms and utils.contains(#xi.roguelite.rooms, boss.rooms))
+end
+
+-- Lists every mini-boss and master, in a window of the add-on or in the chat
+---@param player CBaseEntity
+xi.roguelite.showNextBoss = function(player)
+    local chosen    = nextBosses[player:getID()]
+    local hasWindow = xi.roguelite.hasWindow(player)
+    local lines     = { string.format('bosses\t%s', chosen or '') }
+    for number, boss in ipairs(xi.roguelite.bosses) do
+        if isMiniBoss(boss) then
+            table.insert(lines, string.format('boss\t%d\t%s\t%s', number, boss.name, boss.jobName or ''))
+            if not hasWindow then
+                player:printToPlayer(string.format('%d: %s', number, boss.name), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
+
+    if hasWindow then
+        send(player, table.concat(lines, '\n'))
+        return
+    end
+
+    player:printToPlayer(string.format('Next mini-boss: %s. Choose with !run nextboss and a number, or 0 for a random one.', chosen or 'random'), xi.msg.channel.SYSTEM_3)
+end
+
+---@param player CBaseEntity
+---@param number integer In xi.roguelite.bosses, or 0 for a random one
+xi.roguelite.chooseNextBoss = function(player, number)
+    local boss = xi.roguelite.bosses[number]
+    if boss and not isMiniBoss(boss) then
+        return
+    end
+
+    nextBosses[player:getID()] = boss and boss.name or nil
+    xi.roguelite.showNextBoss(player)
+end
+
+-- Puts the chosen boss into the room that the party goes to. A later room that has it gets the other one.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.useNextBoss = function(player, run)
+    local plan   = run.plans[run.room]
+    local chosen = nextBosses[player:getID()]
+    if not chosen or plan.room.type ~= xi.roguelite.roomType.MINI_BOSS then
+        return
+    end
+
+    nextBosses[player:getID()] = nil
+    for number, boss in ipairs(xi.roguelite.bosses) do
+        if boss.name == chosen then
+            for _, other in ipairs(run.plans) do
+                if other.boss == number then
+                    other.boss = plan.boss
+                end
+            end
+
+            plan.boss = number
+            return
+        end
+    end
 end
 
 -- What the window does with a click on armor for a companion

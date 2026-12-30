@@ -102,7 +102,14 @@ function protocol.parse(text)
         end,
         good = function (f)
             local goods = state.shop.lists[#state.shop.lists].goods;
-            table.insert(goods, { item = f[2], name = f[3], slot = f[4], price = f[5], text = tostring(f[6]), note = tostring(f[7]) });
+            table.insert(goods, { item = f[2], name = f[3], slot = f[4], price = f[5], text = tostring(f[6]), note = tostring(f[7]), level = f[8] });
+        end,
+        -- For testing, a message of its own: the mini-bosses, and the name of the one that comes next
+        bosses = function (f)
+            state.bosses = { chosen = tostring(f[2]) };
+        end,
+        boss = function (f)
+            table.insert(state.bosses, { number = f[2], name = tostring(f[3]), job = tostring(f[4]) });
         end,
         show = function (f)
             state.show = f[2];
@@ -145,7 +152,7 @@ function protocol.parse(text)
             table.insert(state.gear_chests, { index = f[2], pieces = f[3] });
         end,
         armor = function (f)
-            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5], is_new = f[6] == 1, note = tostring(f[7] or '') });
+            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5], is_new = f[6] == 1, note = tostring(f[7] or ''), level = f[8] });
         end,
         companion = function (f)
             local fits = {};
@@ -161,11 +168,11 @@ function protocol.parse(text)
         end,
         bag = function (f)
             -- What the player can put on now, by the place in the bag. found is as in worn.
-            table.insert(state.player.bag, { index = f[2], item = f[3], name = f[4], found = f[5] });
+            table.insert(state.player.bag, { index = f[2], item = f[3], name = f[4], found = f[5], level = f[6] });
         end,
         worn = function (f)
             -- found is the number of the piece in armor, or 0 for their own
-            member.worn[f[2]] = { item = f[3], name = f[4], found = f[5], index = f[6] };
+            member.worn[f[2]] = { item = f[3], name = f[4], found = f[5], index = f[6], level = f[7] };
         end,
         upgrade = function (f)
             -- The job point upgrades that work right now, by the name of the companion or the player

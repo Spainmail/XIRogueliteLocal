@@ -434,13 +434,24 @@ end
 -- Masters
 -----------------------------------
 
+local petVar      = 'RoguelitePet'
 local givesUpAt   = 20 -- Of Maat too, HP in percent
 local masterCures = 40 -- After Hundred Fists, or else a cure could keep it away
 
--- They use the two-hour ability of their job once, at around half HP
-local function setupMaster(ability)
+-- They use the two-hour ability of their job once, at around half HP. onUse adds what the ability itself doesn't do.
+local function setupMaster(ability, onUse)
     return function(mob)
-        xi.mix.jobSpecial.config(mob, { specials = { { id = ability, hpp = math.randomInt(45, 60) } } })
+        xi.mix.jobSpecial.config(mob, { specials = { { id = ability, hpp = math.randomInt(45, 60), endCode = onUse } } })
+    end
+end
+
+-- For the two-hour abilities that need a pet
+local function withPet(order)
+    return function(mob)
+        local pet = GetMobByID(mob:getLocalVar(petVar), mob:getInstance())
+        if pet and pet:isAlive() then
+            order(pet)
+        end
     end
 end
 
@@ -475,9 +486,11 @@ end
 -- room gives its enemies. Magic doesn't go by it, so setup can add to MATT, but never set it.
 -- Functions other than setup are bound to the zone and the template, so they can't depend on the run.
 -- versions replaces enemies: the one of the arena, or else a random one.
+-- look replaces the model of the template, and key its name, when several enemies come from one template.
 -- givesUp is the HP in percent at which a boss stops the fight. HP comes on top for it.
 -- master is the job that a boss teaches, see roguelite_masters.lua. These are drawn on their own, and can wait in any
 -- room with a mini-boss. look is that of the template, for the character who stays after the fight.
+-- isPet is for those who fight for a master. They don't have to be defeated, and leave with the master.
 -- nextForm takes the place of a boss that fell, and attacks at once.
 ---@type table[]
 xi.roguelite.bosses =
@@ -764,6 +777,541 @@ xi.roguelite.bosses =
         },
     },
 
+    -- An ally on retail
+    {
+        name     = 'Volker',
+        text     = 'Defeat Volker',
+        farewell = 'Well done! Bastok could use fighters like you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.WAR,
+        jobName  = 'Warrior',
+        look     = 773,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.STELLAR_FULCRUM,
+                template = 'Volker',
+                damage   = 112,
+                hp       = 108,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.MIGHTY_STRIKES_1),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.VOLKER_RED_LOTUS_BLADE, xi.mobSkill.VOLKER_SPIRITS_WITHIN, xi.mobSkill.VOLKER_VORPAL_BLADE, xi.mobSkill.BERSERK_VOLKER }),
+            },
+        },
+    },
+
+    -- Never fought on retail, so she is Maat with another look, like the next three. Benediction would start the fight over.
+    {
+        name     = 'Kupipi',
+        text     = 'Defeat Kupipi',
+        farewell = 'Kupipi yields! Do take good care of your friends.',
+        givesUp  = givesUpAt,
+        master   = xi.job.WHM,
+        jobName  = 'White Mage',
+        look     = 3002,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BALGAS_DAIS,
+                template = 'Maat_whm',
+                key      = 'Kupipi',
+                name     = 'Kupipi',
+                look     = 3002,
+                damage   = 100,
+
+                setup = function(mob)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+                end,
+
+                onMobSpellChoose = chooseSpell({ xi.magic.spell.BANISH, xi.magic.spell.BANISHGA, xi.magic.spell.PARALYZE, xi.magic.spell.SLOW }, xi.magic.spell.CURE_II),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SHINING_STRIKE_1, xi.mobSkill.SERAPH_STRIKE_1, xi.mobSkill.BRAINSHAKER_1 }),
+            },
+        },
+    },
+
+    {
+        name     = 'Shantotto',
+        text     = 'Defeat Shantotto',
+        farewell = 'Ohohoho! You may borrow my art, so do play your part.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BLM,
+        jobName  = 'Black Mage',
+        look     = 3000,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.HORLAIS_PEAK,
+                template = 'Maat_blm',
+                key      = 'Shantotto',
+                name     = 'Shantotto',
+                look     = 3000,
+                damage   = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.MANAFONT_1)(mob)
+                    mob:addMod(xi.mod.MATT, -20)
+                    mob:addImmunity(xi.immunity.SILENCE)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+                end,
+
+                onMobSpellChoose = chooseSpell({ xi.magic.spell.FIRE, xi.magic.spell.BLIZZARD, xi.magic.spell.THUNDER, xi.magic.spell.STONEGA, xi.magic.spell.WATERGA }),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.EARTH_CRUSHER, xi.mobSkill.SHELL_CRUSHER, xi.mobSkill.FULL_SWING }),
+            },
+        },
+    },
+
+    {
+        name     = 'Nanaa Mihgo',
+        text     = 'Defeat Nanaa Mihgo',
+        farewell = 'Fine, you win! Hands off my purse, though.',
+        givesUp  = givesUpAt,
+        master   = xi.job.THF,
+        jobName  = 'Thief',
+        look     = 3005,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.WAUGHROON_SHRINE,
+                template = 'Maat_thf',
+                key      = 'Nanaa_Mihgo',
+                name     = 'Nanaa Mihgo',
+                look     = 3005,
+                damage   = 155,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.PERFECT_DODGE_1),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.WASP_STING_1, xi.mobSkill.DANCING_EDGE, xi.mobSkill.KING_COBRA_CLAMP }),
+            },
+        },
+    },
+
+    {
+        name     = 'Semih Lafihna',
+        text     = 'Defeat Semih Lafihna',
+        farewell = 'Your aim is true. The Sibyl was right about you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.RNG,
+        jobName  = 'Ranger',
+        look     = 3044,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.HORLAIS_PEAK,
+                template = 'Maat_rng',
+                key      = 'Semih_Lafihna',
+                name     = 'Semih Lafihna',
+                look     = 3044,
+                damage   = 170,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.EES_MAAT)(mob) -- The usual one hits twice as hard
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SIDEWINDER, xi.mobSkill.ARCHING_ARROW_3488, xi.mobSkill.STELLAR_ARROW, xi.mobSkill.LUX_ARROW }),
+            },
+        },
+    },
+
+    -- Of the Campaign battles, where he is an ally. So is the next one.
+    {
+        name     = 'Rainemard',
+        text     = 'Defeat Rainemard',
+        farewell = 'A fine duel. My blade has nothing left to teach you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.RDM,
+        jobName  = 'Red Mage',
+        look     = '0x0100090348104820483048404850166100700000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BASTOK_MARKETS_S,
+                template = 'Rainemard',
+                damage   = 105,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.CHAINSPELL_1)(mob)
+                    mob:setAllegiance(xi.allegiance.MOB)
+                    mob:setMobMod(xi.mobMod.SKILL_LIST, xi.mobSkillList.RAUBAHN) -- Without any list he wouldn't choose a move
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.BURNING_BLADE_1, xi.mobSkill.RED_LOTUS_BLADE_1, xi.mobSkill.VORPAL_BLADE_1 }),
+            },
+        },
+    },
+
+    {
+        name     = 'Lewenhart',
+        text     = 'Defeat Lewenhart',
+        farewell = 'Bravo! That deserves a song of its own.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BRD,
+        jobName  = 'Bard',
+        look     = '0x01000D0100100B20063003400850A46000700080',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BASTOK_MARKETS_S,
+                template = 'Lewenhart',
+                damage   = 150,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.SOUL_VOICE_1)(mob)
+                    mob:setAllegiance(xi.allegiance.MOB)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SHINING_STRIKE_1, xi.mobSkill.SERAPH_STRIKE_1, xi.mobSkill.BRAINSHAKER_1, xi.mobSkill.TRUE_STRIKE_1 }),
+            },
+        },
+    },
+
+    -- The Beast Within, with the blue magic of low levels
+    {
+        name     = 'Raubahn',
+        text     = 'Defeat Raubahn',
+        farewell = 'Your soul is strong. Take care that no beast devours it.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BLU,
+        jobName  = 'Blue Mage',
+        look     = '0x0500710500000000000000000000000000000000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.JADE_SEPULCHER,
+                template = 'Raubahn',
+                damage   = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.AZURE_LORE_RAUBAHN)(mob)
+                    mob:addImmunity(xi.immunity.SILENCE)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 18)
+                end,
+
+                onMobSpellChoose = chooseSpell({
+                    xi.magic.spell.POWER_ATTACK,
+                    xi.magic.spell.SANDSPIN,
+                    xi.magic.spell.QUEASYSHROOM,
+                    xi.magic.spell.HEAD_BUTT,
+                    xi.magic.spell.FEATHER_STORM,
+                    xi.magic.spell.BATTLE_DANCE,
+                }, xi.magic.spell.POLLEN),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.FAST_BLADE_1, xi.mobSkill.RED_LOTUS_BLADE_1, xi.mobSkill.FLAT_BLADE_1, xi.mobSkill.SERAPH_BLADE_1, xi.mobSkill.SPIRITS_WITHIN_1 }),
+            },
+        },
+    },
+
+    -- Breaking the Bonds of Fate, without his rolls
+    {
+        name     = 'Qultada',
+        text     = 'Defeat Qultada',
+        farewell = 'Ha! Lady Luck was on your side today.',
+        givesUp  = givesUpAt,
+        master   = xi.job.COR,
+        jobName  = 'Corsair',
+        look     = '0x0500720500000000000000000000000000000000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.TALACCA_COVE,
+                template = 'Qultada',
+                damage   = 145,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.WILD_CARD), -- Fills his TP. The one of his own does nothing.
+
+                onMobMobskillChoose = chooseFrom({
+                    xi.mobSkill.BURNING_BLADE_1,
+                    xi.mobSkill.SAVAGE_BLADE_1,
+                    xi.mobSkill.SNIPER_SHOT_1,
+                    xi.mobSkill.DETONATOR_1,
+                    xi.mobSkill.FIRE_SHOT,
+                    xi.mobSkill.ICE_SHOT,
+                    xi.mobSkill.THUNDER_SHOT,
+                }),
+            },
+        },
+    },
+
+    -- An ally on retail. The server doesn't have her own moves yet, only how they look.
+    {
+        name     = 'Lilisette',
+        text     = 'Defeat Lilisette',
+        farewell = 'You dance well! Shall we do it again some time?',
+        givesUp  = givesUpAt,
+        master   = xi.job.DNC,
+        jobName  = 'Dancer',
+        look     = 2191,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.RUHOTZ_SILVERMINES,
+                template = 'Lilisette',
+                damage   = 140,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    xi.mix.jobSpecial.config(mob,
+                    {
+                        specials =
+                        {
+                            {
+                                id      = xi.mobSkill.VIVIFYING_WALTZ,
+                                hpp     = 50,
+                                endCode = function(dancer)
+                                    dancer:addHP(dancer:getMaxHP() * 0.15)
+                                end,
+                            },
+                        },
+                    })
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.WASP_STING_1, xi.mobSkill.GUST_SLASH, xi.mobSkill.CYCLONE, xi.mobSkill.DANCING_EDGE }),
+            },
+        },
+    },
+
+    -- Of the chocobo stables in Upper Jeuno, and never fought on retail
+    {
+        name     = 'Brutus',
+        text     = 'Defeat Brutus',
+        farewell = 'Ha! The beasts like you, and so do I.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BST,
+        jobName  = 'Beastmaster',
+        look     = 100,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.WAUGHROON_SHRINE,
+                template = 'Maat_bst',
+                key      = 'Brutus',
+                name     = 'Brutus',
+                look     = 100,
+                damage   = 145,
+                hp       = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.FAMILIAR_1, withPet(function(pet)
+                    pet:addHP(pet:getMaxHP() * 0.5)
+                end)),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.RAGING_AXE, xi.mobSkill.SMASH_AXE, xi.mobSkill.GALE_AXE, xi.mobSkill.AVALANCHE_AXE }),
+            },
+            {
+                zone     = xi.zone.BONEYARD_GULLY,
+                template = 'Shikaree_Xs_Rabbit',
+                key      = 'Brutus_Pet',
+                name     = 'Hare Familiar',
+                isPet    = true,
+                damage   = 70,
+                hp       = 35,
+            },
+        },
+    },
+
+    -- Requiem of Sin, without her sisters
+    {
+        name     = 'Shikaree Z',
+        text     = 'Defeat Shikaree Z',
+        farewell = 'You hunt well. Mithra honor their word.',
+        givesUp  = givesUpAt,
+        master   = xi.job.DRG,
+        jobName  = 'Dragoon',
+        look     = '0x0500690100000000000000000000000000000000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BONEYARD_GULLY,
+                template = 'Shikaree_Z',
+                damage   = 100,
+                hp       = 80,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                -- Her wyvern is there already, so she jumps in place of calling it
+                setup = function(mob)
+                    xi.mix.jobSpecial.config(mob, { specials = { { id = xi.mobSkill.JUMP_1, hpp = 95, cooldown = 45 } } })
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.DOUBLE_THRUST, xi.mobSkill.THUNDER_THRUST, xi.mobSkill.LEG_SWEEP, xi.mobSkill.PENTA_THRUST }),
+            },
+            {
+                zone     = xi.zone.BONEYARD_GULLY,
+                template = 'Shikaree_Zs_Wyvern',
+                name     = 'Wyvern',
+                isPet    = true,
+                damage   = 70,
+                hp       = 35,
+            },
+        },
+    },
+
+    -- Never fought on retail
+    {
+        name     = 'Karaha-Baruha',
+        text     = 'Defeat Karaha-Baruha',
+        farewell = 'The star sprites will guide you, as they have guided me.',
+        givesUp  = givesUpAt,
+        master   = xi.job.SMN,
+        jobName  = 'Summoner',
+        look     = 3040,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BALGAS_DAIS,
+                template = 'Maat_smn',
+                key      = 'Karaha_Baruha',
+                name     = 'Karaha-Baruha',
+                look     = 3040,
+                damage   = 150,
+                hp       = 105,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.ASTRAL_FLOW_MAAT, withPet(function(pet)
+                        pet:useMobAbility(xi.mobSkill.SEARING_LIGHT_1)
+                    end))(mob)
+
+                    mob:setSpellList(xi.mobSpellList.BEASTMEN_WHM)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 25)
+                end,
+
+                onMobSpellChoose    = chooseSpell({ xi.magic.spell.DIA, xi.magic.spell.SLOW, xi.magic.spell.PARALYZE }, xi.magic.spell.CURE_II),
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.HEAVY_SWING, xi.mobSkill.ROCK_CRUSHER, xi.mobSkill.STARBURST }),
+            },
+            {
+                zone     = xi.zone.BALGAS_DAIS,
+                template = 'Maats_Avatar',
+                key      = 'Karaha_Baruha_Pet',
+                name     = 'Carbuncle',
+                isPet    = true,
+                damage   = 70,
+                hp       = 35,
+
+                -- Searing Light is made for higher levels
+                setup = function(mob)
+                    mob:addMod(xi.mod.MATT, -35)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.POISON_NAILS, xi.mobSkill.METEORITE }),
+            },
+        },
+    },
+
+    -- Puppetmaster Blues, without maneuvers
+    {
+        name     = 'Shamarhaan',
+        text     = 'Defeat Shamarhaan',
+        farewell = 'Magnificent! Even Valkeng could learn from you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.PUP,
+        jobName  = 'Puppetmaster',
+        look     = '0x0500730500000000000000000000000000000000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.NAVUKGO_EXECUTION_CHAMBER,
+                template = 'Shamarhaan',
+                damage   = 125,
+                hp       = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.OVERDRIVE_SHAMARHAAN, withPet(function(pet)
+                    pet:addMod(xi.mod.HASTE_ABILITY, 2500)
+                end)),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.COMBO_1, xi.mobSkill.SHOULDER_TACKLE_1, xi.mobSkill.ONE_INCH_PUNCH_1, xi.mobSkill.BACKHAND_BLOW_1 }),
+            },
+            {
+                zone     = xi.zone.NAVUKGO_EXECUTION_CHAMBER,
+                template = 'Valkeng',
+                isPet    = true,
+                damage   = 70,
+                hp       = 35,
+
+                setup = function(mob)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 23)
+                end,
+
+                onMobSpellChoose    = chooseSpell({ xi.magic.spell.BLIND, xi.magic.spell.DIA, xi.magic.spell.PARALYZE, xi.magic.spell.SLOW, xi.magic.spell.WATER }),
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SLAPSTICK_AUTOMATON }),
+            },
+        },
+    },
+
+    -- Never fought on retail
+    {
+        name     = 'Adelheid',
+        text     = 'Defeat Adelheid',
+        farewell = 'Excellent marks! I shall write that down at once.',
+        givesUp  = givesUpAt,
+        master   = xi.job.SCH,
+        jobName  = 'Scholar',
+        look     = '0x01000002D610D620D630D640D650676100700080',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BASTOK_MARKETS_S,
+                template = 'Adelheid',
+                damage   = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.TABULA_RASA, function(scholar)
+                        scholar:setMobMod(xi.mobMod.MAGIC_COOL, 10)
+                    end)(mob)
+
+                    mob:setMobFlags(155) -- Those of the other masters
+                    mob:setSpellList(xi.mobSpellList.BEASTMEN_BLM)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 18)
+                end,
+
+                onMobSpellChoose = chooseSpell({
+                    xi.magic.spell.STONE,
+                    xi.magic.spell.WATER,
+                    xi.magic.spell.AERO,
+                    xi.magic.spell.FIRE,
+                    xi.magic.spell.BLIZZARD,
+                    xi.magic.spell.THUNDER,
+                }, xi.magic.spell.CURE_II),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SHINING_STRIKE_1, xi.mobSkill.SERAPH_STRIKE_1, xi.mobSkill.BRAINSHAKER_1 }),
+            },
+        },
+    },
+
     -- Mission 5-2, with weaker spells
     {
         name  = 'Shadow Lord',
@@ -922,14 +1470,14 @@ end
 ---@param hp number Of the whole boss
 xi.roguelite.prepareBoss = function(mob, boss, kind, hp)
     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor(mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER) * (kind.damage or 100) / 100))
-    mob:setMaxHP(math.floor(hp * (kind.hp or 100) / 100 / (1 - (boss.givesUp or 0) / 100)))
+    mob:setMaxHP(math.floor(hp * (kind.hp or 100) / 100 / (1 - (not kind.isPet and boss.givesUp or 0) / 100)))
     mob:setHP(mob:getMaxHP())
 
     if kind.setup then
         kind.setup(mob)
     end
 
-    if boss.givesUp then
+    if boss.givesUp and not kind.isPet then
         mob:setUnkillable(true)
     end
 
@@ -948,6 +1496,13 @@ xi.roguelite.sendBoss = function(mob, target)
 
     mob:updateClaim(target)
     mob:updateEnmity(target)
+end
+
+-- Their two-hour abilities need to know the pet
+---@param master CBaseEntity
+---@param pet CBaseEntity
+xi.roguelite.givePet = function(master, pet)
+    master:setLocalVar(petVar, pet:getID())
 end
 
 -- Whoever attacks one of them has to fight all, until the whole party is down

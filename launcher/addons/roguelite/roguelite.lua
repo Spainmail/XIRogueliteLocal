@@ -117,11 +117,20 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
     if (e.id == 0x000A) then
         marker.set();
         window.set_shop(nil);
+        window.bosses = nil;
         names.set({});
 
         -- Results that were closed are over, and the server sends others again
         if (roguelite.state ~= nil and roguelite.state.results ~= nil) then
             roguelite.state = nil;
+        end
+
+        -- What was there belongs to the zone before. The server sends the rest once the enemies are there.
+        if (roguelite.state ~= nil and roguelite.state.room ~= nil) then
+            roguelite.state.state       = protocol.state.TRAVEL;
+            roguelite.state.objectives  = {};
+            roguelite.state.chests      = {};
+            roguelite.state.gear_chests = {};
         end
         ask_again();
         return;
@@ -144,6 +153,8 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
             marker.set(state.mark[1], state.mark[2], state.mark[3]);
         elseif (state and state.shop) then
             window.set_shop(state.shop);
+        elseif (state and state.bosses) then
+            window.bosses = state.bosses;
         elseif (state and state.show) then
             window.open_boons(state.show);
         elseif (state and state.banner) then
@@ -170,6 +181,13 @@ ashita.events.register('command', 'command_cb', function (e)
         for _, line in ipairs(marker.explain()) do
             print(chat.header(addon.name):append(chat.message(line)));
         end
+        return;
+    end
+
+    -- For testing: a list of the mini-bosses, the server answers with it
+    if (args[2] == 'nextboss') then
+        e.blocked = true;
+        send('!run nextboss');
         return;
     end
 

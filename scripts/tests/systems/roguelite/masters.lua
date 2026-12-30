@@ -71,6 +71,19 @@ describe('Roguelite master', function()
         assert(getRun().state == xi.roguelite.state.CLEARED and not getRun().expOwed, 'not cleared')
     end
 
+    -- Who is casting a spell at that moment doesn't notice
+    local function provoke(boss)
+        for _ = 1, 10 do
+            boss:updateEnmity(player)
+            wait(1)
+            if boss:isEngaged() then
+                return
+            end
+        end
+
+        error('does not fight')
+    end
+
     local function getNpc()
         for _, npc in pairs(player:getZone():getNPCs()) do
             if npc:getName() == 'DE_Run_Master' and npc:getStatus() ~= xi.status.DISAPPEAR then
@@ -126,6 +139,20 @@ describe('Roguelite master', function()
         end
     end)
 
+    it('is there for every job', function()
+        local masters = {}
+        for _, boss in ipairs(xi.roguelite.bosses) do
+            if boss.master then
+                assert(not masters[boss.master], string.format('two for job %d', boss.master))
+                masters[boss.master] = boss
+            end
+        end
+
+        for job = xi.job.WAR, xi.job.SCH do
+            assert(masters[job], string.format('none for job %d', job))
+        end
+    end)
+
     it('gives up, and the job is won for good', function()
         beat('Zeid')
         assert(not getBoss(), 'he still stands')
@@ -169,6 +196,12 @@ describe('Roguelite master', function()
         assert(not getRun() and player:getSubJob() == xi.job.MNK, string.format('support job %d after the run', player:getSubJob()))
     end)
 
+    it('looks like herself, also with the numbers of Maat', function()
+        local boss = meet('Kupipi')
+        local _, kupipi = findBoss('Kupipi')
+        assert(boss:getPacketName() == 'Kupipi' and boss:getModelId() == kupipi.look, string.format('%s with model %d', boss:getPacketName(), boss:getModelId()))
+    end)
+
     it('can not teach someone their own job', function()
         beat('Tenzen')
         local mira = getCompanion('Mira')
@@ -178,12 +211,65 @@ describe('Roguelite master', function()
         assert(not success and getNpc(), 'taught')
     end)
 
+    local function getPet()
+        for _, mob in pairs(player:getZone():getMobs()) do
+            if
+                mob:isSpawned() and
+                mob:isAlive() and
+                mob:getLocalVar('RogueliteRun') == player:getID() and
+                mob:getLocalVar('RogueliteGroup') == xi.roguelite.group.OTHERS
+            then
+                return mob
+            end
+        end
+    end
+
+    for _, name in ipairs({ 'Brutus', 'Shikaree Z', 'Karaha-Baruha', 'Shamarhaan' }) do
+        it(string.format('has a pet that fights along, and leaves too (%s)', name), function()
+            local boss = meet(name)
+            local pet  = assert(getPet(), 'no pet')
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do
+                member:setLevel(15)
+                member:setAutoAttackEnabled(false)
+            end
+
+            provoke(boss)
+            wait(3)
+            assert(pet:isEngaged(), 'the pet only watches')
+
+            boss:setHP(math.floor(boss:getMaxHP() * 0.15))
+            wait(25)
+            assert(getRun().state == xi.roguelite.state.CLEARED and getNpc(), 'not cleared')
+            assert(not getPet(), 'the pet is still there')
+        end)
+    end
+
+    it('has to be beaten, not only the pet', function()
+        meet('Brutus')
+        assert(getPet(), 'no pet'):setHP(0)
+        wait(5)
+        assert(not getPet() and getBoss() and getRun().state == xi.roguelite.state.FIGHT, 'the pet was enough')
+    end)
+
     local abilities =
     {
-        Maat   = xi.mobSkill.MIGHTY_STRIKES_MAAT, -- As the player is a warrior
-        Prishe = xi.mobSkill.HUNDRED_FISTS_1,
-        Tenzen = xi.mobSkill.MEIKYO_SHISUI_1,
-        Zeid   = xi.mobSkill.BLOOD_WEAPON_1,
+        ['Adelheid']      = xi.mobSkill.TABULA_RASA,
+        ['Brutus']        = xi.mobSkill.FAMILIAR_1,
+        ['Karaha-Baruha'] = xi.mobSkill.ASTRAL_FLOW_MAAT,
+        ['Lewenhart']     = xi.mobSkill.SOUL_VOICE_1,
+        ['Lilisette']     = xi.mobSkill.VIVIFYING_WALTZ, -- In place of one
+        ['Maat']          = xi.mobSkill.MIGHTY_STRIKES_MAAT, -- As the player is a warrior
+        ['Nanaa Mihgo']   = xi.mobSkill.PERFECT_DODGE_1,
+        ['Prishe']        = xi.mobSkill.HUNDRED_FISTS_1,
+        ['Qultada']       = xi.mobSkill.WILD_CARD,
+        ['Rainemard']     = xi.mobSkill.CHAINSPELL_1,
+        ['Raubahn']       = xi.mobSkill.AZURE_LORE_RAUBAHN,
+        ['Semih Lafihna'] = xi.mobSkill.EES_MAAT,
+        ['Shamarhaan']    = xi.mobSkill.OVERDRIVE_SHAMARHAAN,
+        ['Shantotto']     = xi.mobSkill.MANAFONT_1,
+        ['Tenzen']        = xi.mobSkill.MEIKYO_SHISUI_1,
+        ['Volker']        = xi.mobSkill.MIGHTY_STRIKES_1,
+        ['Zeid']          = xi.mobSkill.BLOOD_WEAPON_1,
     }
 
     for name, ability in pairs(abilities) do
@@ -196,8 +282,7 @@ describe('Roguelite master', function()
             end
 
             player:setPos(pos.x + 2, pos.y, pos.z, 128)
-            boss:updateEnmity(player)
-            wait(1)
+            provoke(boss)
             boss:setLocalVar('[jobSpecial]readyInitial', 1) -- Goes by the real time, which doesn't skip
 
             local used = 0

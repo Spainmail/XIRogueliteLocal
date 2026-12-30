@@ -40,7 +40,7 @@ xi.roguelite.rooms =
 xi.roguelite.firstWinMerits  = 50 -- Once for each account
 xi.roguelite.pointsPerKill   = 1
 xi.roguelite.smallSpots      = 3
-xi.roguelite.startDistance   = 35 -- From the start of a small room to its enemies and its hidden chest
+xi.roguelite.startDistance   = 40 -- From the start of a small room to its enemies and its hidden chest
 xi.roguelite.spareEnemies    = 2 -- In small rooms, so that nobody has to search for the last ones
 xi.roguelite.enemyExp        = 150 -- More EXP from each enemy, in percent
 xi.roguelite.expPerRoom      = 3 -- More EXP for each cleared room, in percent
@@ -58,7 +58,7 @@ xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
     -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
-    -- After that come the height and rotation of the barricade in it.
+    -- After that come the height and rotation of the statues in it.
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
     -- A small room starts at one of starts. Its enemies are at smallSpots of the spots. Neither they nor the chest are near the start.

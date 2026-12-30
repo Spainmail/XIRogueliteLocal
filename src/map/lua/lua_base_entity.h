@@ -842,6 +842,7 @@ public:
     void addRogueliteMerits(uint32 merits) const;
     auto getRogueliteMerits() const -> Maybe<uint32>;
     auto getRogueliteUpgrades() const -> sol::table;
+    auto getRogueliteJobs() const -> sol::table;
     auto getRogueliteBonuses() const -> sol::table;
     auto getRogueliteSkills() const -> sol::table;
     auto getRogueliteAbilities() const -> sol::table;

@@ -34,7 +34,6 @@ describe('Roguelite jobs', function()
         local success, reason = xi.roguelite.start(player, {})
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         assert(player:getMainJob() == job and player:getMainLvl() == 1, 'the wrong job or level')
         if level > 1 then
             setLevel(level)
@@ -100,6 +99,20 @@ describe('Roguelite jobs', function()
         -- What was given is taken back
         xi.roguelite.takeKit(player)
         assert(not player:hasItem(worn.item, xi.inv.INVENTORY) and not player:hasItem(xi.item.JUG_OF_CARROT_BROTH, xi.inv.INVENTORY), 'kept a jug')
+    end)
+
+    it('leaves a beastmaster a jug from enemies of the same family as its pet', function()
+        start(xi.job.BST, 25)
+
+        local first  = xi.roguelite.rollFamilyJug({ player }, {}, xi.mobFamily.FUNGUAR)
+        local second = xi.roguelite.rollFamilyJug({ player }, { first }, xi.mobFamily.FUNGUAR)
+        assert(first and first.item == xi.item.JUG_OF_SEEDBED_SOIL and not second, 'not once from a funguar')
+        assert(not xi.roguelite.rollFamilyJug({ player }, {}, xi.mobFamily.GOBLIN), 'from a goblin')
+        assert(not xi.roguelite.rollFamilyJug({ player }, {}, xi.mobFamily.TIGER), 'too high for the player')
+
+        player:changesJob(xi.job.NONE)
+        player:changeJob(xi.job.WAR)
+        assert(not xi.roguelite.rollFamilyJug({ player }, {}, xi.mobFamily.FUNGUAR), 'for a warrior')
     end)
 
     for _, job in ipairs(jobs) do

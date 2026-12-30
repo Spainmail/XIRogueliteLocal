@@ -47,6 +47,9 @@ auto GetMerits(const CCharEntity* PChar) -> Maybe<uint32>;
 // Purchased merit upgrades by their id in data/roguelite/rules.json, with their rank
 auto GetUpgrades(const CCharEntity* PChar) -> HashMap<std::string, uint8>;
 
+// Jobs that the account can play: those everyone starts with, and those that were bought
+auto GetJobs(const CCharEntity* PChar) -> std::vector<xi::Job>;
+
 struct JobBonus
 {
     xi::Job                           job{};

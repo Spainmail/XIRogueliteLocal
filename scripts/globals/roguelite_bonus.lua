@@ -131,7 +131,7 @@ xi.roguelite.bonusObjectives =
         fromRoom = 1,
 
         make = function(player, run, plan)
-            local spots = plan.area.secrets
+            local spots = plan.secrets
             return
             {
                 text     = 'Find the Hidden Coffer',
@@ -278,9 +278,9 @@ xi.roguelite.bonusObjectives =
         fromRoom = 1,
 
         make = function(player, run, plan)
-            -- Maat stops the fight before he is beaten
+            -- Maat and the masters stop the fight before they are beaten
             if not xi.roguelite.bosses[plan.boss].givesUp then
-                return { text = 'Finish the boss with a weapon skill', wantsFinish = true }
+                return { text = 'Finish the boss with a weapon skill or a skillchain', wantsFinish = true }
             end
         end,
 
@@ -333,6 +333,24 @@ xi.roguelite.updateBonus = function(player, run, left)
     end
 end
 
+-- A weapon skill or a skillchain did damage to an enemy
+---@param run table
+---@param target CBaseEntity
+xi.roguelite.checkFinish = function(run, target)
+    local objective = run.objectives[xi.roguelite.group.BONUS]
+
+    -- Of several bosses, the last one counts. It is still in needed until its death.
+    local bossesLeft = run.objectives[xi.roguelite.group.MAIN].needed or 1
+    if
+        objective and
+        objective.wantsFinish and
+        target:getHP() <= 0 and
+        bossesLeft <= 1
+    then
+        objective.made = true
+    end
+end
+
 -- A weapon skill landed on an enemy. Only the first one of a skillchain leaves an effect without a tier.
 ---@param run table
 ---@param target CBaseEntity
@@ -342,11 +360,7 @@ xi.roguelite.checkWeaponskill = function(run, target)
         return
     end
 
-    -- Of several bosses, the last one counts. It is still in needed until its death.
-    local bossesLeft = run.objectives[xi.roguelite.group.MAIN].needed or 1
-    if objective.wantsFinish and target:getHP() <= 0 and bossesLeft <= 1 then
-        objective.made = true
-    end
+    xi.roguelite.checkFinish(run, target)
 
     local effect = target:getStatusEffect(xi.effect.SKILLCHAIN)
     if

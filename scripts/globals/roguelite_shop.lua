@@ -445,7 +445,7 @@ end
 xi.roguelite.dropFood = function(player)
     local itemId = foods[math.randomInt(1, #foods)]
     if giveSupply(player, itemId) then
-        player:printToPlayer(string.format('The enemy had %s. It is in your bag.', xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer(string.format('The enemy had %s. It is in your bag.', xi.roguelite.colorItem(xi.roguelite.getItemName(itemId))), xi.msg.channel.SYSTEM_3)
     end
 end
 
@@ -486,6 +486,14 @@ xi.roguelite.stockShop = function(player, run, known)
 
     for _ = 1, prices.accessoryStock do
         local entry = xi.roguelite.rollAccessory(members, known)
+        if entry then
+            table.insert(stock, entry)
+            table.insert(known, entry)
+        end
+    end
+
+    for _, member in ipairs(members) do
+        local entry = xi.roguelite.rollAmmunition(member, known)
         if entry then
             table.insert(stock, entry)
             table.insert(known, entry)
@@ -634,8 +642,25 @@ local function describeHQ(run, entry)
     return string.format('%s becomes %s (%s)', entry.name, xi.roguelite.getItemName(hq), xi.roguelite.describeAccessory(hq)), prices.upgradeToHQ
 end
 
-local function describeSupply(_, entry)
-    return entry.name, entry.price
+-- Potions have a price of their own, ammunition and jugs come from the stock
+local function describeSupply(run, entry)
+    if entry.price then
+        return entry.name, entry.price
+    end
+
+    return describeStock(run, entry)
+end
+
+-- The part of the stock that goes into the ammunition slot, or the rest of it
+local function getStock(run, isAmmunition)
+    local entries = {}
+    for _, entry in ipairs(run.shop.stock) do
+        if (entry.slot == xi.slot.AMMO) == isAmmunition then
+            table.insert(entries, entry)
+        end
+    end
+
+    return entries
 end
 
 local function openShop(player, visit, kind, npc)
@@ -688,23 +713,28 @@ xi.roguelite.shopLists =
             describe   = describeStock,
             onPick     = xi.roguelite.buyGear,
             getEntries = function(run)
-                return run.shop.stock
+                return getStock(run, false)
             end,
         },
         {
-            name       = 'Potions',
+            name       = 'Supplies',
             button     = 'Buy',
             title      = 'Which one?',
             describe   = describeSupply,
-            getEntries = function()
+            getEntries = function(run)
                 return
                 {
                     { item = xi.item.POTION, name = 'Potion', price = prices.potion },
                     { item = xi.item.ETHER,  name = 'Ether',  price = prices.ether },
+                    unpack(getStock(run, true)),
                 }
             end,
 
-            onPick     = function(player, _, entry)
+            onPick     = function(player, run, entry)
+                if not entry.price then
+                    return xi.roguelite.buyGear(player, run, entry)
+                end
+
                 return xi.roguelite.buyRemedy(player, entry.item, entry.price)
             end,
         },
@@ -750,7 +780,7 @@ xi.roguelite.shopLists =
             getEntries = getFound(xi.roguelite.getHQVersion),
 
             getNote    = function(_, _, entry)
-                return string.format('From %s', entry.name)
+                return string.format('From {%d}', entry.item)
             end,
 
             getItem    = function(run, entry)

@@ -5,12 +5,22 @@ about 30.
 
 | Room | Kind | Enemies | Where |
 | --- | --- | --- | --- |
-| 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum and Nyzul Isle |
+| 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Four of the nine small zones |
 | 3, 6, 9 | Open area | Level 6 to 10, 14 to 18, 23 to 28 | La Theine Plateau, Valkurm Dunes and Eastern Adoulin |
 | 5, 8 | Mini-boss | Level 15, 23 | Two of five arenas |
 | 10 | Boss of the chapter | Level 31 | Throne Room |
 
-The order of the areas is random, and none comes twice. The first open area is never the last one of the run before.
+The small zones are Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum, Nyzul Isle, Mamool Ja Training Grounds, Nashmau,
+Everbloom Hollow, Ghoyu's Reverie and Outer Ra'Kaznar. Each has three places to start and at least five for enemies. A run
+picks one start for each, and three places for enemies that are at least 35 yalms from it.
+
+Barricades stand in open passages out of a small zone. They don't stop anyone, so whoever walks past one is put back.
+
+La Theine Plateau has 170 enemies, about one every 70 yalms, and the other open areas have 50.
+
+The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
+first, over all runs of the server, and the last one never comes back right away. The server variables `[Run]SeenAreas`
+and `[Run]SeenBosses` keep them. They hold places in the lists, so after a change to a list one can come back early.
 
 A party of six should be all but required from the ninth room on. Practice runs without any upgrade from the launcher,
 16 for each number:
@@ -43,7 +53,7 @@ close the game. Only `!run start` opens it at other times.
   job into the character variable `[Run]Jobs` of the player or the companion, and the run deletes it.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
-- Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
+- Most EXP comes from enemies, which give two and a half times the usual amount, and from bonus objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
 - Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
@@ -100,7 +110,6 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 | Ifrit, Shiva, Garuda, Titan, Ramuh, Leviathan | Any | Use their big attack once at around half HP |
 | Colo-colo and two Furies | 5 | All three heal themselves with Drain |
 | The Waughroon Kid | 5 | Uses Blow and Blank Gaze twice in a row, and counters below 40% HP |
-| Gessho | 5 | Ninjutsu and moves that stun |
 | Bitoso | 5 and 8 | Cures itself below 50% HP, and can't be silenced |
 | A dragon and an ahriman | 8 | The pair of mission 2-3 that belongs to the arena, or any of the three in the other arenas |
 | Snoll Tzar | 8 | Grows three times, then explodes for a third of everyone's HP and starts small again |
@@ -112,6 +121,25 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 
 The numbers are tuned with practice fights of a party of three, so that each boss is won about as often as an avatar
 (60 to 70%). They are not from retail.
+
+### Masters
+
+In one of four mini-boss arenas a master waits in place of a mini-boss (`xi.roguelite.masterChance`). Only masters whose
+job can't be the support job of everyone yet are drawn, so none are left once all are won. A run has each at most once.
+
+| Master | Job | How they fight |
+| --- | --- | --- |
+| Zeid | Dark Knight | Abyssal Drain heals him, and Blood Weapon once |
+| Trion | Paladin | Sword skills, and moves that stun |
+| Tenzen | Samurai | Three moves in a row with Meikyo Shisui, once |
+| Prishe | Monk | Hundred Fists once, Banish, and cures below 40% HP |
+| Gessho | Ninja | Ninjutsu and moves that stun |
+
+- A master gives up at 20% HP, stays in the camp, and gives the job to one member of the party as a support job. That can
+  be the player, but nobody whose main job it is. It lasts until the end of the run, and replaces the support job from the launcher.
+- The win is saved at once. From then on the launcher offers the job as a support job for anyone, see
+  [roguelite_upgrades.md](roguelite_upgrades.md#party). A master who defeats the party can come again in a later run.
+- `scripts/globals/roguelite_masters.lua` has everything but the fights.
 
 ## The Shadow Lord
 
@@ -131,6 +159,8 @@ He waits in the Throne Room, and is the boss of the chapter. The numbers are not
 
 ## Bonus objectives
 
+An open area has three of them, each a stronger enemy with a name.
+
 Each small room and boss arena has one bonus objective at random, never the same twice in a row. It pays a quarter of
 the job points of the room and adds one option to its chest. Most can be finished until the player leaves. They are in `scripts/globals/roguelite_bonus.lua`.
 
@@ -143,7 +173,7 @@ the job points of the room and adds one option to its chest. Most can be finishe
 | Defeat the bounty | The enemy with a name fell. It is two levels above the others, with twice the HP, and doesn't attack first. Small rooms from the second on |
 | Leave none standing | Every enemy fell, also the ones that weren't asked for. Small rooms only |
 | Hit the boss with its weakness | The player hit the avatar three times with the element it is weak to, if they know a spell for it |
-| Finish the boss with a weapon skill | The last hit was a weapon skill, on the last enemy if there are several. Not for Maat, who gives up before that |
+| Finish the boss with a weapon skill or a skillchain | The last hit was a weapon skill or the damage of a skillchain, on the last enemy if there are several. Not for Maat and the masters, who give up before that |
 
 ## Mijin Gakure
 
@@ -155,7 +185,7 @@ any completed zone. The numbers are guesses to be tested, not from retail.
 
 A chest offers three different upgrades, up to five with merits, and the player picks one. It counts for the
 whole party until the run is over, and copies stack. `!run` lists what the party has. There is one chest for
-each cleared room, a 15% chance of one more for each side objective of an open area, and one before the first room
+each cleared room, a 15% chance of one more for each bonus objective of an open area, and one before the first room
 with the early chest upgrade. Chests don't stay when the player leaves the room.
 
 Not built yet: the choice of gil in place of an upgrade, Haggler, and the legendary upgrades Second Wind,
@@ -207,7 +237,7 @@ numbers, run the tests of `roguelite.run`: they rewrite that file and fail once.
 ## Found gear
 
 The gear chest of a cleared room holds a weapon, a piece of armor and an accessory. It appears once someone can wear the
-first sets, at level 7, and not after the last room. Each side objective of an open area leaves one with a single
+first sets, at level 7, and not after the last room. Each bonus objective of an open area leaves one with a single
 piece: a weapon, armor or an accessory, a third each. Armor comes from the best set that each member can wear, and those
 that the party doesn't have yet come first.
 
@@ -240,7 +270,8 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
   put enemies to sleep by themselves.
 - **Jugs** are worn like ammunition by a beastmaster, and decide the pet. Everyone starts with Carrot Broth. In place of a
   weapon a beastmaster finds another one as often as an archer finds special arrows. Once the pet of a jug stops growing
-  below the level of its owner, the first jug that still keeps up is put on.
+  below the level of its owner, the first jug that still keeps up is put on. An enemy of the same family as a pet leaves
+  its jug 10% of the time (`xi.roguelite.jugChance`), if the party has a beastmaster who can use it. This is not from retail.
 - A ninja always has the newest shuriken for their level, and a bard has every instrument in the list for theirs.
 
 ### What the player knows
@@ -271,12 +302,13 @@ The list is in `scripts/globals/roguelite_accessories.lua`.
 Runs use the player's own gil. A run starts with 0 and leaves none, whatever the player had before. All numbers are in one table, `xi.roguelite.gil` in
 `scripts/globals/roguelite_shop.lua`.
 
-- Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
+- Cleared rooms, bonus objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
   starts the run with 1,000. The last room pays nothing, because there is no shop after it.
 - Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
 - The chat tells what every enemy and objective pays.
 - Each boon chest offers gil in place of a boon, with the bonus already in the number, except after the last room.
-- **The gear seller** has new stock after every room: weapons, armor, accessories, a Potion and an Ether.
+- **The gear seller** has new stock after every room: weapons, armor, accessories, and under "Supplies" a Potion, an Ether,
+  and new ammunition or a jug for each member who can use one.
   The seller buys found gear back for a tenth of its price, from everyone who has it.
 - **The gear smith** rolls all augments of a weapon or a piece of armor again, for twice as much each time for the same piece. An
   accessory can become its HQ version. Everyone who wears the piece gets the new one. A weapon can be traded for a
@@ -326,7 +358,8 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | File | Holds |
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
-| `scripts/globals/roguelite_bosses.lua` | Mini-bosses, and how each of them fights |
+| `scripts/globals/roguelite_bosses.lua` | Mini-bosses and masters, and how each of them fights |
+| `scripts/globals/roguelite_masters.lua` | Which masters can appear, and the support jobs they give |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
 | `scripts/globals/roguelite_shop.lua` | Gil, prices and the shopkeepers |

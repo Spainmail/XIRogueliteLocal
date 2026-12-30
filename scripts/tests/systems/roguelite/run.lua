@@ -11,6 +11,8 @@ describe('Roguelite run', function()
     local companions
     local startMenu
     local bonusObjectives = xi.roguelite.bonusObjectives
+    local plateau         = xi.roguelite.areas[xi.roguelite.roomType.OPEN][1] -- La Theine
+    local plateauEnemies  = plateau.enemies
 
     local function getRun()
         return xi.roguelite.runs[player:getID()]
@@ -52,7 +54,6 @@ describe('Roguelite run', function()
         local success, reason = xi.roguelite.start(player, companions)
         assert(success, reason)
         wait(12)
-        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         player.assert:inZone(getRun().plans[1].area.zone)
     end
 
@@ -73,7 +74,6 @@ describe('Roguelite run', function()
         getRun().state = 3 -- Cleared
         assert(xi.roguelite.nextRoom(player), 'could not go on')
         wait(10)
-        player:release() -- As in start
         player.assert:inZone(getRun().plans[room].area.zone)
     end
 
@@ -92,9 +92,9 @@ describe('Roguelite run', function()
     local function useSmallArea(fits)
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             if fits(area) then
-                getRun().plans[1].area  = area
-                getRun().plans[1].start = area.start
-                getRun().state          = 1 -- On the way
+                getRun().plans[1].area = area
+                xi.roguelite.planSmallRoom(getRun().plans[1])
+                getRun().state = 1 -- On the way
                 player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
                 wait(20)
                 player.assert:inZone(area.zone)
@@ -153,12 +153,14 @@ describe('Roguelite run', function()
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
         xi.roguelite.bonusObjectives = {} -- Only where a test is about them
+        plateau.enemies              = 30 -- A zone only has 512 ids for enemies, and tests don't free them
     end)
 
     after_each(function()
         xi.roguelite.runs[player:getID()] = nil
         xi.roguelite.wakeZone(player:getID())
         xi.roguelite.bonusObjectives = bonusObjectives
+        plateau.enemies              = plateauEnemies
         xi.test.world:saveLauncherBonuses(player:getID(), xi.job.WAR, {}, false) -- Later tests can get the same account
     end)
 
@@ -671,8 +673,8 @@ describe('Roguelite run', function()
         getRun().room  = 1
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             if area.instance and area ~= getRun().plans[1].area then
-                getRun().plans[2].area  = area
-                getRun().plans[2].start = area.start
+                getRun().plans[2].area = area
+                xi.roguelite.planSmallRoom(getRun().plans[2])
             end
         end
 
@@ -756,6 +758,7 @@ describe('Roguelite run', function()
         local getName = stub('xi.roguelite.shortenName', function(name, limit)
             return limit and 'Orcish Mesmerizer' or 'Orc.'
         end)
+
         start()
         getName:called()
         xi.roguelite.connectWindow(player, true)
@@ -1025,7 +1028,7 @@ describe('Roguelite run', function()
         assert(not player:hasTrait(xi.trait.GILFINDER), 'still learned')
     end)
 
-    it('leaves gear for each side objective, and seldom a boon chest', function()
+    it('leaves gear for each bonus objective of an open area, and seldom a boon chest', function()
         goToRoom(3)
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             member:setLevel(math.max(7, member:getMainLvl()))
@@ -1056,7 +1059,7 @@ describe('Roguelite run', function()
     it('never leaves a treasure casket', function()
         local casket = stub('xi.caskets.spawnCasket')
         goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
-        assert(#getEnemies() > 40, string.format('only %d enemies', #getEnemies()))
+        assert(#getEnemies() > 30, string.format('only %d enemies', #getEnemies()))
         for _, mob in ipairs(getEnemies()) do
             mob:setHP(1)
             mob:takeDamage(10, player, xi.attackType.PHYSICAL, xi.damageType.SLASHING)
@@ -1591,8 +1594,14 @@ describe('Roguelite run', function()
     it('does not begin with the last open area of the run before, but can come back to it', function()
         local lastZone = xi.zone.VALKURM_DUNES
         local thirds   = {}
-        SetServerVariable(string.format('[Run]LastZone%d', xi.roguelite.roomType.OPEN), lastZone)
         for _ = 1, 40 do
+            local areas = xi.roguelite.areas[xi.roguelite.roomType.OPEN]
+            for number, area in ipairs(areas) do
+                if area.zone == lastZone then
+                    SetServerVariable(string.format('[Run]SeenAreas%d', xi.roguelite.roomType.OPEN), bit.lshift(1, number))
+                end
+            end
+
             assert(xi.roguelite.start(player, companions))
             local plans = getRun().plans
             assert(plans[3].area.zone ~= lastZone, 'the same open area first')
@@ -1604,6 +1613,56 @@ describe('Roguelite run', function()
         assert(utils.sum(thirds, function(isUsed)
             return isUsed and 1 or 0
         end) == 3, 'the third open area does not change')
+    end)
+
+    it('meets every mini-boss before one comes back, over several runs', function()
+        SetServerVariable('[Run]SeenBosses', 0)
+        local chance              = xi.roguelite.masterChance
+        xi.roguelite.masterChance = 0
+        local amount = #xi.roguelite.listBosses(5, {})
+        local met    = {}
+        for i = 1, amount do
+            goToRoom(5)
+            local boss = getRun().plans[5].boss
+            assert(not met[boss], string.format('boss %d again in run %d', boss, i))
+            met[boss] = true
+
+            xi.roguelite.runs[player:getID()] = nil
+            player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+            wait(5)
+            if i == amount then
+                assert(xi.roguelite.start(player, companions))
+                assert(getRun().plans[5].boss ~= boss, 'the last one right away')
+            end
+        end
+
+        xi.roguelite.masterChance = chance
+    end)
+
+    it('lets the player move in Nyzul Isle', function()
+        start()
+        useSmallArea(function(area)
+            return area.zone == xi.zone.NYZUL_ISLE
+        end)
+
+        assert(not player:isInEvent(), 'in an event')
+    end)
+
+    it('has something to fight everywhere in La Theine Plateau', function()
+        plateau.enemies = plateauEnemies
+        goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
+        local enemies = getEnemies(0)
+        assert(#enemies == plateauEnemies, string.format('%d enemies', #enemies))
+
+        for _, spot in ipairs(plateau.spots) do
+            local nearest = 1000
+            for _, mob in ipairs(enemies) do
+                local pos = mob:getPos()
+                nearest   = math.min(nearest, math.sqrt((pos.x - spot[1]) ^ 2 + (pos.z - spot[3]) ^ 2))
+            end
+
+            assert(nearest < 100, string.format('nothing within %d yalms of %d, %d', nearest, spot[1], spot[3]))
+        end
     end)
 
     it('has stronger enemies in later open areas, also undead by day', function()
@@ -1722,6 +1781,13 @@ describe('Roguelite run', function()
             assert(player:getEquipID(xi.slot.MAIN) == case.main, string.format('%d in the main hand in case %d', player:getEquipID(xi.slot.MAIN), i))
             assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d in the other hand in case %d', player:getEquipID(xi.slot.SUB), i))
 
+            -- The game loads the gear before the run gives the trait again
+            getRun().state = 1 -- On the way
+            player:gotoZone(xi.zone.WEST_RONFAURE)
+            assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d after zoning in case %d', player:getEquipID(xi.slot.SUB), i))
+            wait(20)
+            assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d in the next zone in case %d', player:getEquipID(xi.slot.SUB), i))
+
             xi.roguelite.endRun(player)
             assert(xi.roguelite.confirmResults(player), 'no results')
             assert(#player:findItems(case.main, xi.inv.INVENTORY) == 0, string.format('kept a weapon in case %d', i))
@@ -1795,10 +1861,17 @@ describe('Roguelite run', function()
             return other.blocked
         end)
 
+        local barricades = 0
+        for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barricade')) do
+            barricades = barricades + (npc:getStatus() ~= xi.status.DISAPPEAR and 1 or 0) -- Not those of other tests
+        end
+
+        assert(barricades == #area.blocked, string.format('%d barricades', barricades))
+
         local passage = area.blocked[2]
         local enemy   = assert(getEnemies()[1], 'no enemies')
-        enemy:setPos(passage[1], area.start[2], passage[2])
-        player:setPos(passage[1], area.start[2], passage[2])
+        enemy:setPos(passage[1], area.starts[1][2], passage[2])
+        player:setPos(passage[1], area.starts[1][2], passage[2])
         wait(2)
 
         for _, entity in ipairs({ enemy, player }) do
@@ -1839,8 +1912,8 @@ describe('Roguelite run', function()
         start()
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
             if area.zone == xi.zone.MIDDLE_DELKFUTTS_TOWER then
-                getRun().plans[2].area  = area
-                getRun().plans[2].start = area.start
+                getRun().plans[2].area = area
+                xi.roguelite.planSmallRoom(getRun().plans[2])
             end
         end
 
@@ -2337,6 +2410,45 @@ describe('Roguelite run', function()
         assert(not readWindow(), 'still sent')
     end)
 
+    it('has a fight in each small room, from every start, with the harder enemies too', function()
+        local hardRoom = setmetatable({ hard = true, enemies = 13 }, { __index = xi.roguelite.rooms[1] })
+
+        for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
+            for i, first in ipairs(area.starts) do
+                start()
+
+                local plan = getRun().plans[2]
+                plan.area  = setmetatable({ starts = { first } }, { __index = area })
+                plan.room  = hardRoom
+                xi.roguelite.planSmallRoom(plan)
+                assert(#plan.spots == xi.roguelite.smallSpots and #plan.secrets > 1, string.format('%d spots, %d secrets', #plan.spots, #plan.secrets))
+
+                getRun().state = 3 -- Cleared
+                assert(xi.roguelite.nextRoom(player), 'could not go on')
+                wait(12)
+                player.assert:inZone(area.zone)
+
+                local where  = string.format('%s, start %d', player:getZoneName(), i)
+                local pos    = player:getPos()
+                local around = math.sqrt((pos.x - first[1]) ^ 2 + (pos.z - first[3]) ^ 2)
+                assert(around < 1 and math.abs(pos.y - first[2]) < 3, string.format('%s: is at %.1f, %.1f, %.1f', where, pos.x, pos.y, pos.z))
+                assert(player:canUseMisc(xi.zoneMisc.PET), string.format('%s: no pets', where))
+                assert(#getEnemies() == hardRoom.enemies + xi.roguelite.spareEnemies, string.format('%s: %d enemies', where, #getEnemies()))
+                for _, mob in ipairs(getEnemies()) do
+                    assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the start', where, mob:getName()))
+                end
+
+                kill(getEnemies())
+                wait(5)
+                assert(getRun().state == 3, string.format('%s: not cleared', where))
+
+                xi.roguelite.runs[player:getID()] = nil
+                player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+                wait(12)
+            end
+        end
+    end)
+
     it('has an adventure in each open area, from every entrance', function()
         -- A zone only has 512 ids for enemies, and tests don't free them
         local openRoom = setmetatable({ enemies = 25 }, { __index = xi.roguelite.rooms[3] })
@@ -2364,7 +2476,7 @@ describe('Roguelite run', function()
                 assert(#getEnemies(1) == 1, string.format('%s: no main objective', where))
 
                 for id = 2, 4 do
-                    assert(#getEnemies(id) == 1, string.format('%s: no side objective %d', where, id - 1))
+                    assert(#getEnemies(id) == 1, string.format('%s: no bonus objective %d', where, id - 1))
                 end
 
                 for _, mob in ipairs(getEnemies()) do
@@ -2408,12 +2520,18 @@ describe('Roguelite run', function()
 
                 local zone  = GetZone(area.zone)
                 local spots = { unpack(area.spots) }
+                for _, spot in ipairs(area.wilds or {}) do
+                    table.insert(spots, spot)
+                end
+
                 if area.start then
                     table.insert(spots, area.start)
                 end
 
-                for _, spot in ipairs(area.secrets or {}) do
-                    table.insert(spots, spot)
+                for _, places in ipairs({ area.starts or {}, area.secrets or {} }) do
+                    for _, spot in ipairs(places) do
+                        table.insert(spots, spot)
+                    end
                 end
 
                 for _, entrance in ipairs(area.entrances or {}) do

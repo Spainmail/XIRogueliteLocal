@@ -34,6 +34,11 @@ end
 -- NOTE: This is called after onInstanceZoneIn for the fade in cutscene.
 -- onInstanceZoneIn does not consider event returns.
 zoneObject.onZoneIn = function(player, prevZone)
+    -- A roguelite run has no assault that leads here. The game would never end the event, and the player stays hidden and locked.
+    if xi.roguelite.runs[player:getID()] or player:isCompanion() then
+        return
+    end
+
     -- This event is common to all zone in, and is fade from black
     return 51
 end

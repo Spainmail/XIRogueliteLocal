@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=../../schemas/instances.schema.json
+
+instances:
+
+  # A small room of a roguelite run, see scripts/globals/roguelite.lua
+  roguelite_room:
+    entrance:   jugner_forest_s
+    time_limit: 255
+    start:      [402.000, -1.000, 336.000, 192]

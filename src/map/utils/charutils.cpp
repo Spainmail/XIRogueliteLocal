@@ -1145,6 +1145,13 @@ void LoadEquip(CCharEntity* PChar)
         CItemLinkshell* PLinkshell2   = nullptr;
         bool            hasMainWeapon = false;
 
+        // Bonuses of a roguelite run come after zoning, and Dual Wield can be one of them
+        const bool keepsSecondWeapon = !hasTrait(PChar, xi::Trait::DualWield) && PChar->getCharVar("[Run]Room") != 0;
+        if (keepsSecondWeapon)
+        {
+            PChar->addTrait(traits::GetPlainTrait(xi::Trait::DualWield));
+        }
+
         for (const auto& [equipSlotId, inventoryLoc] : equipSlotData)
         {
             if (equipSlotId < 16)
@@ -1177,6 +1184,11 @@ void LoadEquip(CCharEntity* PChar)
                     }
                 }
             }
+        }
+
+        if (keepsSecondWeapon)
+        {
+            PChar->delTrait(traits::GetPlainTrait(xi::Trait::DualWield));
         }
 
         // If no weapon is equipped, equip the appropriate unarmed weapon item

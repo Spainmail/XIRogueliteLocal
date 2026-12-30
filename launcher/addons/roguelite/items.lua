@@ -77,6 +77,7 @@ function items.get_text(item_id)
             name    = clean(item.Name[1]),
             text    = clean(item.Description[1]),
             level   = item.Level,
+            slots   = item.Slots, -- A bit for each slot
             races   = list(item.Races, races, 'All Races'),
             jobs    = list(item.Jobs, jobs, 'All Jobs'),
             rare    = bit.band(item.Flags, flags.rare) ~= 0,

@@ -1815,6 +1815,67 @@ describe('Roguelite run', function()
         assert(#state.armor >= 3 and not state.armor[1].is_new, 'still new')
     end)
 
+    it('changes the gear of the player from the window, as the menu of the game does', function()
+        start()
+        local function equip(index, slot)
+            local bytes = protocol.pack_equip(index, slot)
+            player.packets:send(protocol.equip_id, ffi.new('uint8_t[?]', #bytes, bytes), #bytes)
+            xi.test.world:tick()
+            wait(2)
+        end
+
+        -- Two of the same, which only their augments tell apart
+        local pieces = {}
+        for value = 1, 2 do
+            local augments = { { name = 'HP', value = value } }
+            table.insert(pieces, { item = xi.item.LEATHER_VEST, slot = xi.slot.BODY, name = 'Leather Vest', rated = {}, augments = augments })
+            assert(player:addItem({ id = xi.item.LEATHER_VEST, silent = true, exdata = xi.roguelite.packAugments(augments) }), 'the bag is full')
+        end
+
+        player:setLevel(20)
+        getRun().found = pieces
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local bag = assert(readWindow(), 'no answer').player.bag
+        for number = 1, 2 do
+            local place = nil
+            for _, piece in ipairs(bag) do
+                if piece.item == xi.item.LEATHER_VEST and piece.found == number then
+                    place = piece.index
+                end
+            end
+
+            equip(assert(place, 'not in the bag'), xi.slot.BODY)
+            assert(player:getEquippedItem(xi.slot.BODY):getSlotID() == place, 'does not wear it')
+
+            local worn = assert(readWindow(), 'no news').player.worn[xi.slot.BODY]
+            assert(worn.index == place and worn.found == number, string.format('wears %d, %d', worn.index, worn.found))
+        end
+
+        equip(0, xi.slot.BODY)
+        assert(player:getEquipID(xi.slot.BODY) == 0, 'still wears it')
+        assert(not assert(readWindow(), 'no news').player.worn[xi.slot.BODY], 'the window still shows it')
+
+        -- The menu of the game sends the same, and the window follows
+        player:equipItem(xi.item.LEATHER_VEST, nil, xi.slot.BODY)
+        wait(2)
+        assert(assert(readWindow(), 'no news').player.worn[xi.slot.BODY], 'the window did not follow')
+    end)
+
+    it('tells only the augments of found weapons, because the game knows the rest', function()
+        start()
+        player:setLevel(20)
+        local entry = assert(xi.roguelite.rollWeaponFor(player, {}, true), 'no weapon')
+        getRun().found = { entry }
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local text = assert(readWindow(), 'no answer').armor[1].text
+        assert(text == xi.roguelite.describeAugments(entry.augments), text)
+        assert(not string.find(text, 'Delay'), text)
+    end)
+
     it('opens the boon window from the chest', function()
         start()
         kill(getEnemies())

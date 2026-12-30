@@ -382,7 +382,7 @@ describe('Roguelite shop', function()
         local entry = run.shop.stock[2]
         local good  = shop.lists[1].goods[2]
         assert(shop.gil == 5000 and #shop.lists == 3 and #shop.lists[1].goods == #run.shop.stock, 'wrong stock')
-        assert(good.item == entry.item and good.slot == entry.slot and good.text == xi.roguelite.describeStats(entry), good.name)
+        assert(good.item == entry.item and good.slot == entry.slot and good.text == xi.roguelite.describeAugments(entry.augments), good.name)
         assert(shop.lists[2].goods[1].item == xi.item.POTION and shop.lists[2].goods[1].price == prices.potion, 'no potions')
 
         send(string.format('!run shop 1 2 %d', shop.number))

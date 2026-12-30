@@ -50,6 +50,11 @@ local function send(command)
     AshitaCore:GetPacketManager():AddOutgoingPacket(protocol.chat_id, protocol.pack_command(command));
 end
 
+-- As the equipment menu of the game does
+function window.equip(index, slot)
+    AshitaCore:GetPacketManager():AddOutgoingPacket(protocol.equip_id, protocol.pack_equip(index, slot));
+end
+
 -- The server forgets the window in every zone
 local function ask_again()
     roguelite.next_try  = os.clock() + try_delay;

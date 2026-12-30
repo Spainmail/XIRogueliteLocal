@@ -124,6 +124,14 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
         if (roguelite.state ~= nil and roguelite.state.results ~= nil) then
             roguelite.state = nil;
         end
+
+        -- What was there belongs to the zone before. The server sends the rest once the enemies are there.
+        if (roguelite.state ~= nil and roguelite.state.room ~= nil) then
+            roguelite.state.state       = protocol.state.TRAVEL;
+            roguelite.state.objectives  = {};
+            roguelite.state.chests      = {};
+            roguelite.state.gear_chests = {};
+        end
         ask_again();
         return;
     end

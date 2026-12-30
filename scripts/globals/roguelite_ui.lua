@@ -367,7 +367,7 @@ end
 ---@param player CBaseEntity
 ---@param text string
 xi.roguelite.showBanner = function(player, text)
-    if player:getLocalVar(windowVar) == 1 then
+    if xi.roguelite.hasWindow(player) then
         send(player, string.format('banner\t%s', text))
     end
 end
@@ -378,7 +378,7 @@ end
 ---@param chest table
 ---@return boolean success False without the window, the menu of the game is for that
 xi.roguelite.showChest = function(player, run, chest)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return false
     end
 
@@ -419,7 +419,7 @@ end
 ---@param run table
 ---@param left table<integer, CBaseEntity[]> The enemies of each group
 xi.roguelite.updateDistances = function(player, run, left)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return
     end
 
@@ -478,7 +478,7 @@ end
 ---@param npc CBaseEntity?
 ---@return boolean success False without the window, the menu of the game is for that
 xi.roguelite.showShop = function(player, run, kind, npc)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return false
     end
 
@@ -518,7 +518,7 @@ end
 ---@param run table?
 ---@param left table<integer, CBaseEntity[]> The enemies of each group
 xi.roguelite.updateWindow = function(player, run, left)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         return
     end
 
@@ -554,6 +554,21 @@ xi.roguelite.updateWindow = function(player, run, left)
     end
 end
 
+---@param player CBaseEntity
+---@return boolean
+xi.roguelite.hasWindow = function(player)
+    return player:getLocalVar(windowVar) == 1
+end
+
+-- A new zone forgets that the add-on is there. It asks again, but only after the client has loaded.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.keepWindow = function(player, run)
+    if run.hasWindow and not xi.roguelite.hasWindow(player) then
+        xi.roguelite.connectWindow(player, true)
+    end
+end
+
 -- The add-on asks for the state, or is about to go
 ---@param player CBaseEntity
 ---@param isThere boolean
@@ -564,7 +579,10 @@ xi.roguelite.connectWindow = function(player, isThere)
     player:setLocalVar(windowVar, isThere and 1 or 0)
 
     -- During a run the next tick does it
-    if not xi.roguelite.runs[player:getID()] then
+    local run = xi.roguelite.runs[player:getID()]
+    if run then
+        run.hasWindow = isThere
+    else
         xi.roguelite.updateWindow(player, nil, {})
     end
 end
@@ -572,7 +590,7 @@ end
 -- Only the client can close the game, so the window tells it to
 ---@param player CBaseEntity
 xi.roguelite.quit = function(player)
-    if player:getLocalVar(windowVar) == 0 then
+    if not xi.roguelite.hasWindow(player) then
         player:printToPlayer('Type /shutdown to close the game.', xi.msg.channel.SYSTEM_3)
         return
     end
@@ -598,7 +616,7 @@ end
 ---@param player CBaseEntity
 xi.roguelite.showNextBoss = function(player)
     local chosen    = nextBosses[player:getID()]
-    local hasWindow = player:getLocalVar(windowVar) == 1
+    local hasWindow = xi.roguelite.hasWindow(player)
     local lines     = { string.format('bosses\t%s', chosen or '') }
     for number, boss in ipairs(xi.roguelite.bosses) do
         if isMiniBoss(boss) then

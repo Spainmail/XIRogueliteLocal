@@ -12,7 +12,7 @@ about 30.
 
 The small zones are Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum, Nyzul Isle, Mamool Ja Training Grounds, Nashmau,
 Everbloom Hollow, Ghoyu's Reverie and Outer Ra'Kaznar. Each has three places to start and at least five for enemies. A run
-picks one start for each, and three places for enemies that are at least 35 yalms from it.
+picks one start for each, and three places for enemies that are at least 40 yalms from it.
 
 Barricades stand in open passages out of a small zone. They don't stop anyone, so whoever walks past one is put back.
 
@@ -21,6 +21,7 @@ La Theine Plateau has 170 enemies, about one every 70 yalms, and the other open 
 The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
 first, over all runs of the server, and the last one never comes back right away. The server variables `[Run]SeenAreas`
 and `[Run]SeenBosses` keep them. They hold places in the lists, so after a change to a list one can come back early.
+Later, with a large enough pool of mini-bosses, their draw is meant to be fully random.
 
 A party of six should be all but required from the ninth room on. Practice runs without any upgrade from the launcher,
 16 for each number:

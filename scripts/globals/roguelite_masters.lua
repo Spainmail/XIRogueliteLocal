@@ -8,7 +8,7 @@ require('scripts/globals/roguelite_bosses')
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
 
-xi.roguelite.masterChance = 25 -- In percent, that a master takes the place of a mini-boss
+xi.roguelite.masterChance = 50 -- In percent, that a master takes the place of a mini-boss
 
 local supportMaxLevel = 37 -- Half of 75. The server keeps a support job at half the level of the main job
 

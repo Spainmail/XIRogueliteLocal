@@ -153,7 +153,7 @@ describe('Roguelite run', function()
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
         xi.roguelite.bonusObjectives = {} -- Only where a test is about them
-        plateau.enemies              = 30 -- A zone only has 512 ids for enemies, and tests don't free them
+        plateau.enemies              = 12 -- A zone only has 512 ids for enemies, and tests don't free them
     end)
 
     after_each(function()
@@ -1037,7 +1037,7 @@ describe('Roguelite run', function()
     it('never leaves a treasure casket', function()
         local casket = stub('xi.caskets.spawnCasket')
         goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
-        assert(#getEnemies() > 30, string.format('only %d enemies', #getEnemies()))
+        assert(#getEnemies() > 12, string.format('only %d enemies', #getEnemies()))
         for _, mob in ipairs(getEnemies()) do
             mob:setHP(1)
             mob:takeDamage(10, player, xi.attackType.PHYSICAL, xi.damageType.SLASHING)
@@ -1201,6 +1201,7 @@ describe('Roguelite run', function()
             HP                  = xi.mod.HP,
             MP                  = xi.mod.MP,
             ACCURACY            = xi.mod.ACC,
+            CHR                 = xi.mod.CHR,
             RANGED_ACCURACY     = xi.mod.RACC,
             EVASION             = xi.mod.EVA,
             MAGIC_EVASION       = xi.mod.MEVA,
@@ -1265,7 +1266,7 @@ describe('Roguelite run', function()
         for job in pairs(xi.roguelite.startingWeapons) do
             player:changeJob(job)
             player:setLevel(10)
-            local lists = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+            local lists = xi.roguelite.getArmorAugments(job)
             for setLevel, amount in pairs(setLevels) do
                 for _ = 1, 30 do
                     local augments = xi.roguelite.rollAugments(player, xi.slot.BODY, setLevel)
@@ -1285,6 +1286,32 @@ describe('Roguelite run', function()
                     assert(setLevel < 45 or special >= 1, 'no special augment')
                     assert(setLevel >= 55 or not times.HASTE, 'Haste too early')
                     assert(xi.roguelite.describeAugments(augments) ~= '', 'no text')
+                end
+            end
+        end
+    end)
+
+    it('has nothing in the lists of augments that a job can never roll', function()
+        for job in pairs(xi.roguelite.startingWeapons) do
+            player:changeJob(job)
+            player:setLevel(75)
+            local lists = xi.roguelite.jobAugments[job]
+            for _, name in ipairs(lists and lists.basic or {}) do
+                assert(xi.roguelite.getAugmentRange(name, player, xi.slot.HANDS, 5), string.format('%s of job %d', name, job))
+            end
+
+            for _, name in ipairs(lists and lists.special or {}) do
+                local range = xi.roguelite.getAugmentRange(name, player, xi.slot.HANDS, 5) or xi.roguelite.getAugmentRange(name, player, xi.slot.BODY, 5)
+                assert(range, string.format('%s of job %d', name, job))
+            end
+
+            for kind, weaponLists in pairs(xi.roguelite.jobWeaponAugments[job] or {}) do
+                for _, name in ipairs(weaponLists.basic) do
+                    assert(xi.roguelite.getAugmentRange(name, player, xi.slot.MAIN, 5, kind), string.format('%s of job %d on weapon type %d', name, job, kind))
+                end
+
+                for _, name in ipairs(weaponLists.special) do
+                    assert(xi.roguelite.getAugmentRange(name, player, xi.slot.MAIN, 5, kind), string.format('%s of job %d on weapon type %d', name, job, kind))
                 end
             end
         end
@@ -1575,9 +1602,7 @@ describe('Roguelite run', function()
         for _ = 1, 40 do
             local areas = xi.roguelite.areas[xi.roguelite.roomType.OPEN]
             for number, area in ipairs(areas) do
-                if area.zone == lastZone then
-                    SetServerVariable(string.format('[Run]SeenAreas%d', xi.roguelite.roomType.OPEN), bit.lshift(1, number))
-                end
+                SetServerVariable(string.format('[Run]SeenArea%d_%d', xi.roguelite.roomType.OPEN, number), area.zone == lastZone and 1 or 0)
             end
 
             assert(xi.roguelite.start(player, companions))
@@ -1594,7 +1619,10 @@ describe('Roguelite run', function()
     end)
 
     it('meets every mini-boss before one comes back, over several runs', function()
-        SetServerVariable('[Run]SeenBosses', 0)
+        for number = 1, #xi.roguelite.bosses do
+            SetServerVariable(string.format('[Run]SeenBoss%d', number), 0)
+        end
+
         local chance              = xi.roguelite.masterChance
         xi.roguelite.masterChance = 0
         local amount = #xi.roguelite.listBosses(5, {})
@@ -1839,12 +1867,19 @@ describe('Roguelite run', function()
             return other.blocked
         end)
 
-        local barricades = 0
-        for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barricade')) do
-            barricades = barricades + (npc:getStatus() ~= xi.status.DISAPPEAR and 1 or 0) -- Not those of other tests
-        end
+        -- Every way out has a row of them
+        for number, way in ipairs(area.blocked) do
+            local inWay = 0
+            for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barrier')) do
+                local pos      = npc:getPos()
+                local distance = math.sqrt((pos.x - way[1]) ^ 2 + (pos.z - way[2]) ^ 2)
+                if npc:getStatus() ~= xi.status.DISAPPEAR and distance <= way[3] then
+                    inWay = inWay + 1
+                end
+            end
 
-        assert(barricades == #area.blocked, string.format('%d barricades', barricades))
+            assert(inWay >= 2, string.format('%d statues in way %d', inWay, number))
+        end
 
         local passage = area.blocked[2]
         local enemy   = assert(getEnemies()[1], 'no enemies')
@@ -2138,6 +2173,90 @@ describe('Roguelite run', function()
         local text = assert(readWindow(), 'no answer').armor[1].text
         assert(text == xi.roguelite.describeAugments(entry.augments), text)
         assert(entry.stats and not string.find(text, entry.stats, 1, true), text)
+    end)
+
+    it('brings the mini-boss that the player chose for a test, once', function()
+        local function readBosses()
+            local read = protocol.new_reader()
+            local bosses
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                if packet.type == protocol.packet_id then
+                    local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
+                    bosses     = text and protocol.parse(text).bosses or bosses
+                end
+            end
+
+            player.packets:clear()
+
+            return assert(bosses, 'no list')
+        end
+
+        -- Before a run
+        sendFromWindow('!run ui 1')
+        sendFromWindow('!run nextboss')
+        local bosses  = readBosses()
+        local numbers = {}
+        for _, boss in ipairs(bosses) do
+            numbers[boss.name] = boss.number
+            assert(xi.roguelite.bosses[boss.number].name == boss.name, boss.name)
+        end
+
+        assert(bosses.chosen == '' and #bosses == #xi.roguelite.bosses - 1 and not numbers['Shadow Lord'], string.format('%d bosses', #bosses))
+
+        sendFromWindow('!run nextboss 99')
+        sendFromWindow(string.format('!run nextboss %d', numbers.Apis))
+        assert(readBosses().chosen == 'Apis', 'not chosen')
+        sendFromWindow('!run nextboss 0')
+        assert(readBosses().chosen == '', 'still chosen')
+        sendFromWindow(string.format('!run nextboss %d', numbers.Zeid))
+
+        start()
+        local plans = getRun().plans
+        local rooms = {}
+        for number, plan in ipairs(plans) do
+            if plan.room.type == xi.roguelite.roomType.MINI_BOSS then
+                table.insert(rooms, number)
+            end
+        end
+
+        -- The same one was already drawn for later
+        local first, second = unpack(rooms)
+        plans[first].boss   = numbers.Titan
+        plans[second].boss  = numbers.Zeid
+
+        local function goTo(room)
+            player:setHP(player:getMaxHP())
+            getRun().room    = room - 1
+            getRun().state   = 3
+            getRun().expOwed = false
+            assert(xi.roguelite.nextRoom(player), string.format('could not go to room %d', room))
+            wait(12)
+        end
+
+        goTo(first - 1)
+        assert(plans[first].boss == numbers.Titan, 'chosen too early')
+        goTo(first)
+        assert(plans[first].boss == numbers.Zeid and plans[second].boss == numbers.Titan, 'not Zeid, or twice in a run')
+        goTo(second)
+        assert(plans[second].boss == numbers.Titan, 'chosen twice')
+    end)
+
+    it('shows no old objectives in the window on the way, and the new ones without being asked', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        assert(#assert(readWindow(), 'no answer').objectives > 0, 'no objectives')
+        kill(getEnemies())
+        wait(20)
+        readWindow()
+
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        local state = assert(readWindow(), 'nothing before leaving')
+        assert(state.room == 2 and state.state == protocol.state.TRAVEL and #state.objectives == 0, 'still the old zone')
+
+        wait(8)
+        state = assert(readWindow(), 'nothing in the next zone')
+        assert(state.state == protocol.state.FIGHT and #state.objectives > 0, 'no new objectives')
     end)
 
     it('opens the boon window from the chest', function()
@@ -2498,6 +2617,8 @@ describe('Roguelite run', function()
 
                 local zone  = GetZone(area.zone)
                 local spots = { unpack(area.spots) }
+                assert(zones[area.zone].text.ITEM_OBTAINED, string.format('%s: no message for a found item', zone:getName()))
+
                 for _, spot in ipairs(area.wilds or {}) do
                     table.insert(spots, spot)
                 end

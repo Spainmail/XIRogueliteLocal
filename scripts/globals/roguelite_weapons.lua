@@ -949,24 +949,23 @@ xi.roguelite.getJugWorth = function(member, itemId)
     return jug and math.min(member:getMainLvl(), jug.petMaxLevel) * 100 + jug.level or 0
 end
 
--- One whose pet still grows with its owner
+-- The newest one for this level, as long as its pet still grows with its owner
 ---@param member CBaseEntity
 ---@param known table[]
 ---@param family xi.mobFamily? Only jugs for pets of this family
 local function rollJug(member, known, family)
-    local usable = {}
+    local growing = {}
     for _, jug in ipairs(xi.job_utils.beastmaster.jugs) do
         if
             jug.petMaxLevel >= member:getMainLvl() and
             jug.item ~= xi.item.JUG_OF_CARROT_BROTH and -- Everyone starts with it
-            (not family or jugFamilies[jug.item] == family) and
-            member:canEquipItem(jug.item, true)
+            (not family or jugFamilies[jug.item] == family)
         then
-            table.insert(usable, jug.item)
+            table.insert(growing, jug.item)
         end
     end
 
-    local jug = xi.roguelite.getJug(pickItem(usable, known, true))
+    local jug = xi.roguelite.getJug(pickItem(getNewest(member, growing), known, true))
     if not jug then
         return nil
     end
@@ -997,7 +996,8 @@ xi.roguelite.rollFamilyJug = function(members, known, family)
     end
 end
 
--- Ammunition for the weapon that this member holds, or a jug for a beastmaster, as long as there is a new one
+-- The newest ammunition for this level and the weapon that this member holds, or a jug for a beastmaster. Nothing if the
+-- party has it.
 ---@param member CBaseEntity
 ---@param known table[] What the party has, and what is in the chests
 ---@return table? entry For run.found
@@ -1007,14 +1007,7 @@ xi.roguelite.rollAmmunition = function(member, known)
     end
 
     local lists  = xi.roguelite.ammunition[xi.roguelite.getHeldType(member, xi.slot.RANGED)]
-    local usable = {}
-    for _, itemId in ipairs(lists and lists.special or {}) do
-        if member:canEquipItem(itemId, true) then
-            table.insert(usable, itemId)
-        end
-    end
-
-    local itemId = pickItem(usable, known, true)
+    local itemId = pickItem(getNewest(member, lists and lists.special or {}), known, true)
     if not itemId then
         return nil
     end

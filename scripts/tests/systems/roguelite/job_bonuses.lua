@@ -505,7 +505,7 @@ describe('Roguelite job bonuses', function()
             local job, trait = unpack(case)
             local ranks      = {}
             for line in io.lines('launcher/trait_ranks.txt') do
-                local base, id = string.match(line, '^(%d+) %d+ (%d+)$')
+                local base, id = string.match(line, '^(%d+) %d+ (%d+)\r?$')
                 if tonumber(base) == trait then
                     table.insert(ranks, tonumber(id))
                 end

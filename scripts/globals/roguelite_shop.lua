@@ -445,7 +445,7 @@ end
 xi.roguelite.dropFood = function(player)
     local itemId = foods[math.randomInt(1, #foods)]
     if giveSupply(player, itemId) then
-        player:printToPlayer(string.format('The enemy had %s. It is in your bag.', xi.roguelite.colorItem(xi.roguelite.getItemName(itemId))), xi.msg.channel.SYSTEM_3)
+        player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, itemId)
     end
 end
 
@@ -467,6 +467,39 @@ end
 -----------------------------------
 -- Shopkeepers
 -----------------------------------
+
+-- Jugs and ammunition go by the level, so they are chosen again once everyone has the EXP of the room
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.stockAmmunition = function(player, run)
+    if not run.shop or run.shop.visit ~= run.visit then
+        return
+    end
+
+    local stock = {}
+    local known = { unpack(run.found) }
+    for _, chest in ipairs(run.gearChests) do
+        for _, entry in ipairs(chest.visit == run.visit and not chest.taken and chest.pieces or {}) do
+            table.insert(known, entry)
+        end
+    end
+
+    for _, entry in ipairs(run.shop.stock) do
+        if entry.slot ~= xi.slot.AMMO then
+            table.insert(stock, entry)
+        end
+    end
+
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        local entry = xi.roguelite.rollAmmunition(member, known)
+        if entry then
+            table.insert(stock, entry)
+            table.insert(known, entry)
+        end
+    end
+
+    run.shop.stock = stock
+end
 
 -- The stock is new after every room
 ---@param player CBaseEntity
@@ -492,15 +525,8 @@ xi.roguelite.stockShop = function(player, run, known)
         end
     end
 
-    for _, member in ipairs(members) do
-        local entry = xi.roguelite.rollAmmunition(member, known)
-        if entry then
-            table.insert(stock, entry)
-            table.insert(known, entry)
-        end
-    end
-
     run.shop = { visit = run.visit, stock = stock }
+    xi.roguelite.stockAmmunition(player, run)
 end
 
 ---@param player CBaseEntity

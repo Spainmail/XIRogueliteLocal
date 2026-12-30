@@ -23,6 +23,7 @@ local window = {
     finished    = nil,      -- The results that were closed. The server needs a moment to take them away.
     asked       = 0,        -- When that was
     shop        = nil,      -- What a shopkeeper offers, while the player looks at it
+    bosses      = nil,      -- The mini-bosses to choose from, while the player looks at them
     list        = 1,        -- Which of the lists of the shop is open
     page        = 1,        -- Of that list
     good        = nil,      -- The one that was clicked, by its place in the list
@@ -333,9 +334,9 @@ end
 
 --[[
 * What the mouse is on, in the manner of the item window of the game. bonuses are the augments, or nil. note is one
-* more line, or nil.
+* more line, or nil. level is the one of the server, which has a lower one for some jugs than the files of the game.
 --]]
-local function render_item(items, item_id, name, label, bonuses, note)
+local function render_item(items, item_id, name, label, bonuses, note, level)
     local item  = items.get_text(item_id);
     local icon  = items.get_icon(item_id);
     local width = get_width(34);
@@ -365,8 +366,9 @@ local function render_item(items, item_id, name, label, bonuses, note)
     end
     if (item ~= nil) then
         wrapped_text(colors.text, item.text, width);
-        if (item.level > 0) then
-            wrapped_text(colors.text, ('Lv.%d %s'):format(item.level, item.jobs), width);
+        level = level or item.level;
+        if (level > 0) then
+            wrapped_text(colors.text, ('Lv.%d %s'):format(level, item.jobs), width);
         end
     end
     for bonus in (bonuses or ''):gmatch('[^,]+') do
@@ -434,7 +436,7 @@ local function render_gear(state, width, items, send, now)
             local y = top + math.floor((number - 1) / columns) * cell;
             local _, is_hovered = render_cell(('##piece%d'):format(number), x, y, cell, items.get_icon(piece.item), slots[piece.slot], colors.text, false);
             if (is_hovered) then
-                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text, piece.note);
+                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text, piece.note, piece.level);
             end
         end
         imgui.SetCursorScreenPos({ left, top });
@@ -466,7 +468,7 @@ local function render_grid(state, companion, cell, items)
         end
         if (is_hovered and worn ~= nil) then
             local piece = state.armor[worn.found];
-            render_item(items, worn.item, worn.name, label, piece ~= nil and piece.text or nil, piece ~= nil and piece.note or nil);
+            render_item(items, worn.item, worn.name, label, piece ~= nil and piece.text or nil, piece ~= nil and piece.note or nil, worn.level);
         end
     end
 
@@ -519,7 +521,7 @@ local function render_choices(state, companion, width, items, send, now)
                 send(('!run wear %d %d %d'):format(companion.id, index, window.slot));
             end
             if (hovered) then
-                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text, piece.note);
+                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text, piece.note, piece.level);
             end
         end
     end
@@ -575,7 +577,7 @@ local function render_bag(state, player, width, items, now)
             end
             if (hovered) then
                 local found = state.armor[piece.found] or {};
-                render_item(items, piece.item, piece.name, slots[window.slot], found.text, found.note);
+                render_item(items, piece.item, piece.name, slots[window.slot], found.text, found.note, piece.level);
             end
         end
     end
@@ -932,7 +934,7 @@ local function render_goods(shop, list, width, items, send, now)
         right_text((list.is_sale or good.price <= shop.gil) and colors.title or colors.warning, ('%d gil'):format(good.price), width - 8);
         imgui.SetCursorScreenPos({ after_x, after_y });
         if (is_hovered) then
-            render_item(items, good.item, good.name, slots[good.slot], good.text, good.note);
+            render_item(items, good.item, good.name, slots[good.slot], good.text, good.note, good.level);
         end
     end
     imgui.Dummy({ width, 1 });
@@ -959,6 +961,63 @@ local function render_goods(shop, list, width, items, send, now)
         window.waiting = now + 1;
         send(('!run shop %d %d %d'):format(window.list, window.good, shop.number));
     end
+end
+
+-- Three buttons on a line, for the mini-bosses or for the masters
+local function render_bosses(is_master, each, send, now)
+    local count = 0;
+    for _, boss in ipairs(window.bosses) do
+        if ((boss.job ~= '') == is_master) then
+            if (count % 3 ~= 0) then
+                imgui.SameLine(0, 6);
+            end
+            count = count + 1;
+
+            local label = is_master and ('%s (%s)'):format(boss.name, boss.job) or boss.name;
+            imgui.PushStyleColor(ImGuiCol_Button, boss.name == window.bosses.chosen and colors.chosen or colors.button);
+            if (button(('%s##boss%d'):format(label, boss.number), { each, 0 }, now)) then
+                window.waiting = now + 1;
+                send(('!run nextboss %d'):format(boss.number));
+            end
+            imgui.PopStyleColor(1);
+        end
+    end
+end
+
+--[[
+* For testing: which mini-boss comes next. Opens with "/roguelite nextboss".
+--]]
+local function render_bosses_window(send, now)
+    if (window.bosses == nil) then
+        return;
+    end
+
+    center_next();
+    if (imgui.Begin('Next mini-boss', { true }, flags)) then
+        draw_panel();
+
+        local each      = get_width(25);
+        local width     = each * 3 + 12;
+        local is_random = window.bosses.chosen == '';
+        imgui.TextColored(colors.title, 'Next mini-boss');
+        right_text(colors.text, is_random and 'Random' or window.bosses.chosen, width);
+        render_bosses(false, each, send, now);
+        heading('Support job masters', width);
+        render_bosses(true, each, send, now);
+        imgui.Dummy({ width, 2 });
+        wrapped_text(colors.dim, 'Counts once, for the next mini-boss zone you travel to.', width);
+
+        imgui.BeginDisabled(is_random);
+        if (button('Random##bosses', { width, 0 }, now)) then
+            window.waiting = now + 1;
+            send('!run nextboss 0');
+        end
+        imgui.EndDisabled();
+        if (imgui.Button('Close##bosses', { width, 0 })) then
+            window.bosses = nil;
+        end
+    end
+    imgui.End();
 end
 
 --[[
@@ -1182,6 +1241,7 @@ function window.render(state, send, items, now)
         render_boon_windows(state, send, now);
         render_equipment_window(state, items, send, now);
         render_shop_window(items, send, now);
+        render_bosses_window(send, now);
     end
 
     imgui.PopStyleColor(4);

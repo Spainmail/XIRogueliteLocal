@@ -9,6 +9,7 @@ require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_learning')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_bosses')
+require('scripts/globals/roguelite_masters')
 require('scripts/globals/roguelite_chests')
 require('scripts/globals/roguelite_shop')
 require('scripts/globals/roguelite_ui')
@@ -63,7 +64,6 @@ local resultsTicks     = 6 -- Until the results open as a menu, for a game witho
 local maxTP            = 3000
 local longestName      = 15
 local longestFullName  = 23 -- The game has room for more letters than its packets
-local supportMaxLevel  = 37 -- Half of 75. The server keeps a support job at half the level of the main job
 
 -- Enemies are in the first group, or in one of the groups that are an objective
 xi.roguelite.group =
@@ -164,11 +164,13 @@ local function pickArea(type, used)
 end
 
 -- Decides everything random about where the run goes, so that it can be told in advance
-local function planRooms()
-    local types  = xi.roguelite.roomType
-    local plans  = {}
-    local used   = {} -- Areas and types of earlier rooms
-    local bosses = {}
+local function planRooms(player)
+    local types    = xi.roguelite.roomType
+    local plans    = {}
+    local used     = {} -- Areas and types of earlier rooms
+    local bosses   = {}
+    local upgrades = player:getRogueliteUpgrades()
+    local jobs     = player:getRogueliteJobs()
 
     for number, room in ipairs(xi.roguelite.rooms) do
         local plan = { room = room, area = pickArea(room.type, used) }
@@ -182,7 +184,16 @@ local function planRooms()
         end
 
         if room.type == types.MINI_BOSS or room.type == types.BOSS then
-            local choices     = xi.roguelite.listBosses(number, bosses)
+            local choices = xi.roguelite.listBosses(number, bosses)
+            local masters = xi.roguelite.listMasters(upgrades, jobs, bosses)
+            if
+                room.type == types.MINI_BOSS and
+                #masters > 0 and
+                math.randomInt(1, 100) <= xi.roguelite.masterChance
+            then
+                choices = masters
+            end
+
             plan.boss         = choices[math.randomInt(1, #choices)]
             bosses[plan.boss] = true
         end
@@ -792,8 +803,12 @@ end
 
 -- Forgets the run, and takes back what it gave
 local function closeRun(player)
+    local run = xi.roguelite.runs[player:getID()]
     for _, member in ipairs(getMembers(player)) do
         xi.roguelite.takeKit(member)
+        if run then
+            xi.roguelite.returnSupportJob(member, run)
+        end
     end
 
     xi.roguelite.runs[player:getID()]   = nil
@@ -1093,14 +1108,7 @@ end
 -- Purchased merit upgrades, and those from chests. A zone change makes everyone anew, so nothing has to be taken away again.
 local function prepareMember(member, run)
     member:setLocalVar(preparedVar, 1)
-
-    -- Support jobs have no levels of their own in a run
-    if
-        member:getSubJob() ~= xi.job.NONE and
-        member:getJobLevel(member:getSubJob()) < supportMaxLevel
-    then
-        member:setsLevel(supportMaxLevel)
-    end
+    xi.roguelite.prepareSupportJob(member, run)
 
     -- A new entity has no bonuses yet. The kit depends on Dual Wield.
     run.jobBonuses[member:getID()] = nil
@@ -1154,6 +1162,7 @@ end
 
 local function clearRoom(player, run)
     local room = run.plans[run.room].room
+    local boss = xi.roguelite.bosses[run.plans[run.room].boss]
 
     run.state   = state.CLEARED
     run.cleared = run.cleared + 1
@@ -1179,6 +1188,10 @@ local function clearRoom(player, run)
     end
 
     player:printToPlayer(string.format('Zone %d of %d is completed! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
+
+    if boss and boss.master then
+        xi.roguelite.winSupportJob(player, boss)
+    end
 end
 
 -----------------------------------
@@ -1636,7 +1649,8 @@ local function payExp(player, run)
 
     -- Nothing opens by itself, because players are still pressing buttons from the fight
     local isLast  = run.room >= #run.plans
-    local spots   = getSpots(player, isLast and 3 or 5)
+    local boss    = xi.roguelite.bosses[run.plans[run.room].boss]
+    local spots   = getSpots(player, isLast and 3 or boss and boss.master and 6 or 5)
     local hasGear = not isLast and placeGearChest(player, run, spots[3], xi.roguelite.armorPerChest, xi.roguelite.accessoriesPerChest, xi.roguelite.weaponsPerChest)
     run.roomChest = placeChest(player, run, xi.roguelite.chestOdds[run.plans[run.room].room.type], spots[1])
     if run.extraOption == run.visit then
@@ -1679,6 +1693,19 @@ local function payExp(player, run)
             xi.roguelite.openSmith(playerArg, visit, npc)
         end,
     }, spots[5])
+
+    if boss and boss.master then
+        placeNpc(player,
+        {
+            name       = 'Run_Master',
+            packetName = boss.name,
+            look       = boss.look,
+            onTrigger  = function(playerArg, npc)
+                xi.roguelite.openMaster(playerArg, visit, npc)
+            end,
+        }, spots[6])
+        player:printToPlayer(string.format('%s can teach %s to one of you, as a support job for this run.', boss.name, boss.jobName), xi.msg.channel.SYSTEM_3)
+    end
 
     player:printToPlayer(string.format('A gear seller and a gear smith are here too. You have %d gil, and it is lost after the run.', player:getGil()), xi.msg.channel.SYSTEM_3)
 end
@@ -1862,13 +1889,14 @@ local function tick(player, visit)
 
     checkBlocked(player, run, left)
 
-    -- Maat can't be defeated, he stops the fight
+    -- Maat and the masters can't be defeated, they stop the fight
     local boss = left[group.MAIN] and left[group.MAIN][1]
     if boss and run.givesUp and boss:getHPP() <= run.givesUp then
         left[group.MAIN] = nil
         run.kills        = run.kills + 1
         payPoints(player, run, xi.roguelite.pointsPerKill)
-        player:printToPlayer('Maat : That\'s enough! You\'ve grown strong.', xi.msg.channel.SYSTEM_3)
+        local master = xi.roguelite.bosses[run.plans[run.room].boss]
+        player:printToPlayer(string.format('%s : %s', master.name, master.farewell), xi.msg.channel.SYSTEM_3)
         DespawnMob(boss:getID(), player:getInstance())
     end
 
@@ -1947,40 +1975,41 @@ xi.roguelite.start = function(player, companions)
     local pos = player:getPos()
     local run =
     {
-        room       = 1,
-        state      = state.TRAVEL,
-        plans      = planRooms(),
-        companions = {},
-        objectives = {},
-        upgrades   = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one
-        bonuses    = player:getRogueliteBonuses(), -- Of all jobs
-        skills     = player:getRogueliteSkills(),
-        abilities  = player:getRogueliteAbilities(),
-        longNames  = {}, -- Of enemies, by target id
-        jobBonuses = {}, -- What each member has of them right now, by character id
-        reraise    = player:useRogueliteUpgrade('reraise'),
+        room        = 1,
+        state       = state.TRAVEL,
+        plans       = planRooms(player),
+        companions  = {},
+        supportJobs = {}, -- From masters, by character id. before is the one that comes back after the run
+        objectives  = {},
+        upgrades    = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one
+        bonuses     = player:getRogueliteBonuses(), -- Of all jobs
+        skills      = player:getRogueliteSkills(),
+        abilities   = player:getRogueliteAbilities(),
+        longNames   = {}, -- Of enemies, by target id
+        jobBonuses  = {}, -- What each member has of them right now, by character id
+        reraise     = player:useRogueliteUpgrade('reraise'),
 
-        earlyChest = player:useRogueliteUpgrade('early_chest'),
-        copies     = {}, -- Of the upgrades from chests, by id
-        chests     = {},
-        gilPart    = 0, -- Less than one gil, see roguelite_shop.lua
-        kits       = {}, -- Who has their starting gear, by character id
-        gearChests = {},
-        found      = {}, -- Gear for the whole party, see roguelite_gear.lua
-        worn       = {}, -- Which of it they wear, by character id and slot
-        ticks      = 0,
-        firstRun   = player:getRogueliteMerits() == nil,
-        points     = 0,
-        merits     = 0,
-        kills      = 0,
-        cleared    = 0, -- Rooms
-        started    = GetSystemTime(),
-        expOwed    = false,
-        visit      = 0,
-        arriving   = 0,
-        down       = false,
-        canReraise = false,
-        back       = { x = pos.x, y = pos.y, z = pos.z, rot = pos.rot, zone = player:getZoneID() },
+        earlyChest  = player:useRogueliteUpgrade('early_chest'),
+        copies      = {}, -- Of the upgrades from chests, by id
+        chests      = {},
+        gilPart     = 0, -- Less than one gil, see roguelite_shop.lua
+        kits        = {}, -- Who has their starting gear, by character id
+        gearChests  = {},
+        found       = {}, -- Gear for the whole party, see roguelite_gear.lua
+        worn        = {}, -- Which of it they wear, by character id and slot
+        ticks       = 0,
+        firstRun    = player:getRogueliteMerits() == nil,
+        points      = 0,
+        merits      = 0,
+        kills       = 0,
+        cleared     = 0, -- Rooms
+        started     = GetSystemTime(),
+        expOwed     = false,
+        visit       = 0,
+        arriving    = 0,
+        down        = false,
+        canReraise  = false,
+        back        = { x = pos.x, y = pos.y, z = pos.z, rot = pos.rot, zone = player:getZoneID() },
     }
 
     for _, companion in ipairs(companions) do

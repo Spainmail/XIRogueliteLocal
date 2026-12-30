@@ -16794,6 +16794,32 @@ auto CLuaBaseEntity::getRogueliteUpgrades() const -> sol::table
 }
 
 /************************************************************************
+ *  Function: getRogueliteJobs()
+ *  Purpose : Returns the jobs that the account can play, which are the starting jobs and those that were bought
+ *  Example : local isUnlocked = player:getRogueliteJobs()[xi.job.DRK]
+ *  Notes   :
+ ************************************************************************/
+
+auto CLuaBaseEntity::getRogueliteJobs() const -> sol::table
+{
+    auto jobs = lua.create_table();
+
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return jobs;
+    }
+
+    for (const auto job : rogueliteutils::GetJobs(PChar))
+    {
+        jobs[std::to_underlying(job)] = true;
+    }
+
+    return jobs;
+}
+
+/************************************************************************
  *  Function: getRogueliteBonuses()
  *  Purpose : Returns the purchased level bonuses of all jobs, with what they do from data/roguelite/jobs
  *  Example : for _, bonus in ipairs(player:getRogueliteBonuses()) do
@@ -22141,6 +22167,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("addRogueliteMerits", CLuaBaseEntity::addRogueliteMerits);
     SOL_REGISTER("getRogueliteMerits", CLuaBaseEntity::getRogueliteMerits);
     SOL_REGISTER("getRogueliteUpgrades", CLuaBaseEntity::getRogueliteUpgrades);
+    SOL_REGISTER("getRogueliteJobs", CLuaBaseEntity::getRogueliteJobs);
     SOL_REGISTER("getRogueliteBonuses", CLuaBaseEntity::getRogueliteBonuses);
     SOL_REGISTER("getRogueliteSkills", CLuaBaseEntity::getRogueliteSkills);
     SOL_REGISTER("getRogueliteAbilities", CLuaBaseEntity::getRogueliteAbilities);

@@ -3630,6 +3630,12 @@ end
 function CBaseEntity:getRogueliteBonuses()
 end
 
+---The starting jobs, and those that were bought.
+---@nodiscard
+---@return table<xi.job, boolean>
+function CBaseEntity:getRogueliteJobs()
+end
+
 ---@class TRogueliteSkill
 ---@field job xi.job
 ---@field name string

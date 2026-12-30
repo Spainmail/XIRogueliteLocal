@@ -30,8 +30,10 @@ local longestEffects =
     [xi.effect.PETRIFICATION ] = 8,
     [xi.effect.PLAGUE        ] = 30,
     [xi.effect.POISON        ] = 30,
+    [xi.effect.SILENCE       ] = 20,
     [xi.effect.SLEEP_I       ] = 15,
     [xi.effect.SLOW          ] = 45,
+    [xi.effect.STUN          ] = 5,
     [xi.effect.WARCRY        ] = 45,
 }
 
@@ -426,6 +428,26 @@ local function setupLastLord(mob)
 end
 
 -----------------------------------
+-- Masters
+-----------------------------------
+
+local givesUpAt   = 20 -- Of Maat too, HP in percent
+local prisheCures = 40 -- After Hundred Fists, or else a cure could keep it away
+
+-- They use the two-hour ability of their job once, at around half HP
+local function setupMaster(ability)
+    return function(mob)
+        xi.mix.jobSpecial.config(mob, { specials = { { id = ability, hpp = math.randomInt(45, 60) } } })
+    end
+end
+
+local function chooseFrom(moves)
+    return function()
+        return moves[math.randomInt(1, #moves)]
+    end
+end
+
+-----------------------------------
 -- The list
 -----------------------------------
 
@@ -434,6 +456,9 @@ end
 -- room gives its enemies. Magic doesn't go by it, so setup can add to MATT, but never set it.
 -- Functions other than setup are bound to the zone and the template, so they can't depend on the run.
 -- versions replaces enemies: the one of the arena, or else a random one.
+-- givesUp is the HP in percent at which a boss stops the fight. HP comes on top for it.
+-- master is the job that a boss teaches, see roguelite_masters.lua. These are drawn on their own, and can wait in any
+-- room with a mini-boss. look is that of the template, for the character who stays after the fight.
 -- nextForm takes the place of a boss that fell, and attacks at once.
 ---@type table[]
 xi.roguelite.bosses =
@@ -445,11 +470,12 @@ xi.roguelite.bosses =
     makeAvatar('Ramuh',     xi.zone.CLOISTER_OF_STORMS,  'Ramuh_Prime_TSTBL',     xi.element.THUNDER, xi.mobSkill.JUDGMENT_BOLT_1, xi.mod.LTNG_ABSORB),
     makeAvatar('Leviathan', xi.zone.CLOISTER_OF_TIDES,   'Leviathan_Prime_TSTBW', xi.element.WATER,   xi.mobSkill.TIDAL_WAVE_1,    xi.mod.WATER_ABSORB),
 
-    -- He can't be defeated, and stops the fight at givesUp percent HP. enemies depend on the player's job.
+    -- He can't be defeated, and stops the fight. enemies depend on the player's job.
     {
-        name    = 'Maat',
-        text    = 'Defeat Maat',
-        givesUp = 20,
+        name     = 'Maat',
+        text     = 'Defeat Maat',
+        farewell = 'That\'s enough! You\'ve grown strong.',
+        givesUp  = givesUpAt,
     },
 
     {
@@ -530,18 +556,6 @@ xi.roguelite.bosses =
         },
     },
 
-    -- Without the copies of himself. On retail the fight ends at 15% HP.
-    {
-        name  = 'Gessho',
-        text  = 'Defeat Gessho',
-        rooms = { 5 },
-
-        enemies =
-        {
-            { zone = xi.zone.TALACCA_COVE, template = 'Gessho', damage = 140 },
-        },
-    },
-
     -- BCNM Creeping Doom
     {
         name  = 'Bitoso',
@@ -606,6 +620,134 @@ xi.roguelite.bosses =
         enemies =
         {
             { zone = xi.zone.BEARCLAW_PINNACLE, template = 'Apis', setup = setupApis },
+        },
+    },
+
+    -- Mission 9-2 of Bastok, only his first half
+    {
+        name     = 'Zeid',
+        text     = 'Defeat Zeid',
+        farewell = 'Enough. You know what the darkness is for.',
+        givesUp  = givesUpAt,
+        master   = xi.job.DRK,
+        jobName  = 'Dark Knight',
+        look     = 771,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.THRONE_ROOM,
+                template = 'Zeid',
+                damage   = 88,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.BLOOD_WEAPON_1),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.POWER_SLASH, xi.mobSkill.FREEZE_BITE, xi.mobSkill.ABYSSAL_DRAIN, xi.mobSkill.ABYSSAL_STRIKE }),
+            },
+        },
+    },
+
+    -- An ally on retail. Invincible would only make a party without mages wait.
+    {
+        name     = 'Trion',
+        text     = 'Defeat Trion',
+        farewell = 'Well fought! San d\'Oria could use a knight like you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.PLD,
+        jobName  = 'Paladin',
+        look     = 774,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.STELLAR_FULCRUM,
+                template = 'Trion',
+                damage   = 200,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.TRION_RED_LOTUS_BLADE, xi.mobSkill.TRION_FLAT_BLADE, xi.mobSkill.TRION_SAVAGE_BLADE, xi.mobSkill.ROYAL_BASH }),
+            },
+        },
+    },
+
+    -- The Warrior's Path, without his bow and his friends
+    {
+        name     = 'Tenzen',
+        text     = 'Defeat Tenzen',
+        farewell = 'Splendid! There is no doubt in your blade.',
+        givesUp  = givesUpAt,
+        master   = xi.job.SAM,
+        jobName  = 'Samurai',
+        look     = 1182,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.SEALIONS_DEN,
+                template = 'Tenzen',
+                damage   = 118,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.MEIKYO_SHISUI_1)(mob) -- Three moves in a row
+                    mob:setAnimationSub(4) -- With his sword drawn
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.AMATSU_YUKIARASHI, xi.mobSkill.AMATSU_TSUKIOBORO, xi.mobSkill.AMATSU_HANAIKUSA }),
+            },
+        },
+    },
+
+    -- An ally on retail
+    {
+        name     = 'Prishe',
+        text     = 'Defeat Prishe',
+        farewell = 'Not bad! You can really throw a punch.',
+        givesUp  = givesUpAt,
+        master   = xi.job.MNK,
+        jobName  = 'Monk',
+        look     = 1207,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.STELLAR_FULCRUM,
+                template = 'Prishe',
+                damage   = 145,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.HUNDRED_FISTS_1)(mob)
+                    mob:setMobFlags(155) -- Those of the other masters. Hers are of an ally.
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 25)
+                end,
+
+                onMobSpellChoose = function(mob)
+                    if mob:getHPP() > prisheCures then
+                        return xi.magic.spell.BANISH
+                    end
+
+                    return xi.magic.spell.CURE_II
+                end,
+
+                -- Without the dropkick, which only takes shields away
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.AURORAL_UPPERCUT_1, xi.mobSkill.COMBO_MAAT, xi.mobSkill.BACKHAND_BLOW_MAAT, xi.mobSkill.HOWLING_FIST_MAAT }),
+            },
+        },
+    },
+
+    -- Without the copies of himself. Mijin Gakure would end the fight.
+    {
+        name     = 'Gessho',
+        text     = 'Defeat Gessho',
+        farewell = 'You are quick. I have seen enough.',
+        givesUp  = givesUpAt,
+        master   = xi.job.NIN,
+        jobName  = 'Ninja',
+        look     = 1083,
+
+        enemies =
+        {
+            { zone = xi.zone.TALACCA_COVE, template = 'Gessho', damage = 150 },
         },
     },
 
@@ -685,6 +827,7 @@ xi.roguelite.listBosses = function(room, taken)
     for number, boss in ipairs(xi.roguelite.bosses) do
         if
             not taken[number] and
+            not boss.master and
             (boss.rooms and utils.contains(room, boss.rooms) or not boss.rooms and not isLast)
         then
             table.insert(numbers, number)
@@ -711,10 +854,6 @@ local function getMaat(player)
         zone     = maat.zone,
         template = maat.template,
         name     = 'Maat',
-
-        setup = function(mob)
-            mob:setUnkillable(true)
-        end,
     }
 end
 
@@ -724,7 +863,7 @@ end
 ---@param zoneId xi.zone
 ---@return table[]
 xi.roguelite.listBossEnemies = function(player, boss, zoneId)
-    if boss.givesUp then
+    if boss.name == 'Maat' then
         return { getMaat(player) }
     end
 
@@ -762,7 +901,11 @@ xi.roguelite.prepareBoss = function(mob, boss, kind, hp)
         kind.setup(mob)
     end
 
-    if not boss.element and not boss.givesUp then
+    if boss.givesUp then
+        mob:setUnkillable(true)
+    end
+
+    if not boss.element then
         limitEffects(mob)
     end
 end

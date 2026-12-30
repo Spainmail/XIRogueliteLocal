@@ -133,6 +133,27 @@ end
 -- Planning
 -----------------------------------
 
+-- The zone where the last room of this type was, by type. It outlives a server restart.
+local lastZoneVar = '[Run]LastZone%d'
+
+-- Not the same one as in the last run
+local function pickArea(type)
+    local lastZone = GetServerVariable(string.format(lastZoneVar, type))
+    local areas    = {}
+    for _, area in ipairs(xi.roguelite.areas[type]) do
+        if area.zone ~= lastZone then
+            table.insert(areas, area)
+        end
+    end
+
+    -- There is only one
+    if #areas == 0 then
+        areas = xi.roguelite.areas[type]
+    end
+
+    return areas[math.randomInt(1, #areas)]
+end
+
 -- Decides everything random about where the run goes, so that it can be told in advance
 local function planRooms()
     local types      = xi.roguelite.roomType
@@ -140,20 +161,19 @@ local function planRooms()
     local plans      = {}
 
     for _, room in ipairs(xi.roguelite.rooms) do
-        local areas = xi.roguelite.areas[room.type]
-        local plan  = { room = room }
+        local plan = { room = room }
 
         if room.type == types.SMALL then
             plan.area  = table.remove(smallAreas, math.randomInt(1, #smallAreas))
             plan.start = plan.area.start
         elseif room.type == types.OPEN then
-            plan.area = areas[math.randomInt(1, #areas)]
+            plan.area = pickArea(room.type)
 
             local entrances = { unpack(plan.area.entrances) }
             plan.start     = table.remove(entrances, math.randomInt(1, #entrances)).start
             plan.objective = table.remove(entrances, math.randomInt(1, #entrances)).objective
         else
-            plan.area  = areas[math.randomInt(1, #areas)]
+            plan.area  = pickArea(room.type)
             plan.start = plan.area.start
             plan.boss  = math.randomInt(0, #xi.roguelite.avatars) -- 0 is Maat
         end
@@ -2116,6 +2136,10 @@ xi.roguelite.onGameIn = function(player, zoning)
         end)
 
         return
+    end
+
+    if plan.room.type ~= xi.roguelite.roomType.SMALL then
+        SetServerVariable(string.format(lastZoneVar, plan.room.type), plan.area.zone)
     end
 
     run.visit    = run.visit + 1

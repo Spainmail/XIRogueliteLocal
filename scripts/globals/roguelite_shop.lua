@@ -445,7 +445,7 @@ end
 xi.roguelite.dropFood = function(player)
     local itemId = foods[math.randomInt(1, #foods)]
     if giveSupply(player, itemId) then
-        player:printToPlayer(string.format('The enemy had %s. It is in your bag.', xi.roguelite.colorItem(xi.roguelite.getItemName(itemId))), xi.msg.channel.SYSTEM_3)
+        player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, itemId)
     end
 end
 

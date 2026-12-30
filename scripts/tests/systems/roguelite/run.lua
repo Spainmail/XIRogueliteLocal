@@ -153,7 +153,7 @@ describe('Roguelite run', function()
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
         xi.roguelite.bonusObjectives = {} -- Only where a test is about them
-        plateau.enemies              = 30 -- A zone only has 512 ids for enemies, and tests don't free them
+        plateau.enemies              = 12 -- A zone only has 512 ids for enemies, and tests don't free them
     end)
 
     after_each(function()
@@ -1037,7 +1037,7 @@ describe('Roguelite run', function()
     it('never leaves a treasure casket', function()
         local casket = stub('xi.caskets.spawnCasket')
         goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
-        assert(#getEnemies() > 30, string.format('only %d enemies', #getEnemies()))
+        assert(#getEnemies() > 12, string.format('only %d enemies', #getEnemies()))
         for _, mob in ipairs(getEnemies()) do
             mob:setHP(1)
             mob:takeDamage(10, player, xi.attackType.PHYSICAL, xi.damageType.SLASHING)
@@ -1575,9 +1575,7 @@ describe('Roguelite run', function()
         for _ = 1, 40 do
             local areas = xi.roguelite.areas[xi.roguelite.roomType.OPEN]
             for number, area in ipairs(areas) do
-                if area.zone == lastZone then
-                    SetServerVariable(string.format('[Run]SeenAreas%d', xi.roguelite.roomType.OPEN), bit.lshift(1, number))
-                end
+                SetServerVariable(string.format('[Run]SeenArea%d_%d', xi.roguelite.roomType.OPEN, number), area.zone == lastZone and 1 or 0)
             end
 
             assert(xi.roguelite.start(player, companions))
@@ -1594,7 +1592,10 @@ describe('Roguelite run', function()
     end)
 
     it('meets every mini-boss before one comes back, over several runs', function()
-        SetServerVariable('[Run]SeenBosses', 0)
+        for number = 1, #xi.roguelite.bosses do
+            SetServerVariable(string.format('[Run]SeenBoss%d', number), 0)
+        end
+
         local chance              = xi.roguelite.masterChance
         xi.roguelite.masterChance = 0
         local amount = #xi.roguelite.listBosses(5, {})
@@ -1839,12 +1840,19 @@ describe('Roguelite run', function()
             return other.blocked
         end)
 
-        local barricades = 0
-        for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barricade')) do
-            barricades = barricades + (npc:getStatus() ~= xi.status.DISAPPEAR and 1 or 0) -- Not those of other tests
-        end
+        -- Every way out has a row of them
+        for number, way in ipairs(area.blocked) do
+            local inWay = 0
+            for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barrier')) do
+                local pos      = npc:getPos()
+                local distance = math.sqrt((pos.x - way[1]) ^ 2 + (pos.z - way[2]) ^ 2)
+                if npc:getStatus() ~= xi.status.DISAPPEAR and distance <= way[3] then
+                    inWay = inWay + 1
+                end
+            end
 
-        assert(barricades == #area.blocked, string.format('%d barricades', barricades))
+            assert(inWay >= 2, string.format('%d statues in way %d', inWay, number))
+        end
 
         local passage = area.blocked[2]
         local enemy   = assert(getEnemies()[1], 'no enemies')
@@ -2582,6 +2590,8 @@ describe('Roguelite run', function()
 
                 local zone  = GetZone(area.zone)
                 local spots = { unpack(area.spots) }
+                assert(zones[area.zone].text.ITEM_OBTAINED, string.format('%s: no message for a found item', zone:getName()))
+
                 for _, spot in ipairs(area.wilds or {}) do
                     table.insert(spots, spot)
                 end

@@ -166,7 +166,14 @@ namespace Roguelite
             public bool Plugin, On, Installed, Needed;
             public Entry Catalog;
         }
-        public class Entry { public string id, name, author, license, description, homepage, version, url, sha256; public bool plugin; }
+        public class Entry
+        {
+            public string id, name, author, license, description, homepage, version, url, sha256; public bool plugin;
+            /// <summary>What the add-on needs beside its own download: folder in the add-on -> zip.</summary>
+            public Dictionary<string, string> parts;
+            /// <summary>A setting it starts with: file in the add-on, what to look for, what to put there.</summary>
+            public string[] change;
+        }
 
         static List<Entry> catalog;
         public static List<Entry> Catalog => catalog ?? (catalog = Json.Read<List<Entry>>(App.Resource("catalog.json")));
@@ -225,6 +232,37 @@ namespace Roguelite
         {
             var zip = Net.File(entry.url, Path.Combine(install.Downloads, entry.id + "-" + entry.version.Replace(' ', '-') + ".zip"), entry.sha256, to);
             try { return InstallZip(zip, to); } finally { File.Delete(zip); }
+        }
+
+        /// <summary>Adds the parts an installed add-on still misses. Without them it stops with an error when the game loads it.</summary>
+        void Complete(Entry entry, Reporter to)
+        {
+            var main = entry.plugin || entry.parts == null ? null : FindMain(entry.id);
+            if (main == null) return;
+            var folder = Path.GetDirectoryName(main);
+            foreach (var part in entry.parts.Where(p => !Directory.Exists(Path.Combine(folder, p.Key))))
+            {
+                var zip = Net.File(part.Value, Path.Combine(install.Downloads, entry.id + "-" + part.Key + ".zip"), "", to);
+                var half = Path.Combine(folder, part.Key + ".new");
+                if (Directory.Exists(half)) Directory.Delete(half, true);
+                try { Zip.Extract(zip, half, Zip.DropTop, to); } finally { File.Delete(zip); }
+                Directory.Move(half, Path.Combine(folder, part.Key));
+            }
+            if (entry.change == null) return;
+            var path = Path.Combine(folder, entry.change[0]);
+            var text = File.Exists(path) ? File.ReadAllText(path) : "";
+            var changed = Regex.Replace(text, entry.change[1], entry.change[2]);
+            if (changed != text) Files.WriteSafely(path, changed);
+        }
+
+        /// <summary>The same for every add-on that is on, before the game starts. One that can't be completed doesn't stop the game.</summary>
+        void CompleteAll(Reporter to)
+        {
+            foreach (var entry in Catalog.Where(e => Config.Addons.Contains(e.id)))
+            {
+                try { Complete(entry, to); }
+                catch (Exception e) when (e is PlayerException || e is IOException || e is UnauthorizedAccessException) { to.Say(entry.name + " still misses a part and won't work: " + e.Message); }
+            }
         }
 
         /// <summary>The download address behind what a player pastes: a GitHub project page, "owner/name", or a direct link to a zip.</summary>
@@ -293,6 +331,7 @@ namespace Roguelite
             foreach (var name in plugins) Switch(name, true, true);
             foreach (var name in roots.Values) Switch(name, false, true);
             WriteScript();
+            foreach (var entry in Catalog.Where(e => roots.ContainsValue(e.id))) Complete(entry, to);
             names.AddRange(roots.Values.Concat(plugins).Distinct());
             return names;
         }
@@ -335,6 +374,7 @@ namespace Roguelite
         {
             WriteBoot();
             WriteScript(place);
+            CompleteAll(to);
             try { File.Delete(News); } catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
             // Ashita writes it with higher rights, so it may not be ours to delete
             try { File.Delete(GameReport); reported = false; }

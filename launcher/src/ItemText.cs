@@ -22,7 +22,8 @@ namespace Roguelite
 
         // The weapon files, which hold the ammunition too, and so the jugs of beastmasters
         static readonly string[] Weapons = { "ROM/118/108.DAT", "ROM/0/6.DAT" };
-        const int LevelAt = 0x0E, SlotsAt = 0x10, Ammunition = 8;
+        const int Ammunition = 8;
+        static readonly int[] LevelAt = { 0x10, 0x0E };       // The level, with the slots after it: in the game of today, and in older ones
 
         static readonly byte[] English = Encoding.ASCII.GetBytes("DEF:"), Japanese = { 0x96, 0x68 }, Wave = { 0x81, 0x60 };      // Shift JIS, as in the game
 
@@ -98,15 +99,18 @@ namespace Roguelite
             var original = Original(file, saved);
             var made = (byte[])original.Clone();
             var done = 0;
+            string odd = null;
             for (var at = 0; at + Record <= made.Length; at += Record)
             {
                 int Number(int place) => Turn(made[at + place], 5) | Turn(made[at + place + 1], 5) << 8;
-                if (!levels.TryGetValue(Number(0), out var level) || Number(LevelAt) != level[1] || Number(SlotsAt) != Ammunition) continue;
-                made[at + LevelAt] = Turn((byte)level[2], 3);
+                if (!levels.TryGetValue(Number(0), out var level)) continue;
+                var place = LevelAt.FirstOrDefault(p => Number(p) == level[1] && Number(p + 2) == Ammunition);
+                if (place == 0) { odd = odd ?? $" Item {level[0]} looks different: {string.Join(" ", Enumerable.Range(0, 16).Select(i => Number(2 * i)))}"; continue; }
+                made[at + place] = Turn((byte)level[2], 3);
                 done++;
             }
             var same = made.SequenceEqual(File.ReadAllBytes(file));
-            to.Say($"  {rel}: {done} of {levels.Count} jugs have the run's level{(same && done > 0 ? " already" : "")}.");
+            to.Say($"  {rel}: {done} of {levels.Count} jugs have the run's level{(same && done > 0 ? " already" : "")}.{odd}");
             if (done > 0 && !same) Store(file, saved, original, made);
         }
 

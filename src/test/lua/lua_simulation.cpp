@@ -151,6 +151,14 @@ void CLuaSimulation::skipTime(uint32 seconds) const
 
     // Advance time by the requested amount
     timer::add_offset(std::chrono::seconds(seconds));
+
+    // As in MapEngine::sessionCleanup, or a zone runs out of ids for dynamic entities
+    zoneutils::ForEachZone(
+        [](CZone* PZone)
+        {
+            PZone->GetZoneEntities()->EraseStaleDynamicTargIDs();
+        });
+
     tick();
 }
 

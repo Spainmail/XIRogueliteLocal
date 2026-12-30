@@ -53,10 +53,11 @@ struct Steps
 // A file of data/roguelite/jobs
 struct JobData
 {
-    HashMap<uint8, Effects>     levels;    // What the entry of each level does
-    Units                       units;     // By name, for those that have one
-    HashMap<std::string, Steps> skills;    // By name
-    HashMap<std::string, Steps> abilities; // By name
+    bool                        isStarter{}; // Everyone has it from the beginning
+    HashMap<uint8, Effects>     levels;      // What the entry of each level does
+    Units                       units;       // By name, for those that have one
+    HashMap<std::string, Steps> skills;      // By name
+    HashMap<std::string, Steps> abilities;   // By name
 };
 
 auto readUnits(const nlohmann::json& bonuses) -> Units
@@ -155,7 +156,8 @@ auto loadJobs() -> HashMap<uint8, JobData>
             return job.contains(key) && job[key].is_array();
         };
 
-        auto& data = jobs[job["id"].get<uint8>()];
+        auto& data     = jobs[job["id"].get<uint8>()];
+        data.isStarter = job.value("starter", false);
         if (has("bonuses"))
         {
             data.levels = readLevels(job["bonuses"]);
@@ -181,12 +183,19 @@ auto loadJobs() -> HashMap<uint8, JobData>
     return jobs;
 }
 
+auto allJobs() -> const HashMap<uint8, JobData>&
+{
+    static const auto jobs = loadJobs();
+
+    return jobs;
+}
+
 auto jobData(const uint8 job) -> const JobData&
 {
-    static const auto    jobs = loadJobs();
     static const JobData kNothing;
 
-    const auto data = jobs.find(job);
+    const auto& jobs = allJobs();
+    const auto  data = jobs.find(job);
     if (data == jobs.end())
     {
         return kNothing;
@@ -236,6 +245,26 @@ auto rogueliteutils::GetUpgrades(const CCharEntity* PChar) -> HashMap<std::strin
     }
 
     return upgrades;
+}
+
+auto rogueliteutils::GetJobs(const CCharEntity* PChar) -> std::vector<xi::Job>
+{
+    std::vector<xi::Job> jobs;
+    for (const auto& [job, data] : allJobs())
+    {
+        if (data.isStarter)
+        {
+            jobs.emplace_back(static_cast<xi::Job>(job));
+        }
+    }
+
+    const auto rset = db::preparedStmt("SELECT job FROM roguelite_jobs WHERE accid = ? AND unlocked = 1", PChar->accid);
+    FOR_DB_MULTIPLE_RESULTS(rset)
+    {
+        jobs.emplace_back(static_cast<xi::Job>(rset->get<uint8>("job")));
+    }
+
+    return jobs;
 }
 
 auto rogueliteutils::GetBonuses(const CCharEntity* PChar) -> std::vector<JobBonus>

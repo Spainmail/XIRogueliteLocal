@@ -110,7 +110,6 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 | Ifrit, Shiva, Garuda, Titan, Ramuh, Leviathan | Any | Use their big attack once at around half HP |
 | Colo-colo and two Furies | 5 | All three heal themselves with Drain |
 | The Waughroon Kid | 5 | Uses Blow and Blank Gaze twice in a row, and counters below 40% HP |
-| Gessho | 5 | Ninjutsu and moves that stun |
 | Bitoso | 5 and 8 | Cures itself below 50% HP, and can't be silenced |
 | A dragon and an ahriman | 8 | The pair of mission 2-3 that belongs to the arena, or any of the three in the other arenas |
 | Snoll Tzar | 8 | Grows three times, then explodes for a third of everyone's HP and starts small again |
@@ -122,6 +121,25 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 
 The numbers are tuned with practice fights of a party of three, so that each boss is won about as often as an avatar
 (60 to 70%). They are not from retail.
+
+### Masters
+
+In one of four mini-boss arenas a master waits in place of a mini-boss (`xi.roguelite.masterChance`). Only masters whose
+job can't be the support job of everyone yet are drawn, so none are left once all are won. A run has each at most once.
+
+| Master | Job | How they fight |
+| --- | --- | --- |
+| Zeid | Dark Knight | Abyssal Drain heals him, and Blood Weapon once |
+| Trion | Paladin | Sword skills, and moves that stun |
+| Tenzen | Samurai | Three moves in a row with Meikyo Shisui, once |
+| Prishe | Monk | Hundred Fists once, Banish, and cures below 40% HP |
+| Gessho | Ninja | Ninjutsu and moves that stun |
+
+- A master gives up at 20% HP, stays in the camp, and gives the job to one member of the party as a support job. That can
+  be the player, but nobody whose main job it is. It lasts until the end of the run, and replaces the support job from the launcher.
+- The win is saved at once. From then on the launcher offers the job as a support job for anyone, see
+  [roguelite_upgrades.md](roguelite_upgrades.md#party). A master who defeats the party can come again in a later run.
+- `scripts/globals/roguelite_masters.lua` has everything but the fights.
 
 ## The Shadow Lord
 
@@ -155,7 +173,7 @@ the job points of the room and adds one option to its chest. Most can be finishe
 | Defeat the bounty | The enemy with a name fell. It is two levels above the others, with twice the HP, and doesn't attack first. Small rooms from the second on |
 | Leave none standing | Every enemy fell, also the ones that weren't asked for. Small rooms only |
 | Hit the boss with its weakness | The player hit the avatar three times with the element it is weak to, if they know a spell for it |
-| Finish the boss with a weapon skill or a skillchain | The last hit was a weapon skill or the damage of a skillchain, on the last enemy if there are several. Not for Maat, who gives up before that |
+| Finish the boss with a weapon skill or a skillchain | The last hit was a weapon skill or the damage of a skillchain, on the last enemy if there are several. Not for Maat and the masters, who give up before that |
 
 ## Mijin Gakure
 
@@ -339,7 +357,8 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | File | Holds |
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
-| `scripts/globals/roguelite_bosses.lua` | Mini-bosses, and how each of them fights |
+| `scripts/globals/roguelite_bosses.lua` | Mini-bosses and masters, and how each of them fights |
+| `scripts/globals/roguelite_masters.lua` | Which masters can appear, and the support jobs they give |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
 | `scripts/globals/roguelite_shop.lua` | Gil, prices and the shopkeepers |

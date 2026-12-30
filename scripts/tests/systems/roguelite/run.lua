@@ -1615,6 +1615,8 @@ describe('Roguelite run', function()
 
     it('meets every mini-boss before one comes back, over several runs', function()
         SetServerVariable('[Run]SeenBosses', 0)
+        local chance              = xi.roguelite.masterChance
+        xi.roguelite.masterChance = 0
         local amount = #xi.roguelite.listBosses(5, {})
         local met    = {}
         for i = 1, amount do
@@ -1631,6 +1633,8 @@ describe('Roguelite run', function()
                 assert(getRun().plans[5].boss ~= boss, 'the last one right away')
             end
         end
+
+        xi.roguelite.masterChance = chance
     end)
 
     it('lets the player move in Nyzul Isle', function()

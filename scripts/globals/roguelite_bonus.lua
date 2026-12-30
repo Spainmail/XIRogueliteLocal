@@ -278,7 +278,7 @@ xi.roguelite.bonusObjectives =
         fromRoom = 1,
 
         make = function(player, run, plan)
-            -- Maat stops the fight before he is beaten
+            -- Maat and the masters stop the fight before they are beaten
             if not xi.roguelite.bosses[plan.boss].givesUp then
                 return { text = 'Finish the boss with a weapon skill or a skillchain', wantsFinish = true }
             end

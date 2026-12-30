@@ -61,7 +61,6 @@ describe('Companion knockouts', function()
     end
 
     local function startFight()
-        player:setCharVar('TrustEngageType', 1)
         mob:updateClaim(player)
         mob:updateEnmity(player)
         pass(5, function()

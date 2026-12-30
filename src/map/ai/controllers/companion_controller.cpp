@@ -412,18 +412,7 @@ auto CCompanionController::wantsToEngage() const -> bool
     }
 
     // Engaging is refused from there, it has to catch up with the player first
-    if (distance(POwner->loc.p, PMaster->GetBattleTarget()->loc.p) >= kWarpRange)
-    {
-        return false;
-    }
-
-    if (charutils::GetCharVar(PMaster, "TrustEngageType") == 1)
-    {
-        return true;
-    }
-
-    const auto lastSwing = static_cast<CPlayerController*>(PMaster->PAI->GetController())->getLastAttackTime();
-    return lastSwing > timer::now() - 1s;
+    return distance(POwner->loc.p, PMaster->GetBattleTarget()->loc.p) < kWarpRange;
 }
 
 void CCompanionController::updateFightsAlone()

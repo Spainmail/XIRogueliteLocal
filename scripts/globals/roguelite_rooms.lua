@@ -52,6 +52,7 @@ xi.roguelite.areas =
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
     -- enemies takes the place of the number for the room.
+    -- loners are never two at the same spot. There have to be fewer of them than spots, without those of the side objectives.
     [roomType.SMALL] =
     {
         {
@@ -130,6 +131,13 @@ xi.roguelite.areas =
             zone = xi.zone.VALKURM_DUNES,
             easy = { 'Sand_Hare', 'Hill_Lizard', 'Damselfly', 'Snipper', 'Brutal_Sheep', 'Thread_Leech' },
 
+            -- The only ones that attack first
+            loners =
+            {
+                amount = 12,
+                names  = { 'Goblin_Ambusher', 'Goblin_Butcher', 'Goblin_Tinkerer', 'Goblin_Gambler', 'Goblin_Leecher', 'Goblin_Mugger' },
+            },
+
             entrances =
             {
                 { start = { 760.069, -9.949, 409.269, 64 },   objective = { 760.2, -11.4, 235.2 }  }, -- La Theine Plateau
@@ -151,7 +159,7 @@ xi.roguelite.areas =
             },
         },
 
-        -- A town without enemies. Those of Sea Serpent Grotto have come ashore. It is small, so it has fewer of them.
+        -- A town without enemies. Creatures of the sea have come ashore. It is small, so it has fewer of them.
         {
             zone    = xi.zone.EASTERN_ADOULIN,
             map     = xi.keyItem.MAP_OF_ADOULIN,
@@ -159,9 +167,9 @@ xi.roguelite.areas =
 
             easy =
             {
-                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Rock_Crab'    },
-                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Grotto_Pugil' },
-                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Royal_Leech'  },
+                { zone = xi.zone.BIBIKI_BAY,         template = 'Grindylow'      }, -- A red crab
+                { zone = xi.zone.FORET_DE_HENNETIEL, template = 'Famished_Jagil' },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Royal_Leech'    },
             },
 
             entrances =

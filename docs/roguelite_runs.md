@@ -35,8 +35,8 @@ close the game. Only `!run start` opens it at other times.
   None of them opens by itself.
 - The third room is La Theine Plateau, Valkurm Dunes or Eastern Adoulin, at random. The player starts at one entrance, and
   the main objective is near another.
-- The ordinary enemies of Valkurm Dunes never attack first, because these animals don't in the original game either.
-- Eastern Adoulin is a town. Crabs, pugils and leeches of Sea Serpent Grotto have come ashore, and there are 30 in place of 50,
+- In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next one.
+- Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
 - Small areas and Eastern Adoulin give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run

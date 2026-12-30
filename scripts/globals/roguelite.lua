@@ -53,6 +53,7 @@ local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
+local barrierLook      = 1580 -- A fortification from Campaign battles
 local damageOffset     = 2 -- As in the original regions
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
@@ -557,6 +558,10 @@ local spawnRoom =
                     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
                 end
             end
+        end
+
+        for _, spot in ipairs(area.wilds or {}) do
+            table.insert(spots, spot)
         end
 
         spots = utils.shuffle(spots)
@@ -1178,17 +1183,6 @@ local function prepareMember(member, run)
     end
 end
 
-local function arrive(player, run)
-    for _, companion in ipairs(player:getCompanions()) do
-        if run.companions[companion.id] and companion.position == 0 then
-            local success, reason = xi.companion.call(player, companion)
-            if not success then
-                player:printToPlayer(string.format('%s could not come along. %s', companion.name, reason), xi.msg.channel.SYSTEM_3)
-            end
-        end
-    end
-end
-
 local function clearRoom(player, run)
     local room = run.plans[run.room].room
 
@@ -1256,8 +1250,10 @@ local function placeNpc(player, npcInfo, spot)
         x          = spot.x,
         y          = spot.y,
         z          = spot.z,
-        rotation   = player:getPos().rot,
+        rotation   = spot.rot or player:getPos().rot,
         onTrigger  = npcInfo.onTrigger,
+
+        releaseIdOnDisappear = npcInfo.isScenery,
     })
 
     if not npc then
@@ -1596,6 +1592,21 @@ local function placeGearChest(player, run, spot, armor, accessories, weapons)
     }, spot)
 
     return true
+end
+
+local function arrive(player, run)
+    for _, passage in ipairs(run.plans[run.room].area.blocked or {}) do
+        placeNpc(player, { name = 'Run_Barricade', packetName = 'Barricade', look = barrierLook, isScenery = true }, { x = passage[1], y = passage[4], z = passage[2], rot = passage[5] })
+    end
+
+    for _, companion in ipairs(player:getCompanions()) do
+        if run.companions[companion.id] and companion.position == 0 then
+            local success, reason = xi.companion.call(player, companion)
+            if not success then
+                player:printToPlayer(string.format('%s could not come along. %s', companion.name, reason), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
 end
 
 local function startRoom(player, run)

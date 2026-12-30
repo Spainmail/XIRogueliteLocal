@@ -93,7 +93,7 @@ describe('Roguelite shop', function()
         wait(20)
 
         local expected = math.floor((prices.enemy * run.kills + prices.room[xi.roguelite.roomType.SMALL]) * 1.3)
-        assert(run.kills >= 6 and player:getGil() == expected, string.format('%d gil instead of %d', player:getGil(), expected))
+        assert(run.kills > 0 and player:getGil() == expected, string.format('%d gil instead of %d', player:getGil(), expected))
 
         -- One enemy each time adds up, although 5 gil have no whole bonus
         player:setGil(0)

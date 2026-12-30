@@ -114,6 +114,10 @@ xi.roguelite.getAccessoryOfItem = function()
             pieceOfItem[itemId] = { slots = { xi.slot.AMMO }, items = { itemId }, quantity = 99 }
         end
 
+        for _, jug in ipairs(xi.job_utils.beastmaster.jugs) do
+            pieceOfItem[jug.item] = { slots = { xi.slot.AMMO }, items = { jug.item } }
+        end
+
         for _, itemId in ipairs(xi.roguelite.instruments) do
             pieceOfItem[itemId] = { slots = { xi.slot.RANGED }, items = { itemId } }
         end

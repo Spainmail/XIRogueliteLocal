@@ -78,6 +78,30 @@ describe('Roguelite jobs', function()
         xi.roguelite.wakeZone(player:getID())
     end)
 
+    it('gives a beastmaster a jug that is worn, and others to find', function()
+        start(xi.job.BST, 25)
+        assert(player:getEquipID(xi.slot.AMMO) == xi.item.JUG_OF_CARROT_BROTH, 'no jug at the start')
+
+        local odds            = xi.roguelite.ammoOdds
+        xi.roguelite.ammoOdds = 100
+        local found           = xi.roguelite.rollWeapon({ player }, {}, false)
+        local level           = player:getMainLvl()
+        local jug             = xi.roguelite.getJug(found.item)
+        xi.roguelite.ammoOdds = odds
+        assert(jug and jug.level <= level and jug.petMaxLevel >= level, string.format('%s for level %d', found.name, level))
+        assert(xi.roguelite.suitsWeapons(player, found), 'not for a beastmaster')
+        assert(xi.roguelite.getWorth(player, found.item, {}) > xi.roguelite.getWorth(player, xi.item.JUG_OF_CARROT_BROTH, {}), 'not better')
+
+        -- The hare of the first jug stops at level 35
+        setLevel(36)
+        local worn = xi.roguelite.getJug(player:getEquipID(xi.slot.AMMO))
+        assert(worn and worn.petMaxLevel >= 36, 'the pet stopped growing')
+
+        -- What was given is taken back
+        xi.roguelite.takeKit(player)
+        assert(not player:hasItem(worn.item, xi.inv.INVENTORY) and not player:hasItem(xi.item.JUG_OF_CARROT_BROTH, xi.inv.INVENTORY), 'kept a jug')
+    end)
+
     for _, job in ipairs(jobs) do
         it(string.format('starts job %d with its weapon, and has gear for it up to level 75', job), function()
             start(job, 1)

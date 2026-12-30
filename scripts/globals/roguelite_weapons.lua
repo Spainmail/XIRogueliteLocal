@@ -897,7 +897,61 @@ local function pickItem(items, known, isNewOnly)
     return pool[math.randomInt(1, math.max(1, #pool))]
 end
 
+---@param itemId integer
+---@return table? jug From the beastmaster's list
+xi.roguelite.getJug = function(itemId)
+    for _, jug in ipairs(xi.job_utils.beastmaster.jugs) do
+        if jug.item == itemId then
+            return jug
+        end
+    end
+end
+
+-- The level of its pet decides. Among pets of the same level the later jug is better.
+---@param member CBaseEntity
+---@param itemId integer
+---@return number
+xi.roguelite.getJugWorth = function(member, itemId)
+    local jug = xi.roguelite.getJug(itemId)
+
+    return jug and math.min(member:getMainLvl(), jug.petMaxLevel) * 100 + jug.level or 0
+end
+
+-- One whose pet still grows with its owner
+local function rollJug(member, known)
+    local usable = {}
+    for _, jug in ipairs(xi.job_utils.beastmaster.jugs) do
+        if
+            jug.petMaxLevel >= member:getMainLvl() and
+            jug.item ~= xi.item.JUG_OF_CARROT_BROTH and -- Everyone starts with it
+            member:canEquipItem(jug.item, true)
+        then
+            table.insert(usable, jug.item)
+        end
+    end
+
+    local jug = xi.roguelite.getJug(pickItem(usable, known, true))
+    if not jug then
+        return nil
+    end
+
+    return
+    {
+        item     = jug.item,
+        slot     = xi.slot.AMMO,
+        level    = jug.level,
+        augments = {},
+        text     = string.format('Calls a pet that grows up to level %d, never runs out', jug.petMaxLevel),
+        rated    = {},
+        name     = xi.roguelite.getItemName(jug.item),
+    }
+end
+
 local function rollAmmunition(member, known)
+    if member:getMainJob() == xi.job.BST then
+        return rollJug(member, known)
+    end
+
     local lists  = xi.roguelite.ammunition[xi.roguelite.getHeldType(member, xi.slot.RANGED)]
     local usable = {}
     for _, itemId in ipairs(lists and lists.special or {}) do
@@ -950,7 +1004,7 @@ xi.roguelite.rollWeaponFor = function(member, known, isOrdinary, kind)
 
     if
         not isOrdinary and
-        xi.roguelite.ammunition[used] and
+        (xi.roguelite.ammunition[used] or member:getMainJob() == xi.job.BST) and
         math.randomInt(1, 100) <= xi.roguelite.ammoOdds
     then
         local ammunition = rollAmmunition(member, known)
@@ -1125,6 +1179,8 @@ end
 xi.roguelite.suitsWeapons = function(member, entry)
     if entry.kind then
         return xi.roguelite.getHeldType(member, entry.slot) == entry.kind
+    elseif xi.roguelite.getJug(entry.item) then
+        return member:getMainJob() == xi.job.BST
     elseif entry.slot == xi.slot.AMMO then
         local lists = xi.roguelite.ammunition[xi.roguelite.getHeldType(member, xi.slot.RANGED)]
 
@@ -1138,10 +1194,43 @@ xi.roguelite.suitsWeapons = function(member, entry)
     return true
 end
 
+-- A beastmaster is never without a jug, or with one whose pet stopped growing. Pet food can stay on.
+---@param member CBaseEntity
+xi.roguelite.updateJug = function(member)
+    local worn = member:getEquipID(xi.slot.AMMO)
+    local jug  = xi.roguelite.getJug(worn)
+    if
+        member:isEngaged() or
+        member:isDead() or
+        (worn ~= 0 and not jug) or
+        (jug and jug.petMaxLevel >= member:getMainLvl())
+    then
+        return
+    end
+
+    for _, plain in ipairs(xi.job_utils.beastmaster.jugs) do
+        if
+            plain.petMaxLevel >= member:getMainLvl() and
+            member:canEquipItem(plain.item, true)
+        then
+            if xi.roguelite.giveAccessory(member, plain.item) then
+                member:equipItem(plain.item, xi.inv.INVENTORY, xi.slot.AMMO)
+            end
+
+            return
+        end
+    end
+end
+
 -- Whoever shoots always has the plain kind for their level and for what they hold. The player keeps on what was found,
 -- and a companion does until the plain kind is better.
 ---@param member CBaseEntity
 xi.roguelite.updateAmmunition = function(member)
+    if member:getMainJob() == xi.job.BST then
+        xi.roguelite.updateJug(member)
+        return
+    end
+
     local lists = xi.roguelite.ammunition[xi.roguelite.getHeldType(member, xi.slot.RANGED)]
     local kinds = member:getMainJob() == xi.job.NIN and xi.roguelite.shurikens or (lists or {}).plain
     local plain = kinds and getNewest(member, kinds)[1]

@@ -1015,6 +1015,7 @@ xi.roguelite.nextRoom = function(player)
     run.form       = nil
     run.visit      = run.visit + 1 -- Ends the ticks of this room
     player:setCharVar(roomVar, run.room)
+    xi.roguelite.useNextBoss(player, run)
     goToRoom(player, run)
 
     return true

@@ -18,6 +18,7 @@ local usage =
     '!run next: goes on once a zone is completed',
     '!run gear: changes who wears what of the gear you found',
     '!run traits: tells the traits of your party, with their ranks',
+    '!run nextboss: for testing, chooses the mini-boss that comes next',
     '!run end: gives up, and shows what you earned',
     '!run finish: leaves the results',
 }
@@ -53,6 +54,12 @@ commandObj.onTrigger = function(player, action, first, second, third)
         end
     elseif action == 'shop' then
         xi.roguelite.pickFromShop(player, first or 0, second or 0, third or 0)
+    elseif action == 'nextboss' then
+        if first then
+            xi.roguelite.chooseNextBoss(player, first)
+        else
+            xi.roguelite.showNextBoss(player)
+        end
     elseif action == 'track' then
         xi.roguelite.trackObjective(player, first or 0)
     elseif action == 'open' then

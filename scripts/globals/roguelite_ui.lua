@@ -581,6 +581,79 @@ xi.roguelite.quit = function(player)
     send(player, 'quit')
 end
 
+-----------------------------------
+-- For testing: the player chooses the next mini-boss
+-----------------------------------
+
+-- By character id, also before a run. Names stay the same when the list grows, numbers don't.
+local nextBosses = {}
+
+---@param boss table From xi.roguelite.bosses
+---@return boolean
+local function isMiniBoss(boss)
+    return not (boss.rooms and utils.contains(#xi.roguelite.rooms, boss.rooms))
+end
+
+-- Lists every mini-boss and master, in a window of the add-on or in the chat
+---@param player CBaseEntity
+xi.roguelite.showNextBoss = function(player)
+    local chosen    = nextBosses[player:getID()]
+    local hasWindow = player:getLocalVar(windowVar) == 1
+    local lines     = { string.format('bosses\t%s', chosen or '') }
+    for number, boss in ipairs(xi.roguelite.bosses) do
+        if isMiniBoss(boss) then
+            table.insert(lines, string.format('boss\t%d\t%s\t%s', number, boss.name, boss.jobName or ''))
+            if not hasWindow then
+                player:printToPlayer(string.format('%d: %s', number, boss.name), xi.msg.channel.SYSTEM_3)
+            end
+        end
+    end
+
+    if hasWindow then
+        send(player, table.concat(lines, '\n'))
+        return
+    end
+
+    player:printToPlayer(string.format('Next mini-boss: %s. Choose with !run nextboss and a number, or 0 for a random one.', chosen or 'random'), xi.msg.channel.SYSTEM_3)
+end
+
+---@param player CBaseEntity
+---@param number integer In xi.roguelite.bosses, or 0 for a random one
+xi.roguelite.chooseNextBoss = function(player, number)
+    local boss = xi.roguelite.bosses[number]
+    if boss and not isMiniBoss(boss) then
+        return
+    end
+
+    nextBosses[player:getID()] = boss and boss.name or nil
+    xi.roguelite.showNextBoss(player)
+end
+
+-- Puts the chosen boss into the room that the party goes to. A later room that has it gets the other one.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.useNextBoss = function(player, run)
+    local plan   = run.plans[run.room]
+    local chosen = nextBosses[player:getID()]
+    if not chosen or plan.room.type ~= xi.roguelite.roomType.MINI_BOSS then
+        return
+    end
+
+    nextBosses[player:getID()] = nil
+    for number, boss in ipairs(xi.roguelite.bosses) do
+        if boss.name == chosen then
+            for _, other in ipairs(run.plans) do
+                if other.boss == number then
+                    other.boss = plan.boss
+                end
+            end
+
+            plan.boss = number
+            return
+        end
+    end
+end
+
 -- What the window does with a click on armor for a companion
 ---@param player CBaseEntity
 ---@param companionId integer

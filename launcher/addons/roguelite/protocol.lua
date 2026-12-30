@@ -104,6 +104,13 @@ function protocol.parse(text)
             local goods = state.shop.lists[#state.shop.lists].goods;
             table.insert(goods, { item = f[2], name = f[3], slot = f[4], price = f[5], text = tostring(f[6]), note = tostring(f[7]) });
         end,
+        -- For testing, a message of its own: the mini-bosses, and the name of the one that comes next
+        bosses = function (f)
+            state.bosses = { chosen = tostring(f[2]) };
+        end,
+        boss = function (f)
+            table.insert(state.bosses, { number = f[2], name = tostring(f[3]), job = tostring(f[4]) });
+        end,
         show = function (f)
             state.show = f[2];
         end,

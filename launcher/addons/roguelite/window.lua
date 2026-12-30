@@ -23,6 +23,7 @@ local window = {
     finished    = nil,      -- The results that were closed. The server needs a moment to take them away.
     asked       = 0,        -- When that was
     shop        = nil,      -- What a shopkeeper offers, while the player looks at it
+    bosses      = nil,      -- The mini-bosses to choose from, while the player looks at them
     list        = 1,        -- Which of the lists of the shop is open
     page        = 1,        -- Of that list
     good        = nil,      -- The one that was clicked, by its place in the list
@@ -961,6 +962,63 @@ local function render_goods(shop, list, width, items, send, now)
     end
 end
 
+-- Three buttons on a line, for the mini-bosses or for the masters
+local function render_bosses(is_master, each, send, now)
+    local count = 0;
+    for _, boss in ipairs(window.bosses) do
+        if ((boss.job ~= '') == is_master) then
+            if (count % 3 ~= 0) then
+                imgui.SameLine(0, 6);
+            end
+            count = count + 1;
+
+            local label = is_master and ('%s (%s)'):format(boss.name, boss.job) or boss.name;
+            imgui.PushStyleColor(ImGuiCol_Button, boss.name == window.bosses.chosen and colors.chosen or colors.button);
+            if (button(('%s##boss%d'):format(label, boss.number), { each, 0 }, now)) then
+                window.waiting = now + 1;
+                send(('!run nextboss %d'):format(boss.number));
+            end
+            imgui.PopStyleColor(1);
+        end
+    end
+end
+
+--[[
+* For testing: which mini-boss comes next. Opens with "/roguelite nextboss".
+--]]
+local function render_bosses_window(send, now)
+    if (window.bosses == nil) then
+        return;
+    end
+
+    center_next();
+    if (imgui.Begin('Next mini-boss', { true }, flags)) then
+        draw_panel();
+
+        local each      = get_width(25);
+        local width     = each * 3 + 12;
+        local is_random = window.bosses.chosen == '';
+        imgui.TextColored(colors.title, 'Next mini-boss');
+        right_text(colors.text, is_random and 'Random' or window.bosses.chosen, width);
+        render_bosses(false, each, send, now);
+        heading('Support job masters', width);
+        render_bosses(true, each, send, now);
+        imgui.Dummy({ width, 2 });
+        wrapped_text(colors.dim, 'Counts once, for the next mini-boss zone you travel to.', width);
+
+        imgui.BeginDisabled(is_random);
+        if (button('Random##bosses', { width, 0 }, now)) then
+            window.waiting = now + 1;
+            send('!run nextboss 0');
+        end
+        imgui.EndDisabled();
+        if (imgui.Button('Close##bosses', { width, 0 })) then
+            window.bosses = nil;
+        end
+    end
+    imgui.End();
+end
+
 --[[
 * What the gear seller or the gear smith offers. The menus of the game can't show the pieces.
 --]]
@@ -1182,6 +1240,7 @@ function window.render(state, send, items, now)
         render_boon_windows(state, send, now);
         render_equipment_window(state, items, send, now);
         render_shop_window(items, send, now);
+        render_bosses_window(send, now);
     end
 
     imgui.PopStyleColor(4);

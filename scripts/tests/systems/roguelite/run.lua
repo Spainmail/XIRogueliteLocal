@@ -55,8 +55,19 @@ describe('Roguelite run', function()
         player.assert:inZone(getRun().plans[1].area.zone)
     end
 
-    local function goToRoom(room)
+    -- openZone is for open areas, in place of a random one
+    local function goToRoom(room, openZone)
         start()
+        if openZone then
+            for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do
+                if area.zone == openZone then
+                    getRun().plans[room].area      = area
+                    getRun().plans[room].start     = area.entrances[1].start
+                    getRun().plans[room].objective = area.entrances[2].objective
+                end
+            end
+        end
+
         getRun().room = room - 1
         getRun().state = 3 -- Cleared
         assert(xi.roguelite.nextRoom(player), 'could not go on')
@@ -914,7 +925,7 @@ describe('Roguelite run', function()
     end)
 
     it('has enemies that attack first only if their family does', function()
-        goToRoom(3)
+        goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
         for _, member in ipairs(player:getPartyWithTrusts()) do
             if member:getID() ~= player:getID() then
                 member:setHP(0)
@@ -999,7 +1010,7 @@ describe('Roguelite run', function()
 
     it('never leaves a treasure casket', function()
         local casket = stub('xi.caskets.spawnCasket')
-        goToRoom(3)
+        goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
         assert(#getEnemies() > 40, string.format('only %d enemies', #getEnemies()))
         for _, mob in ipairs(getEnemies()) do
             mob:setHP(1)

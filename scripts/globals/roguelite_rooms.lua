@@ -25,9 +25,9 @@ local roomType = xi.roguelite.roomType
 xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemyDamage = 50, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, enemyHP = 85, enemyAttack = -20, calm = true },
-    { type = roomType.SMALL,     levels = {  3,  5 }, enemyDamage = 65, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -30 },
+    { type = roomType.SMALL,     levels = {  3,  5 }, enemyDamage = 58, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -30 },
     { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 70, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000 },
-    { type = roomType.SMALL,     levels = { 10, 12 }, enemyDamage = 68, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -30, hard = true },
+    { type = roomType.SMALL,     levels = { 10, 12 }, enemyDamage = 60, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -30, hard = true },
     { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 58, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 13, bossHP = 800 },
 }
 

@@ -38,7 +38,7 @@ close the game. Only `!run start` opens it at other times.
   ends. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
 - Enemies hit and cast less hard than in the original game (`enemyDamage` in `xi.roguelite.rooms`), and the party takes full
-  damage. In 84 practice runs with this, about as many were won as before with a party that took 30% less.
+  damage. With this, 23 of 84 practice runs were won, and 25 of 84 with a party that took 30% less.
 - Bosses wait in the middle of the arena until someone attacks them. The arena is never the one of the last run.
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.

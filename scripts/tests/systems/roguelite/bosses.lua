@@ -292,6 +292,7 @@ describe('Roguelite mini-boss', function()
         local first = fight(lord, 5, function()
             return lord:hasStatusEffect(xi.effect.MAGIC_SHIELD)
         end)
+
         assert(first, 'never ignores magic')
 
         local second = fight(lord, 90, function()

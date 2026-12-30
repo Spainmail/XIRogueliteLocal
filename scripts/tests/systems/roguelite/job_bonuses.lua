@@ -612,6 +612,7 @@ describe('Roguelite job bonuses', function()
         local success, reason = xi.roguelite.start(player, { assert(xi.companion.find(player, 'Robin')) })
         assert(success, reason)
         wait(12)
+        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         assert(#xi.roguelite.getMembers(player) == 2, 'the ranger is missing')
 
         local request = ffi.new('uint8_t[8]')

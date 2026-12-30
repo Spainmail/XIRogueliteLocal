@@ -2295,13 +2295,15 @@ describe('Roguelite run', function()
     end)
 
     it('has an adventure in each open area, from every entrance', function()
-        local openRoom = xi.roguelite.rooms[3]
+        -- A zone only has 512 ids for enemies, and tests don't free them
+        local openRoom = setmetatable({ enemies = 25 }, { __index = xi.roguelite.rooms[3] })
 
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do
             for i, entrance in ipairs(area.entrances) do
                 start()
 
                 local plan     = getRun().plans[3]
+                plan.room      = openRoom
                 plan.area      = area
                 plan.start     = entrance.start
                 plan.objective = area.entrances[i % #area.entrances + 1].objective

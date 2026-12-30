@@ -1154,7 +1154,10 @@ local function clearRoom(player, run)
     player:addRogueliteMerits(room.merits)
     payPoints(player, run, room.points)
 
-    if room.type == xi.roguelite.roomType.BOSS and player:addRogueliteUpgrade('chapter_1') then
+    if
+        room.type == xi.roguelite.roomType.BOSS and
+        player:addRogueliteUpgrade('chapter_1')
+    then
         run.merits = run.merits + xi.roguelite.firstWinMerits
         player:addRogueliteMerits(xi.roguelite.firstWinMerits)
         player:printToPlayer(string.format('Your first win of chapter 1! That is %d more merits, once.', xi.roguelite.firstWinMerits), xi.msg.channel.SYSTEM_3)

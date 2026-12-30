@@ -64,7 +64,6 @@ constexpr float kSpacing       = 1.5f; // Between two companions in a fight
 constexpr float kStandStill       = -1.0f;
 constexpr float kMelee            = 0.0f;
 constexpr float kStandStillRange  = 9.0f; // Where it goes from out of casting range
-constexpr uint8 kMaxRetreats      = 3;    // An enemy that is after it follows anyway
 constexpr auto  kRepositionPeriod = 3s;
 
 // Straight away from the enemy first, then further and further to the sides
@@ -553,7 +552,10 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
     }
 
     PathFind->LookAt(PTarget->loc.p);
-    spreadOut(PTarget);
+    if (m_combatDistance <= kMelee || PTarget->GetBattleTarget() != POwner)
+    {
+        spreadOut(PTarget);
+    }
 }
 
 void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::time_point tick)
@@ -566,12 +568,14 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
         return;
     }
 
-    if (GetTopEnmity() != POwner)
+    // It would only follow. Moves away again once the enemy is after someone else.
+    if (PTarget->GetBattleTarget() == POwner)
     {
-        m_failedRetreats = 0;
+        POwner->PAI->PathFind->Clear();
+        return;
     }
 
-    if (apart >= wanted - m_combatTolerance || m_failedRetreats >= kMaxRetreats || tick - m_lastReposition < kRepositionPeriod)
+    if (apart >= wanted - m_combatTolerance || tick - m_lastReposition < kRepositionPeriod)
     {
         return;
     }
@@ -588,7 +592,6 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
         const auto spot = nearPosition(away, wanted, turn);
         if (PathFind->ValidPosition(spot) && POwner->CanSeeTarget(spot) && PathFind->PathTo(spot, PATHFLAG_RUN))
         {
-            ++m_failedRetreats;
             return;
         }
     }

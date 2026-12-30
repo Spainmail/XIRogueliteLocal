@@ -593,10 +593,9 @@ describe('Roguelite run', function()
         player:setPos(pos.x + 2, pos.y, pos.z, 128)
         player:addMod(xi.mod.ACC, 500)
         boss:setMod(xi.mod.UDMGPHYS, 0)
+        -- An ordinary hit would finish it too
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            if member:isCompanion() then
-                member:setAutoAttackEnabled(false)
-            end
+            member:setAutoAttackEnabled(false)
         end
 
         boss:setHP(5)

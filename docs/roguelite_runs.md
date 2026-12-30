@@ -51,7 +51,8 @@ close the game. Only `!run start` opens it at other times.
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
 - Small areas and Eastern Adoulin give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
-  ends. What they wore before comes off at the start, and stays in the bag.
+  ends. With Dual Wield, of the main or the support job, the weapon comes twice in place of a shield. A paladin keeps the
+  shield. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
 - The party takes full damage. Enemies of open areas and bosses hit less hard than in the original game (`enemyDamage` in
   `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. With this,

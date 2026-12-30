@@ -1081,6 +1081,10 @@ local function prepareMember(member, run)
         member:setsLevel(supportMaxLevel)
     end
 
+    -- A new entity has no bonuses yet. The kit depends on Dual Wield.
+    run.jobBonuses[member:getID()] = nil
+    xi.roguelite.updateJobBonuses(member, run)
+
     if not run.kits[member:getID()] then
         run.kits[member:getID()] = true
         if not xi.roguelite.giveKit(member) and not member:isCompanion() then
@@ -1103,8 +1107,6 @@ local function prepareMember(member, run)
         applyChestUpgrade(member, upgrade, run.copies[upgrade.id] or 0)
     end
 
-    -- A new entity has none of them yet
-    run.jobBonuses[member:getID()] = nil
     xi.roguelite.updateJobBonuses(member, run)
 
     -- Nobody carries wounds into the next room, but coming back to the same one is not a rest

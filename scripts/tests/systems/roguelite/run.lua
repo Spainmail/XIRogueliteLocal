@@ -599,12 +599,12 @@ describe('Roguelite run', function()
             end
         end
 
-        boss:setHP(5)
         player.actions:engage(boss)
         for _ = 1, 20 do
             wait(1)
             boss = getEnemies(1)[1]
             if boss and boss:getHP() > 0 then
+                boss:setHP(5) -- After the first ordinary hit, which would finish it too
                 player:setHP(player:getMaxHP())
                 player:setTP(3000)
                 player.actions:useWeaponskill(boss, xi.weaponskill.RAGING_AXE)

@@ -2140,6 +2140,90 @@ describe('Roguelite run', function()
         assert(entry.stats and not string.find(text, entry.stats, 1, true), text)
     end)
 
+    it('brings the mini-boss that the player chose for a test, once', function()
+        local function readBosses()
+            local read = protocol.new_reader()
+            local bosses
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                if packet.type == protocol.packet_id then
+                    local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
+                    bosses     = text and protocol.parse(text).bosses or bosses
+                end
+            end
+
+            player.packets:clear()
+
+            return assert(bosses, 'no list')
+        end
+
+        -- Before a run
+        sendFromWindow('!run ui 1')
+        sendFromWindow('!run nextboss')
+        local bosses  = readBosses()
+        local numbers = {}
+        for _, boss in ipairs(bosses) do
+            numbers[boss.name] = boss.number
+            assert(xi.roguelite.bosses[boss.number].name == boss.name, boss.name)
+        end
+
+        assert(bosses.chosen == '' and #bosses == #xi.roguelite.bosses - 1 and not numbers['Shadow Lord'], string.format('%d bosses', #bosses))
+
+        sendFromWindow('!run nextboss 99')
+        sendFromWindow(string.format('!run nextboss %d', numbers.Apis))
+        assert(readBosses().chosen == 'Apis', 'not chosen')
+        sendFromWindow('!run nextboss 0')
+        assert(readBosses().chosen == '', 'still chosen')
+        sendFromWindow(string.format('!run nextboss %d', numbers.Zeid))
+
+        start()
+        local plans = getRun().plans
+        local rooms = {}
+        for number, plan in ipairs(plans) do
+            if plan.room.type == xi.roguelite.roomType.MINI_BOSS then
+                table.insert(rooms, number)
+            end
+        end
+
+        -- The same one was already drawn for later
+        local first, second = unpack(rooms)
+        plans[first].boss   = numbers.Titan
+        plans[second].boss  = numbers.Zeid
+
+        local function goTo(room)
+            player:setHP(player:getMaxHP())
+            getRun().room    = room - 1
+            getRun().state   = 3
+            getRun().expOwed = false
+            assert(xi.roguelite.nextRoom(player), string.format('could not go to room %d', room))
+            wait(12)
+        end
+
+        goTo(first - 1)
+        assert(plans[first].boss == numbers.Titan, 'chosen too early')
+        goTo(first)
+        assert(plans[first].boss == numbers.Zeid and plans[second].boss == numbers.Titan, 'not Zeid, or twice in a run')
+        goTo(second)
+        assert(plans[second].boss == numbers.Titan, 'chosen twice')
+    end)
+
+    it('shows no old objectives in the window on the way, and the new ones without being asked', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        assert(#assert(readWindow(), 'no answer').objectives > 0, 'no objectives')
+        kill(getEnemies())
+        wait(20)
+        readWindow()
+
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        local state = assert(readWindow(), 'nothing before leaving')
+        assert(state.room == 2 and state.state == protocol.state.TRAVEL and #state.objectives == 0, 'still the old zone')
+
+        wait(8)
+        state = assert(readWindow(), 'nothing in the next zone')
+        assert(state.state == protocol.state.FIGHT and #state.objectives > 0, 'no new objectives')
+    end)
+
     it('opens the boon window from the chest', function()
         start()
         kill(getEnemies())

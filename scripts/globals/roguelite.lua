@@ -1018,6 +1018,8 @@ xi.roguelite.nextRoom = function(player)
     run.form       = nil
     run.visit      = run.visit + 1 -- Ends the ticks of this room
     player:setCharVar(roomVar, run.room)
+    xi.roguelite.useNextBoss(player, run)
+    xi.roguelite.updateWindow(player, run, {}) -- Without the objectives of this room
     goToRoom(player, run)
 
     return true
@@ -1720,6 +1722,7 @@ local function payExp(player, run)
         return
     end
 
+    xi.roguelite.stockAmmunition(player, run)
     for _, member in ipairs(getMembers(player)) do
         member:delStatusEffect(xi.effect.WEAKNESS)
         member:setHP(member:getMaxHP())
@@ -1963,6 +1966,7 @@ local function tick(player, visit)
 
     if run.state == state.TRAVEL then
         startRoom(player, run)
+        xi.roguelite.updateWindow(player, run, sweep(player)) -- At once, and not with the next tick
         return
     end
 
@@ -2085,6 +2089,7 @@ xi.roguelite.start = function(player, companions)
         started     = GetSystemTime(),
         expOwed     = false,
         visit       = 0,
+        hasWindow   = xi.roguelite.hasWindow(player),
         arriving    = 0,
         down        = false,
         canReraise  = false,
@@ -2281,6 +2286,7 @@ xi.roguelite.onGameIn = function(player, zoning)
         setSeen(seenBossesVar, plan.boss, isMaster and xi.roguelite.listMasters({}, {}, {}) or xi.roguelite.listBosses(run.room, {}))
     end
 
+    xi.roguelite.keepWindow(player, run)
     run.visit    = run.visit + 1
     run.arriving = arrivalTicks
     run.entrance = player:getPos()

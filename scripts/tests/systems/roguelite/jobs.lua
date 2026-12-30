@@ -101,6 +101,33 @@ describe('Roguelite jobs', function()
         assert(not player:hasItem(worn.item, xi.inv.INVENTORY) and not player:hasItem(xi.item.JUG_OF_CARROT_BROTH, xi.inv.INVENTORY), 'kept a jug')
     end)
 
+    it('offers the newest jug and ammunition for the level, and nothing older', function()
+        start(xi.job.BST, 25)
+        for _, case in ipairs({ { 6, 6 }, { 10, 6 }, { 13, 11 }, { 18, 17 }, { 25, 23 }, { 30, 28 }, { 36, 33 }, { 46, 43 } }) do
+            local level, jugLevel = unpack(case)
+            setLevel(level)
+            local known = {}
+            for _ = 1, 5 do
+                local entry = xi.roguelite.rollAmmunition(player, known)
+                if entry then
+                    table.insert(known, entry)
+                    assert(entry.level == jugLevel, string.format('%s of level %d at level %d', entry.name, entry.level, level))
+                end
+            end
+
+            assert(#known > 0 and not xi.roguelite.rollAmmunition(player, known), string.format('%d jugs at level %d', #known, level))
+        end
+
+        setLevel(5)
+        assert(not xi.roguelite.rollAmmunition(player, {}), 'too early')
+
+        player:changeJob(xi.job.RNG)
+        setLevel(30)
+        player:addItem(xi.item.SELF_BOW)
+        player:equipItem(xi.item.SELF_BOW, nil, xi.slot.RANGED)
+        assert(xi.roguelite.rollAmmunition(player, {}).item == xi.item.HORN_ARROW, 'not the newest arrow')
+    end)
+
     it('leaves a beastmaster a jug from enemies of the same family as its pet', function()
         start(xi.job.BST, 25)
 

@@ -341,6 +341,9 @@ it. The server also sends the marker of the wide scan, for the map and the compa
 shown at a time. Where the screen position of the enemy isn't known, the arrow is at the top, and up is where the player
 looks. `/roguelite arrow` tells how the arrow is drawn. At the end, the results take the place of the window until the player clicks "Finish".
 
+For testing, `/roguelite nextboss` lists all mini-bosses and masters. The one that is clicked waits in the next room with a
+mini-boss, once. It can be chosen before a run too. `!run nextboss` does the same in the chat.
+
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It
 resembles the menus of the game, whose own letters are small pictures. It was slanted, and its lines were

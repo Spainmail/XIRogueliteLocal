@@ -1839,12 +1839,19 @@ describe('Roguelite run', function()
             return other.blocked
         end)
 
-        local barricades = 0
-        for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barricade')) do
-            barricades = barricades + (npc:getStatus() ~= xi.status.DISAPPEAR and 1 or 0) -- Not those of other tests
-        end
+        -- Every way out has a row of them
+        for number, way in ipairs(area.blocked) do
+            local inWay = 0
+            for _, npc in ipairs(player:getZone():queryEntitiesByName('DE_Run_Barrier')) do
+                local pos      = npc:getPos()
+                local distance = math.sqrt((pos.x - way[1]) ^ 2 + (pos.z - way[2]) ^ 2)
+                if npc:getStatus() ~= xi.status.DISAPPEAR and distance <= way[3] then
+                    inWay = inWay + 1
+                end
+            end
 
-        assert(barricades == #area.blocked, string.format('%d barricades', barricades))
+            assert(inWay >= 2, string.format('%d statues in way %d', inWay, number))
+        end
 
         local passage = area.blocked[2]
         local enemy   = assert(getEnemies()[1], 'no enemies')

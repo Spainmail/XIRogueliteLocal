@@ -14,7 +14,7 @@ The small zones are Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum, Nyzul Is
 Everbloom Hollow, Ghoyu's Reverie and Outer Ra'Kaznar. Each has three places to start and at least five for enemies. A run
 picks one start for each, and three places for enemies that are at least 40 yalms from it.
 
-Barricades stand in open passages out of a small zone. They don't stop anyone, so whoever walks past one is put back.
+Rows of statues stand in open passages out of a small zone. They don't stop anyone, so whoever walks past them is put back.
 
 La Theine Plateau has 170 enemies, about one every 70 yalms, and the other open areas have 50.
 

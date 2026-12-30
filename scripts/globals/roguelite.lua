@@ -54,7 +54,8 @@ local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
-local barrierLook      = 1580 -- A fortification from Campaign battles
+local barrierLook      = 1056 -- A statue from Dynamis. Many objects, such as Campaign fortifications, have no model of their own
+local barrierDistance  = 3 -- Between two in a row
 local damageOffset     = 2 -- As in the original regions
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
@@ -1642,7 +1643,14 @@ end
 
 local function arrive(player, run)
     for _, passage in ipairs(run.plans[run.room].area.blocked or {}) do
-        placeNpc(player, { name = 'Run_Barricade', packetName = 'Barricade', look = barrierLook, isScenery = true }, { x = passage[1], y = passage[4], z = passage[2], rot = passage[5] })
+        local x, z, radius, y, rotation = unpack(passage)
+        local across                    = rotation * math.pi / 128 + math.pi / 2
+        local amount                    = math.floor(2 * radius / barrierDistance + 0.5)
+        for i = 1, amount do
+            local offset = (i - (amount + 1) / 2) * barrierDistance
+            local spot   = { x = x + offset * math.cos(across), y = y, z = z - offset * math.sin(across), rot = rotation }
+            placeNpc(player, { name = 'Run_Barrier', packetName = 'Stone Statue', look = barrierLook, isScenery = true }, spot)
+        end
     end
 
     for _, companion in ipairs(player:getCompanions()) do

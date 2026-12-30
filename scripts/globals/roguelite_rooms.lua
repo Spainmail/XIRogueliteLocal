@@ -58,7 +58,7 @@ xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
     -- map is given to the player. blocked lists passages out of the room as x, z and radius. Whoever enters one is put back.
-    -- After that come the height and rotation of the barricade in it.
+    -- After that come the height and rotation of the statues in it.
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
     -- A small room starts at one of starts. Its enemies are at smallSpots of the spots. Neither they nor the chest are near the start.

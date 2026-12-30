@@ -183,6 +183,16 @@ describe('Roguelite run', function()
         start()
         assert(useSmallArea(fits) == area, 'another area')
         assert(#getEnemies() == xi.roguelite.rooms[1].enemies + xi.roguelite.spareEnemies, string.format('%d enemies', #getEnemies()))
+
+        -- Those of a character that is gone would use up the room for new ones
+        for _, mob in ipairs(getEnemies()) do
+            mob:setLocalVar('RogueliteRun', 1)
+        end
+
+        wait(5)
+        for _, mob in pairs(player:getZone():getMobs()) do
+            assert(not mob:isAlive() or mob:getLocalVar('RogueliteRun') ~= 1, 'still there')
+        end
     end)
 
     it('pays for kills and for the room, and gets everyone up', function()

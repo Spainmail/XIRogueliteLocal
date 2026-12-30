@@ -569,7 +569,7 @@ local spawnRoom =
     end,
 }
 
--- Returns the enemies of each group that are left, and removes the zone's own ones
+-- Returns the enemies of each group that are left, and removes the zone's own ones and those of runs that are over
 local function sweep(player)
     local place    = player:getInstance() or player:getZone()
     local playerId = player:getID()
@@ -582,7 +582,7 @@ local function sweep(player)
                 local mobGroup = mob:getLocalVar(groupVar)
                 left[mobGroup] = left[mobGroup] or {}
                 table.insert(left[mobGroup], mob)
-            elseif owner == 0 then
+            elseif not xi.roguelite.runs[owner] or not GetPlayerByID(owner) then
                 DespawnMob(mob:getID(), player:getInstance())
             end
         end

@@ -298,12 +298,14 @@ describe('Roguelite mini-boss', function()
         local second = fight(lord, 90, function()
             return lord:hasStatusEffect(xi.effect.PHYSICAL_SHIELD) and not lord:hasStatusEffect(xi.effect.MAGIC_SHIELD)
         end)
+
         assert(second, 'never ignores weapons')
 
         lord:setHP(math.floor(lord:getMaxHP() * 0.3))
         local third = fight(lord, 10, function()
             return lord:hasStatusEffect(xi.effect.MAGIC_SHIELD) and not lord:hasStatusEffect(xi.effect.PHYSICAL_SHIELD)
         end)
+
         assert(third, 'does not change after losing HP')
     end)
 
@@ -318,6 +320,7 @@ describe('Roguelite mini-boss', function()
         local imploded = fight(lord, 30, function()
             return player:getHP() < hp
         end)
+
         assert(imploded, 'never uses Implosion')
 
         lord:setHP(1)
@@ -328,6 +331,7 @@ describe('Roguelite mini-boss', function()
         fight(lord, 30, function()
             return getRun().state == 3
         end)
+
         assert(getRun().state == 3, 'never falls')
     end)
 end)

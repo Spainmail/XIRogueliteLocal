@@ -7303,7 +7303,7 @@ void CLuaBaseEntity::changesJob(uint8 subJob)
     {
         blueutils::LoadSetSpells(PChar);
     }
-    else
+    else if (PChar->GetMJob() != xi::Job::BLU)
     {
         blueutils::UnequipAllBlueSpells(PChar);
     }

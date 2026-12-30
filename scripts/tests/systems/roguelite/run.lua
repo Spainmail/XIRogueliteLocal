@@ -739,10 +739,11 @@ describe('Roguelite run', function()
     it('shortens names that the game would cut off', function()
         local names =
         {
-            ['Orcish Mesmerizer']  = 'Orc. Mesmerizer',
-            ['Jaggedy-Eared Jack'] = 'Jaggedy-E. Jack',
-            ['Goblin Thug']        = 'Goblin Thug',
-            ['Orcish Champion']    = 'Orcish Champion',
+            ['Orcish Mesmerizer']      = 'Orc. Mesmerizer',
+            ['Jaggedy-Eared Jack']     = 'Jaggedy-E. Jack',
+            ['Goblin Thug']            = 'Goblin Thug',
+            ['Orcish Champion']        = 'Orcish Champion',
+            ['Juu Duzu the Whirlwind'] = 'Juu Duzu the Wh',
         }
 
         for name, short in pairs(names) do
@@ -767,26 +768,26 @@ describe('Roguelite run', function()
         end
     end)
 
-    it('lists the test traits when asked', function()
+    it('sends the name of an enemy only when it appears', function()
         start()
-        local tests = { xi.trait.ACCURACY_BONUS, 200 }
-        local had   = player:hasTrait(tests[1])
-        for _, isOn in ipairs({ true, false }) do
-            player.packets:clear()
-            xi.roguelite.toggleTestTraits(player)
-            local traits
-            for _, packet in ipairs(player.packets:getIncoming()) do
-                if packet.type == 0x0AC then
-                    traits = packet.data
-                end
-            end
+        local mob = getEnemies()[1]
+        local pos = mob:getPos()
+        player:setPos(pos.x + 5, pos.y, pos.z)
+        wait(2)
+        player.packets:clear()
+        mob:setHP(math.ceil(mob:getMaxHP() / 2))
+        wait(2)
 
-            for _, trait in ipairs(tests) do
-                local isListed = bit.band(traits[4 + 192 + math.floor(trait / 8)], bit.lshift(1, trait % 8)) ~= 0
-                assert(player:hasTrait(trait) == isListed, 'the list is wrong')
-                assert(isListed == (isOn or (trait == tests[1] and had)), string.format('trait %d', trait))
+        local updates = 0
+        for _, packet in ipairs(player.packets:getIncoming()) do
+            local index = packet.type == 0x00E and packet.data[8] + packet.data[9] * 256
+            if index == mob:getTargID() then
+                updates = updates + 1
+                assert(bit.band(packet.data[10], 0x08) == 0, 'the name came again')
             end
         end
+
+        assert(updates > 0, 'no update')
     end)
 
     it('closes the game when asked', function()

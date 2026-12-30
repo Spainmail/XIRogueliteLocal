@@ -87,4 +87,13 @@ function items.get_text(item_id)
     return items.texts[item_id] or nil;
 end
 
+--[[
+* Returns the name of an item with its signs, such as Traveler's Mantle. The server doesn't know them, so its name is
+* only for items that the game doesn't have.
+--]]
+function items.get_name(item_id, name)
+    local item = items.get_text(item_id);
+    return item ~= nil and item.name ~= '' and item.name or name;
+end
+
 return items;

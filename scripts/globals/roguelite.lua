@@ -139,14 +139,15 @@ end
 -- The zone where the last room of this type was, by type. It outlives a server restart.
 local lastZoneVar = '[Run]LastZone%d'
 
--- One that this run has not used, and if possible not the last one of the run before
+-- One that this run has not used. The first of a type is not the last one of the run before. Later ones can be,
+-- or the third open area would be the same in every run.
 local function pickArea(type, used)
     local lastZone = GetServerVariable(string.format(lastZoneVar, type))
     local areas    = {}
     local others   = {}
     for _, area in ipairs(xi.roguelite.areas[type]) do
         if not used[area] then
-            table.insert(area.zone == lastZone and others or areas, area)
+            table.insert(area.zone == lastZone and not used[type] and others or areas, area)
         end
     end
 
@@ -156,6 +157,7 @@ local function pickArea(type, used)
 
     local area = areas[math.randomInt(1, #areas)]
     used[area] = true
+    used[type] = true
 
     return area
 end
@@ -164,7 +166,7 @@ end
 local function planRooms()
     local types  = xi.roguelite.roomType
     local plans  = {}
-    local used   = {} -- Areas of earlier rooms
+    local used   = {} -- Areas and types of earlier rooms
     local bosses = {}
 
     for number, room in ipairs(xi.roguelite.rooms) do

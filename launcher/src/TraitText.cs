@@ -6,28 +6,34 @@ using System.Text;
 namespace Roguelite
 {
     /// <summary>
-    /// A test: can the game's own trait list show ranks, such as "Defense Bonus II"? Its names are in one file, and the server can switch on 256 traits,
-    /// of which the game names about 135. This names four of the free ones. The run window's add-on switches them on, with /roguelite traits.
-    /// Two of them also get the data that real traits have, to see whether the list needs it.
+    /// Ranks for the game's own trait list, such as "Defense Bonus II". The server can switch on 256 traits, of which the game names about 135.
+    /// The others get the name of a trait with its rank, and the same icon. Which ones comes with the server, in launcher\trait_ranks.txt.
     /// </summary>
     static class TraitText
     {
         const string Names = "ROM/181/72.DAT", Data = "ROM/118/114.DAT";
-        const int FirstTrait = 1536, Model = FirstTrait + 4;       // Defense Bonus
+        const int FirstTrait = 1536, FirstFree = 139, Known = FirstTrait + 4;       // Defense Bonus
         public static readonly string[] All = { Names, Data };
 
-        static readonly (int Trait, string Name, bool WithData)[] Test =
-        {
-            (26, "Defense Bonus II", true), (27, "Defense Bonus III", false), (139, "Defense Bonus IV", true), (200, "Defense Bonus V", false),
-        };
+        static readonly string[] Numerals = { "", "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X" };
 
-        public static void Apply(string ffxi, string backup, Reporter to)
+        class Rank { public int Trait, Number, Id; }
+
+        public static void Apply(string ffxi, string server, string backup, Reporter to)
         {
-            Try(ffxi, backup, Names, SetNames, to);
-            Try(ffxi, backup, Data, SetData, to);
+            var list = Path.Combine(server, "launcher", "trait_ranks.txt");
+            if (!File.Exists(list)) return;
+            Rank[] ranks;
+            try
+            {
+                ranks = ItemText.Numbers(list).Where(n => n.Length >= 3 && n[2] >= FirstFree && n[2] < 256 && n[1] < Numerals.Length).Select(n => new Rank { Trait = n[0], Number = n[1], Id = n[2] }).ToArray();
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException) { to.Say("The ranks of traits could not be read. " + e.Message); return; }
+            Try(ffxi, backup, Names, file => SetNames(file, ranks), ranks.Length, to);
+            Try(ffxi, backup, Data, file => SetData(file, ranks), ranks.Length, to);
         }
 
-        static void Try(string ffxi, string backup, string rel, Func<byte[], byte[]> change, Reporter to)
+        static void Try(string ffxi, string backup, string rel, Func<byte[], byte[]> change, int count, Reporter to)
         {
             try
             {
@@ -35,16 +41,16 @@ namespace Roguelite
                 var original = ItemText.Original(file, saved);
                 var made = change((byte[])original.Clone());
                 if (!made.SequenceEqual(File.ReadAllBytes(file))) ItemText.Store(file, saved, original, made);
-                to.Say($"Trait test: {rel} is ready.");
+                to.Say($"  {rel}: {count} ranks of traits are in the game.");
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is ArgumentException || e is IndexOutOfRangeException) { to.Say($"Trait test: {rel} could not be changed. {e.Message}"); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is ArgumentException || e is IndexOutOfRangeException) { to.Say($"The ranks of traits could not be written to {rel}, so the game doesn't name them. {e.Message}"); }
         }
 
         /// <summary>
         /// A list of texts: a head of 64 bytes, then either the place and length of each entry or entries of one size.
         /// An entry has its number of fields, the place and kind of each, and 28 bytes before the letters. Everything after the head can be stored inverted.
         /// </summary>
-        static byte[] SetNames(byte[] file)
+        static byte[] SetNames(byte[] file, Rank[] ranks)
         {
             if (Encoding.ASCII.GetString(file, 0, 5) != "d_msg") throw new FormatException("It is not a list of texts.");
             int head = BitConverter.ToInt32(file, 24), table = BitConverter.ToInt32(file, 28), size = BitConverter.ToInt32(file, 32), count = BitConverter.ToInt32(file, 40);
@@ -61,17 +67,18 @@ namespace Roguelite
                 return entry;
             }).ToArray();
 
-            var model = entries[Model];
-            var text = BitConverter.ToInt32(model, 4) + 28;
-            var name = Encoding.ASCII.GetString(model, text, model.Length - text).TrimEnd('\0');
-            if (name != "Defense Bonus") throw new FormatException("Trait 4 is \"" + name + "\".");
-            foreach (var one in Test)
+            int Letters(byte[] entry) => BitConverter.ToInt32(entry, 4) + 28;
+            string Name(byte[] entry) => Encoding.ASCII.GetString(entry, Letters(entry), entry.Length - Letters(entry)).TrimEnd('\0');
+            if (Name(entries[Known]) != "Defense Bonus") throw new FormatException("Trait 4 is \"" + Name(entries[Known]) + "\".");
+            foreach (var one in ranks)
             {
-                var bytes = model.Take(text).Concat(Encoding.ASCII.GetBytes(one.Name)).ToArray();
+                var model = entries[FirstTrait + one.Trait];
+                var name = Name(model) + Numerals[one.Number];
+                var bytes = model.Take(Letters(model)).Concat(Encoding.ASCII.GetBytes(name)).ToArray();
                 var length = size == 0 ? bytes.Length / 4 * 4 + 4 : size;
-                if (bytes.Length >= length) throw new FormatException($"There is no room for \"{one.Name}\" in {size} bytes.");
+                if (bytes.Length >= length) throw new FormatException($"There is no room for \"{name}\" in {size} bytes.");
                 Array.Resize(ref bytes, length);
-                entries[FirstTrait + one.Trait] = bytes;
+                entries[FirstTrait + one.Id] = bytes;
             }
 
             var made = new MemoryStream();
@@ -93,7 +100,7 @@ namespace Roguelite
         }
 
         /// <summary>The icon and kind of each ability and trait: 48 bytes in the block of kind 0x53, at the place of its number.</summary>
-        static byte[] SetData(byte[] file)
+        static byte[] SetData(byte[] file, Rank[] ranks)
         {
             const int Record = 0x30;
             for (var at = 0; at + 16 <= file.Length;)
@@ -104,12 +111,13 @@ namespace Roguelite
                 if ((head & 0x7F) == 0x53)
                 {
                     var first = at + 16;
-                    var model = Turn(file.Skip(first + Model * Record).Take(Record).ToArray(), true);
-                    if (size - 16 < (FirstTrait + 256) * Record || BitConverter.ToInt16(model, 0) != Model) throw new FormatException("Trait 4 is not at its place.");
-                    foreach (var one in Test.Where(t => t.WithData))
+                    byte[] Data(int number) => Turn(file.Skip(first + number * Record).Take(Record).ToArray(), true);
+                    if (size - 16 < (FirstTrait + 256) * Record || BitConverter.ToInt16(Data(Known), 0) != Known) throw new FormatException("Trait 4 is not at its place.");
+                    foreach (var one in ranks)
                     {
-                        BitConverter.GetBytes((short)(FirstTrait + one.Trait)).CopyTo(model, 0);
-                        Turn((byte[])model.Clone(), false).CopyTo(file, first + (FirstTrait + one.Trait) * Record);
+                        var data = Data(FirstTrait + one.Trait);
+                        BitConverter.GetBytes((short)(FirstTrait + one.Id)).CopyTo(data, 0);
+                        Turn(data, false).CopyTo(file, first + (FirstTrait + one.Id) * Record);
                     }
                     return file;
                 }

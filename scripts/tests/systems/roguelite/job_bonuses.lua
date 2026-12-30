@@ -501,6 +501,40 @@ describe('Roguelite job bonuses', function()
         assert(not string.find(listed, 'Max HP'), listed)
     end)
 
+    for name, case in pairs({ warrior = { xi.job.WAR, xi.trait.DEFENSE_BONUS }, ninja = { xi.job.NIN, xi.trait.DUAL_WIELD } }) do
+        it(string.format('show the highest rank of each trait of a %s in the list of the game', name), function()
+            local job, trait = unpack(case)
+            local ranks      = {}
+            for line in io.lines('launcher/trait_ranks.txt') do
+                local base, id = string.match(line, '^(%d+) %d+ (%d+)$')
+                if tonumber(base) == trait then
+                    table.insert(ranks, tonumber(id))
+                end
+            end
+
+            buyAll(job)
+            start(job, 75)
+
+            local list
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                list = packet.type == 0x0AC and packet.data or list
+            end
+
+            local function isListed(id)
+                return bit.band(list[4 + 192 + math.floor(id / 8)], bit.lshift(1, id % 8)) ~= 0
+            end
+
+            local count = 0
+            for _, id in ipairs(ranks) do
+                count = count + (isListed(id) and 1 or 0)
+            end
+
+            assert(count == 1, string.format('%d ranks of trait %d', count, trait))
+            assert(isListed(trait) == (trait == xi.trait.DUAL_WIELD), 'the first rank is wrong')
+            assert(player:hasTrait(trait), 'the trait itself is gone')
+        end)
+    end
+
     it('raise skills, and every rank counts', function()
         start(xi.job.RNG, 10)
         local last = player:getSkillLevel(xi.skill.ARCHERY)

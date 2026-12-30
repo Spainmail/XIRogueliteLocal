@@ -16917,6 +16917,10 @@ void CLuaBaseEntity::setRunBonuses(const sol::table& bonuses) const
             {
                 run.traits.emplace_back(trait.template as<xi::Trait>());
             });
+    forEach("hiddenTraits", [&](const auto&, const auto& trait)
+            {
+                run.hidden.emplace_back(trait.template as<xi::Trait>());
+            });
     forEach("abilities", [&](const auto&, const auto& ability)
             {
                 run.abilities.emplace_back(ability.template as<xi::JobAbility>());

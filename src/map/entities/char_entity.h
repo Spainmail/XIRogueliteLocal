@@ -377,6 +377,7 @@ constexpr uint8 EquipSlotCount = 18;
 struct RunBonuses
 {
     std::vector<xi::Trait>         traits;    // Replace all traits of the jobs
+    std::vector<xi::Trait>         hidden;    // Of these, what the list of the client leaves out
     std::vector<xi::JobAbility>    abilities; // Known on top of what the jobs know at their level
     HashMap<xi::JobAbility, int32> recasts;   // Seconds less
     HashMap<xi::Merit, int32>      merits;    // Values that count as if the merits were bought

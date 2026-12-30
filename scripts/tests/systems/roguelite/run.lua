@@ -1592,8 +1592,14 @@ describe('Roguelite run', function()
     it('does not begin with the last open area of the run before, but can come back to it', function()
         local lastZone = xi.zone.VALKURM_DUNES
         local thirds   = {}
-        SetServerVariable(string.format('[Run]LastZone%d', xi.roguelite.roomType.OPEN), lastZone)
         for _ = 1, 40 do
+            local areas = xi.roguelite.areas[xi.roguelite.roomType.OPEN]
+            for number, area in ipairs(areas) do
+                if area.zone == lastZone then
+                    SetServerVariable(string.format('[Run]SeenAreas%d', xi.roguelite.roomType.OPEN), bit.lshift(1, number))
+                end
+            end
+
             assert(xi.roguelite.start(player, companions))
             local plans = getRun().plans
             assert(plans[3].area.zone ~= lastZone, 'the same open area first')

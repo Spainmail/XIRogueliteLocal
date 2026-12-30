@@ -138,30 +138,53 @@ end
 -- Planning
 -----------------------------------
 
--- The zone where the last room of this type was, by type. It outlives a server restart.
-local lastZoneVar = '[Run]LastZone%d'
+-- Areas and bosses that players saw, a bit for each number in its list. They outlive a server restart.
+local seenAreasVar  = '[Run]SeenAreas%d' -- By type of room
+local seenBossesVar = '[Run]SeenBosses'
 
--- One that this run has not used. The first of a type is not the last one of the run before. Later ones can be,
--- or the third open area would be the same in every run.
-local function pickArea(type, used)
-    local lastZone = GetServerVariable(string.format(lastZoneVar, type))
-    local areas    = {}
-    local others   = {}
-    for _, area in ipairs(xi.roguelite.areas[type]) do
-        if not used[area] then
-            table.insert(area.zone == lastZone and not used[type] and others or areas, area)
+-- Chance alone often brings the same one several runs in a row, so all others come first. Where the last new one is always
+-- left for the same room of a run, isLater mixes it with the others.
+local function pickNew(varName, numbers, isLater)
+    local seen = GetServerVariable(varName)
+    local new  = {}
+    for _, number in ipairs(numbers) do
+        if not utils.mask.getBit(seen, number) then
+            table.insert(new, number)
         end
     end
 
-    if #areas == 0 then
-        areas = others
+    local pool = #new > (isLater and 1 or 0) and new or numbers
+
+    return pool[math.randomInt(1, #pool)]
+end
+
+-- After the last new one all of them can come again, but not this one right away
+local function setSeen(varName, number, numbers)
+    local seen = utils.mask.setBit(GetServerVariable(varName), number, true)
+    for _, other in ipairs(numbers) do
+        if not utils.mask.getBit(seen, other) then
+            SetServerVariable(varName, seen)
+            return
+        end
     end
 
-    local area = areas[math.randomInt(1, #areas)]
-    used[area] = true
-    used[type] = true
+    for _, other in ipairs(numbers) do
+        seen = utils.mask.setBit(seen, other, other == number)
+    end
 
-    return area
+    SetServerVariable(varName, seen)
+end
+
+-- Numbers of the areas that this run has not used
+local function listAreas(type, used)
+    local numbers = {}
+    for number, area in ipairs(xi.roguelite.areas[type]) do
+        if not used[area] then
+            table.insert(numbers, number)
+        end
+    end
+
+    return numbers
 end
 
 -- Where a small room starts, and where its enemies and its hidden chest can be
@@ -192,7 +215,10 @@ local function planRooms()
     local bosses = {}
 
     for number, room in ipairs(xi.roguelite.rooms) do
-        local plan = { room = room, area = pickArea(room.type, used) }
+        local areaNumber = pickNew(string.format(seenAreasVar, room.type), listAreas(room.type, used), used[room.type])
+        local plan       = { room = room, area = xi.roguelite.areas[room.type][areaNumber] }
+        used[plan.area]  = true
+        used[room.type]  = true
 
         if room.type == types.OPEN then
             local entrances = { unpack(plan.area.entrances) }
@@ -205,8 +231,8 @@ local function planRooms()
         end
 
         if room.type == types.MINI_BOSS or room.type == types.BOSS then
-            local choices     = xi.roguelite.listBosses(number, bosses)
-            plan.boss         = choices[math.randomInt(1, #choices)]
+            plan.boss = pickNew(seenBossesVar, xi.roguelite.listBosses(number, bosses))
+
             bosses[plan.boss] = true
         end
 
@@ -2210,8 +2236,14 @@ xi.roguelite.onGameIn = function(player, zoning)
         return
     end
 
-    if plan.room.type ~= xi.roguelite.roomType.SMALL then
-        SetServerVariable(string.format(lastZoneVar, plan.room.type), plan.area.zone)
+    for number, area in ipairs(xi.roguelite.areas[plan.room.type]) do
+        if area == plan.area then
+            setSeen(string.format(seenAreasVar, plan.room.type), number, listAreas(plan.room.type, {}))
+        end
+    end
+
+    if plan.boss then
+        setSeen(seenBossesVar, plan.boss, xi.roguelite.listBosses(run.room, {}))
     end
 
     run.visit    = run.visit + 1

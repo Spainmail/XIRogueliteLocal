@@ -2055,6 +2055,7 @@ describe('Roguelite run', function()
                 end
 
                 for _, mob in ipairs(getEnemies()) do
+                    assert(mob:getMobMod(xi.mobMod.DAMAGE_OFFSET) == 2, string.format('%s: %s hits harder than elsewhere', where, mob:getName()))
                     assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the entrance', where, mob:getName()))
                 end
 

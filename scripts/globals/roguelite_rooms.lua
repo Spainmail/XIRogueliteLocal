@@ -53,6 +53,8 @@ xi.roguelite.areas =
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
     -- enemies takes the place of the number for the room.
+    -- damageOffset is what the server adds to the level of an enemy for its weapon damage. It is 2 in the regions of the
+    -- original game, but 10 or 11 in those of later expansions, which doubles the damage at low levels.
     [roomType.SMALL] =
     {
         {
@@ -154,9 +156,10 @@ xi.roguelite.areas =
 
         -- A town without enemies. Those of Sea Serpent Grotto have come ashore. It is small, so it has fewer of them.
         {
-            zone    = xi.zone.EASTERN_ADOULIN,
-            map     = xi.keyItem.MAP_OF_ADOULIN,
-            enemies = 30,
+            zone         = xi.zone.EASTERN_ADOULIN,
+            map          = xi.keyItem.MAP_OF_ADOULIN,
+            enemies      = 30,
+            damageOffset = 2,
 
             easy =
             {

@@ -316,6 +316,12 @@ local function spawnEnemy(player, enemy)
     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor((multiplier == 0 and 100 or multiplier) * share / 100))
     mob:addMod(xi.mod.MATT, share - 100)
 
+    local damageOffset = run.plans[run.room].area.damageOffset
+    if damageOffset then
+        mob:setMobMod(xi.mobMod.DAMAGE_OFFSET, damageOffset)
+        mob:setMobMod(xi.mobMod.RANGED_DAMAGE_OFFSET, damageOffset + 2)
+    end
+
     if enemy.area then
         mob:setMobMod(xi.mobMod.ROAM_COOL, roamPause)
         if not enemy.area.blocked then

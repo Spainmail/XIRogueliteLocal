@@ -246,7 +246,8 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
   put enemies to sleep by themselves.
 - **Jugs** are worn like ammunition by a beastmaster, and decide the pet. Everyone starts with Carrot Broth. In place of a
   weapon a beastmaster finds another one as often as an archer finds special arrows. Once the pet of a jug stops growing
-  below the level of its owner, the first jug that still keeps up is put on.
+  below the level of its owner, the first jug that still keeps up is put on. An enemy of the same family as a pet leaves
+  its jug 10% of the time (`xi.roguelite.jugChance`), if the party has a beastmaster who can use it. This is not from retail.
 - A ninja always has the newest shuriken for their level, and a bard has every instrument in the list for theirs.
 
 ### What the player knows

@@ -9,6 +9,7 @@ require('scripts/globals/roguelite_accessories')
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
 
+xi.roguelite.jugChance      = 10 -- That an enemy leaves a beastmaster a jug for a pet of its family, in percent
 xi.roguelite.sideWeaponOdds = 33 -- Of a weapon in place of armor from a side objective, in percent
 xi.roguelite.sameTypeOdds   = 75 -- Of the type that they use now, in percent
 xi.roguelite.ammoOdds       = 33 -- Of special ammunition in place of a weapon for those who shoot, in percent
@@ -897,6 +898,37 @@ local function pickItem(items, known, isNewOnly)
     return pool[math.randomInt(1, math.max(1, #pool))]
 end
 
+-- Which enemies leave a jug: those of the same family as its pet
+local jugFamilies =
+{
+    [xi.item.JUG_OF_HERBAL_BROTH]            = xi.mobFamily.SHEEP,
+    [xi.item.JUG_OF_HUMUS]                   = xi.mobFamily.MANDRAGORA,
+    [xi.item.JUG_OF_SEEDBED_SOIL]            = xi.mobFamily.FUNGUAR,
+    [xi.item.JUG_OF_ALCHEMISTS_WATER]        = xi.mobFamily.MANDRAGORA,
+    [xi.item.JUG_OF_FISH_BROTH]              = xi.mobFamily.CRAB,
+    [xi.item.JUG_OF_FISH_OIL_BROTH]          = xi.mobFamily.CRAB,
+    [xi.item.JUG_OF_GRASSHOPPER_BROTH]       = xi.mobFamily.FLYTRAP,
+    [xi.item.JUG_OF_MEAT_BROTH]              = xi.mobFamily.TIGER,
+    [xi.item.JUG_OF_BUG_BROTH]               = xi.mobFamily.FLY,
+    [xi.item.JUG_OF_CARRION_BROTH]           = xi.mobFamily.LIZARD,
+    [xi.item.JUG_OF_MOLE_BROTH]              = xi.mobFamily.EFT,
+    [xi.item.JUG_OF_ANTICA_BROTH]            = xi.mobFamily.ANTLION,
+    [xi.item.JUG_OF_TREE_SAP]                = xi.mobFamily.BEETLE,
+    [xi.item.JUG_OF_BLOOD_BROTH]             = xi.mobFamily.DIREMITE,
+    [xi.item.JUG_OF_FAMOUS_CARROT_BROTH]     = xi.mobFamily.RABBIT,
+    [xi.item.JUG_OF_SINGING_HERBAL_BROTH]    = xi.mobFamily.SHEEP,
+    [xi.item.JUG_OF_RICH_HUMUS]              = xi.mobFamily.MANDRAGORA,
+    [xi.item.JUG_OF_WARM_MEAT_BROTH]         = xi.mobFamily.TIGER,
+    [xi.item.JUG_OF_COLD_CARRION_BROTH]      = xi.mobFamily.LIZARD,
+    [xi.item.JUG_OF_NOISY_GRASSHOPPER_BROTH] = xi.mobFamily.FLYTRAP,
+    [xi.item.JUG_OF_QUADAV_BUG_BROTH]        = xi.mobFamily.FLY,
+    [xi.item.JUG_OF_LIVELY_MOLE_BROTH]       = xi.mobFamily.EFT,
+    [xi.item.JUG_OF_CLEAR_BLOOD_BROTH]       = xi.mobFamily.DIREMITE,
+    [xi.item.JUG_OF_FRAGRANT_ANTICA_BROTH]   = xi.mobFamily.ANTLION,
+    [xi.item.JUG_OF_SCARLET_SAP]             = xi.mobFamily.BEETLE,
+    [xi.item.JUG_OF_SUN_WATER]               = xi.mobFamily.SABOTENDER,
+}
+
 ---@param itemId integer
 ---@return table? jug From the beastmaster's list
 xi.roguelite.getJug = function(itemId)
@@ -918,12 +950,16 @@ xi.roguelite.getJugWorth = function(member, itemId)
 end
 
 -- One whose pet still grows with its owner
-local function rollJug(member, known)
+---@param member CBaseEntity
+---@param known table[]
+---@param family xi.mobFamily? Only jugs for pets of this family
+local function rollJug(member, known, family)
     local usable = {}
     for _, jug in ipairs(xi.job_utils.beastmaster.jugs) do
         if
             jug.petMaxLevel >= member:getMainLvl() and
             jug.item ~= xi.item.JUG_OF_CARROT_BROTH and -- Everyone starts with it
+            (not family or jugFamilies[jug.item] == family) and
             member:canEquipItem(jug.item, true)
         then
             table.insert(usable, jug.item)
@@ -945,6 +981,19 @@ local function rollJug(member, known)
         rated    = {},
         name     = xi.roguelite.getItemName(jug.item),
     }
+end
+
+-- What an enemy of this family leaves for a beastmaster
+---@param members CBaseEntity[]
+---@param known table[]
+---@param family xi.mobFamily
+---@return table? entry
+xi.roguelite.rollFamilyJug = function(members, known, family)
+    for _, member in ipairs(members) do
+        if member:getMainJob() == xi.job.BST then
+            return rollJug(member, known, family)
+        end
+    end
 end
 
 local function rollAmmunition(member, known)

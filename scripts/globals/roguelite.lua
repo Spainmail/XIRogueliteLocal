@@ -395,6 +395,11 @@ local function spawnEnemy(player, enemy)
             xi.roguelite.findGear(owner, run, dropped)
         end
 
+        local jug = math.randomInt(1, 100) <= xi.roguelite.jugChance and xi.roguelite.rollFamilyJug(getMembers(owner), getKnownGear(run), mob:getFamily())
+        if jug then
+            xi.roguelite.findGear(owner, run, jug)
+        end
+
         local objective = run.objectives[enemy.group]
         if objective and objective.needed then
             objective.needed = objective.needed - 1

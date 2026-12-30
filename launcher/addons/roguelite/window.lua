@@ -8,6 +8,10 @@ local protocol  = require('protocol');
 
 local window = {
     font        = nil,
+    scale       = 75,       -- How big everything is, in percent. The player can change it.
+    default_scale = 75,
+    smallest    = 50,
+    biggest     = 150,
     minimized   = false,
     position    = { 20, 160 },
     size        = { 0, 0 },
@@ -428,7 +432,7 @@ local function render_gear(state, width, items, send, now)
 
     if (#found > 0) then
         heading('Found gear', width);
-        local cell      = math.max(36, get_width(5));
+        local cell      = math.max(28, get_width(5));
         local columns   = math.floor(width / cell);
         local left, top = imgui.GetCursorScreenPos();
         for number, piece in ipairs(found) do
@@ -643,7 +647,7 @@ local function render_equipment_window(state, items, send, now)
     if (imgui.Begin('Party Equipment', { true }, flags)) then
         draw_panel();
 
-        local cell      = math.max(36, get_width(6)); -- The icons have 32 pixels
+        local cell      = math.max(28, get_width(6));
         local side      = get_width(25);
         local width     = cell * 4 + 10 + side;
 
@@ -717,35 +721,69 @@ local function render_traits(traits, width)
     end
 end
 
-local function render_effects(state, width)
-    heading('Boons', width);
-    if (#state.effects == 0 and state.exp == 0) then
-        imgui.TextColored(colors.dim, 'None yet');
-    end
+--[[
+* A row of the icons that the game has for effects. Name and effect are behind the mouse.
+--]]
+local function render_icons(entries, id, width, items)
+    local cell      = math.max(24, get_width(4));
+    local columns   = math.floor(width / cell);
+    local left, top = imgui.GetCursorScreenPos();
+    local list      = imgui.GetWindowDrawList();
+    for number, entry in ipairs(entries) do
+        local x     = left + (number - 1) % columns * cell;
+        local y     = top + math.floor((number - 1) / columns) * cell;
+        local color = rarity(entry.rarity).color;
+        local _, is_hovered = render_cell(('##%s%d'):format(id, number), x, y, cell, items.get_status_icon(entry.icon or 0), entry.name:sub(1, 3), color, false);
+        if ((entry.rarity or 1) > 1) then
+            list:AddRect({ x, y }, { x + cell, y + cell }, imgui.GetColorU32(color), 0, 0, 1);
+        end
 
-    for _, effect in ipairs(state.effects) do
-        local name = effect.copies > 1 and ('%s x%d'):format(effect.name, effect.copies) or effect.name;
-        imgui.TextColored(rarity(effect.rarity).color, name);
+        -- How many of it, in the corner and dark around the number
+        if ((entry.copies or 1) > 1) then
+            local text  = tostring(entry.copies);
+            local w, h  = imgui.CalcTextSize(text);
+            list:AddRectFilled({ x + cell - w - 4, y + cell - h - 1 }, { x + cell - 1, y + cell - 1 }, imgui.GetColorU32(colors.solid), 0);
+            imgui.SetCursorScreenPos({ x + cell - w - 3, y + cell - h - 1 });
+            imgui.TextColored(colors.title, text);
+        end
 
-        -- Beside the name if there is space
-        local name_size = imgui.CalcTextSize(name);
-        local text_size = imgui.CalcTextSize(effect.text);
-        if (name_size + text_size + 12 <= width) then
-            right_text(colors.text, effect.text, width);
-        else
-            wrapped_text(colors.text, '  ' .. effect.text, width);
+        if (is_hovered) then
+            imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
+            imgui.BeginTooltip();
+            imgui.TextColored(color, (entry.copies or 1) > 1 and ('%s x%d'):format(entry.name, entry.copies) or entry.name);
+            if (entry.text ~= nil) then
+                imgui.TextColored(colors.text, entry.text);
+            end
+            imgui.EndTooltip();
+            imgui.PopStyleColor(1);
         end
     end
 
+    -- All of them are one item for the layout
+    imgui.SetCursorScreenPos({ left, top });
+    imgui.Dummy({ width, math.ceil(#entries / columns) * cell });
+end
+
+local function render_effects(state, width, items)
+    heading('Boons', width);
+    local boons = {};
+    for _, effect in ipairs(state.effects) do
+        table.insert(boons, effect);
+    end
     if (state.exp > 0) then
-        imgui.TextColored(colors.text, 'EXP');
-        right_text(colors.text, ('+%d%%'):format(state.exp), width);
+        table.insert(boons, { name = 'EXP', text = ('EXP +%d%%'):format(state.exp), icon = 249 }); -- Dedication
+    end
+
+    if (#boons > 0) then
+        render_icons(boons, 'boon', width, items);
+    else
+        imgui.TextColored(colors.dim, 'None yet');
     end
 
     -- Bought in the launcher, for every run
     if (#state.bought > 0) then
         heading('Permanent boons', width);
-        wrapped_text(colors.text, table.concat(state.bought, ', '), width);
+        render_icons(state.bought, 'bought', width, items);
     end
 
     -- With their ranks, which the list of the game can't show
@@ -842,7 +880,7 @@ local function render_run(state, width, items, send, now)
     render_objectives(state, width, send, now);
     render_rewards(state, width, now);
     render_gear(state, width, items, send, now);
-    render_effects(state, width);
+    render_effects(state, width, items);
     heading('Earned', width);
     imgui.TextColored(colors.text, ('Job Points: %d'):format(state.points));
     imgui.TextColored(colors.text, ('Merits: %d'):format(state.merits));
@@ -866,7 +904,7 @@ end
 --[[
 * What the run earned. The player can't move until the button is pressed, so nothing else is shown.
 --]]
-local function render_results_window(state, send, now)
+local function render_results_window(state, items, send, now)
     local results   = state.results;
     local rows      = {
         { 'Zones completed', ('%d / %d'):format(results.cleared, results.zones) },
@@ -889,7 +927,7 @@ local function render_results_window(state, send, now)
             right_text(colors.text, row[2], width);
         end
 
-        render_effects(state, width);
+        render_effects(state, width, items);
         imgui.Dummy({ width, 6 });
         if (button('Finish##results', { width, 0 }, now)) then
             use('!run finish', send, now);
@@ -1114,6 +1152,12 @@ local function place(display)
     imgui.SetNextWindowSizeConstraints({ 0, 0 }, { display.x, display.y });
 end
 
+-- Letters stay readable on a small screen, unless the player wants them smaller
+local function get_font_size(height)
+    local size = math.floor(height / 64 * window.scale / 100);
+    return math.max(window.scale < window.default_scale and 10 or 14, size);
+end
+
 -- When the server says what a shopkeeper offers. After a purchase it does so again.
 function window.set_shop(shop)
     if (shop == nil or shop.name == nil) then
@@ -1155,7 +1199,7 @@ function window.render(state, send, items, now)
     place(imgui.GetIO().DisplaySize);
 
     -- Bigger on a big screen
-    imgui.PushFont(window.font, math.max(15, math.floor(imgui.GetIO().DisplaySize.y / 64)));
+    imgui.PushFont(window.font, get_font_size(imgui.GetIO().DisplaySize.y));
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { padding, 8 });
     imgui.PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
     imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 4);
@@ -1169,7 +1213,7 @@ function window.render(state, send, items, now)
     if (state ~= nil and state.results ~= nil) then
         -- They come back if the server didn't get it
         if (state.results ~= window.finished or now > window.asked + 15) then
-            render_results_window(state, send, now);
+            render_results_window(state, items, send, now);
         end
         imgui.PopStyleColor(4);
         imgui.PopStyleVar(4);

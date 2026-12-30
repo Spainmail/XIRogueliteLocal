@@ -47,19 +47,19 @@ local roomNames =
 -- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods
 local purchased =
 {
-    { 'max_hp',                  'Max HP +%d'                   },
-    { 'max_mp',                  'Max MP +%d'                   },
-    { 'str',                     'STR +%d'                      },
-    { 'dex',                     'DEX +%d'                      },
-    { 'vit',                     'VIT +%d'                      },
-    { 'agi',                     'AGI +%d'                      },
-    { 'int',                     'INT +%d'                      },
-    { 'mnd',                     'MND +%d'                      },
-    { 'chr',                     'CHR +%d'                      },
-    { 'critical_hit_rate',       'Critical hit rate +%d%%'      },
-    { 'enemy_critical_hit_rate', 'Enemy critical hit rate -%d%%' },
-    { 'spell_interruption_rate', 'Spell interruption -%d%%'     },
-    { 'exp',                     'EXP +%d%%'                    },
+    { 'max_hp',                  'Max HP +%d',                   xi.effect.MAX_HP_BOOST },
+    { 'max_mp',                  'Max MP +%d',                   xi.effect.MAX_MP_BOOST },
+    { 'str',                     'STR +%d',                      xi.effect.STR_BOOST },
+    { 'dex',                     'DEX +%d',                      xi.effect.DEX_BOOST },
+    { 'vit',                     'VIT +%d',                      xi.effect.VIT_BOOST },
+    { 'agi',                     'AGI +%d',                      xi.effect.AGI_BOOST },
+    { 'int',                     'INT +%d',                      xi.effect.INT_BOOST },
+    { 'mnd',                     'MND +%d',                      xi.effect.MND_BOOST },
+    { 'chr',                     'CHR +%d',                      xi.effect.CHR_BOOST },
+    { 'critical_hit_rate',       'Critical hit rate +%d%%',      xi.effect.ROGUES_ROLL },
+    { 'enemy_critical_hit_rate', 'Enemy critical hit rate -%d%%', xi.effect.BLINK },
+    { 'spell_interruption_rate', 'Spell interruption -%d%%',     xi.effect.AQUAVEIL },
+    { 'exp',                     'EXP +%d%%',                    xi.effect.DEDICATION },
 }
 
 -- The effect of several copies together. Each text has the number that grows first.
@@ -331,14 +331,14 @@ local function describeRun(player, run, left)
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
         local copies = run.copies[upgrade.id]
         if copies then
-            add('effect', upgrade.name, getTotal(upgrade, copies), upgrade.rarity, copies)
+            add('effect', upgrade.name, getTotal(upgrade, copies), upgrade.rarity, copies, upgrade.icon)
         end
     end
 
     for _, entry in ipairs(purchased) do
         local rank = run.upgrades[entry[1]] or 0
         if rank > 0 then
-            add('bought', string.format(entry[2], rank * xi.roguelite.upgradeMods[entry[1]][2]))
+            add('bought', string.format(entry[2], rank * xi.roguelite.upgradeMods[entry[1]][2]), entry[3])
         end
     end
 

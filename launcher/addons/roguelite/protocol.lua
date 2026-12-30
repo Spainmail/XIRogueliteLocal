@@ -180,10 +180,10 @@ function protocol.parse(text)
             table.insert(state.upgrades[f[2]], f[3]);
         end,
         effect = function (f)
-            table.insert(state.effects, { name = f[2], text = f[3], rarity = f[4], copies = f[5] });
+            table.insert(state.effects, { name = f[2], text = f[3], rarity = f[4], copies = f[5], icon = f[6] });
         end,
         bought = function (f)
-            table.insert(state.bought, f[2]);
+            table.insert(state.bought, { name = tostring(f[2]), icon = f[3] });
         end,
         trait = function (f)
             table.insert(state.traits, { name = f[2], text = tostring(f[3] or '') });

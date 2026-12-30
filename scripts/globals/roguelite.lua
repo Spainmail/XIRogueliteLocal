@@ -389,7 +389,7 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
         kind = { template = kind }
     end
 
-    local mob = spawnEnemy(player,
+    return spawnEnemy(player,
     {
         canDrop  = true,
         area     = area,
@@ -402,13 +402,6 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
         levels   = changes and changes.levels or plan.room.levels,
         group    = enemyGroup,
     })
-
-    if mob and kind.hp then
-        mob:setMaxHP(math.floor(mob:getMaxHP() * kind.hp / 100))
-        mob:setHP(mob:getMaxHP())
-    end
-
-    return mob
 end
 
 -- A stronger enemy with a name, for a bonus objective. It waits until someone attacks it.
@@ -425,7 +418,7 @@ xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
     local mob     = spawnOrdinary(player, plan, spot, packDistance, math.randomFloat(0, 2 * math.pi), group.BONUS, changes)
     if mob then
         mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
-        mob:setMaxHP(math.floor(mob:getMaxHP() * hpFactor))
+        mob:setMaxHP(math.floor(mob:getBaseHP() * hpFactor))
         mob:setHP(mob:getMaxHP())
     end
 
@@ -518,7 +511,7 @@ local spawnRoom =
             end
 
             if mob and room.enemyHP then
-                mob:setMaxHP(math.floor(mob:getMaxHP() * room.enemyHP / 100))
+                mob:setMaxHP(math.floor(mob:getBaseHP() * room.enemyHP / 100)) -- What the family has more or less comes on top
                 mob:setHP(mob:getMaxHP())
                 mob:addMod(xi.mod.ATTP, room.enemyAttack)
             end

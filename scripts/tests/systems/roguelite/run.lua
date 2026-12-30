@@ -529,6 +529,25 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('has qutrubs with three times the HP, that take twice the damage', function()
+        local hard = xi.roguelite.areas[xi.roguelite.roomType.SMALL]
+        for _, area in ipairs(hard) do
+            for _, name in ipairs(area.hard) do
+                if name == 'Qutrub_drk' then
+                    goToRoom(4)
+                    local run    = getRun()
+                    local bounty = xi.roguelite.spawnBounty(player, { room = run.plans[4].room, area = { zone = area.zone, spots = run.plans[4].area.spots, easy = { { zone = area.zone, template = name } }, hard = {} } }, 'Test', 0, 1)
+                    assert(bounty:getMaxHP() == bounty:getBaseHP() * 3, string.format('%d HP, %d without the family', bounty:getMaxHP(), bounty:getBaseHP()))
+                    assert(bounty:getBaseHP() < 300, string.format('%d HP without the family', bounty:getBaseHP()))
+                    assert(bounty:getMod(xi.mod.SLASH_SDT) == 10000, string.format('%d', bounty:getMod(xi.mod.SLASH_SDT)))
+                    return
+                end
+            end
+        end
+
+        error('no qutrub')
+    end)
+
     it('has enemies that hit less hard in place of a party that takes less', function()
         start()
         assert(player:getMod(xi.mod.DMG) == 0, 'the party takes less')

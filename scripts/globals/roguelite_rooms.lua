@@ -45,7 +45,6 @@ xi.roguelite.weaponsPerChest     = 1
 xi.roguelite.accessoriesPerChest = 1
 
 -- Enemies are names from the mobs.yaml of the zone, or from another one with zone and template. They can have any level.
--- hp is for those that have far more than others of their level, in percent.
 xi.roguelite.areas =
 {
     -- Each is used once in a run. instance is a private copy of the zone without its own enemies.
@@ -71,7 +70,7 @@ xi.roguelite.areas =
             spots    = { { -322, -16.5, 380 }, { -330, -16, 340 }, { -372, -16, 300 } },
             secrets  = { { -298, -15.9, 431 }, { -261, -16.4, 435 }, { -247, -16, 418 }, { -284, -16.1, 343 }, { -292, -16.5, 380 } },
             easy     = { 'Periqia_Pugil', 'Arrapago_Crab', 'Qiqirn_Miner' },
-            hard     = { 'Wight_war', 'Draconic_Draugar', 'Merrow_Shadowdancer', 'Lamia_No14', { template = 'Qutrub_drk', hp = 12 } },
+            hard     = { 'Wight_war', 'Draconic_Draugar', 'Merrow_Shadowdancer', 'Lamia_No14', 'Qutrub_drk' },
         },
         {
             zone     = xi.zone.LEUJAOAM_SANCTUM,

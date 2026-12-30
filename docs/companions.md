@@ -60,7 +60,8 @@ is added to the first swing. A first swing takes 3 seconds, as on retail.
 ## Rangers
 
 - They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and
-  farthest for longbows. An enemy that is after a ranger still follows it.
+  farthest for longbows. A ranger that an enemy is after
+  stays where it is, and moves back once the enemy turns to someone else.
 - Wide Scan of a companion in the same zone also works for the player, with the longer range of the two. The list is
   centered on the player. In a run the companion's job needs its own purchase.
 
@@ -99,6 +100,9 @@ and funguar come earlier than in FFXI: their jugs need level 1, 6, 11 and 17.
 - White mages (level 25), red mages (38) and paladins (50) cast Raise on the player and on companions.
   In a fight they first heal anyone below half HP, and they don't start while the enemy is on them.
   After a fight they walk up to the fallen.
+- After a fight, white mages, red mages, scholars and paladins remove status effects and then cure everyone below the
+  HP where they cure in a fight, as far as they know the spells. They do it while the player stands still. Then they
+  rest. Those who rest only get up to heal again with half of their MP back.
 - A battlefield counts as lost once the player and all companions are down.
 - They take a raise at once, and stand up with full HP when the player returns to the home point.
 - Nobody earns experience from an enemy that dies while the player is down.

@@ -264,6 +264,8 @@ that the party doesn't have yet come first.
 
 Each piece of armor rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
 `scripts/globals/roguelite_augments.lua`. A basic augment can appear twice on a piece, a special one once.
+Jobs of a kind share a list (`augmentsOf`), and `jobAugments` has a list of its own for each job that it doesn't fit.
+Without its entry there, a job rolls the shared list again.
 
 A piece belongs to the whole party until the run ends, and several members can wear it.
 

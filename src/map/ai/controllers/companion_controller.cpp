@@ -64,7 +64,6 @@ constexpr float kSpacing       = 1.5f; // Between two companions in a fight
 constexpr float kStandStill       = -1.0f;
 constexpr float kMelee            = 0.0f;
 constexpr float kStandStillRange  = 9.0f; // Where it goes from out of casting range
-constexpr uint8 kMaxRetreats      = 3;    // An enemy that is after it follows anyway
 constexpr auto  kRepositionPeriod = 3s;
 
 // Straight away from the enemy first, then further and further to the sides
@@ -73,6 +72,10 @@ constexpr auto  kRetreatTurns = std::to_array<float>({ 0.0f, kEighthTurn, -kEigh
 
 constexpr auto kRestAfter       = 5s; // Without a step from the player
 constexpr auto kJobActionPeriod = 2s;
+constexpr auto kHealAfter       = 1s; // Without a step from the player
+constexpr auto kHealPause       = 3s; // From one spell to the next
+
+constexpr uint8 kHealAgainMPP = 50; // Those who rest get up to heal from here on
 
 } // namespace
 
@@ -311,6 +314,11 @@ auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
     }
 
     POwner->PAI->PathFind->Clear();
+    if (co_await recoverTick(tick))
+    {
+        co_return;
+    }
+
     if (POwner->animation != xi::Animation::Healing && jobTick(tick))
     {
         co_return;
@@ -333,6 +341,33 @@ void CCompanionController::matchSpeed(const float apart) const
 
         return speed;
     }();
+}
+
+// Heals the party while the player stands still, with the rules for a fight. Whether it is at it, and should not rest.
+auto CCompanionController::recoverTick(const timer::time_point tick) -> Task<bool>
+{
+    const bool resting = POwner->animation == xi::Animation::Healing;
+    if (tick - m_masterMoved < kHealAfter || (resting && POwner->GetMPP() < kHealAgainMPP))
+    {
+        co_return false;
+    }
+
+    if (tick - m_lastRecovery < kHealPause)
+    {
+        co_return true;
+    }
+
+    for (const auto scope : { gambits::GambitScope::RemoveEffects, gambits::GambitScope::Cure })
+    {
+        co_await m_gambits->Tick(tick, scope);
+        if (POwner->PAI->IsCurrentState<CMagicState>())
+        {
+            m_lastRecovery = tick;
+            co_return true;
+        }
+    }
+
+    co_return false;
 }
 
 // After a fight, or with nothing near. Goes up to the fallen if needed.
@@ -553,7 +588,10 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
     }
 
     PathFind->LookAt(PTarget->loc.p);
-    spreadOut(PTarget);
+    if (m_combatDistance <= kMelee || PTarget->GetBattleTarget() != POwner)
+    {
+        spreadOut(PTarget);
+    }
 }
 
 void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::time_point tick)
@@ -566,12 +604,14 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
         return;
     }
 
-    if (GetTopEnmity() != POwner)
+    // It would only follow. Moves away again once the enemy is after someone else.
+    if (PTarget->GetBattleTarget() == POwner)
     {
-        m_failedRetreats = 0;
+        POwner->PAI->PathFind->Clear();
+        return;
     }
 
-    if (apart >= wanted - m_combatTolerance || m_failedRetreats >= kMaxRetreats || tick - m_lastReposition < kRepositionPeriod)
+    if (apart >= wanted - m_combatTolerance || tick - m_lastReposition < kRepositionPeriod)
     {
         return;
     }
@@ -588,7 +628,6 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
         const auto spot = nearPosition(away, wanted, turn);
         if (PathFind->ValidPosition(spot) && POwner->CanSeeTarget(spot) && PathFind->PathTo(spot, PATHFLAG_RUN))
         {
-            ++m_failedRetreats;
             return;
         }
     }
@@ -669,6 +708,7 @@ auto CCompanionController::Cast(const EntityId target, const xi::Spell spellid) 
         return false;
     }
 
+    standUp();
     POwner->PAI->PathFind->Clear();
     POwner->PAI->PathFind->LookAt(PTarget->loc.p);
 

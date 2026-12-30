@@ -1205,6 +1205,7 @@ describe('Roguelite run', function()
             HP                  = xi.mod.HP,
             MP                  = xi.mod.MP,
             ACCURACY            = xi.mod.ACC,
+            CHR                 = xi.mod.CHR,
             RANGED_ACCURACY     = xi.mod.RACC,
             EVASION             = xi.mod.EVA,
             MAGIC_EVASION       = xi.mod.MEVA,
@@ -1269,7 +1270,7 @@ describe('Roguelite run', function()
         for job in pairs(xi.roguelite.startingWeapons) do
             player:changeJob(job)
             player:setLevel(10)
-            local lists = xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+            local lists = xi.roguelite.getArmorAugments(job)
             for setLevel, amount in pairs(setLevels) do
                 for _ = 1, 30 do
                     local augments = xi.roguelite.rollAugments(player, xi.slot.BODY, setLevel)
@@ -1289,6 +1290,32 @@ describe('Roguelite run', function()
                     assert(setLevel < 45 or special >= 1, 'no special augment')
                     assert(setLevel >= 55 or not times.HASTE, 'Haste too early')
                     assert(xi.roguelite.describeAugments(augments) ~= '', 'no text')
+                end
+            end
+        end
+    end)
+
+    it('has nothing in the lists of augments that a job can never roll', function()
+        for job in pairs(xi.roguelite.startingWeapons) do
+            player:changeJob(job)
+            player:setLevel(75)
+            local lists = xi.roguelite.jobAugments[job]
+            for _, name in ipairs(lists and lists.basic or {}) do
+                assert(xi.roguelite.getAugmentRange(name, player, xi.slot.HANDS, 5), string.format('%s of job %d', name, job))
+            end
+
+            for _, name in ipairs(lists and lists.special or {}) do
+                local range = xi.roguelite.getAugmentRange(name, player, xi.slot.HANDS, 5) or xi.roguelite.getAugmentRange(name, player, xi.slot.BODY, 5)
+                assert(range, string.format('%s of job %d', name, job))
+            end
+
+            for kind, weaponLists in pairs(xi.roguelite.jobWeaponAugments[job] or {}) do
+                for _, name in ipairs(weaponLists.basic) do
+                    assert(xi.roguelite.getAugmentRange(name, player, xi.slot.MAIN, 5, kind), string.format('%s of job %d on weapon type %d', name, job, kind))
+                end
+
+                for _, name in ipairs(weaponLists.special) do
+                    assert(xi.roguelite.getAugmentRange(name, player, xi.slot.MAIN, 5, kind), string.format('%s of job %d on weapon type %d', name, job, kind))
                 end
             end
         end

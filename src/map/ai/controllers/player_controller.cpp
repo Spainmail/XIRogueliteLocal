@@ -110,6 +110,7 @@ auto CPlayerController::Engage(const EntityId& target) -> bool
 
                 // The client draws the weapon with this one. The next tick of the zone would send it too late.
                 PChar->pushPacket<CCharStatusPacket>(PChar);
+                PChar->movePacketsToFront(2);
                 return true;
             }
         }

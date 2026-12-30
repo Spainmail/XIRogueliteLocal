@@ -142,6 +142,39 @@ void CGambitsContainer::RemoveAllGambits()
     m_timerConditionLastTrigger.clear();
 }
 
+auto CGambitsContainer::isInScope(const Gambit_t& gambit, const GambitScope scope) const -> bool
+{
+    const auto isSpellOnPartyWith = [&](const std::initializer_list<G_CONDITION> conditions)
+    {
+        return gambit.target_selector == G_TARGET::PARTY &&
+               std::ranges::all_of(gambit.actions, [](const Action_t& action)
+                                   {
+                                       return action.reaction == G_REACTION::MA;
+                                   }) &&
+               std::ranges::any_of(gambit.predicate_groups, [&](const PredicateGroup_t& group)
+                                   {
+                                       return std::ranges::any_of(group.predicates, [&](const Predicate_t& predicate)
+                                                                  {
+                                                                      return std::ranges::contains(conditions, predicate.condition);
+                                                                  });
+                                   });
+    };
+
+    switch (scope)
+    {
+        case GambitScope::RaiseOnly:
+            return gambit.target_selector == G_TARGET::PARTY_DEAD;
+        case GambitScope::RemoveEffects:
+            return isSpellOnPartyWith({ G_CONDITION::STATUS, G_CONDITION::STATUS_FLAG });
+        case GambitScope::Cure:
+            return isSpellOnPartyWith({ G_CONDITION::HPP_LT });
+        case GambitScope::All:
+            return true;
+    }
+
+    return true;
+}
+
 auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) -> Task<void>
 {
     TracyZoneScoped;
@@ -166,8 +199,12 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
         co_return;
     }
 
-    auto random_offset = static_cast<std::chrono::milliseconds>(xirand::GetRandomNumber(2000, 3000));
-    m_lastAction       = tick + random_offset;
+    // One scope can follow the other in the same tick, so their caller keeps the pause
+    if (scope != GambitScope::RemoveEffects && scope != GambitScope::Cure)
+    {
+        auto random_offset = static_cast<std::chrono::milliseconds>(xirand::GetRandomNumber(2000, 3000));
+        m_lastAction       = tick + random_offset;
+    }
 
     // Deal with TP skills before any gambits
     // TODO: Should this be its own special gambit?
@@ -179,7 +216,7 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
     // Didn't WS/MS, go for other Gambits
     for (auto& gambit : gambits)
     {
-        if (scope == GambitScope::RaiseOnly && gambit.target_selector != G_TARGET::PARTY_DEAD)
+        if (!isInScope(gambit, scope))
         {
             continue;
         }

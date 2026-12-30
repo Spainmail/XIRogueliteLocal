@@ -18,6 +18,9 @@ xi.roguelite = xi.roguelite or {}
 local kitJobVar   = '[Run]KitJob'
 local kitItemsVar = '[Run]KitItems'
 
+-- In kitItemsVar, above the bits of the items: the kit was one for Dual Wield
+local kitDualBit = 0x10000
+
 -- The found gear that a companion wears, one for each slot
 local foundVar = '[Run]Found%d'
 
@@ -146,11 +149,13 @@ xi.roguelite.startingWeapons =
     },
 }
 
--- Always in the same order, because the bits of kitItemsVar depend on it
+-- Always in the same order, because the bits of kitItemsVar depend on it.
+-- With Dual Wield the weapon comes twice, in place of a shield. A paladin lives by the shield and keeps it.
 ---@param race xi.race
 ---@param job xi.job
+---@param hasDualWield boolean?
 ---@return table[]
-xi.roguelite.getKit = function(race, job)
+xi.roguelite.getKit = function(race, job, hasDualWield)
     local clothes = xi.player.startingRaceInfo[race].gear
     local kit     =
     {
@@ -160,8 +165,17 @@ xi.roguelite.getKit = function(race, job)
         { slot = xi.slot.FEET,  item = clothes.feet },
     }
 
-    for _, piece in ipairs(xi.roguelite.startingWeapons[job] or {}) do
-        table.insert(kit, piece)
+    local weapons = xi.roguelite.startingWeapons[job] or {}
+    local main    = weapons[1] and GetReadOnlyItem(weapons[1].item)
+    local isDual  = hasDualWield and job ~= xi.job.PLD and main and not main:isTwoHanded() and not main:isHandToHand()
+    for _, piece in ipairs(weapons) do
+        if not isDual or piece.slot ~= xi.slot.SUB then
+            table.insert(kit, piece)
+        end
+    end
+
+    if isDual then
+        table.insert(kit, { slot = xi.slot.SUB, item = weapons[1].item })
     end
 
     return kit
@@ -263,12 +277,15 @@ xi.roguelite.takeKit = function(member)
         return
     end
 
-    for i, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getCharVar(kitJobVar))) do
-        if bit.band(items, bit.lshift(1, i - 1)) ~= 0 then
-            if member:getEquipID(piece.slot) == piece.item then
-                member:unequipItem(piece.slot)
-            end
+    local kit = xi.roguelite.getKit(member:getRace(), member:getCharVar(kitJobVar), bit.band(items, kitDualBit) ~= 0)
+    for _, piece in ipairs(kit) do
+        if member:getEquipID(piece.slot) == piece.item then
+            member:unequipItem(piece.slot)
+        end
+    end
 
+    for i, piece in ipairs(kit) do
+        if bit.band(items, bit.lshift(1, i - 1)) ~= 0 then
             local quantity = math.min(member:getItemCount(piece.item), piece.quantity or 1)
             if quantity > 0 then
                 member:delItem(piece.item, quantity)
@@ -290,11 +307,14 @@ xi.roguelite.giveKit = function(member)
         member:unequipItem(slot)
     end
 
-    local items    = 0
-    local complete = true
-    for i, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
+    local hasDualWield = member:hasTrait(xi.trait.DUAL_WIELD)
+    local items        = hasDualWield and kitDualBit or 0
+    local complete     = true
+    local copies       = {} -- Two of the same weapon
+    for i, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield)) do
+        copies[piece.item] = (copies[piece.item] or 0) + 1
         if
-            not member:hasItem(piece.item, xi.inv.INVENTORY) and
+            #member:findItems(piece.item, xi.inv.INVENTORY) < copies[piece.item] and
             member:addItem({ id = piece.item, quantity = piece.quantity or 1, silent = true })
         then
             items = bit.bor(items, bit.lshift(1, i - 1))
@@ -534,7 +554,8 @@ end
 ---@param member CBaseEntity
 ---@param slot xi.slot
 xi.roguelite.wearKitPiece = function(member, slot)
-    for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
+    local hasDualWield = bit.band(member:getCharVar(kitItemsVar), kitDualBit) ~= 0
+    for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield)) do
         if
             piece.slot == slot and
             member:getEquipID(slot) == 0 and

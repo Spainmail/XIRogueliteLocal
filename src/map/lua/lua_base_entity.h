@@ -846,6 +846,8 @@ public:
     auto getRogueliteSkills() const -> sol::table;
     auto getRogueliteAbilities() const -> sol::table;
     void setRunBonuses(const sol::table& bonuses) const;
+    auto addRogueliteUpgrade(const std::string& upgrade) const -> bool;
+    auto takeRogueliteJobs(uint32 charId) const -> std::pair<sol::optional<uint8>, sol::optional<uint8>>;
     auto useRogueliteUpgrade(const std::string& upgrade) const -> bool;
     void returnToHomePoint() const;
     auto getTrustMessagePage() -> std::optional<uint8>;

@@ -93,6 +93,7 @@ local expToNextLevel =
 {
     500, 750, 1000, 1250, 1500, 1750, 2000, 2200, 2400, 2600,
     2800, 3000, 3200, 3400, 3600, 3800, 4000, 4200, 4400, 4600,
+    4800, 5000, 5100, 5200, 5300, 5400, 5500, 5600, 5700, 5800,
 }
 
 local compass = { 'north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west' }
@@ -139,47 +140,48 @@ end
 -- The zone where the last room of this type was, by type. It outlives a server restart.
 local lastZoneVar = '[Run]LastZone%d'
 
--- Not the same one as in the last run
-local function pickArea(type)
+-- One that this run has not used. The first of a type is not the last one of the run before. Later ones can be,
+-- or the third open area would be the same in every run.
+local function pickArea(type, used)
     local lastZone = GetServerVariable(string.format(lastZoneVar, type))
     local areas    = {}
+    local others   = {}
     for _, area in ipairs(xi.roguelite.areas[type]) do
-        if area.zone ~= lastZone then
-            table.insert(areas, area)
+        if not used[area] then
+            table.insert(area.zone == lastZone and not used[type] and others or areas, area)
         end
     end
 
-    -- There is only one
     if #areas == 0 then
-        areas = xi.roguelite.areas[type]
+        areas = others
     end
 
-    return areas[math.randomInt(1, #areas)]
+    local area = areas[math.randomInt(1, #areas)]
+    used[area] = true
+    used[type] = true
+
+    return area
 end
 
 -- Decides everything random about where the run goes, so that it can be told in advance
 local function planRooms()
-    local types      = xi.roguelite.roomType
-    local smallAreas = { unpack(xi.roguelite.areas[types.SMALL]) }
-    local plans      = {}
-    local bosses     = {} -- Those of earlier rooms
+    local types  = xi.roguelite.roomType
+    local plans  = {}
+    local used   = {} -- Areas and types of earlier rooms
+    local bosses = {}
 
     for number, room in ipairs(xi.roguelite.rooms) do
-        local plan = { room = room }
+        local plan = { room = room, area = pickArea(room.type, used) }
 
-        if room.type == types.SMALL then
-            plan.area  = table.remove(smallAreas, math.randomInt(1, #smallAreas))
-            plan.start = plan.area.start
-        elseif room.type == types.OPEN then
-            plan.area = pickArea(room.type)
-
+        if room.type == types.OPEN then
             local entrances = { unpack(plan.area.entrances) }
             plan.start     = table.remove(entrances, math.randomInt(1, #entrances)).start
             plan.objective = table.remove(entrances, math.randomInt(1, #entrances)).objective
         else
-            plan.area  = pickArea(room.type)
             plan.start = plan.area.start
+        end
 
+        if room.type == types.MINI_BOSS or room.type == types.BOSS then
             local choices     = xi.roguelite.listBosses(number, bosses)
             plan.boss         = choices[math.randomInt(1, #choices)]
             bosses[plan.boss] = true
@@ -209,6 +211,7 @@ end
 -- The names in mobs.yaml with a suffix, such as Wight_war, are shown without it
 local function getDisplayName(template)
     local name = string.gsub(template, '_LTP.*$', '')
+    name       = string.gsub(name, '_NI$', '')
     name       = string.gsub(name, '_%l+$', '')
     name       = string.gsub(name, '_', ' ')
 
@@ -296,6 +299,7 @@ local function spawnEnemy(player, enemy)
         minLevel             = enemy.levels[1],
         maxLevel             = enemy.levels[2],
         releaseIdOnDisappear = true,
+        spawnType            = xi.spawnType.SCRIPTED, -- Undead stay by day
         mixins               = enemy.mixins,
         onMobEngage          = enemy.onMobEngage,
         onAdditionalEffect   = enemy.onAdditionalEffect,
@@ -358,7 +362,7 @@ local function spawnEnemy(player, enemy)
 
         run.kills = run.kills + 1
         payPoints(owner, run, xi.roguelite.pointsPerKill)
-        xi.roguelite.earnEnemyGil(owner, run)
+        owner:printToPlayer(string.format('You obtain %d gil.', xi.roguelite.earnEnemyGil(owner, run)), xi.msg.channel.SYSTEM_3)
         if enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.gil.foodChance then
             xi.roguelite.dropFood(owner)
         end
@@ -395,9 +399,10 @@ end
 -- An ordinary enemy of the zone, some steps away from a spot
 local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, changes)
     local area  = plan.area
-    local names = area.easy
+    local names = changes and changes.names or area.easy
 
     if
+        names == area.easy and
         plan.room.hard and
         math.randomInt(1, #area.easy + #area.hard) > #area.easy
     then
@@ -445,6 +450,13 @@ xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
     return mob
 end
 
+-- Enemies give less EXP to each member of a larger party. An objective is worth the same for all, as for a party of three.
+local function shareObjectiveExp(player, mob)
+    local size  = math.max(basePartySize, #getMembers(player))
+    local ratio = xi.experiencePoints.getExperienceShare(basePartySize, false) / xi.experiencePoints.getExperienceShare(size, false)
+    mob:setMobMod(xi.mobMod.EXP_BONUS, math.floor((100 + mob:getMobMod(xi.mobMod.EXP_BONUS)) * ratio + 0.5) - 100)
+end
+
 local spawnRoom =
 {
     [xi.roguelite.roomType.SMALL] = function(player, run, plan)
@@ -476,7 +488,7 @@ local spawnRoom =
         local room      = plan.room
         local area      = plan.area
         local spots     = { unpack(area.spots) }
-        local notorious = { unpack(xi.roguelite.notorious) }
+        local notorious = { unpack(xi.roguelite.notorious[room.notorious]) }
 
         for i = 0, sideObjectives do
             local enemy  = table.remove(notorious, math.randomInt(1, #notorious))
@@ -487,6 +499,7 @@ local spawnRoom =
             {
                 zone     = enemy.zone,
                 template = enemy.template,
+                name     = enemy.name,
                 spot     = isMain and plan.objective or table.remove(spots, math.randomInt(1, #spots)),
                 levels   = isMain and { room.mainLevel, room.mainLevel } or room.sideLevels,
                 group    = id,
@@ -495,7 +508,7 @@ local spawnRoom =
             if mob then
                 run.objectives[id] =
                 {
-                    text   = string.format('Defeat %s', getDisplayName(enemy.template)),
+                    text   = string.format('Defeat %s', enemy.name or getDisplayName(enemy.template)),
                     points = not isMain and room.optional or nil,
                     exp    = not isMain and room.sideExp or nil,
                 }
@@ -503,6 +516,7 @@ local spawnRoom =
                 mob:setMaxHP(isMain and room.mainHP or room.sideHP)
                 mob:setHP(mob:getMaxHP())
 
+                shareObjectiveExp(player, mob)
                 if isMain then
                     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
                 end
@@ -517,18 +531,22 @@ local spawnRoom =
                 spawnOrdinary(player, plan, plan.objective, 4, i * math.pi, group.OTHERS)
             else
                 -- Once every spot has one, more join them
-                local round = math.floor((i - 3) / #spots)
-                spawnOrdinary(player, plan, spots[(i - 3) % #spots + 1], round * packDistance, math.randomFloat(0, 2 * math.pi), group.OTHERS)
+                local round   = math.floor((i - 3) / #spots)
+                local changes = area.loners and i - 2 <= area.loners.amount and { names = area.loners.names } or nil
+                spawnOrdinary(player, plan, spots[(i - 3) % #spots + 1], round * packDistance, math.randomFloat(0, 2 * math.pi), group.OTHERS, changes)
             end
         end
     end,
 
+    -- run.form is what comes back in place of a boss that fell
     [xi.roguelite.roomType.MINI_BOSS] = function(player, run, plan)
         local room    = plan.room
-        local boss    = xi.roguelite.bosses[plan.boss]
-        local hp      = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
+        local boss    = run.form or xi.roguelite.bosses[plan.boss]
+        local hp      = room.bossHP * (1 + (room.hpPerExtra or xi.roguelite.bossHPPerExtra) * math.max(0, #getMembers(player) - basePartySize))
         local enemies = xi.roguelite.listBossEnemies(player, boss, plan.area.zone)
         local mobs    = {}
+
+        run.form = boss.nextForm
 
         local x, y, z, rotation = unpack(plan.area.spots[1])
 
@@ -561,6 +579,7 @@ local spawnRoom =
                 mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
 
                 xi.roguelite.prepareBoss(mob, boss, kind, hp)
+                shareObjectiveExp(player, mob)
                 table.insert(mobs, mob)
             end
         end
@@ -575,8 +594,14 @@ local spawnRoom =
             run.objectives[group.MAIN].needed = #mobs
             xi.roguelite.linkBosses(mobs)
         end
+
+        if boss.isForm then
+            xi.roguelite.sendBoss(mobs[1], player)
+        end
     end,
 }
+
+spawnRoom[xi.roguelite.roomType.BOSS] = spawnRoom[xi.roguelite.roomType.MINI_BOSS]
 
 -- Returns the enemies of each group that are left, and removes the zone's own ones and those of runs that are over
 local function sweep(player)
@@ -902,6 +927,7 @@ xi.roguelite.nextRoom = function(player)
     run.state      = state.TRAVEL
     run.objectives = {}
     run.givesUp    = nil
+    run.form       = nil
     run.visit      = run.visit + 1 -- Ends the ticks of this room
     player:setCharVar(roomVar, run.room)
     goToRoom(player, run)
@@ -1076,6 +1102,10 @@ local function prepareMember(member, run)
         member:setsLevel(supportMaxLevel)
     end
 
+    -- A new entity has no bonuses yet. The kit depends on Dual Wield.
+    run.jobBonuses[member:getID()] = nil
+    xi.roguelite.updateJobBonuses(member, run)
+
     if not run.kits[member:getID()] then
         run.kits[member:getID()] = true
         if not xi.roguelite.giveKit(member) and not member:isCompanion() then
@@ -1098,8 +1128,6 @@ local function prepareMember(member, run)
         applyChestUpgrade(member, upgrade, run.copies[upgrade.id] or 0)
     end
 
-    -- A new entity has none of them yet
-    run.jobBonuses[member:getID()] = nil
     xi.roguelite.updateJobBonuses(member, run)
 
     -- Nobody carries wounds into the next room, but coming back to the same one is not a rest
@@ -1134,6 +1162,15 @@ local function clearRoom(player, run)
     run.merits  = run.merits + room.merits
     player:addRogueliteMerits(room.merits)
     payPoints(player, run, room.points)
+
+    if
+        room.type == xi.roguelite.roomType.BOSS and
+        player:addRogueliteUpgrade('chapter_1')
+    then
+        run.merits = run.merits + xi.roguelite.firstWinMerits
+        player:addRogueliteMerits(xi.roguelite.firstWinMerits)
+        player:printToPlayer(string.format('Your first win of chapter 1! That is %d more merits, once.', xi.roguelite.firstWinMerits), xi.msg.channel.SYSTEM_3)
+    end
 
     if run.room >= #run.plans then
         xi.roguelite.showBanner(player, 'RUN COMPLETE!')
@@ -1267,7 +1304,7 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
     end
 
     chest.taken = true
-    if upgrade == xi.roguelite.gilBoon then
+    if upgrade.id == 'gil' then
         player:printToPlayer(string.format('Your party gains %d gil.', xi.roguelite.earnGil(player, run, xi.roguelite.gil.boon)), xi.msg.channel.SYSTEM_3)
         return true
     end
@@ -1293,7 +1330,7 @@ end
 xi.roguelite.getOptions = function(run, chest)
     local options = { unpack(chest.options) }
     if run.room < #run.plans then
-        table.insert(options, xi.roguelite.gilBoon)
+        table.insert(options, xi.roguelite.getGilBoon(run))
     end
 
     return options
@@ -1707,7 +1744,7 @@ local function checkObjectives(player, run, left)
                 mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
             end
 
-            local isBoss = id == group.MAIN and run.plans[run.room].room.type == xi.roguelite.roomType.MINI_BOSS
+            local isBoss = id == group.MAIN and run.plans[run.room].boss
             xi.roguelite.showBanner(player, isBoss and 'BOSS DEFEATED!' or 'OBJECTIVE COMPLETE!')
 
             if id == group.MAIN then
@@ -1720,12 +1757,12 @@ local function checkObjectives(player, run, left)
                 clearRoom(player, run)
             else
                 payPoints(player, run, objective.points)
-                xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
+                local gil = xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
                 for _, member in ipairs(getMembers(player)) do
                     member:addExp(objective.exp)
                 end
 
-                player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+                player:printToPlayer(string.format('%s: done! %d job points for each job in your party, and %d gil.', objective.text, objective.points, gil), xi.msg.channel.SYSTEM_3)
 
                 local spots       = getSpots(player, 2)
                 local number      = math.randomInt(1, 100)
@@ -1833,6 +1870,13 @@ local function tick(player, visit)
         payPoints(player, run, xi.roguelite.pointsPerKill)
         player:printToPlayer('Maat : That\'s enough! You\'ve grown strong.', xi.msg.channel.SYSTEM_3)
         DespawnMob(boss:getID(), player:getInstance())
+    end
+
+    -- The boss of the chapter comes back in another form
+    if run.form and run.state == state.FIGHT and not left[group.MAIN] then
+        player:printToPlayer(run.form.message, xi.msg.channel.SYSTEM_3)
+        spawnRoom[xi.roguelite.roomType.BOSS](player, run, run.plans[run.room])
+        left = sweep(player)
     end
 
     checkObjectives(player, run, left)
@@ -1963,7 +2007,19 @@ xi.roguelite.start = function(player, companions)
         end
 
         for companionId in pairs(run.companions) do
+            local mainJob, subJob = playerArg:takeRogueliteJobs(companionId)
+            if mainJob then
+                playerArg:setCompanionJobs(companionId, mainJob, subJob)
+            end
+
             playerArg:setCompanionLevel(companionId, 1)
+        end
+
+        local mainJob, subJob = playerArg:takeRogueliteJobs(playerArg:getID())
+        if mainJob then
+            playerArg:changesJob(xi.job.NONE) -- It can become the main job
+            playerArg:changeJob(mainJob)
+            playerArg:changesJob(subJob)
         end
 
         setFirstLevel(playerArg)
@@ -2004,7 +2060,7 @@ xi.roguelite.openStartMenu = function(player, again)
         end
     end
 
-    player:printToPlayer(string.format('Party: %s. A run sets the job each of them has now to level 1.', table.concat(names, ', ')), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Party: %s. A run begins at level 1, with the jobs that the launcher shows.', table.concat(names, ', ')), xi.msg.channel.SYSTEM_3)
     player:printToPlayer('Type !run start to open this menu again. Your party is chosen on the PLAY page of the launcher.', xi.msg.channel.SYSTEM_3)
     player:customMenu({
         title   = again and 'Run again?' or 'Start a run at level 1?',

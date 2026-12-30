@@ -111,10 +111,15 @@ describe('Roguelite shop', function()
         local run     = getRun()
         local chest   = run.roomChest
         local options = xi.roguelite.getOptions(run, chest)
-        assert(options[#options] == xi.roguelite.gilBoon and #options == #chest.options + 1, 'not offered')
+        assert(options[#options].name == string.format('%d gil', prices.boon) and #options == #chest.options + 1, 'not offered')
         assert(xi.roguelite.pickUpgrade(player, 1, #options), 'not taken')
         assert(player:getGil() == 5000 + prices.boon and chest.taken and next(run.copies) == nil, 'wrong reward')
         assert(not xi.roguelite.pickUpgrade(player, 1, #options), 'taken twice')
+
+        -- It tells what it really pays
+        run.upgrades = { gil = 1 }
+        options      = xi.roguelite.getOptions(run, chest)
+        assert(options[#options].name == '206 gil', options[#options].name)
 
         run.room = #run.plans
         assert(#xi.roguelite.getOptions(run, chest) == #chest.options, 'gil without a shop')
@@ -382,7 +387,7 @@ describe('Roguelite shop', function()
         local entry = run.shop.stock[2]
         local good  = shop.lists[1].goods[2]
         assert(shop.gil == 5000 and #shop.lists == 3 and #shop.lists[1].goods == #run.shop.stock, 'wrong stock')
-        assert(good.item == entry.item and good.slot == entry.slot and good.text == xi.roguelite.describeStats(entry), good.name)
+        assert(good.item == entry.item and good.slot == entry.slot and good.text == xi.roguelite.describeAugments(entry.augments), good.name)
         assert(shop.lists[2].goods[1].item == xi.item.POTION and shop.lists[2].goods[1].price == prices.potion, 'no potions')
 
         send(string.format('!run shop 1 2 %d', shop.number))

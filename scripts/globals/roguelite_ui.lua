@@ -41,6 +41,7 @@ local roomNames =
     [xi.roguelite.roomType.SMALL]     = 'Mission',
     [xi.roguelite.roomType.OPEN]      = 'Adventure',
     [xi.roguelite.roomType.MINI_BOSS] = 'Boss',
+    [xi.roguelite.roomType.BOSS]      = 'Boss',
 }
 
 -- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods
@@ -93,29 +94,41 @@ local function getJobName(jobId)
     end
 end
 
--- Which piece of the found armor someone wears there, or 0
-local function getFoundIndex(member, run, slot)
-    local worn  = xi.roguelite.getWornFound(member, run, slot)
-    local found = 0
+-- Which piece of the found armor an item is, or 0 for one of their own. Only the augments tell two of the same apart.
+---@param run table
+---@param item CItem A piece of equipment
+---@return integer index
+local function findFound(run, item)
     for index, entry in ipairs(run.found) do
-        if worn == entry then
-            return index
-        end
-
-        -- Nobody writes down what the player puts on. Two of the same can't be told apart.
-        if not member:isCompanion() and entry.item == member:getEquipID(slot) then
-            if found > 0 then
-                return 0
+        if entry.item == item:getID() then
+            local packed    = xi.roguelite.packAugments(entry.augments).augments
+            local isTheSame = true
+            for i = 1, 4 do
+                local augment  = item:getAugment(i - 1)
+                local expected = packed[i] or { id = 0, value = 0 }
+                isTheSame      = isTheSame and augment[1] == expected.id and augment[2] == expected.value
             end
 
-            found = index
+            if isTheSame then
+                return index
+            end
         end
     end
 
-    return found
+    return 0
 end
 
--- What they wear, and which of the found armor they can wear. The player is first.
+-- What the player can put on now, as in the equipment menu of the game. The add-on knows which slots an item fits.
+local function describeBag(add, run, player)
+    for index = 1, player:getContainerSize(xi.inv.INVENTORY) do
+        local item = player:getStorageItem(xi.inv.INVENTORY, index, 255)
+        if item and player:canEquipItem(item:getID(), true) then
+            add('bag', index, item:getID(), xi.roguelite.getItemName(item:getID()), findFound(run, item))
+        end
+    end
+end
+
+-- What they wear, and which of the found armor they can wear. The player is first, who wears things from the bag.
 local function describeMember(add, run, member)
     local fitting = {}
     for index, entry in ipairs(run.found) do
@@ -124,15 +137,40 @@ local function describeMember(add, run, member)
         end
     end
 
-    local canChange = member:isAlive() and not member:isEngaged()
-    add(member:isCompanion() and 'companion' or 'player', member:getID(), member:getName(), canChange and 1 or 0, table.concat(fitting, ','), getJobName(member:getMainJob()), member:getMainLvl())
+    local isPlayer  = not member:isCompanion()
+    local canChange = member:isAlive() and (isPlayer or not member:isEngaged())
+    add(
+        isPlayer and 'player' or 'companion',
+        member:getID(),
+        member:getName(),
+        canChange and 1 or 0,
+        table.concat(fitting, ','),
+        getJobName(member:getMainJob()),
+        member:getMainLvl(),
+        member:hasTrait(xi.trait.DUAL_WIELD) and 1 or 0
+    )
 
     for slot = xi.slot.MAIN, xi.slot.BACK do
-        local item  = member:getEquippedItem(slot)
-        local name  = item and string.gsub(string.gsub(item:getName(), '_', ' '), '%f[%a]%a', string.upper) or ''
+        local item = member:getEquippedItem(slot)
         if item then
-            add('worn', slot, item:getID(), name, getFoundIndex(member, run, slot))
+            local found = 0
+            if isPlayer then
+                found = findFound(run, item)
+            else
+                local worn = xi.roguelite.getWornFound(member, run, slot)
+                for index, entry in ipairs(run.found) do
+                    if worn == entry then
+                        found = index
+                    end
+                end
+            end
+
+            add('worn', slot, item:getID(), xi.roguelite.getItemName(item:getID()), found, item:getSlotID())
         end
+    end
+
+    if isPlayer then
+        describeBag(add, run, member)
     end
 end
 
@@ -240,8 +278,9 @@ local function describeLoot(add, player, run)
         end
     end
 
+    -- Only the augments, because the add-on shows the stats of the item from the files of the game
     for _, entry in ipairs(run.found) do
-        add('armor', entry.name, xi.roguelite.describeStats(entry), entry.slot, entry.item, entry.visit == run.visit and 1 or 0)
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0, entry.note or '')
     end
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
@@ -401,8 +440,8 @@ local function sendShop(player, run)
         for _, entry in ipairs(entries) do
             local _, price = list.describe(run, entry, player)
             local piece    = list.getItem and list.getItem(run, entry) or entry
-            local stats    = piece.augments and xi.roguelite.describeStats(piece) or ''
-            local note     = list.getNote and list.getNote(player, run, entry) or ''
+            local stats    = piece.augments and xi.roguelite.describeAugments(piece.augments) or ''
+            local note     = list.getNote and list.getNote(player, run, entry) or piece.note or ''
             table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s', piece.item, piece.name, piece.slot or -1, price, stats, note))
         end
     end

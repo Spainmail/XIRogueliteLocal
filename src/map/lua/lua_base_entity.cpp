@@ -5542,12 +5542,42 @@ void CLuaBaseEntity::equipItem(const uint16 itemID, const sol::object& container
         return;
     }
 
-    const uint8 slotId = PChar->getStorage(containerID)->SearchItem(itemID);
-    if (slotId != ERROR_SLOTID)
+    // A copy that is already worn in another slot stays there, such as the first of two axes
+    for (const auto slotId : PChar->getStorage(containerID)->SearchItems(itemID))
     {
-        if (const auto* PItem = dynamic_cast<CItemEquipment*>(PChar->getStorage(containerID)->GetItem(slotId)))
+        auto* PItem = dynamic_cast<CItemEquipment*>(PChar->getStorage(containerID)->GetItem(slotId));
+        if (PItem == nullptr)
         {
-            charutils::EquipItem(PChar, slotId, equipSlot.is<uint8>() ? equipSlot.as<uint8>() : PItem->getSlotType(), containerID);
+            continue;
+        }
+
+        const auto wantedSlot = [&]() -> uint8
+        {
+            if (equipSlot.is<uint8>())
+            {
+                return equipSlot.as<uint8>();
+            }
+
+            return PItem->getSlotType();
+        }();
+
+        const auto isWornElsewhere = [&]
+        {
+            for (uint8 slot = SLOT_MAIN; slot <= SLOT_BACK; ++slot)
+            {
+                if (slot != wantedSlot && PChar->getEquip(static_cast<SLOTTYPE>(slot)) == PItem)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }();
+
+        if (!isWornElsewhere)
+        {
+            charutils::EquipItem(PChar, slotId, wantedSlot, containerID);
+            return;
         }
     }
 }
@@ -16922,6 +16952,43 @@ void CLuaBaseEntity::setRunBonuses(const sol::table& bonuses) const
 }
 
 /************************************************************************
+ *  Function: addRogueliteUpgrade()
+ *  Purpose : Remembers something that an account did once, such as the first win of a chapter
+ *  Example : if player:addRogueliteUpgrade("chapter_1") then
+ *  Notes   : Returns false if the account has it already
+ ************************************************************************/
+
+auto CLuaBaseEntity::addRogueliteUpgrade(const std::string& upgrade) const -> bool
+{
+    const auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return false;
+    }
+
+    return rogueliteutils::AddUpgrade(PChar, upgrade);
+}
+
+/************************************************************************
+ *  Function: takeRogueliteJobs()
+ *  Purpose : Reads and forgets the jobs that the launcher chose for the next run while the game was open
+ *  Example : local mainJob, subJob = player:takeRogueliteJobs(companion.id)
+ *  Notes   : Returns nothing if there was no choice, or no valid one. For the player or a companion
+ ************************************************************************/
+
+auto CLuaBaseEntity::takeRogueliteJobs(const uint32 charId) const -> std::pair<sol::optional<uint8>, sol::optional<uint8>>
+{
+    const auto jobs = rogueliteutils::TakeJobs(charId);
+    if (!jobs)
+    {
+        return {};
+    }
+
+    return { std::to_underlying(jobs->first), std::to_underlying(jobs->second) };
+}
+
+/************************************************************************
  *  Function: useRogueliteUpgrade()
  *  Purpose : Uses up an upgrade that lasts for one run
  *  Example : if player:useRogueliteUpgrade("reraise") then
@@ -22078,6 +22145,8 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("getRogueliteSkills", CLuaBaseEntity::getRogueliteSkills);
     SOL_REGISTER("getRogueliteAbilities", CLuaBaseEntity::getRogueliteAbilities);
     SOL_REGISTER("setRunBonuses", CLuaBaseEntity::setRunBonuses);
+    SOL_REGISTER("addRogueliteUpgrade", CLuaBaseEntity::addRogueliteUpgrade);
+    SOL_REGISTER("takeRogueliteJobs", CLuaBaseEntity::takeRogueliteJobs);
     SOL_REGISTER("useRogueliteUpgrade", CLuaBaseEntity::useRogueliteUpgrade);
     SOL_REGISTER("returnToHomePoint", CLuaBaseEntity::returnToHomePoint);
     SOL_REGISTER("getTrustMessagePage", CLuaBaseEntity::getTrustMessagePage);

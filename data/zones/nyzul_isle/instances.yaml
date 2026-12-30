@@ -309,3 +309,19 @@ instances:
       - _k5y
       - Rune_of_Transfer_Start
       - Vending_Box
+
+  # A small room of a roguelite run, see scripts/globals/roguelite.lua
+  roguelite_room:
+    entrance:   alzadaal_undersea_ruins
+    time_limit: 255
+    start:      [380.000, -0.500, -500.000, 64]
+    npcs:
+      - _251
+      - _252
+      - _253
+      - _254
+      - _255
+      - _256
+      - _257
+      - _258
+      - _259

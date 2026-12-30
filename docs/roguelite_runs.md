@@ -1,7 +1,26 @@
 # Runs
 
-A run takes one player and their companions through a fixed row of rooms. This is the first part of
-chapter 1: five rooms.
+A run takes one player and their companions through chapter 1, a fixed row of ten rooms. Everyone goes from level 1 to
+about 30.
+
+| Room | Kind | Enemies | Where |
+| --- | --- | --- | --- |
+| 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum and Nyzul Isle |
+| 3, 6, 9 | Open area | Level 6 to 10, 14 to 18, 23 to 28 | La Theine Plateau, Valkurm Dunes and Eastern Adoulin |
+| 5, 8 | Mini-boss | Level 15, 23 | Two of five arenas |
+| 10 | Boss of the chapter | Level 31 | Throne Room |
+
+The order of the areas is random, and none comes twice. The first open area is never the last one of the run before.
+
+A party of six should be all but required from the ninth room on. Practice runs without any upgrade from the launcher,
+16 for each number:
+
+| Won by a party of | 3 | 4 | 5 | 6 |
+| --- | --- | --- | --- | --- |
+| Room 9 | 0 | 4 | 4 | 11 |
+| Room 10 | not tested | 2 | 6 | 11 |
+
+The practice player attacks and uses weapon skills, but doesn't plan or retreat. No capture backs the numbers of the rooms.
 
 ## Playing
 
@@ -20,32 +39,38 @@ close the game. Only `!run start` opens it at other times.
 | `!run finish` | Leaves the results |
 
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
+- Whoever changes a job in the launcher while the game is open has it from the next run on. The launcher writes main job + 256 * support
+  job into the character variable `[Run]Jobs` of the player or the companion, and the run deletes it.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives
   some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
-- Enemies of the second and the fourth room have more HP, so that a skillchain is possible, and hit less hard in return.
+- Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
   Nobody is too strong for them, however low their level is. Those of the first room never attack first.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
+- A larger party shares the EXP of ordinary enemies as in the original game: each member of a party of four gets 89% of
+  what one of three gets, of five 82% and of six 78%. Objectives and bosses give everyone as much as in a party of three.
 - Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
   player has left. Doors stay.
 - A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
   None of them opens by itself.
-- The third room is La Theine Plateau, Valkurm Dunes or Eastern Adoulin, at random. The player starts at one entrance, and
-  the main objective is near another.
-- The ordinary enemies of Valkurm Dunes never attack first, because these animals don't in the original game either.
-- Eastern Adoulin is a town. Crabs, pugils and leeches of Sea Serpent Grotto have come ashore, and there are 30 in place of 50,
+- In an open area the player starts at one entrance, and the main objective is near another. The objectives are notorious
+  monsters from a list for the level of the room, and the ninth room adds harder ordinary enemies. The undead of Valkurm Dunes stay by day there,
+  unlike in the original game.
+- In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next one.
+- Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
 - Small areas and Eastern Adoulin give the map of their zone.
 - Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
-  ends. What they wore before comes off at the start, and stays in the bag.
+  ends. With Dual Wield, of the main or the support job, the weapon comes twice in place of a shield. A paladin keeps the
+  shield. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
 - The party takes full damage. Enemies of open areas and bosses hit less hard than in the original game (`enemyDamage` in
   `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. With this,
   22 of 72 practice runs were won, and 25 of 84 with a party that took 30% less.
-- Bosses wait in the middle of the arena until someone attacks them. The arena is never the one of the last run.
+- Bosses wait in the middle of the arena until someone attacks them. The first arena is never the last one of the run before.
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
 - Exits are closed. Whoever falls through a hole that has no way back up is put back at the entrance of the room.
@@ -66,7 +91,7 @@ home point. Everything earned is already saved by then, so leaving the game lose
 
 ## Mini-bosses
 
-Each arena has one mini-boss at random, never the same twice in a run. All of them can appear in any arena. They wait
+Each arena has one mini-boss at random, never the same twice in a run. All of them can appear in any arena, except for the boss of the chapter. They wait
 at the center until someone attacks. The list is `xi.roguelite.bosses` in `scripts/globals/roguelite_bosses.lua`.
 
 | Mini-boss | Room | How it fights |
@@ -83,11 +108,26 @@ at the center until someone attacks. The list is `xi.roguelite.bosses` in `scrip
 
 - Several enemies share the HP of the room, and whoever attacks one fights all of them. The arena is cleared once all
   have fallen.
-- Runs have five rooms so far, so those of room 8 don't appear yet.
 - Their long ailments are cut to between 8 and 45 seconds (`longestEffects`).
 
 The numbers are tuned with practice fights of a party of three, so that each boss is won about as often as an avatar
 (60 to 70%). They are not from retail.
+
+## The Shadow Lord
+
+He waits in the Throne Room, and is the boss of the chapter. The numbers are not from retail, except where it says so.
+
+- Below half of his HP he ignores either magic or weapons. He changes after losing 10% of his HP or after 30 seconds.
+  On retail it is 1000 HP or five minutes, which a party without mages could not wait for.
+- While he ignores magic he casts, and blinds whoever hits him.
+- His spells are one tier lower than on retail, which has him at level 60, and he casts about half as often.
+- After each special move he waits 15 seconds before the next one. A large party would give him the TP for far more.
+- His HP is the same for every party size (`hpPerExtra`). Other bosses have 15% more for each member beyond three
+  (`xi.roguelite.bossHPPerExtra`). Most of his attacks hit everyone, so a large party already pays for its size.
+- Once he falls he comes back in a second form with 28% of the HP. As on retail it only uses Implosion, every 9 seconds,
+  and takes 12 seconds to fall after its last HP.
+- The first win of an account pays 50 merits more. It is saved as the upgrade `chapter_1`, so a reset of the progress in the
+  launcher takes it back too.
 
 ## Bonus objectives
 
@@ -176,7 +216,7 @@ Each piece of armor rolls augments that suit one of its possible wearers. Their 
 
 A piece belongs to the whole party until the run ends, and several members can wear it.
 
-- **The player** gets a copy of each piece that their job can wear, and puts it on with the menu of the game. It waits
+- **The player** gets a copy of each piece that their job can wear, and puts it on with the menu of the game or the run window. It waits
   while the bag is full, or while they have the same Rare piece. All copies are taken back when the run ends, or at the
   next login if the server stopped.
 - **Companions** get a copy when they put it on, and give it back for another one. They have two earrings and two
@@ -230,7 +270,8 @@ Runs use the player's own gil. A run starts with 0 and leaves none, whatever the
 - Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
   starts the run with 1,000. The last room pays nothing, because there is no shop after it.
 - Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
-- Each boon chest offers gil in place of a boon, except after the last room.
+- The chat tells what every enemy and objective pays.
+- Each boon chest offers gil in place of a boon, with the bonus already in the number, except after the last room.
 - **The gear seller** has new stock after every room: weapons, armor, accessories, a Potion and an Ether.
   The seller buys found gear back for a tenth of its price, from everyone who has it.
 - **The gear smith** rolls all augments of a weapon or a piece of armor again, for twice as much each time for the same piece. An
@@ -253,8 +294,9 @@ Each chest has a window of its own for its boons. It opens by itself, and again 
 boons" are the merit upgrades from the launcher.
 
 "Party Equipment" opens a window with what the player and each companion wear, laid out like the equipment menu of the game and with
-its icons. A click on a slot lists what was found for it and fits, and a click on a piece puts it on. The
-player changes gear in the menu of the game. Below is what was bought for the job in the launcher and is active at the
+its icons. A click on a slot lists what was found for it and fits, and a click on a piece puts it on. For the
+player it lists what is in the bag and fits, and sends what the equipment menu of the game sends, so both always show
+the same. Below is what was bought for the job in the launcher and is active at the
 current level (`xi.roguelite.describeJobBonuses`). "Found armor" in the run window only has the pieces from this zone.
 
 "Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on

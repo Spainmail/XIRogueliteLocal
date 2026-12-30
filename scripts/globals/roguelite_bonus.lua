@@ -103,7 +103,7 @@ xi.roguelite.bonusObjectives =
 {
     {
         id       = 'nobody_falls',
-        types    = { roomType.SMALL, roomType.MINI_BOSS },
+        types    = { roomType.SMALL, roomType.MINI_BOSS, roomType.BOSS },
         fromRoom = 1,
 
         make = function(player, run, plan)
@@ -161,7 +161,7 @@ xi.roguelite.bonusObjectives =
 
     {
         id       = 'skillchain',
-        types    = { roomType.SMALL, roomType.MINI_BOSS },
+        types    = { roomType.SMALL, roomType.MINI_BOSS, roomType.BOSS },
         fromRoom = 2,
 
         make = function(player, run, plan)
@@ -195,7 +195,7 @@ xi.roguelite.bonusObjectives =
 
     {
         id       = 'magic_burst',
-        types    = { roomType.SMALL, roomType.MINI_BOSS },
+        types    = { roomType.SMALL, roomType.MINI_BOSS, roomType.BOSS },
         fromRoom = 4,
 
         make = function(player, run, plan)

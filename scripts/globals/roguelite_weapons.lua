@@ -918,6 +918,7 @@ local function rollAmmunition(member, known)
         level    = GetReadOnlyItem(itemId):getReqLvl(),
         augments = {},
         text     = string.format('DMG:%d, never runs out', GetReadOnlyItem(itemId):getDamage()),
+        note     = 'Never runs out',
         rated    = {},
         name     = xi.roguelite.getItemName(itemId),
     }

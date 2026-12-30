@@ -52,6 +52,7 @@ describe('Roguelite run', function()
         local success, reason = xi.roguelite.start(player, companions)
         assert(success, reason)
         wait(12)
+        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         player.assert:inZone(getRun().plans[1].area.zone)
     end
 
@@ -512,7 +513,7 @@ describe('Roguelite run', function()
     end)
 
     it('has bosses that wait in the middle of each arena, and never the arena of the last run', function()
-        local last = #xi.roguelite.rooms
+        local last = 8
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.MINI_BOSS]) do
             start()
             getRun().plans[last].area  = area
@@ -535,7 +536,7 @@ describe('Roguelite run', function()
                 player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
                 wait(2)
                 assert(xi.roguelite.start(player, companions))
-                assert(getRun().plans[last].area ~= area, 'the arena of the last run')
+                assert(getRun().plans[5].area ~= area, 'the arena of the last run')
             end
 
             xi.roguelite.runs[player:getID()] = nil
@@ -573,7 +574,7 @@ describe('Roguelite run', function()
     end)
 
     it('has bonus objectives for bosses', function()
-        local last = #xi.roguelite.rooms
+        local last = 5
         start()
         getRun().plans[last].boss = 2 -- Shiva
         useBonus('finish')
@@ -612,7 +613,7 @@ describe('Roguelite run', function()
     end)
 
     it('counts what an avatar is weak to', function()
-        local last = #xi.roguelite.rooms
+        local last = 5
         useBonus('weakness')
         start()
         player:addSpell(xi.magic.spell.FIRE)
@@ -1551,6 +1552,16 @@ describe('Roguelite run', function()
             assert(#getEnemies(1) > 0, string.format('no enemies in room %d', number))
             kill(getEnemies(1))
             wait(20)
+
+            -- The boss of the chapter comes back
+            for _, mob in ipairs(getEnemies(1)) do
+                if getRun().state == 2 then
+                    mob:setUnkillable(false)
+                    mob:setHP(0)
+                    wait(20)
+                end
+            end
+
             assert(xi.roguelite.nextRoom(player), string.format('could not go on from room %d', number))
             wait(12)
         end
@@ -1561,6 +1572,90 @@ describe('Roguelite run', function()
         wait(12)
         assert(not getRun(), 'the run did not end')
         player.assert:inZone(xi.zone.WEST_RONFAURE)
+    end)
+
+    it('never uses an area or a boss twice in a run', function()
+        start()
+        for _, plan in ipairs(getRun().plans) do
+            for _, other in ipairs(getRun().plans) do
+                if plan ~= other then
+                    assert(plan.area ~= other.area, string.format('zone %d twice', plan.area.zone))
+                    assert(not plan.boss or plan.boss ~= other.boss, 'the same boss twice')
+                end
+            end
+        end
+    end)
+
+    it('does not begin with the last open area of the run before, but can come back to it', function()
+        local lastZone = xi.zone.VALKURM_DUNES
+        local thirds   = {}
+        SetServerVariable(string.format('[Run]LastZone%d', xi.roguelite.roomType.OPEN), lastZone)
+        for _ = 1, 40 do
+            assert(xi.roguelite.start(player, companions))
+            local plans = getRun().plans
+            assert(plans[3].area.zone ~= lastZone, 'the same open area first')
+            thirds[plans[9].area.zone]        = true
+            xi.roguelite.runs[player:getID()] = nil
+        end
+
+        assert(thirds[lastZone], 'never the last one of the run before')
+        assert(utils.sum(thirds, function(isUsed)
+            return isUsed and 1 or 0
+        end) == 3, 'the third open area does not change')
+    end)
+
+    it('has stronger enemies in later open areas, also undead by day', function()
+        goToRoom(9, xi.zone.VALKURM_DUNES)
+        local names = {}
+        for _, mob in ipairs(getEnemies()) do
+            names[mob:getName()] = true
+        end
+
+        assert(names.DE_Run_Bogy or names.DE_Run_Ghoul_war or names.DE_Run_Ghoul_blm, 'no undead')
+
+        -- In the original game undead of this zone are only there at night
+        local amount = #getEnemies()
+        xi.test.world:setVanaTime(3, 58)
+        wait(20)
+        xi.test.world:setVanaTime(12, 0)
+        wait(20)
+        assert(#getEnemies() == amount, string.format('%d of %d left at noon', #getEnemies(), amount))
+
+        for id = 1, 4 do
+            local template = string.gsub(getEnemies(id)[1]:getName(), '^DE_Run_', '')
+            local isListed = false
+            for _, enemy in ipairs(xi.roguelite.notorious[3]) do
+                isListed = isListed or enemy.template == template
+            end
+
+            assert(isListed, string.format('%s is from another room', template))
+        end
+    end)
+
+    it('pays more merits for the first win of the chapter, once', function()
+        local lastRoom = xi.roguelite.rooms[#xi.roguelite.rooms]
+        for i = 1, 2 do
+            goToRoom(#xi.roguelite.rooms)
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do
+                member:setLevel(75)
+            end
+
+            for _ = 1, 2 do
+                for _, mob in ipairs(getEnemies(1)) do
+                    mob:setUnkillable(false)
+                    mob:setHP(0)
+                end
+
+                wait(6)
+            end
+
+            local expected = lastRoom.merits + (i == 1 and xi.roguelite.firstWinMerits or 0)
+            assert(getRun().state == 3, string.format('state %d in run %d', getRun().state, i))
+            assert(getRun().merits == expected, string.format('%d merits in place of %d', getRun().merits, expected))
+            xi.roguelite.runs[player:getID()] = nil
+            player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+            wait(12)
+        end
     end)
 
     it('pays for optional objectives', function()
@@ -1606,6 +1701,81 @@ describe('Roguelite run', function()
         xi.test.world:saveLauncherParty(player:getID(), {}, 1)
         assert(player:getRogueliteUpgrades().party_size == 1, 'the rank was not read')
         assert(xi.roguelite.companionLimit(player) == 3, 'no place for a third companion')
+    end)
+
+    it('starts with two weapons once Dual Wield is bought, also for a support job', function()
+        local cases =
+        {
+            { job = xi.job.NIN, sub = xi.job.NONE, support = false, main = xi.item.KUNAI,      other = xi.item.KUNAI        },
+            { job = xi.job.WAR, sub = xi.job.NIN,  support = false, main = xi.item.BRONZE_AXE, other = xi.item.LAUAN_SHIELD },
+            { job = xi.job.WAR, sub = xi.job.NIN,  support = true,  main = xi.item.BRONZE_AXE, other = xi.item.BRONZE_AXE   },
+        }
+
+        for i, case in ipairs(cases) do
+            xi.test.world:saveLauncherBonuses(player:getID(), xi.job.NIN, { 1 }, case.support)
+            player:changesJob(xi.job.NONE)
+            player:changeJob(case.job)
+            player:changesJob(case.sub)
+            start()
+            assert(player:getEquipID(xi.slot.MAIN) == case.main, string.format('%d in the main hand in case %d', player:getEquipID(xi.slot.MAIN), i))
+            assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d in the other hand in case %d', player:getEquipID(xi.slot.SUB), i))
+
+            xi.roguelite.endRun(player)
+            assert(xi.roguelite.confirmResults(player), 'no results')
+            assert(#player:findItems(case.main, xi.inv.INVENTORY) == 0, string.format('kept a weapon in case %d', i))
+            wait(12)
+        end
+    end)
+
+    it('changes the jobs that the launcher chose while the game was open, once', function()
+        SetCharVar(player:getID(), '[Run]Jobs', xi.job.THF + 256 * xi.job.WAR)
+        SetCharVar(companions[1].id, '[Run]Jobs', xi.job.RDM)
+        SetCharVar(companions[2].id, '[Run]Jobs', xi.job.WHM + 256 * xi.job.WHM) -- Not possible
+        start()
+        assert(player:getMainJob() == xi.job.THF and player:getSubJob() == xi.job.WAR, 'the jobs of the player')
+        assert(player:getMainLvl() == 1, string.format('level %d', player:getMainLvl()))
+        assert(player:getEquipID(xi.slot.MAIN) == xi.item.BRONZE_KNIFE, 'the weapon of another job')
+
+        local now = player:getCompanions()
+        assert(now[1].mainJob == xi.job.RDM and now[1].mainLevel == 1, string.format('the companion has job %d', now[1].mainJob))
+        assert(now[2].mainJob == xi.job.WHM and now[2].subJob == xi.job.NONE, 'an impossible choice counted')
+
+        for _, id in ipairs({ player:getID(), companions[1].id, companions[2].id }) do
+            assert(not player:takeRogueliteJobs(id), 'the choice is still there')
+        end
+    end)
+
+    it('gives the same EXP for an objective to a larger party', function()
+        local function getExp()
+            goToRoom(3)
+            local mob  = getEnemies(1)[1]
+            local size = #player:getPartyWithTrusts()
+            mob:setMod(xi.mod.EXP_LVL_MOD, 0)
+
+            return xi.experiencePoints.calculate(player, mob,
+            {
+                baseExp            = 100,
+                mobDifficulty      = xi.mobDifficulty.EASY_PREY,
+                memberLevel        = 9,
+                highestMemberLevel = 9,
+                partySize          = size,
+                memberTNL          = 1000,
+                highestMemberTNL   = 1000,
+                regionId           = 0,
+                chainNumber        = 0,
+                chainActive        = false,
+            }).exp, size
+        end
+
+        local small = getExp()
+        xi.roguelite.runs[player:getID()] = nil
+        xi.companion.create(player, 'Runa', xi.race.ELVAAN_F, xi.job.RDM, 1)
+        companions = player:getCompanions()
+        xi.test.world:saveLauncherParty(player:getID(), {}, 1)
+
+        local large, size = getExp()
+        assert(size == 4, string.format('%d in the party', size))
+        assert(math.abs(large - small) <= 2, string.format('%d EXP and %d for a party of four', small, large))
     end)
 
     it('brings back a player who leaves the room', function()
@@ -1856,6 +2026,67 @@ describe('Roguelite run', function()
         assert(#state.armor >= 3 and not state.armor[1].is_new, 'still new')
     end)
 
+    it('changes the gear of the player from the window, as the menu of the game does', function()
+        start()
+        local function equip(index, slot)
+            local bytes = protocol.pack_equip(index, slot)
+            player.packets:send(protocol.equip_id, ffi.new('uint8_t[?]', #bytes, bytes), #bytes)
+            xi.test.world:tick()
+            wait(2)
+        end
+
+        -- Two of the same, which only their augments tell apart
+        local pieces = {}
+        for value = 1, 2 do
+            local augments = { { name = 'HP', value = value } }
+            table.insert(pieces, { item = xi.item.LEATHER_VEST, slot = xi.slot.BODY, name = 'Leather Vest', rated = {}, augments = augments })
+            assert(player:addItem({ id = xi.item.LEATHER_VEST, silent = true, exdata = xi.roguelite.packAugments(augments) }), 'the bag is full')
+        end
+
+        player:setLevel(20)
+        getRun().found = pieces
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local bag = assert(readWindow(), 'no answer').player.bag
+        for number = 1, 2 do
+            local place = nil
+            for _, piece in ipairs(bag) do
+                if piece.item == xi.item.LEATHER_VEST and piece.found == number then
+                    place = piece.index
+                end
+            end
+
+            equip(assert(place, 'not in the bag'), xi.slot.BODY)
+            assert(player:getEquippedItem(xi.slot.BODY):getSlotID() == place, 'does not wear it')
+
+            local worn = assert(readWindow(), 'no news').player.worn[xi.slot.BODY]
+            assert(worn.index == place and worn.found == number, string.format('wears %d, %d', worn.index, worn.found))
+        end
+
+        equip(0, xi.slot.BODY)
+        assert(player:getEquipID(xi.slot.BODY) == 0, 'still wears it')
+        assert(not assert(readWindow(), 'no news').player.worn[xi.slot.BODY], 'the window still shows it')
+
+        -- The menu of the game sends the same, and the window follows
+        player:equipItem(xi.item.LEATHER_VEST, nil, xi.slot.BODY)
+        wait(2)
+        assert(assert(readWindow(), 'no news').player.worn[xi.slot.BODY], 'the window did not follow')
+    end)
+
+    it('tells only the augments of found weapons, because the game knows the rest', function()
+        start()
+        player:setLevel(20)
+        local entry = assert(xi.roguelite.rollWeaponFor(player, {}, true), 'no weapon')
+        getRun().found = { entry }
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local text = assert(readWindow(), 'no answer').armor[1].text
+        assert(text == xi.roguelite.describeAugments(entry.augments), text)
+        assert(not string.find(text, 'Delay'), text)
+    end)
+
     it('opens the boon window from the chest', function()
         start()
         kill(getEnemies())
@@ -2068,7 +2299,7 @@ describe('Roguelite run', function()
 
     it('shows big words for the boss at the end', function()
         local last = #xi.roguelite.rooms
-        assert(xi.roguelite.rooms[last].type == xi.roguelite.roomType.MINI_BOSS, 'the last room has no boss')
+        assert(xi.roguelite.rooms[last].type == xi.roguelite.roomType.BOSS, 'the last room has no boss')
         goToRoom(last)
         sendFromWindow('!run ui 1')
         wait(2)
@@ -2079,6 +2310,12 @@ describe('Roguelite run', function()
         end
 
         wait(2)
+        kill(getEnemies())
+        wait(3)
+        local _, noBanners = readWindow()
+        assert(noBanners == '', string.format('%s before his last form', noBanners))
+
+        getEnemies(1)[1]:setUnkillable(false)
         kill(getEnemies())
         wait(3)
         local _, banners = readWindow()
@@ -2099,13 +2336,15 @@ describe('Roguelite run', function()
     end)
 
     it('has an adventure in each open area, from every entrance', function()
-        local openRoom = xi.roguelite.rooms[3]
+        -- A zone only has 512 ids for enemies, and tests don't free them
+        local openRoom = setmetatable({ enemies = 25 }, { __index = xi.roguelite.rooms[3] })
 
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do
             for i, entrance in ipairs(area.entrances) do
                 start()
 
                 local plan     = getRun().plans[3]
+                plan.room      = openRoom
                 plan.area      = area
                 plan.start     = entrance.start
                 plan.objective = area.entrances[i % #area.entrances + 1].objective
@@ -2129,6 +2368,22 @@ describe('Roguelite run', function()
                 for _, mob in ipairs(getEnemies()) do
                     assert(mob:getMobMod(xi.mobMod.DAMAGE_OFFSET) == 2, string.format('%s: %s hits harder than elsewhere', where, mob:getName()))
                     assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the entrance', where, mob:getName()))
+                end
+
+                local loners = {}
+                for _, mob in ipairs(getEnemies(0)) do
+                    for _, name in ipairs(area.loners and area.loners.names or {}) do
+                        if mob:getName() == string.format('DE_Run_%s', name) then
+                            table.insert(loners, mob)
+                        end
+                    end
+                end
+
+                assert(#loners == (area.loners and area.loners.amount or 0), string.format('%s: %d loners', where, #loners))
+                for number, loner in ipairs(loners) do
+                    for other = 1, number - 1 do
+                        assert(loner:checkDistance(loners[other]) > 50, string.format('%s: two loners are close', where))
+                    end
                 end
 
                 kill(getEnemies(1))

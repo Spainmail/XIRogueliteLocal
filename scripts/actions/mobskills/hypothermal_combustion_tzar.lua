@@ -15,7 +15,11 @@ end
 mobskillObject.onMobWeaponSkill = function(mob, target, skill, action)
     local params = {}
 
-    params.baseDamage         = math.min(target:getMaxHP() * math.randomFloat(0.7, 1.1), mob:getHP())
+    -- A script can set a fixed share of the target's HP in percent, see scripts/globals/roguelite_bosses.lua
+    local fixed   = mob:getLocalVar('combustionShare') / 100
+    local hpShare = fixed > 0 and fixed or math.randomFloat(0.7, 1.1)
+
+    params.baseDamage         = math.min(target:getMaxHP() * hpShare, mob:getHP())
     params.fTP                = { 1.0, 1.0, 1.0 }
     params.element            = xi.element.ICE
     params.attackType         = xi.attackType.BREATH

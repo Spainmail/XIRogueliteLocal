@@ -8,6 +8,7 @@ require('scripts/globals/roguelite_job_bonuses')
 require('scripts/globals/roguelite_gear')
 require('scripts/globals/roguelite_learning')
 require('scripts/globals/roguelite_rooms')
+require('scripts/globals/roguelite_bosses')
 require('scripts/globals/roguelite_chests')
 require('scripts/globals/roguelite_shop')
 require('scripts/globals/roguelite_ui')
@@ -45,7 +46,7 @@ local spotHeight       = 1 -- Most between an enemy and its spot
 local roamDistance     = 4
 local wideRoamDistance = 8 -- Of ordinary enemies in areas without open passages
 local roamPause        = 10 -- Seconds between two walks of an ordinary enemy
-local maatGivesUp      = 20 -- HP in percent
+local bossDistance     = 5 -- Of bosses that fight together from the center of the arena
 local offerMs          = 5000 -- After entering a zone, so that the game has loaded and the companions are there
 local arrivalTicks     = 4 -- Companions follow a little after the player
 local crystalLook      = 51 -- A home point
@@ -53,7 +54,6 @@ local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
 local damageOffset     = 2 -- As in the original regions
-local bigAttackMatt    = -35 -- The big attack of an avatar is made for level 20, in percent
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
@@ -161,8 +161,9 @@ local function planRooms()
     local types      = xi.roguelite.roomType
     local smallAreas = { unpack(xi.roguelite.areas[types.SMALL]) }
     local plans      = {}
+    local bosses     = {} -- Those of earlier rooms
 
-    for _, room in ipairs(xi.roguelite.rooms) do
+    for number, room in ipairs(xi.roguelite.rooms) do
         local plan = { room = room }
 
         if room.type == types.SMALL then
@@ -177,7 +178,10 @@ local function planRooms()
         else
             plan.area  = pickArea(room.type)
             plan.start = plan.area.start
-            plan.boss  = math.randomInt(0, #xi.roguelite.avatars) -- 0 is Maat
+
+            local choices     = xi.roguelite.listBosses(number, bosses)
+            plan.boss         = choices[math.randomInt(1, #choices)]
+            bosses[plan.boss] = true
         end
 
         table.insert(plans, plan)
@@ -290,6 +294,8 @@ local function spawnEnemy(player, enemy)
         mixins               = enemy.mixins,
         onMobEngage          = enemy.onMobEngage,
         onAdditionalEffect   = enemy.onAdditionalEffect,
+        onMobSpellChoose     = enemy.onMobSpellChoose,
+        onMobMobskillChoose  = enemy.onMobMobskillChoose,
     })
 
     if not mob then
@@ -430,74 +436,6 @@ xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
     return mob
 end
 
--- Like in the Trial Size quests, but not as hard on a party without mages
-local function spawnAvatar(player, enemy, avatar)
-    enemy.zone     = avatar.zone
-    enemy.template = avatar.template
-    enemy.name     = avatar.name
-    enemy.mixins   = { require('scripts/mixins/job_special') }
-
-    enemy.onMobEngage = function(mob)
-        mob:setTP(3000)
-    end
-
-    enemy.onAdditionalEffect = function(mob, target, damage)
-        local params =
-        {
-            chance         = 100,
-            attackType     = xi.attackType.MAGICAL,
-            magicalElement = avatar.element,
-            basePower      = math.floor(damage / 2),
-            actorStat      = xi.mod.INT,
-        }
-
-        return xi.combat.action.executeAddEffectDamage(mob, target, params)
-    end
-
-    local mob = spawnEnemy(player, enemy)
-    if not mob then
-        return
-    end
-
-    xi.mix.jobSpecial.config(mob, { specials = { { id = avatar.bigAttack, hpp = math.randomInt(40, 55) } } })
-    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
-    mob:setMobMod(xi.mobMod.MAGIC_RANGE, 40)
-    mob:setMobMod(xi.mobMod.ADD_EFFECT, 1)
-    mob:setMod(avatar.absorb, 100)
-    mob:setMod(xi.mod.UDMGPHYS, -2500)
-    mob:setMod(xi.mod.UDMGRANGE, -2500)
-    mob:addMod(xi.mod.MATT, bigAttackMatt)
-
-    for _, immunity in ipairs({ xi.immunity.BLIND, xi.immunity.SLOW, xi.immunity.PARALYZE, xi.immunity.GRAVITY, xi.immunity.BIND, xi.immunity.SILENCE, xi.immunity.LIGHT_SLEEP, xi.immunity.DARK_SLEEP, xi.immunity.TERROR }) do
-        mob:addImmunity(immunity)
-    end
-
-    return mob
-end
-
-local function spawnMaat(player, enemy)
-    local maat = xi.roguelite.maats[player:getMainJob()]
-    if not maat then
-        local others = {}
-        for _, other in pairs(xi.roguelite.maats) do
-            table.insert(others, other)
-        end
-
-        maat = others[math.randomInt(1, #others)]
-    end
-
-    enemy.zone     = maat.zone
-    enemy.template = maat.template
-    enemy.name     = 'Maat'
-
-    local mob = spawnEnemy(player, enemy)
-    if mob then
-        mob:setUnkillable(true)
-    end
-
-    return mob
-end
-
 local spawnRoom =
 {
     [xi.roguelite.roomType.SMALL] = function(player, run, plan)
@@ -577,34 +515,57 @@ local spawnRoom =
     end,
 
     [xi.roguelite.roomType.MINI_BOSS] = function(player, run, plan)
-        local room   = plan.room
-        local enemy  = { spot = plan.area.spots[1], levels = room.levels, group = group.MAIN }
-        local x, y, z, rotation = unpack(plan.area.spots[1])
-        local hp     = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
-        local avatar = xi.roguelite.avatars[plan.boss]
-        local mob
+        local room    = plan.room
+        local boss    = xi.roguelite.bosses[plan.boss]
+        local hp      = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
+        local enemies = xi.roguelite.listBossEnemies(player, boss, plan.area.zone)
+        local mobs    = {}
 
-        if avatar then
-            mob = spawnAvatar(player, enemy, avatar)
-        else
-            run.maat = true
-            mob      = spawnMaat(player, enemy)
-            hp       = hp / (1 - maatGivesUp / 100)
+        local x, y, z, rotation = unpack(plan.area.spots[1])
+
+        for i, kind in ipairs(enemies) do
+            local mob = spawnEnemy(player,
+            {
+                area                = plan.area,
+                zone                = kind.zone,
+                template            = kind.template,
+                name                = kind.name,
+                spot                = plan.area.spots[1],
+                distance            = #enemies > 1 and bossDistance or nil, -- One alone stands at the center
+                angle               = i / #enemies * 2 * math.pi,
+                levels              = room.levels,
+                group               = group.MAIN,
+                mixins              = kind.mixins,
+                onMobEngage         = kind.onMobEngage,
+                onAdditionalEffect  = kind.onAdditionalEffect,
+                onMobSpellChoose    = kind.onMobSpellChoose,
+                onMobMobskillChoose = kind.onMobMobskillChoose,
+            })
+
+            if mob then
+                -- They wait in the middle of the arena, and look at the entrance
+                local pos = #enemies > 1 and mob:getPos() or { x = x, y = y, z = z }
+                mob:setSpawn(pos.x, pos.y, pos.z, rotation)
+                mob:setPos(pos.x, pos.y, pos.z, rotation)
+                mob:setRoamFlags(xi.roamFlag.SCRIPTED)
+                mob:setMobMod(xi.mobMod.ROAM_RESET_FACING, 1)
+                mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
+
+                xi.roguelite.prepareBoss(mob, boss, kind, hp)
+                table.insert(mobs, mob)
+            end
         end
 
-        if not mob then
+        if #mobs == 0 then
             return
         end
 
-        -- It waits in the middle of the arena, and looks at the entrance
-        mob:setSpawn(x, y, z, rotation)
-        mob:setPos(x, y, z, rotation)
-        mob:setRoamFlags(xi.roamFlag.SCRIPTED)
-        mob:setMobMod(xi.mobMod.ROAM_RESET_FACING, 1)
-        mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
-        mob:setMaxHP(math.floor(hp))
-        mob:setHP(mob:getMaxHP())
-        run.objectives[group.MAIN] = { text = string.format('Defeat %s', enemy.name) }
+        run.givesUp = boss.givesUp
+        run.objectives[group.MAIN] = { text = boss.text }
+        if #mobs > 1 then
+            run.objectives[group.MAIN].needed = #mobs
+            xi.roguelite.linkBosses(mobs)
+        end
     end,
 }
 
@@ -931,7 +892,7 @@ xi.roguelite.nextRoom = function(player)
     run.room       = run.room + 1
     run.state      = state.TRAVEL
     run.objectives = {}
-    run.maat       = false
+    run.givesUp    = nil
     run.visit      = run.visit + 1 -- Ends the ticks of this room
     player:setCharVar(roomVar, run.room)
     goToRoom(player, run)
@@ -1857,7 +1818,7 @@ local function tick(player, visit)
 
     -- Maat can't be defeated, he stops the fight
     local boss = left[group.MAIN] and left[group.MAIN][1]
-    if boss and run.maat and boss:getHPP() <= maatGivesUp then
+    if boss and run.givesUp and boss:getHPP() <= run.givesUp then
         left[group.MAIN] = nil
         run.kills        = run.kills + 1
         payPoints(player, run, xi.roguelite.pointsPerKill)

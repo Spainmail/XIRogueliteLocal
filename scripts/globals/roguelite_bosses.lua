@@ -1,0 +1,609 @@
+-----------------------------------
+-- Roguelite mini-bosses: who waits in the arena, and how each of them fights
+-- The arenas and the numbers of each room are in scripts/globals/roguelite_rooms.lua
+-----------------------------------
+require('scripts/globals/roguelite_rooms')
+
+xi = xi or {}
+xi.roguelite = xi.roguelite or {}
+
+local cureIIILevel = 20
+
+-- Retail bosses are made for long fights of six players. Here an effect from a boss lasts at most this many seconds.
+-- It counts for what they do to the party and to themselves.
+local longestEffects =
+{
+    [xi.effect.ACCURACY_DOWN ] = 45,
+    [xi.effect.ARROW_SHIELD  ] = 20,
+    [xi.effect.ATTACK_DOWN   ] = 45,
+    [xi.effect.BIND          ] = 15,
+    [xi.effect.BLINDNESS     ] = 45,
+    [xi.effect.CURSE_I       ] = 45,
+    [xi.effect.DEFENSE_BOOST ] = 45,
+    [xi.effect.DEFENSE_DOWN  ] = 45,
+    [xi.effect.EVASION_BOOST ] = 45,
+    [xi.effect.EVASION_DOWN  ] = 45,
+    [xi.effect.FROST         ] = 30,
+    [xi.effect.MAGIC_SHIELD  ] = 20,
+    [xi.effect.PARALYSIS     ] = 30,
+    [xi.effect.PETRIFICATION ] = 8,
+    [xi.effect.PLAGUE        ] = 30,
+    [xi.effect.POISON        ] = 30,
+    [xi.effect.SLEEP_I       ] = 15,
+    [xi.effect.SLOW          ] = 45,
+    [xi.effect.WARCRY        ] = 45,
+}
+
+local function shortenEffects(mob, target)
+    for effectId, seconds in pairs(longestEffects) do
+        local effect = target:getStatusEffect(effectId)
+        if
+            effect and
+            effect:getOriginID() == mob:getID() and
+            effect:getDuration() > seconds * 1000
+        then
+            effect:setDuration(seconds * 1000)
+        end
+    end
+end
+
+-- For every boss that is not made for the run already
+---@param mob CBaseEntity
+local function limitEffects(mob)
+    mob:addListener('WEAPONSKILL_USE', 'ROGUELITE_LIMIT', function(user, target)
+        shortenEffects(user, target)
+    end)
+
+    -- This tells only the first target of a spell
+    mob:addListener('MAGIC_USE', 'ROGUELITE_LIMIT_MAGIC', function(caster, target)
+        if target:getID() == caster:getID() then
+            return
+        end
+
+        for _, member in ipairs(target:getPartyWithTrusts()) do
+            shortenEffects(caster, member)
+        end
+    end)
+end
+
+-----------------------------------
+-- Avatars
+-----------------------------------
+
+local avatarImmunities =
+{
+    xi.immunity.BLIND, xi.immunity.SLOW, xi.immunity.PARALYZE, xi.immunity.GRAVITY, xi.immunity.BIND,
+    xi.immunity.SILENCE, xi.immunity.LIGHT_SLEEP, xi.immunity.DARK_SLEEP, xi.immunity.TERROR,
+}
+
+-- Like in the Trial Size quests, but not as hard on a party without mages. bigAttack is used once at around half HP.
+local function makeAvatar(name, zone, template, element, bigAttack, absorb)
+    return
+    {
+        element = element,
+        text    = string.format('Defeat %s', name),
+        name    = name,
+
+        enemies =
+        {
+            {
+                zone     = zone,
+                template = template,
+                name     = name,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                onMobEngage = function(mob)
+                    mob:setTP(3000)
+                end,
+
+                onAdditionalEffect = function(mob, target, damage)
+                    local params =
+                    {
+                        chance         = 100,
+                        attackType     = xi.attackType.MAGICAL,
+                        magicalElement = element,
+                        basePower      = math.floor(damage / 2),
+                        actorStat      = xi.mod.INT,
+                    }
+
+                    return xi.combat.action.executeAddEffectDamage(mob, target, params)
+                end,
+
+                setup = function(mob)
+                    xi.mix.jobSpecial.config(mob, { specials = { { id = bigAttack, hpp = math.randomInt(40, 55) } } })
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_RANGE, 40)
+                    mob:setMobMod(xi.mobMod.ADD_EFFECT, 1)
+                    mob:setMod(absorb, 100)
+                    mob:setMod(xi.mod.UDMGPHYS, -2500)
+                    mob:setMod(xi.mod.UDMGRANGE, -2500)
+                    mob:addMod(xi.mod.MATT, -35) -- The big attack is made for level 20
+
+                    for _, immunity in ipairs(avatarImmunities) do
+                        mob:addImmunity(immunity)
+                    end
+                end,
+            },
+        },
+    }
+end
+
+-----------------------------------
+-- The dragon and the ahriman of mission 2-3
+-----------------------------------
+
+local function makeDragonPair(dragon, ahriman, zone, dragonImmunities)
+    return
+    {
+        {
+            zone     = zone,
+            template = dragon,
+            hp       = 60,
+            damage   = 85,
+
+            setup = function(mob)
+                for _, immunity in ipairs(dragonImmunities) do
+                    mob:addImmunity(immunity)
+                end
+            end,
+        },
+        {
+            zone     = zone,
+            template = ahriman,
+            hp       = 40,
+            damage   = 70,
+
+            setup = function(mob)
+                mob:setMobMod(xi.mobMod.MAGIC_COOL, 30)
+                mob:addMod(xi.mod.MATT, -30) -- Its gaze and its spells would knock out a mage
+            end,
+        },
+    }
+end
+
+-----------------------------------
+-- The Waughroon Kid
+-----------------------------------
+
+local kidCounterHPP = 40
+
+local function setupKid(mob)
+    mob:setMobMod(xi.mobMod.ADD_EFFECT, 1)
+    mob:setMod(xi.mod.REGEN, math.max(1, math.floor(mob:getMaxHP() / 400))) -- 2% on retail
+
+    -- Blow and Blank Gaze come twice in a row
+    mob:addListener('WEAPONSKILL_STATE_EXIT', 'ROGUELITE_KID_REPEAT', function(kid, skillId, wasExecuted)
+        if
+            not wasExecuted or
+            (skillId ~= xi.mobSkill.BLOW and skillId ~= xi.mobSkill.BLANK_GAZE)
+        then
+            return
+        end
+
+        kid:setLocalVar('repeatMove', kid:getLocalVar('repeatMove') == 0 and skillId or 0)
+    end)
+
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_KID_TICK', function(kid)
+        if xi.combat.behavior.isEntityBusy(kid) then
+            return
+        end
+
+        local repeatMove = kid:getLocalVar('repeatMove')
+        if repeatMove ~= 0 then
+            kid:useMobAbility(repeatMove)
+        elseif kid:getHPP() <= kidCounterHPP and kid:getLocalVar('counterstanceUsed') == 0 then
+            -- Retail uses COUNTERSTANCE_3, which has no script. This one does the same.
+            kid:setLocalVar('counterstanceUsed', 1)
+            kid:useMobAbility(xi.mobSkill.COUNTERSTANCE_1)
+        end
+    end)
+end
+
+-----------------------------------
+-- Snoll Tzar
+-----------------------------------
+
+-- It grows on a clock like on retail, a little slower. The biggest one explodes, and it starts small again.
+local tzarSmallest  = 4 -- The animation sub
+local tzarBiggest   = 7
+local tzarDamage    = { [4] = 100, [5] = 108, [6] = 116, [7] = 124 } -- In percent of its own damage
+local tzarFirstTime = 25
+local tzarLastTime  = 20
+
+local function resizeTzar(mob, size)
+    mob:setAnimationSub(size)
+    mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor(mob:getLocalVar('baseDamage') * tzarDamage[size] / 100))
+    mob:setLocalVar('changeTime', mob:getBattleTime() + (size == tzarBiggest and tzarLastTime or math.randomInt(25, 30)))
+end
+
+local function setupTzar(mob)
+    mob:setLocalVar('baseDamage', mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER))
+    mob:setLocalVar('combustionShare', 33) -- See scripts/actions/mobskills/hypothermal_combustion_tzar.lua
+    mob:setAnimationSub(tzarSmallest)
+
+    mob:addListener('ENGAGE', 'ROGUELITE_TZAR_ENGAGE', function(tzar)
+        tzar:setLocalVar('changeTime', tzarFirstTime)
+    end)
+
+    mob:addListener('WEAPONSKILL_STATE_EXIT', 'ROGUELITE_TZAR_EXPLOSION', function(tzar, skillId, wasExecuted)
+        if skillId == xi.mobSkill.HYPOTHERMAL_COMBUSTION_2 and wasExecuted then
+            resizeTzar(tzar, tzarSmallest)
+        end
+    end)
+
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_TZAR_TICK', function(tzar)
+        if
+            tzar:getBattleTime() < tzar:getLocalVar('changeTime') or
+            xi.combat.behavior.isEntityBusy(tzar)
+        then
+            return
+        end
+
+        local size = tzar:getAnimationSub()
+        if size >= tzarBiggest then
+            tzar:useMobAbility(xi.mobSkill.HYPOTHERMAL_COMBUSTION_2)
+        else
+            resizeTzar(tzar, size + 1)
+        end
+    end)
+end
+
+-----------------------------------
+-- Apis
+-----------------------------------
+
+-- Retail has a fourth stance, without any damage taken. Damage is in percent of its own.
+local apisStances =
+{
+    { physical =     0, magical =     0, damage = 100, delay = 260, doubleAttack =  0, animation = 438 },
+    { physical =  5000, magical =  5000, damage = 160, delay = 200, doubleAttack = 25, animation = 432 },
+    { physical = -5000, magical = 10000, damage = 100, delay = 200, doubleAttack = 25, animation = 439 },
+}
+
+local function setApisStance(mob, number)
+    local stance = apisStances[number]
+    mob:setMod(xi.mod.UDMGPHYS, stance.physical)
+    mob:setMod(xi.mod.UDMGRANGE, stance.physical)
+    mob:setMod(xi.mod.UDMGMAGIC, stance.magical)
+    mob:setMod(xi.mod.UDMGBREATH, stance.magical)
+    mob:setMod(xi.mod.DOUBLE_ATTACK, stance.doubleAttack)
+    mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor(mob:getLocalVar('baseDamage') * stance.damage / 100))
+    mob:setDelay(stance.delay)
+    mob:setLocalVar('stance', number)
+    mob:setLocalVar('changeTime', mob:getBattleTime() + math.randomInt(20, 30)) -- 60 to 90 on retail
+end
+
+local function setupApis(mob)
+    mob:setLocalVar('baseDamage', mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER))
+    setApisStance(mob, 1)
+
+    mob:addListener('ENGAGE', 'ROGUELITE_APIS_ENGAGE', function(apis)
+        apis:setLocalVar('changeTime', 20)
+    end)
+
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_APIS_TICK', function(apis)
+        if
+            apis:getBattleTime() < apis:getLocalVar('changeTime') or
+            xi.combat.behavior.isEntityBusy(apis)
+        then
+            return
+        end
+
+        -- Always another one
+        local number = (apis:getLocalVar('stance') + math.randomInt(0, 1)) % #apisStances + 1
+        setApisStance(apis, number)
+        apis:injectActionPacket(apis:getID(), 11, apisStances[number].animation, 0, 0x18, 0, 0, 0)
+    end)
+end
+
+-----------------------------------
+-- The list
+-----------------------------------
+
+-- A run draws from these, each at most once. rooms are those it can wait in, without it any of them.
+-- The enemies of a boss share the HP of the room, hp is the part of each in percent. damage is in percent of what the
+-- room gives its enemies. Magic doesn't go by it, so setup can add to MATT, but never set it.
+-- Functions other than setup are bound to the zone and the template, so they can't depend on the run.
+-- versions replaces enemies: the one of the arena, or else a random one.
+---@type table[]
+xi.roguelite.bosses =
+{
+    makeAvatar('Ifrit',     xi.zone.CLOISTER_OF_FLAMES,  'Ifrit_Prime_TSTBF',     xi.element.FIRE,    xi.mobSkill.INFERNO_1,       xi.mod.FIRE_ABSORB),
+    makeAvatar('Shiva',     xi.zone.CLOISTER_OF_FROST,   'Shiva_Prime_TSTBI',     xi.element.ICE,     xi.mobSkill.DIAMOND_DUST_1,  xi.mod.ICE_ABSORB),
+    makeAvatar('Garuda',    xi.zone.CLOISTER_OF_GALES,   'Garuda_Prime_TSTBW',    xi.element.WIND,    xi.mobSkill.AERIAL_BLAST_1,  xi.mod.WIND_ABSORB),
+    makeAvatar('Titan',     xi.zone.CLOISTER_OF_TREMORS, 'Titan_Prime_TSTBE',     xi.element.EARTH,   xi.mobSkill.EARTHEN_FURY_1,  xi.mod.EARTH_ABSORB),
+    makeAvatar('Ramuh',     xi.zone.CLOISTER_OF_STORMS,  'Ramuh_Prime_TSTBL',     xi.element.THUNDER, xi.mobSkill.JUDGMENT_BOLT_1, xi.mod.LTNG_ABSORB),
+    makeAvatar('Leviathan', xi.zone.CLOISTER_OF_TIDES,   'Leviathan_Prime_TSTBW', xi.element.WATER,   xi.mobSkill.TIDAL_WAVE_1,    xi.mod.WATER_ABSORB),
+
+    -- He can't be defeated, and stops the fight at givesUp percent HP. enemies depend on the player's job.
+    {
+        name    = 'Maat',
+        text    = 'Defeat Maat',
+        givesUp = 20,
+    },
+
+    {
+        name  = 'Dragon',
+        text  = 'Defeat the dragon and the ahriman',
+        rooms = { 8 },
+
+        versions =
+        {
+            [xi.zone.HORLAIS_PEAK    ] = makeDragonPair('Dread_Dragon', 'Spotter',  xi.zone.HORLAIS_PEAK,     { xi.immunity.PARALYZE }),
+            [xi.zone.BALGAS_DAIS     ] = makeDragonPair('Black_Dragon', 'Searcher', xi.zone.BALGAS_DAIS,      { xi.immunity.PARALYZE, xi.immunity.POISON, xi.immunity.SLOW }),
+            [xi.zone.WAUGHROON_SHRINE] = makeDragonPair('Dark_Dragon',  'Seeker',   xi.zone.WAUGHROON_SHRINE, { xi.immunity.GRAVITY, xi.immunity.PARALYZE, xi.immunity.SILENCE }),
+        },
+    },
+
+    -- BCNM Wings of Fury
+    {
+        name  = 'Colo-colo',
+        text  = 'Defeat Colo-colo and its Furies',
+        rooms = { 5 },
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.GHELSBA_OUTPOST,
+                template = 'Colo-colo',
+                hp       = 50,
+                damage   = 40,
+
+                onMobSpellChoose = function()
+                    return math.randomInt(1, 2) == 1 and xi.magic.spell.DRAIN or xi.magic.spell.POISONGA
+                end,
+
+                setup = function(mob)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 40)
+                    mob:addMod(xi.mod.ENH_DRAIN_ASPIR, -40)
+                end,
+            },
+            {
+                zone     = xi.zone.GHELSBA_OUTPOST,
+                template = 'Furies',
+                name     = 'Fury',
+                count    = 2,
+                hp       = 25,
+                damage   = 20,
+
+                onMobSpellChoose = function()
+                    return xi.magic.spell.DRAIN
+                end,
+
+                setup = function(mob)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 40)
+                    mob:addMod(xi.mod.ENH_DRAIN_ASPIR, -40)
+                end,
+            },
+        },
+    },
+
+    -- BCNM The Final Bout
+    {
+        name  = 'The Waughroon Kid',
+        text  = 'Defeat the Waughroon Kid',
+        rooms = { 5 },
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.WAUGHROON_SHRINE,
+                template = 'The_Waughroon_Kid',
+                name     = 'Waughroon Kid',
+                damage   = 110,
+                setup    = setupKid,
+
+                onAdditionalEffect = function(mob, target, damage)
+                    return xi.mob.onAddEffect(mob, target, damage, xi.mob.ae.WEIGHT, { chance = 20, power = 50, duration = 15 })
+                end,
+            },
+        },
+    },
+
+    -- Without the copies of himself. On retail the fight ends at 15% HP.
+    {
+        name  = 'Gessho',
+        text  = 'Defeat Gessho',
+        rooms = { 5 },
+
+        enemies =
+        {
+            { zone = xi.zone.TALACCA_COVE, template = 'Gessho', damage = 140 },
+        },
+    },
+
+    -- BCNM Creeping Doom
+    {
+        name  = 'Bitoso',
+        text  = 'Defeat Bitoso',
+        rooms = { 5, 8 },
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BALGAS_DAIS,
+                template = 'Bitoso',
+                damage   = 85,
+
+                onMobSpellChoose = function(mob)
+                    if mob:getHPP() > 50 or math.randomInt(1, 3) > 1 then
+                        return xi.magic.spell.PARALYGA
+                    end
+
+                    return mob:getMainLvl() < cureIIILevel and xi.magic.spell.CURE_II or xi.magic.spell.CURE_III
+                end,
+
+                setup = function(mob)
+                    mob:addImmunity(xi.immunity.SILENCE)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 25)
+                end,
+            },
+        },
+    },
+
+    -- ENM Snoll Tzar. Without Hiemal Storm, which deals a third of its HP to everyone.
+    {
+        name  = 'Snoll Tzar',
+        text  = 'Defeat Snoll Tzar before it explodes',
+        rooms = { 8 },
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BEARCLAW_PINNACLE,
+                template = 'Snoll_Tzar',
+                damage   = 85,
+                setup    = setupTzar,
+
+                -- COLD_WAVE_2 is made for level 65, this one goes by the level
+                onMobMobskillChoose = function(mob)
+                    if mob:getAnimationSub() == tzarBiggest and math.randomInt(1, 100) <= 75 then
+                        return xi.mobSkill.HYPOTHERMAL_COMBUSTION_2
+                    end
+
+                    return math.randomInt(1, 2) == 1 and xi.mobSkill.ARCTIC_IMPACT or xi.mobSkill.COLD_WAVE_1
+                end,
+            },
+        },
+    },
+
+    -- ENM Holy Cow
+    {
+        name  = 'Apis',
+        text  = 'Defeat Apis',
+        rooms = { 8 },
+
+        enemies =
+        {
+            { zone = xi.zone.BEARCLAW_PINNACLE, template = 'Apis', setup = setupApis },
+        },
+    },
+}
+
+-----------------------------------
+-- For the run
+-----------------------------------
+
+-- The bosses that can wait in a room, as numbers of the list, without those in taken
+---@param room integer
+---@param taken table<integer, boolean>
+---@return integer[]
+xi.roguelite.listBosses = function(room, taken)
+    local numbers = {}
+    for number, boss in ipairs(xi.roguelite.bosses) do
+        if
+            not taken[number] and
+            (not boss.rooms or utils.contains(room, boss.rooms))
+        then
+            table.insert(numbers, number)
+        end
+    end
+
+    return numbers
+end
+
+-- Maat takes the job of the player, or any other when he has no version of it
+local function getMaat(player)
+    local maat = xi.roguelite.maats[player:getMainJob()]
+    if not maat then
+        local others = {}
+        for _, other in pairs(xi.roguelite.maats) do
+            table.insert(others, other)
+        end
+
+        maat = others[math.randomInt(1, #others)]
+    end
+
+    return
+    {
+        zone     = maat.zone,
+        template = maat.template,
+        name     = 'Maat',
+
+        setup = function(mob)
+            mob:setUnkillable(true)
+        end,
+    }
+end
+
+-- Every single enemy of a boss, in the arena of this zone
+---@param player CBaseEntity
+---@param boss table
+---@param zoneId xi.zone
+---@return table[]
+xi.roguelite.listBossEnemies = function(player, boss, zoneId)
+    if boss.givesUp then
+        return { getMaat(player) }
+    end
+
+    local kinds = boss.enemies
+    if boss.versions then
+        local others = {}
+        for _, version in pairs(boss.versions) do
+            table.insert(others, version)
+        end
+
+        kinds = boss.versions[zoneId] or others[math.randomInt(1, #others)]
+    end
+
+    local enemies = {}
+    for _, kind in ipairs(kinds) do
+        for _ = 1, kind.count or 1 do
+            table.insert(enemies, kind)
+        end
+    end
+
+    return enemies
+end
+
+-- What a boss gets once it stands in the arena
+---@param mob CBaseEntity
+---@param boss table
+---@param kind table Of listBossEnemies
+---@param hp number Of the whole boss
+xi.roguelite.prepareBoss = function(mob, boss, kind, hp)
+    mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor(mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER) * (kind.damage or 100) / 100))
+    mob:setMaxHP(math.floor(hp * (kind.hp or 100) / 100 / (1 - (boss.givesUp or 0) / 100)))
+    mob:setHP(mob:getMaxHP())
+
+    if kind.setup then
+        kind.setup(mob)
+    end
+
+    if not boss.element and not boss.givesUp then
+        limitEffects(mob)
+    end
+end
+
+-- Whoever attacks one of them has to fight all, until the whole party is down. Without any enmity of their own, the
+-- others would go back to waiting once their only target falls.
+---@param mobs CBaseEntity[]
+xi.roguelite.linkBosses = function(mobs)
+    local ids = {}
+    for _, mob in ipairs(mobs) do
+        table.insert(ids, mob:getID())
+    end
+
+    local function callOthers(caller)
+        local target = caller:getTarget()
+        if not target then
+            return
+        end
+
+        for _, id in ipairs(ids) do
+            local other = GetMobByID(id, caller:getInstance())
+            if other and other:isAlive() and not other:isEngaged() then
+                for _, member in ipairs(target:getPartyWithTrusts()) do
+                    other:addEnmity(member, 1, 0)
+                end
+
+                other:updateClaim(target)
+                other:updateEnmity(target)
+            end
+        end
+    end
+
+    for _, mob in ipairs(mobs) do
+        mob:addListener('COMBAT_TICK', 'ROGUELITE_LINK', callOthers)
+    end
+end

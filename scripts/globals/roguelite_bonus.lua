@@ -3,6 +3,7 @@
 -- The reward is a share of the job points of the room and one more option in its chest, see scripts/globals/roguelite.lua
 -----------------------------------
 require('scripts/globals/roguelite_rooms')
+require('scripts/globals/roguelite_bosses')
 
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -255,10 +256,10 @@ xi.roguelite.bonusObjectives =
         fromRoom = 1,
 
         make = function(player, run, plan)
-            local avatar  = xi.roguelite.avatars[plan.boss]
-            local element = avatar and weaknesses[avatar.element]
+            local boss    = xi.roguelite.bosses[plan.boss]
+            local element = weaknesses[boss.element]
             if element and knowsNuke(player, element) then
-                return { text = string.format('Hit %s with its weakness', avatar.name), element = element, needed = weaknessHits }
+                return { text = string.format('Hit %s with its weakness', boss.name), element = element, needed = weaknessHits }
             end
         end,
 
@@ -278,7 +279,7 @@ xi.roguelite.bonusObjectives =
 
         make = function(player, run, plan)
             -- Maat stops the fight before he is beaten
-            if xi.roguelite.avatars[plan.boss] then
+            if not xi.roguelite.bosses[plan.boss].givesUp then
                 return { text = 'Finish the boss with a weapon skill', wantsFinish = true }
             end
         end,
@@ -341,7 +342,9 @@ xi.roguelite.checkWeaponskill = function(run, target)
         return
     end
 
-    if objective.wantsFinish and target:getHP() <= 0 then
+    -- Of several bosses, the last one counts. It is still in needed until its death.
+    local bossesLeft = run.objectives[xi.roguelite.group.MAIN].needed or 1
+    if objective.wantsFinish and target:getHP() <= 0 and bossesLeft <= 1 then
         objective.made = true
     end
 

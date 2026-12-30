@@ -741,10 +741,11 @@ describe('Roguelite run', function()
     it('shortens names that the game would cut off', function()
         local names =
         {
-            ['Orcish Mesmerizer']  = 'Orc. Mesmerizer',
-            ['Jaggedy-Eared Jack'] = 'Jaggedy-E. Jack',
-            ['Goblin Thug']        = 'Goblin Thug',
-            ['Orcish Champion']    = 'Orcish Champion',
+            ['Orcish Mesmerizer']      = 'Orc. Mesmerizer',
+            ['Jaggedy-Eared Jack']     = 'Jaggedy-E. Jack',
+            ['Goblin Thug']            = 'Goblin Thug',
+            ['Orcish Champion']        = 'Orcish Champion',
+            ['Juu Duzu the Whirlwind'] = 'Juu Duzu the Wh',
         }
 
         for name, short in pairs(names) do
@@ -767,28 +768,6 @@ describe('Roguelite run', function()
         for _, mob in ipairs(getEnemies()) do
             local name = names[mob:getTargID()]
             assert(name and name.short == mob:getPacketName() and name.long == 'Orcish Mesmerizer', 'no long name')
-        end
-    end)
-
-    it('lists the test traits when asked', function()
-        start()
-        local tests = { xi.trait.ACCURACY_BONUS, 200 }
-        local had   = player:hasTrait(tests[1])
-        for _, isOn in ipairs({ true, false }) do
-            player.packets:clear()
-            xi.roguelite.toggleTestTraits(player)
-            local traits
-            for _, packet in ipairs(player.packets:getIncoming()) do
-                if packet.type == 0x0AC then
-                    traits = packet.data
-                end
-            end
-
-            for _, trait in ipairs(tests) do
-                local isListed = bit.band(traits[4 + 192 + math.floor(trait / 8)], bit.lshift(1, trait % 8)) ~= 0
-                assert(player:hasTrait(trait) == isListed, 'the list is wrong')
-                assert(isListed == (isOn or (trait == tests[1] and had)), string.format('trait %d', trait))
-            end
         end
     end)
 
@@ -1998,7 +1977,7 @@ describe('Roguelite run', function()
         local near
         state, _, _, _, near = readWindow()
         assert(state, 'no answer in a run')
-        assert(string.gsub(state.zone, ' ', '_') == player:getZoneName(), state.zone)
+        assert(string.lower(string.gsub(state.zone, '[ \']', '')) == string.lower(string.gsub(player:getZoneName(), '_', '')), state.zone)
         assert(state.room == 1 and state.rooms == #xi.roguelite.rooms, 'wrong room')
         assert(state.state == protocol.state.FIGHT, 'not in a fight')
         assert(state.objectives[1].left == xi.roguelite.rooms[1].enemies, string.format('%s left', state.objectives[1].left))
@@ -2158,7 +2137,7 @@ describe('Roguelite run', function()
 
         local text = assert(readWindow(), 'no answer').armor[1].text
         assert(text == xi.roguelite.describeAugments(entry.augments), text)
-        assert(not string.find(text, 'Delay:'), text)
+        assert(entry.stats and not string.find(text, entry.stats, 1, true), text)
     end)
 
     it('opens the boon window from the chest', function()

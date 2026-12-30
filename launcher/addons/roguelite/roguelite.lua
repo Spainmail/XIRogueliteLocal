@@ -26,7 +26,6 @@ local protocol  = require('protocol');
 local volume    = require('volume');
 local report    = require('report');
 local names     = require('names');
-local traits    = require('traits');
 local window    = require('window');
 
 local default_settings = T{
@@ -174,12 +173,6 @@ ashita.events.register('command', 'command_cb', function (e)
         return;
     end
 
-    if (args[2] == 'traits') then
-        e.blocked = true;
-        print(chat.header(addon.name):append(chat.message(traits.toggle(send, os.clock()))));
-        return;
-    end
-
     -- Makes the window small or big, for players without a mouse
     e.blocked = true;
     window.minimized = not window.minimized;
@@ -202,10 +195,6 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     names.tick();
     for _, text in ipairs(news.tick(now)) do
         print(chat.header(addon.name):append(chat.message(text)));
-    end
-    local answer = traits.tick(now);
-    if (answer) then
-        print(chat.header(addon.name):append(chat.message(answer)));
     end
     if (roguelite.tries > 0 and now >= roguelite.next_try) then
         roguelite.tries     = roguelite.tries - 1;

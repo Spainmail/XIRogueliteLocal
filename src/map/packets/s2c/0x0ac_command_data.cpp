@@ -23,6 +23,8 @@
 
 #include <cstring>
 
+#include "common/utils.h"
+
 #include "entities/char_entity.h"
 
 GP_SERV_COMMAND_COMMAND_DATA::GP_SERV_COMMAND_COMMAND_DATA(const CCharEntity* PChar)
@@ -34,4 +36,12 @@ GP_SERV_COMMAND_COMMAND_DATA::GP_SERV_COMMAND_COMMAND_DATA(const CCharEntity* PC
     std::memcpy(packet.CommandDataTbl.JobAbilities, PChar->m_Abilities, sizeof(PChar->m_Abilities));
     std::memcpy(packet.CommandDataTbl.PetAbilities, PChar->m_PetCommands, sizeof(PChar->m_PetCommands));
     std::memcpy(packet.CommandDataTbl.Traits, PChar->m_TraitList, sizeof(PChar->m_TraitList));
+
+    if (PChar->runBonuses)
+    {
+        for (const auto trait : PChar->runBonuses->hidden)
+        {
+            delBit(std::to_underlying(trait), packet.CommandDataTbl.Traits, sizeof(packet.CommandDataTbl.Traits));
+        }
+    }
 }

@@ -88,7 +88,7 @@ namespace Roguelite
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { to.Say("The original item descriptions could not be put back. " + e.Message); }
         }
 
-        static IEnumerable<int[]> Numbers(string list) => File.ReadAllLines(list)
+        internal static IEnumerable<int[]> Numbers(string list) => File.ReadAllLines(list)
             .Where(l => l.Trim() != "" && l[0] != '#')
             .Select(l => l.Split(' ').Select(int.Parse).ToArray());
 

@@ -591,7 +591,8 @@ void CEntityUpdatePacket::updateWith(CBaseEntity* PEntity, ENTITYUPDATE type, ui
     }
     // If the entity has been renamed, we have to re-send the name during every update.
     // Otherwise it will revert to it's default name (if applicable).
-    else if (PEntity->isRenamed)
+    // Dynamic entities have no default name and keep the one they were spawned with, so they only need a new one.
+    else if (PEntity->isRenamed && (PEntity->targid < 0x700 || (updatemask & UPDATE_NAME)))
     {
         updatemask |= UPDATE_NAME;
         ref<uint8>(0x0A) |= updatemask;

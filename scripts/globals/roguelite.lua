@@ -278,7 +278,7 @@ local function getDisplayName(template)
     return name
 end
 
--- The packets have room for 15 letters, so the first word of a longer name is cut
+-- The packets have room for 15 letters, so the first word of a longer name is cut, or its end if that isn't enough
 ---@param name string
 ---@param limit integer?
 ---@return string
@@ -286,8 +286,10 @@ xi.roguelite.shortenName = function(name, limit)
     limit = limit or longestName
 
     local first, rest = string.match(name, '^(%S+)( .+)$')
-    if #name <= limit or not first or #rest > limit - 2 then
+    if #name <= limit then
         return name
+    elseif not first or #rest > limit - 2 then
+        return (string.gsub(string.sub(name, 1, limit), ' $', ''))
     end
 
     return string.format('%s.%s', string.gsub(string.sub(first, 1, limit - 1 - #rest), '%-$', ''), rest)

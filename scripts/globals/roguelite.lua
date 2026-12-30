@@ -438,6 +438,13 @@ xi.roguelite.spawnBounty = function(player, plan, name, levelsAbove, hpFactor)
     return mob
 end
 
+-- Enemies give less EXP to each member of a larger party. An objective is worth the same for all, as for a party of three.
+local function shareObjectiveExp(player, mob)
+    local size  = math.max(basePartySize, #getMembers(player))
+    local ratio = xi.experiencePoints.getExperienceShare(basePartySize, false) / xi.experiencePoints.getExperienceShare(size, false)
+    mob:setMobMod(xi.mobMod.EXP_BONUS, math.floor((100 + mob:getMobMod(xi.mobMod.EXP_BONUS)) * ratio + 0.5) - 100)
+end
+
 local spawnRoom =
 {
     [xi.roguelite.roomType.SMALL] = function(player, run, plan)
@@ -497,6 +504,7 @@ local spawnRoom =
                 mob:setMaxHP(isMain and room.mainHP or room.sideHP)
                 mob:setHP(mob:getMaxHP())
 
+                shareObjectiveExp(player, mob)
                 if isMain then
                     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
                 end
@@ -559,6 +567,7 @@ local spawnRoom =
                 mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
 
                 xi.roguelite.prepareBoss(mob, boss, kind, hp)
+                shareObjectiveExp(player, mob)
                 table.insert(mobs, mob)
             end
         end

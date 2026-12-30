@@ -1634,6 +1634,81 @@ describe('Roguelite run', function()
         assert(xi.roguelite.companionLimit(player) == 3, 'no place for a third companion')
     end)
 
+    it('starts with two weapons once Dual Wield is bought, also for a support job', function()
+        local cases =
+        {
+            { job = xi.job.NIN, sub = xi.job.NONE, support = false, main = xi.item.KUNAI,      other = xi.item.KUNAI        },
+            { job = xi.job.WAR, sub = xi.job.NIN,  support = false, main = xi.item.BRONZE_AXE, other = xi.item.LAUAN_SHIELD },
+            { job = xi.job.WAR, sub = xi.job.NIN,  support = true,  main = xi.item.BRONZE_AXE, other = xi.item.BRONZE_AXE   },
+        }
+
+        for i, case in ipairs(cases) do
+            xi.test.world:saveLauncherBonuses(player:getID(), xi.job.NIN, { 1 }, case.support)
+            player:changesJob(xi.job.NONE)
+            player:changeJob(case.job)
+            player:changesJob(case.sub)
+            start()
+            assert(player:getEquipID(xi.slot.MAIN) == case.main, string.format('%d in the main hand in case %d', player:getEquipID(xi.slot.MAIN), i))
+            assert(player:getEquipID(xi.slot.SUB) == case.other, string.format('%d in the other hand in case %d', player:getEquipID(xi.slot.SUB), i))
+
+            xi.roguelite.endRun(player)
+            assert(xi.roguelite.confirmResults(player), 'no results')
+            assert(#player:findItems(case.main, xi.inv.INVENTORY) == 0, string.format('kept a weapon in case %d', i))
+            wait(12)
+        end
+    end)
+
+    it('changes the jobs that the launcher chose while the game was open, once', function()
+        SetCharVar(player:getID(), '[Run]Jobs', xi.job.THF + 256 * xi.job.WAR)
+        SetCharVar(companions[1].id, '[Run]Jobs', xi.job.RDM)
+        SetCharVar(companions[2].id, '[Run]Jobs', xi.job.WHM + 256 * xi.job.WHM) -- Not possible
+        start()
+        assert(player:getMainJob() == xi.job.THF and player:getSubJob() == xi.job.WAR, 'the jobs of the player')
+        assert(player:getMainLvl() == 1, string.format('level %d', player:getMainLvl()))
+        assert(player:getEquipID(xi.slot.MAIN) == xi.item.BRONZE_KNIFE, 'the weapon of another job')
+
+        local now = player:getCompanions()
+        assert(now[1].mainJob == xi.job.RDM and now[1].mainLevel == 1, string.format('the companion has job %d', now[1].mainJob))
+        assert(now[2].mainJob == xi.job.WHM and now[2].subJob == xi.job.NONE, 'an impossible choice counted')
+
+        for _, id in ipairs({ player:getID(), companions[1].id, companions[2].id }) do
+            assert(not player:takeRogueliteJobs(id), 'the choice is still there')
+        end
+    end)
+
+    it('gives the same EXP for an objective to a larger party', function()
+        local function getExp()
+            goToRoom(3)
+            local mob  = getEnemies(1)[1]
+            local size = #player:getPartyWithTrusts()
+            mob:setMod(xi.mod.EXP_LVL_MOD, 0)
+
+            return xi.experiencePoints.calculate(player, mob,
+            {
+                baseExp            = 100,
+                mobDifficulty      = xi.mobDifficulty.EASY_PREY,
+                memberLevel        = 9,
+                highestMemberLevel = 9,
+                partySize          = size,
+                memberTNL          = 1000,
+                highestMemberTNL   = 1000,
+                regionId           = 0,
+                chainNumber        = 0,
+                chainActive        = false,
+            }).exp, size
+        end
+
+        local small = getExp()
+        xi.roguelite.runs[player:getID()] = nil
+        xi.companion.create(player, 'Runa', xi.race.ELVAAN_F, xi.job.RDM, 1)
+        companions = player:getCompanions()
+        xi.test.world:saveLauncherParty(player:getID(), {}, 1)
+
+        local large, size = getExp()
+        assert(size == 4, string.format('%d in the party', size))
+        assert(math.abs(large - small) <= 2, string.format('%d EXP and %d for a party of four', small, large))
+    end)
+
     it('brings back a player who leaves the room', function()
         start()
         player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)

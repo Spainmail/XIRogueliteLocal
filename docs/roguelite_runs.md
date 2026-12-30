@@ -39,6 +39,8 @@ close the game. Only `!run start` opens it at other times.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
   Nobody is too strong for them, however low their level is. Those of the first room never attack first.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
+- A larger party shares the EXP of ordinary enemies as in the original game: each member of a party of four gets 89% of
+  what one of three gets, of five 82% and of six 78%. Objectives and bosses give everyone as much as in a party of three.
 - Small rooms ask for a number of enemies, and have two more than that. Once enough fell, the others don't attack first.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
   player has left. Doors stay.

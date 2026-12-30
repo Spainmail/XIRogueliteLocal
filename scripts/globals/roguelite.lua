@@ -387,9 +387,10 @@ end
 -- An ordinary enemy of the zone, some steps away from a spot
 local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, changes)
     local area  = plan.area
-    local names = area.easy
+    local names = changes and changes.names or area.easy
 
     if
+        names == area.easy and
         plan.room.hard and
         math.randomInt(1, #area.easy + #area.hard) > #area.easy
     then
@@ -510,8 +511,9 @@ local spawnRoom =
                 spawnOrdinary(player, plan, plan.objective, 4, i * math.pi, group.OTHERS)
             else
                 -- Once every spot has one, more join them
-                local round = math.floor((i - 3) / #spots)
-                spawnOrdinary(player, plan, spots[(i - 3) % #spots + 1], round * packDistance, math.randomFloat(0, 2 * math.pi), group.OTHERS)
+                local round   = math.floor((i - 3) / #spots)
+                local changes = area.loners and i - 2 <= area.loners.amount and { names = area.loners.names } or nil
+                spawnOrdinary(player, plan, spots[(i - 3) % #spots + 1], round * packDistance, math.randomFloat(0, 2 * math.pi), group.OTHERS, changes)
             end
         end
     end,

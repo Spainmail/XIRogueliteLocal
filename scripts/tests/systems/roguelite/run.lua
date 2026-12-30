@@ -2163,6 +2163,22 @@ describe('Roguelite run', function()
                     assert(player:checkDistance(mob) > 20, string.format('%s: %s is beside the entrance', where, mob:getName()))
                 end
 
+                local loners = {}
+                for _, mob in ipairs(getEnemies(0)) do
+                    for _, name in ipairs(area.loners and area.loners.names or {}) do
+                        if mob:getName() == string.format('DE_Run_%s', name) then
+                            table.insert(loners, mob)
+                        end
+                    end
+                end
+
+                assert(#loners == (area.loners and area.loners.amount or 0), string.format('%s: %d loners', where, #loners))
+                for number, loner in ipairs(loners) do
+                    for other = 1, number - 1 do
+                        assert(loner:checkDistance(loners[other]) > 50, string.format('%s: two loners are close', where))
+                    end
+                end
+
                 kill(getEnemies(1))
                 wait(5)
                 assert(getRun().state == 3, string.format('%s: not cleared', where))

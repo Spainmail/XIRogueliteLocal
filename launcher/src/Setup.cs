@@ -130,6 +130,7 @@ namespace Roguelite
         {
             if (!Server.Installed || !Config.DbReady) throw new PlayerException("Press INSTALL on the SETUP page first.");
             var rules = Rules.Load(Install.Server);
+            JobIcons.Load(Config.FfxiDir, to);
             OpenDatabase(to);
             var progress = new Progress(Database, rules);
             progress.Read();

@@ -17,6 +17,7 @@ namespace Roguelite
         readonly Label title = Look.Label("", 190, 0, 746, 18, Look.Bright), detail = Look.Label("", 190, 364, 746, 50, Look.Dim);
         readonly Dictionary<View, Button> views = new Dictionary<View, Button>();
         readonly Button buy, buySupport;
+        readonly PictureBox hat = new PictureBox { Bounds = new Rectangle(192, 8, 32, 32), BackColor = Color.Transparent, SizeMode = PictureBoxSizeMode.CenterImage, Visible = false };
         View view = View.Bonuses;
         Job job;                                              // null: the merits page
         bool filling;
@@ -42,7 +43,7 @@ namespace Roguelite
             }
             buy = Look.Button("", 190, 420, 369, (_, e) => run((Action<Reporter>)buy.Tag), 30);
             buySupport = Look.Button("", 567, 420, 369, (_, e) => run((Action<Reporter>)buySupport.Tag), 30);
-            panel.Controls.AddRange(new Control[] { jobs, title, list, detail, buy, buySupport });
+            panel.Controls.AddRange(new Control[] { hat, jobs, title, list, detail, buy, buySupport });
         }
 
         static void Columns(DataGridView grid, params Tuple<string, int>[] columns)
@@ -77,7 +78,7 @@ namespace Roguelite
         public void Fresh()
         {
             foreach (var control in new Control[] { jobs, list, detail, buy, buySupport }.Concat(views.Values)) control.Visible = Progress != null;
-            if (Progress == null) { title.Text = world.Ready ? "Opening your upgrades..." : "Install the game first, on the SETUP page."; return; }
+            if (Progress == null) { hat.Visible = false; title.Text = world.Ready ? "Opening your upgrades..." : "Install the game first, on the SETUP page."; return; }
             if (job != null) job = Progress.Rules.AllJobs.FirstOrDefault(j => j.id == job.id);
             filling = true;
             jobs.Rows.Clear();
@@ -92,6 +93,7 @@ namespace Roguelite
                 var row = jobs.Rows[jobs.Rows.Add(one.name, !one.Playable ? "not yet" : Progress.Unlocked(one) ? Progress.Points(one).ToString("N0") : "locked")];
                 row.Tag = one;
                 if (!Progress.Unlocked(one)) row.DefaultCellStyle.ForeColor = Look.Dim;
+                Look.JobIcon(row.Cells[0], one.id, 18, !Progress.Unlocked(one));
                 if (job == one) jobs.CurrentCell = row.Cells[0];
             }
             foreach (DataGridViewRow row in jobs.Rows) row.Height = row.Tag == Gap ? 10 : Math.Max(row == merits ? 20 : 19, Look.Normal.Height + 2);
@@ -110,6 +112,12 @@ namespace Roguelite
                 pair.Value.ForeColor = pair.Key == view ? Look.Bright : Look.Dim;
             }
             list.Visible = job == null || job.Playable;
+            hat.Image = job == null ? null : JobIcons.Of(job.id);
+            hat.Visible = hat.Image != null;
+            var room = hat.Visible ? 44 : 0;                   // for the hat, beside the title and the buttons
+            title.SetBounds(190 + room, 0, 746 - room, 18);
+            var wide = (746 - room - 18) / views.Count;
+            foreach (var one in views.Values.Select((button, i) => new { button, i })) one.button.SetBounds(190 + room + one.i * (wide + 6), 22, wide, one.button.Height);
             title.Text = job == null ? $"{Progress.Merits:N0} merits" : !job.Playable ? job.name + " cannot be unlocked yet." : $"{job.name}, {Progress.Points(job):N0} job points" + (Progress.Unlocked(job) ? "" : " (locked)");
             filling = true;
             list.SuspendLayout();
@@ -146,6 +154,7 @@ namespace Roguelite
             {
                 var row = list.Rows[list.Rows.Add("  " + one.name)];
                 row.Tag = one;
+                Look.JobIcon(row.Cells[0], one.id, 18);
                 if (Progress.Unlocked(one)) Tick(row.Cells[1]);
                 else { Say(row.Cells[1], "-", Look.Dim); Price(row.Cells[2], Progress.NewJobPrice, Progress.Merits); }
             }

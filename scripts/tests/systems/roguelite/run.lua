@@ -603,12 +603,12 @@ describe('Roguelite run', function()
             end
         end
 
-        boss:setHP(5)
         player.actions:engage(boss)
         for _ = 1, 20 do
             wait(1)
             boss = getEnemies(1)[1]
             if boss and boss:getHP() > 0 then
+                boss:setHP(5) -- After the first ordinary hit, which would finish it too
                 player:setHP(player:getMaxHP())
                 player:setTP(3000)
                 player.actions:useWeaponskill(boss, xi.weaponskill.RAGING_AXE)
@@ -2076,8 +2076,8 @@ describe('Roguelite run', function()
         assert(near[1] and near[1].distance >= 0 and near[1].point ~= '', 'no direction')
         assert(#state.effects == 2, string.format('%d effects', #state.effects))
         assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
-        assert(state.bought[1] == 'Max HP +30', state.bought[1])
-        assert(state.bought[#state.bought] == 'EXP +6%' and state.exp == 0, string.format('%s, %s%% EXP', state.bought[#state.bought], state.exp))
+        assert(state.bought[1].name == 'Max HP +30' and state.bought[1].icon == xi.effect.MAX_HP_BOOST, state.bought[1].name)
+        assert(state.bought[#state.bought].name == 'EXP +6%' and state.exp == 0, string.format('%s, %s%% EXP', state.bought[#state.bought].name, state.exp))
     end)
 
     it('takes an upgrade and goes on from the window', function()
@@ -2311,7 +2311,7 @@ describe('Roguelite run', function()
         local state = assert(readWindow(), 'nothing before leaving')
         assert(state.room == 2 and state.state == protocol.state.TRAVEL and #state.objectives == 0, 'still the old zone')
 
-        wait(8)
+        wait(4) -- Everyone is there soon, so nobody waits longer
         state = assert(readWindow(), 'nothing in the next zone')
         assert(state.state == protocol.state.FIGHT and #state.objectives > 0, 'no new objectives')
     end)

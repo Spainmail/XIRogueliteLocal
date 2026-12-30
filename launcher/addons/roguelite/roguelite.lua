@@ -30,6 +30,7 @@ local window    = require('window');
 
 local default_settings = T{
     minimized   = false,
+    scale       = window.default_scale,
     x           = 20,
     y           = 160,
 };
@@ -73,6 +74,7 @@ local function apply_settings(s)
     if (s ~= nil) then
         roguelite.settings = s;
     end
+    window.scale = roguelite.settings.scale or window.default_scale;
     window.restore(roguelite.settings.minimized, roguelite.settings.x, roguelite.settings.y);
 end
 settings.register('settings', 'settings_update', apply_settings);
@@ -181,6 +183,19 @@ ashita.events.register('command', 'command_cb', function (e)
         for _, line in ipairs(marker.explain()) do
             print(chat.header(addon.name):append(chat.message(line)));
         end
+        return;
+    end
+
+    -- How big all windows are, in percent
+    if (args[2] == 'size') then
+        e.blocked = true;
+        local scale = tonumber(args[3]);
+        if (scale ~= nil) then
+            window.scale = math.max(window.smallest, math.min(window.biggest, math.floor(scale)));
+            roguelite.settings.scale = window.scale;
+            settings.save();
+        end
+        print(chat.header(addon.name):append(chat.message(('The windows have a size of %d%%. Change it with /roguelite size and a number from %d to %d.'):format(window.scale, window.smallest, window.biggest))));
         return;
     end
 

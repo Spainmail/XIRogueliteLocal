@@ -366,6 +366,9 @@ looks. `/roguelite arrow` tells how the arrow is drawn. At the end, the results 
 For testing, `/roguelite nextboss` lists all mini-bosses and masters. The one that is clicked waits in the next room with a
 mini-boss, once. It can be chosen before a run too. `!run nextboss` does the same in the chat.
 
+Boons are shown as the icons that the game has for effects (`icon` in `xi.roguelite.chestUpgrades`), with the name and the
+effect behind the mouse. `/roguelite size 75` sets how big all windows are, from 50 to 150 percent. It is kept.
+
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It
 resembles the menus of the game, whose own letters are small pictures. It was slanted, and its lines were

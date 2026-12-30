@@ -50,7 +50,7 @@ local wideRoamDistance = 8 -- Of ordinary enemies in areas without open passages
 local roamPause        = 10 -- Seconds between two walks of an ordinary enemy
 local bossDistance     = 5 -- Of bosses that fight together from the center of the arena
 local offerMs          = 5000 -- After entering a zone, so that the game has loaded and the companions are there
-local arrivalTicks     = 4 -- Companions follow a little after the player
+local arrivalTicks     = 4 -- Companions follow a little after the player. Less once all of them are there.
 local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
@@ -1932,6 +1932,25 @@ local function checkObjectives(player, run, left)
     end
 end
 
+-- Counts down until the room starts, which is at once when the whole party is there
+local function updateArrival(player, run)
+    if run.arriving == 0 then
+        return
+    end
+
+    run.arriving = run.arriving - 1
+    if run.arriving == arrivalTicks - 2 then
+        arrive(player, run)
+    end
+
+    if
+        run.arriving <= arrivalTicks - 2 and
+        #getMembers(player) >= run.partySize
+    then
+        run.arriving = 0
+    end
+end
+
 -- Maat and the masters can't be defeated, they stop the fight
 local function checkGivesUp(player, run, left)
     local boss = left[group.MAIN] and left[group.MAIN][1]
@@ -1982,12 +2001,7 @@ local function tick(player, visit)
         run.canReraise = player:hasStatusEffect(xi.effect.RERAISE)
     end
 
-    if run.arriving > 0 then
-        run.arriving = run.arriving - 1
-        if run.arriving == arrivalTicks - 2 then
-            arrive(player, run)
-        end
-    end
+    updateArrival(player, run)
 
     local left = sweep(player)
 
@@ -2114,6 +2128,7 @@ xi.roguelite.start = function(player, companions)
         state       = state.TRAVEL,
         plans       = planRooms(player),
         companions  = {},
+        partySize   = #companions + 1,
         supportJobs = {}, -- From masters, by character id. before is the one that comes back after the run
         objectives  = {},
         upgrades    = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one

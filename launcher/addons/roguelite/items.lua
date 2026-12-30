@@ -10,6 +10,7 @@ local ffi   = require('ffi');
 
 local items = {
     textures    = {}, -- By item id, and false for those without an icon
+    statuses    = {}, -- The same for the icons of effects, by the id of the effect
     texts       = {}, -- By item id, and false for those that the game doesn't know
 };
 
@@ -21,14 +22,14 @@ local races = { 'Hume M', 'Hume F', 'Elvaan M', 'Elvaan F', 'Tarutaru M', 'Tarut
 local jobs  = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN', 'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' };
 local flags = { ex = 0x4000, rare = 0x8000 };
 
-local function load_texture(item_id)
-    local item = AshitaCore:GetResourceManager():GetItemById(item_id);
-    if (item == nil) then
+-- From an item or an effect in the files of the game
+local function load_texture(source)
+    if (source == nil) then
         return false;
     end
 
     local texture = ffi.new('IDirect3DTexture8*[1]');
-    if (ffi.C.D3DXCreateTextureFromFileInMemoryEx(d3d.get_device(), item.Bitmap, item.ImageSize, 0xFFFFFFFF, 0xFFFFFFFF, 1, 0,
+    if (ffi.C.D3DXCreateTextureFromFileInMemoryEx(d3d.get_device(), source.Bitmap, source.ImageSize, 0xFFFFFFFF, 0xFFFFFFFF, 1, 0,
         ffi.C.D3DFMT_A8R8G8B8, ffi.C.D3DPOOL_MANAGED, ffi.C.D3DX_DEFAULT, ffi.C.D3DX_DEFAULT, 0xFF000000, nil, nil, texture) ~= ffi.C.S_OK) then
         return false;
     end
@@ -40,10 +41,26 @@ end
 --]]
 function items.get_icon(item_id)
     if (items.textures[item_id] == nil) then
-        items.textures[item_id] = load_texture(item_id);
+        items.textures[item_id] = load_texture(AshitaCore:GetResourceManager():GetItemById(item_id));
     end
 
     local texture = items.textures[item_id];
+    return texture and tonumber(ffi.cast('uint32_t', texture)) or nil;
+end
+
+--[[
+* Returns the texture of an effect, as the game shows it at the top of the screen, or nil if it has none.
+--]]
+function items.get_status_icon(effect_id)
+    if (items.statuses[effect_id] == nil) then
+        local is_read, texture = pcall(function ()
+            local resources = AshitaCore:GetResourceManager();
+            return load_texture(resources:GetStatusIconById(effect_id) or resources:GetStatusIconByIndex(effect_id));
+        end);
+        items.statuses[effect_id] = is_read and texture or false;
+    end
+
+    local texture = items.statuses[effect_id];
     return texture and tonumber(ffi.cast('uint32_t', texture)) or nil;
 end
 

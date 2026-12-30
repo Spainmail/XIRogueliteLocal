@@ -354,10 +354,11 @@ local function spawnEnemy(player, enemy)
 
     local mob = room:insertDynamicEntity({
         objtype              = xi.objType.MOB,
-        name                 = string.format('Run_%s', enemy.template),
+        name                 = string.format('Run_%s', enemy.key or enemy.template),
         packetName           = xi.roguelite.shortenName(name),
         template             = enemy.template,
         templateZone         = enemy.zone,
+        look                 = enemy.look,
         x                    = x,
         y                    = y,
         z                    = z,
@@ -629,6 +630,7 @@ local spawnRoom =
         local hp      = room.bossHP * (1 + (room.hpPerExtra or xi.roguelite.bossHPPerExtra) * math.max(0, #getMembers(player) - basePartySize))
         local enemies = xi.roguelite.listBossEnemies(player, boss, plan.area.zone)
         local mobs    = {}
+        local needed  = 0
 
         run.form = boss.nextForm
 
@@ -640,12 +642,14 @@ local spawnRoom =
                 area                = plan.area,
                 zone                = kind.zone,
                 template            = kind.template,
+                key                 = kind.key,
+                look                = kind.look,
                 name                = kind.name,
                 spot                = plan.area.spots[1],
                 distance            = #enemies > 1 and bossDistance or nil, -- One alone stands at the center
                 angle               = i / #enemies * 2 * math.pi,
                 levels              = room.levels,
-                group               = group.MAIN,
+                group               = kind.isPet and group.OTHERS or group.MAIN,
                 mixins              = kind.mixins,
                 onMobEngage         = kind.onMobEngage,
                 onAdditionalEffect  = kind.onAdditionalEffect,
@@ -655,16 +659,23 @@ local spawnRoom =
 
             if mob then
                 -- They wait in the middle of the arena, and look at the entrance
-                local pos = #enemies > 1 and mob:getPos() or { x = x, y = y, z = z }
+                local isAlone = #enemies == 1 or boss.master and not kind.isPet
+                local pos     = isAlone and { x = x, y = y, z = z } or mob:getPos()
                 mob:setSpawn(pos.x, pos.y, pos.z, rotation)
                 mob:setPos(pos.x, pos.y, pos.z, rotation)
+                mob:clearPath() -- Some start to wander as they spawn
                 mob:setRoamFlags(xi.roamFlag.SCRIPTED)
                 mob:setMobMod(xi.mobMod.ROAM_RESET_FACING, 1)
                 mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
 
                 xi.roguelite.prepareBoss(mob, boss, kind, hp)
-                shareObjectiveExp(player, mob)
                 table.insert(mobs, mob)
+                if kind.isPet then
+                    xi.roguelite.givePet(mobs[1], mob)
+                else
+                    shareObjectiveExp(player, mob)
+                    needed = needed + 1
+                end
             end
         end
 
@@ -675,7 +686,7 @@ local spawnRoom =
         run.givesUp = boss.givesUp
         run.objectives[group.MAIN] = { text = boss.text }
         if #mobs > 1 then
-            run.objectives[group.MAIN].needed = #mobs
+            run.objectives[group.MAIN].needed = needed
             xi.roguelite.linkBosses(mobs)
         end
 
@@ -1903,6 +1914,25 @@ local function checkObjectives(player, run, left)
     end
 end
 
+-- Maat and the masters can't be defeated, they stop the fight
+local function checkGivesUp(player, run, left)
+    local boss = left[group.MAIN] and left[group.MAIN][1]
+    if not boss or not run.givesUp or boss:getHPP() > run.givesUp then
+        return
+    end
+
+    left[group.MAIN] = nil
+    run.kills        = run.kills + 1
+    payPoints(player, run, xi.roguelite.pointsPerKill)
+
+    local master = xi.roguelite.bosses[run.plans[run.room].boss]
+    player:printToPlayer(string.format('%s : %s', master.name, master.farewell), xi.msg.channel.SYSTEM_3)
+    DespawnMob(boss:getID(), player:getInstance())
+    for _, pet in ipairs(left[group.OTHERS] or {}) do
+        DespawnMob(pet:getID(), player:getInstance())
+    end
+end
+
 local function tick(player, visit)
     local run = xi.roguelite.runs[player:getID()]
     if not run or run.visit ~= visit then
@@ -1980,16 +2010,7 @@ local function tick(player, visit)
 
     checkBlocked(player, run, left)
 
-    -- Maat and the masters can't be defeated, they stop the fight
-    local boss = left[group.MAIN] and left[group.MAIN][1]
-    if boss and run.givesUp and boss:getHPP() <= run.givesUp then
-        left[group.MAIN] = nil
-        run.kills        = run.kills + 1
-        payPoints(player, run, xi.roguelite.pointsPerKill)
-        local master = xi.roguelite.bosses[run.plans[run.room].boss]
-        player:printToPlayer(string.format('%s : %s', master.name, master.farewell), xi.msg.channel.SYSTEM_3)
-        DespawnMob(boss:getID(), player:getInstance())
-    end
+    checkGivesUp(player, run, left)
 
     -- The boss of the chapter comes back in another form
     if run.form and run.state == state.FIGHT and not left[group.MAIN] then

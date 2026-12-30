@@ -135,6 +135,23 @@ job can't be the support job of everyone yet are drawn, so none are left once al
 | Tenzen | Samurai | Three moves in a row with Meikyo Shisui, once |
 | Prishe | Monk | Hundred Fists once, Banish, and cures below 40% HP |
 | Gessho | Ninja | Ninjutsu and moves that stun |
+| Volker | Warrior | Sword skills that hit harder after his war cry, and Mighty Strikes once |
+| Kupipi | White Mage | Banish, Banishga, Slow and Paralyze, and cures below 40% HP |
+| Shantotto | Black Mage | Can't be silenced, and Manafont once |
+| Nanaa Mihgo | Thief | King Cobra Clamp stuns, and Perfect Dodge once |
+| Semih Lafihna | Ranger | Shoots, and Eagle Eye Shot once |
+| Rainemard | Red Mage | Weakens the party with spells, and Chainspell once |
+| Lewenhart | Bard | Strengthens himself with songs, and Soul Voice once |
+| Raubahn | Blue Mage | Blue magic of low levels, can't be silenced, and Azure Lore once |
+| Qultada | Corsair | Shots of fire, ice and thunder, and Wild Card once, which fills his TP |
+| Lilisette | Dancer | Dagger skills, and heals 15% of her HP once at 50%. The server lacks her own moves |
+| Brutus | Beastmaster | With a hare, which gets half of its HP back when he uses Familiar |
+| Shikaree Z | Dragoon | With a wyvern that breathes, and jumps every 45 seconds |
+| Karaha-Baruha | Summoner | With Carbuncle, who uses Searing Light at his Astral Flow, and cures below 40% HP |
+| Shamarhaan | Puppetmaster | With Valkeng, who weakens the party and attacks faster after Overdrive |
+| Adelheid | Scholar | Spells of all elements, more often after Tabula Rasa, and cures below 40% HP |
+
+Pets (`isPet`) don't have to be defeated. They leave with their master.
 
 - A master gives up at 20% HP, stays in the camp, and gives the job to one member of the party as a support job. That can
   be the player, but nobody whose main job it is. It lasts until the end of the run, and replaces the support job from the launcher.

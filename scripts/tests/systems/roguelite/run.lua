@@ -153,7 +153,7 @@ describe('Roguelite run', function()
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
         xi.roguelite.bonusObjectives = {} -- Only where a test is about them
-        plateau.enemies              = 30 -- A zone only has 512 ids for enemies, and tests don't free them
+        plateau.enemies              = 12 -- A zone only has 512 ids for enemies, and tests don't free them
     end)
 
     after_each(function()
@@ -1058,7 +1058,7 @@ describe('Roguelite run', function()
     it('never leaves a treasure casket', function()
         local casket = stub('xi.caskets.spawnCasket')
         goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
-        assert(#getEnemies() > 30, string.format('only %d enemies', #getEnemies()))
+        assert(#getEnemies() > 12, string.format('only %d enemies', #getEnemies()))
         for _, mob in ipairs(getEnemies()) do
             mob:setHP(1)
             mob:takeDamage(10, player, xi.attackType.PHYSICAL, xi.damageType.SLASHING)

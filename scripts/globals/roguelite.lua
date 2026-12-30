@@ -49,7 +49,7 @@ local wideRoamDistance = 8 -- Of ordinary enemies in areas without open passages
 local roamPause        = 10 -- Seconds between two walks of an ordinary enemy
 local bossDistance     = 5 -- Of bosses that fight together from the center of the arena
 local offerMs          = 5000 -- After entering a zone, so that the game has loaded and the companions are there
-local arrivalTicks     = 4 -- Companions follow a little after the player
+local arrivalTicks     = 4 -- Companions follow a little after the player. Less once all of them are there.
 local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
@@ -1956,6 +1956,14 @@ local function tick(player, visit)
     xi.roguelite.rateFound(player, run)
     xi.roguelite.fillBag(player, run)
 
+    if
+        run.arriving > 0 and
+        run.arriving <= arrivalTicks - 2 and
+        #getMembers(player) >= run.partySize
+    then
+        run.arriving = 0
+    end
+
     if run.arriving > 0 then
         xi.roguelite.updateWindow(player, run, left)
         return
@@ -2059,6 +2067,7 @@ xi.roguelite.start = function(player, companions)
         state       = state.TRAVEL,
         plans       = planRooms(player),
         companions  = {},
+        partySize   = #companions + 1,
         supportJobs = {}, -- From masters, by character id. before is the one that comes back after the run
         objectives  = {},
         upgrades    = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one

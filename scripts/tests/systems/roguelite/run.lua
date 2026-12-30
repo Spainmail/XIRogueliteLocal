@@ -2219,7 +2219,7 @@ describe('Roguelite run', function()
         local state = assert(readWindow(), 'nothing before leaving')
         assert(state.room == 2 and state.state == protocol.state.TRAVEL and #state.objectives == 0, 'still the old zone')
 
-        wait(8)
+        wait(4) -- Everyone is there soon, so nobody waits longer
         state = assert(readWindow(), 'nothing in the next zone')
         assert(state.state == protocol.state.FIGHT and #state.objectives > 0, 'no new objectives')
     end)

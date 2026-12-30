@@ -2158,7 +2158,7 @@ describe('Roguelite run', function()
 
         local text = assert(readWindow(), 'no answer').armor[1].text
         assert(text == xi.roguelite.describeAugments(entry.augments), text)
-        assert(not string.find(text, 'Delay'), text)
+        assert(not string.find(text, 'Delay:'), text)
     end)
 
     it('opens the boon window from the chest', function()

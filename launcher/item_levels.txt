@@ -1,0 +1,5 @@
+# Item, its level in the game, and its level on this server (sql/item_equipment.sql)
+17860 23 1
+17864 23 6
+17868 28 11
+17880 33 17

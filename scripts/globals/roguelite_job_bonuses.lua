@@ -649,6 +649,9 @@ local higherRanks =
     [xi.trait.MAX_HP_BOOST]    = { xi.trait.MAX_HP_BOOST_II },
 }
 
+-- For testing: the launcher names those after the first in the game's files, see launcher/src/TraitText.cs. They do nothing.
+local testTraits = { 1, 26, 27, 139, 200 }
+
 -- Everything that is active, as { [name] = total }. An entry of the support job needs its own purchase.
 -- Each bought entry with a trait is one rank of it.
 local function getTotals(member, bonuses)
@@ -815,6 +818,12 @@ xi.roguelite.updateJobBonuses = function(member, run)
         end
     end
 
+    if run.hasTestTraits and not member:isCompanion() then
+        for _, trait in ipairs(testTraits) do
+            table.insert(bonuses.traits, trait)
+        end
+    end
+
     for name, total in pairs(totals) do
         local effect = xi.roguelite.jobEffects[name]
         if effect and (not effect.skill or effect.skill == weapon) then
@@ -880,6 +889,21 @@ xi.roguelite.describeJobBonuses = function(member, run)
     table.sort(texts)
 
     return texts
+end
+
+-- For testing: whether the game lists traits that only have a name because of the launcher
+---@param player CBaseEntity
+xi.roguelite.toggleTestTraits = function(player)
+    local run     = xi.roguelite.runs[player:getID()]
+    local applied = run and run.jobBonuses[player:getID()]
+    if not applied then
+        player:printToPlayer('Start a run first, then try the test traits again.', xi.msg.channel.SYSTEM_3)
+        return
+    end
+
+    run.hasTestTraits = not run.hasTestTraits
+    applied.key       = nil
+    xi.roguelite.updateJobBonuses(player, run)
 end
 
 local numerals = { '', ' II', ' III', ' IV', ' V', ' VI', ' VII', ' VIII', ' IX', ' X' }

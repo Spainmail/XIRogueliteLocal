@@ -21,13 +21,14 @@ namespace Roguelite
 
     /// <summary>
     /// The player and who comes along. The companions are kept in the world's database, where the server reads them at login, and
-    /// the player's own character in launcher.json, because it is made anew for every start of the game. Only changes while the world is stopped.
+    /// the player's own character in launcher.json, because it is made anew for every start of the game. Only jobs change while the world runs, for the next run.
     /// </summary>
     public class Party
     {
         const int Me = Database.Account;
         const int Most = 6;
         const string Marker = "[Run]Character";               // a character variable: this is the one we make, never touch another
+        const string NextJobs = "[Run]Jobs";                  // the same name as in scripts/globals/roguelite.lua: main job + 256 * support job
         const string StartRun = "[Run]Start";                 // the same name as in scripts/globals/roguelite.lua
         static readonly string[] Names = { "Aldwin", "Brisa", "Corvan", "Delmira", "Edric", "Fenna", "Garrick", "Hesper", "Ivo", "Junia" };
         static readonly string[] FirstJobs = { "WHM", "THF", "BLM", "RDM", "MNK", "WAR" };
@@ -131,15 +132,15 @@ AND NOT EXISTS (SELECT 1 FROM char_vars AS v WHERE v.charid = c.charid AND v.var
         string FreeName(string wanted) => new[] { wanted }.Concat(Names).Concat(Enumerable.Range(0, 26).Select(i => wanted + (char)('a' + i))).First(n => !Taken(n, 0) && !string.Equals(n, Config.MyName, StringComparison.OrdinalIgnoreCase));
 
         // ---- changing ----
-        Member Check(int place)
+        Member Check(int place, bool whileOpen = false)
         {
-            if (Locked) throw new PlayerException("Close the game first. The party can only change while the world is stopped.");
+            if (Locked && !whileOpen) throw new PlayerException("Close the game first. While it is open, only jobs can change.");
             if (place >= Size) throw new PlayerException("Your party has no place for this yet.");
             Load();
             return place == 0 ? Player : At(place);
         }
 
-        Member Someone(int place) => Check(place) ?? throw new PlayerException("Nobody is in this place. Choose a job first.");
+        Member Someone(int place, bool whileOpen = false) => Check(place, whileOpen) ?? throw new PlayerException("Nobody is in this place. Choose a job first.");
 
         public void SetName(int place, string name)
         {
@@ -162,10 +163,20 @@ AND NOT EXISTS (SELECT 1 FROM char_vars AS v WHERE v.charid = c.charid AND v.var
             else Remake(one, $"race = {race}");
         }
 
+        /// <summary>The server reads this at the start of the next run, and then removes it. Without the world, the launch of the game does it all.</summary>
+        void ForNextRun(int place)
+        {
+            if (!Locked) return;
+            var one = place == 0 ? Player : At(place);
+            var character = place == 0 ? Find() : one.Character == 0 ? "" : one.Character.ToString();
+            if (character != "") database.Query($"REPLACE INTO char_vars (charid, varname, value, expiry) VALUES ({character}, '{NextJobs}', {one.Job + 256 * one.SubJob}, 0);");
+        }
+
         /// <summary>Job 0 leaves the place empty.</summary>
         public void SetJob(int place, int job)
         {
-            var one = Check(place);
+            var one = Check(place, job != 0);
+            if (Locked && one == null) throw new PlayerException("Close the game first. Nobody can join while it is open.");
             if (job != 0 && Jobs.All(j => j.id != job)) throw new PlayerException("This job is not unlocked yet.");
             if (place == 0)
             {
@@ -173,6 +184,7 @@ AND NOT EXISTS (SELECT 1 FROM char_vars AS v WHERE v.charid = c.charid AND v.var
                 if (Config.MySubJob == job) Config.MySubJob = 0;
                 Config.MyJob = job;
                 install.Save();
+                ForNextRun(0);
                 return;
             }
             Config.EmptyPlaces.RemoveAll(p => p == place);
@@ -181,16 +193,18 @@ AND NOT EXISTS (SELECT 1 FROM char_vars AS v WHERE v.charid = c.charid AND v.var
             if (one == null) { if (job != 0) Fill(place, job); return; }
             database.Query(job == 0 ? $"UPDATE roguelite_party SET position = 0 WHERE id = {one.Id};" : $"UPDATE roguelite_party SET job = {job}, subjob = IF(subjob = {job}, 0, subjob) WHERE id = {one.Id};");
             Load();
+            if (job != 0) ForNextRun(place);
         }
 
         public void SetSubJob(int place, int job)
         {
-            var one = Someone(place);
+            var one = Someone(place, true);
             if (job != 0 && !Support(place == 0)) throw new PlayerException("Support jobs " + (place == 0 ? "for yourself" : "for companions") + " are not purchased yet. They are on the UPGRADES page, under Merits.");
             if (!Allowed(place == 0, one.Job, job)) throw new PlayerException(job == one.Job ? "A support job has to be another job." : "This job is not unlocked yet.");
-            if (place == 0) { Config.MySubJob = job; install.Save(); return; }
+            if (place == 0) { Config.MySubJob = job; install.Save(); ForNextRun(0); return; }
             database.Query($"UPDATE roguelite_party SET subjob = {job} WHERE id = {one.Id};");
             Load();
+            ForNextRun(place);
         }
 
         /// <summary>A character keeps its name and looks, so the old one goes and the server makes another.</summary>
@@ -205,6 +219,8 @@ DELETE FROM accounts WHERE id = @accid AND login LIKE 'CMP\_%';";
         }
 
         // ---- the player's character ----
+        string Find() => database.Query($"SELECT c.charid FROM chars AS c INNER JOIN char_vars AS v ON v.charid = c.charid AND v.varname = '{Marker}' WHERE c.accid = {Me} ORDER BY c.charid LIMIT 1;").Trim();
+
         /// <summary>
         /// Makes the player's character anew. It keeps its number, because the game keeps macros and settings in a folder named after it.
         /// The account's other characters stay as they are. Returns the place in the game's character list, from 0.
@@ -212,7 +228,6 @@ DELETE FROM accounts WHERE id = @accid AND login LIKE 'CMP\_%';";
         public int MakePlayer(Reporter to)
         {
             var me = Player;
-            string Find() => database.Query($"SELECT c.charid FROM chars AS c INNER JOIN char_vars AS v ON v.charid = c.charid AND v.varname = '{Marker}' WHERE c.accid = {Me} ORDER BY c.charid LIMIT 1;").Trim();
             var found = Find();
             if (found == "") database.Backup("before-first-character", to);
             var id = found != "" ? long.Parse(found) : long.Parse(database.Query("SELECT COALESCE(MAX(charid), 0) + 1 FROM chars;"));
@@ -221,6 +236,7 @@ DELETE FROM accounts WHERE id = @accid AND login LIKE 'CMP\_%';";
             const string Home = "243, 192, 0, 2, 50";         // Ru'Lude Gardens, in front of the palace, away from the home points
             database.Query($@"START TRANSACTION;
 DELETE FROM accounts_sessions WHERE charid = {id};
+DELETE FROM char_vars WHERE varname = '{NextJobs}';
 DELETE FROM chars WHERE charid = {id} AND accid = {Me};
 INSERT INTO chars (charid, accid, charname, nation, pos_prevzone, pos_zone, pos_rot, pos_x, pos_y, pos_z, home_zone, home_rot, home_x, home_y, home_z) VALUES ({id}, {Me}, {Database.Text(me.Name)}, 0, 243, {Home}, {Home});
 INSERT INTO char_look (charid, face, race, size) VALUES ({id}, {me.Face}, {me.Race}, {Config.MySize});

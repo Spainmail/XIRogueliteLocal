@@ -103,7 +103,7 @@ describe('Roguelite run', function()
     end
 
     -- What the run window does with the packets since the last call. Returns the newest state, the
-    -- big words, the chest whose boon window opened, the place of the arrow, and how far away the objectives are.
+    -- big words, the chest whose boon window opened, the place of the arrow, how far away the objectives are, and the long names of enemies.
     local function readWindow()
         local read = protocol.new_reader()
         local banners = {}
@@ -111,6 +111,7 @@ describe('Roguelite run', function()
         local chestIndex
         local mark
         local near = {}
+        local names = {}
         for _, packet in ipairs(player.packets:getIncoming()) do
             if packet.type == protocol.packet_id then
                 local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
@@ -123,6 +124,8 @@ describe('Roguelite run', function()
                     mark = news.mark
                 elseif news and news.near then
                     near = news.near
+                elseif news and news.names then
+                    names = news.names
                 else
                     state = news or state
                 end
@@ -131,7 +134,7 @@ describe('Roguelite run', function()
 
         player.packets:clear()
 
-        return state, table.concat(banners, ' '), chestIndex, mark, near
+        return state, table.concat(banners, ' '), chestIndex, mark, near, names
     end
 
     local function sendFromWindow(command)
@@ -744,6 +747,44 @@ describe('Roguelite run', function()
         for name, short in pairs(names) do
             local result = xi.roguelite.shortenName(name)
             assert(result == short, string.format('%s became %s', name, result))
+        end
+    end)
+
+    it('tells the window the whole names of enemies', function()
+        local getName = stub('xi.roguelite.shortenName', function(name, limit)
+            return limit and 'Orcish Mesmerizer' or 'Orc.'
+        end)
+        start()
+        getName:called()
+        xi.roguelite.connectWindow(player, true)
+        wait(3)
+
+        local names = select(6, readWindow())
+        for _, mob in ipairs(getEnemies()) do
+            local name = names[mob:getTargID()]
+            assert(name and name.short == mob:getPacketName() and name.long == 'Orcish Mesmerizer', 'no long name')
+        end
+    end)
+
+    it('lists the test traits when asked', function()
+        start()
+        local tests = { xi.trait.ACCURACY_BONUS, 200 }
+        local had   = player:hasTrait(tests[1])
+        for _, isOn in ipairs({ true, false }) do
+            player.packets:clear()
+            xi.roguelite.toggleTestTraits(player)
+            local traits
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                if packet.type == 0x0AC then
+                    traits = packet.data
+                end
+            end
+
+            for _, trait in ipairs(tests) do
+                local isListed = bit.band(traits[4 + 192 + math.floor(trait / 8)], bit.lshift(1, trait % 8)) ~= 0
+                assert(player:hasTrait(trait) == isListed, 'the list is wrong')
+                assert(isListed == (isOn or (trait == tests[1] and had)), string.format('trait %d', trait))
+            end
         end
     end)
 

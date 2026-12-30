@@ -22,7 +22,7 @@ local usage =
     '!run finish: leaves the results',
 }
 
--- The run window uses ui, pick, open, wear, shop and track, see scripts/globals/roguelite_ui.lua
+-- The run window uses ui, pick, open, wear, shop, track and testtraits, see scripts/globals/roguelite_ui.lua
 commandObj.onTrigger = function(player, action, first, second, third)
     if not action then
         xi.roguelite.printStatus(player)
@@ -37,6 +37,8 @@ commandObj.onTrigger = function(player, action, first, second, third)
         end
     elseif action == 'gear' then
         xi.roguelite.openGear(player)
+    elseif action == 'testtraits' then
+        xi.roguelite.toggleTestTraits(player)
     elseif action == 'traits' then
         xi.roguelite.printTraits(player)
     elseif action == 'end' then

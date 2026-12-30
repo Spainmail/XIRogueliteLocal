@@ -87,15 +87,15 @@ namespace Roguelite
             list.Height = 24 + 28 * places.Count + 2;
             list.CurrentCell = list.Rows[Math.Min(at.Y, places.Count - 1)].Cells[at.X];
             hint.Top = list.Bottom + 6;
-            hint.Text = Party.Locked ? "Close the game to change your party." : "Click a name, race or job to change it." + (Party.Size < 6 ? " Party size on the UPGRADES page makes room for more." : "");
+            hint.Text = Party.Locked ? "Jobs changed now count from the next run. Close the game to change anything else." : "Click a name, race or job to change it." + (Party.Size < 6 ? " Party size on the UPGRADES page makes room for more." : "");
         }
 
         void Edit(int place, Column what)
         {
             text.Visible = pick.Visible = false;
             if (place >= places.Count) return;
-            if (Party.Locked) { hint.Text = "Close the game to change your party."; return; }
             var one = places[place];
+            if (Party.Locked && (one == null || what == Column.Name || what == Column.Race)) { hint.Text = "Close the game to change this. Only jobs can change while it is open."; return; }
             if (one == null && what != Column.Job) { hint.Text = "This place is empty. Choose a job to bring somebody."; return; }
             row = place; column = what;
             var cell = list.GetCellDisplayRectangle((int)what, place, false);
@@ -116,7 +116,7 @@ namespace Roguelite
             else if (what == Column.Job)
             {
                 foreach (var job in jobs) Add(job.id, job.name);
-                if (place > 0) Add(0, Nobody);
+                if (place > 0 && !Party.Locked) Add(0, Nobody);
             }
             else
             {

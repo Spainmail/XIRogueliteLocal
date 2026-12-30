@@ -62,6 +62,7 @@ local homeTicks        = 10 -- Until all companions are there after a run
 local resultsTicks     = 6 -- Until the results open as a menu, for a game without the run window
 local maxTP            = 3000
 local longestName      = 15
+local longestFullName  = 23 -- The game has room for more letters than its packets
 local supportMaxLevel  = 37 -- Half of 75. The server keeps a support job at half the level of the main job
 
 -- Enemies are in the first group, or in one of the groups that are an objective
@@ -217,16 +218,19 @@ local function getDisplayName(template)
     return name
 end
 
--- The game shows 15 letters above an enemy, so the first word of a longer name is cut
+-- The packets have room for 15 letters, so the first word of a longer name is cut
 ---@param name string
+---@param limit integer?
 ---@return string
-xi.roguelite.shortenName = function(name)
+xi.roguelite.shortenName = function(name, limit)
+    limit = limit or longestName
+
     local first, rest = string.match(name, '^(%S+)( .+)$')
-    if #name <= longestName or not first or #rest > longestName - 2 then
+    if #name <= limit or not first or #rest > limit - 2 then
         return name
     end
 
-    return string.format('%s.%s', string.gsub(string.sub(first, 1, longestName - 1 - #rest), '%-$', ''), rest)
+    return string.format('%s.%s', string.gsub(string.sub(first, 1, limit - 1 - #rest), '%-$', ''), rest)
 end
 
 -- Some steps from its spot, but only on level ground that is not beside a wall
@@ -280,11 +284,12 @@ end
 local function spawnEnemy(player, enemy)
     local room    = player:getInstance() or player:getZone()
     local x, y, z = unpack(enemy.spot)
+    local name    = enemy.name or getDisplayName(enemy.template)
 
     local mob = room:insertDynamicEntity({
         objtype              = xi.objType.MOB,
         name                 = string.format('Run_%s', enemy.template),
-        packetName           = xi.roguelite.shortenName(enemy.name or getDisplayName(enemy.template)),
+        packetName           = xi.roguelite.shortenName(name),
         template             = enemy.template,
         templateZone         = enemy.zone,
         x                    = x,
@@ -307,6 +312,11 @@ local function spawnEnemy(player, enemy)
         return
     end
 
+    -- With the run window, the game shows the whole name
+    local current = xi.roguelite.runs[player:getID()]
+    local short   = mob:getPacketName()
+    current.longNames[mob:getTargID()] = #name > #short and { short = short, long = xi.roguelite.shortenName(name, longestFullName) } or nil
+
     local place = findPlace(mob, enemy)
     mob:setSpawn(place.x, place.y, place.z, math.randomInt(0, 255))
     mob:spawn() -- Resets everything that is set before
@@ -321,7 +331,6 @@ local function spawnEnemy(player, enemy)
     mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
 
     -- The multiplier is only for weapons, so magic needs its own. Some templates have a multiplier already.
-    local current    = xi.roguelite.runs[player:getID()]
     local share      = current.plans[current.room].room.enemyDamage
     local multiplier = mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER)
     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor((multiplier == 0 and 100 or multiplier) * share / 100))
@@ -1947,6 +1956,7 @@ xi.roguelite.start = function(player, companions)
         bonuses    = player:getRogueliteBonuses(), -- Of all jobs
         skills     = player:getRogueliteSkills(),
         abilities  = player:getRogueliteAbilities(),
+        longNames  = {}, -- Of enemies, by target id
         jobBonuses = {}, -- What each member has of them right now, by character id
         reraise    = player:useRogueliteUpgrade('reraise'),
 

@@ -130,6 +130,11 @@ function protocol.parse(text)
                 state.near[f[2]] = { distance = f[3], point = f[4] };
             end
         end,
+        -- Another one, for enemies whose name is too long for the packets of the game
+        name = function (f)
+            state.names = state.names or {};
+            state.names[f[2]] = { short = tostring(f[3]), long = tostring(f[4]) };
+        end,
         chest = function (f)
             table.insert(state.chests, { index = f[2], options = {} });
         end,

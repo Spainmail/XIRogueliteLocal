@@ -29,6 +29,10 @@ local sent = {}
 ---@type table<integer, string>
 local sentNear = {}
 
+-- And for the long names of enemies
+---@type table<integer, string>
+local sentNames = {}
+
 -- Counts the messages, so that pieces of two are never mixed
 local serial = 0
 
@@ -204,6 +208,21 @@ local function sendMarker(player, markerState, mob)
     -- The size counts in fours, above the last bit of the id
     packet[2] = #packet / 2
     player:sendDebugPacket(packet)
+end
+
+-- The game cuts names off, and the packets have no room for more. The add-on writes these into the game.
+local function sendNames(player, run)
+    local lines = {}
+    for targetId, name in pairs(run.longNames) do
+        table.insert(lines, string.format('name\t%d\t%s\t%s', targetId, name.short, name.long))
+    end
+
+    table.sort(lines)
+    local text = table.concat(lines, '\n')
+    if text ~= '' and sentNames[player:getID()] ~= text then
+        sentNames[player:getID()] = text
+        send(player, text)
+    end
 end
 
 -- Moves the marker to the nearest enemy of the objective that the player wants to see
@@ -516,6 +535,7 @@ xi.roguelite.updateWindow = function(player, run, left)
             xi.roguelite.closeShop(player, run)
         end
 
+        sendNames(player, run)
         xi.roguelite.updateDistances(player, run, left)
     end
 end
@@ -524,8 +544,9 @@ end
 ---@param player CBaseEntity
 ---@param isThere boolean
 xi.roguelite.connectWindow = function(player, isThere)
-    sent[player:getID()]     = nil
-    sentNear[player:getID()] = nil
+    sent[player:getID()]      = nil
+    sentNear[player:getID()]  = nil
+    sentNames[player:getID()] = nil
     player:setLocalVar(windowVar, isThere and 1 or 0)
 
     -- During a run the next tick does it

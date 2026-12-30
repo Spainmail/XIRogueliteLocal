@@ -20,6 +20,10 @@ namespace Roguelite
         // The armor files, in English and in Japanese
         static readonly string[] Armor = { "ROM/118/109.DAT", "ROM/286/73.DAT", "ROM/0/7.DAT", "ROM/286/72.DAT" };
 
+        // The weapon files, which hold the ammunition too, and so the jugs of beastmasters
+        static readonly string[] Weapons = { "ROM/118/108.DAT", "ROM/0/6.DAT" };
+        const int LevelAt = 0x0E, SlotsAt = 0x10, Ammunition = 8;
+
         static readonly byte[] English = Encoding.ASCII.GetBytes("DEF:"), Japanese = { 0x96, 0x68 }, Wave = { 0x81, 0x60 };      // Shift JIS, as in the game
 
         class Line { public int Low, High, First, Last; }
@@ -44,6 +48,21 @@ namespace Roguelite
                 else if (found == 0) to.Say(Failed + "The armor was not found in the game's files.");
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is PlayerException) { to.Say(Failed + e.Message); }
+
+            try
+            {
+                // The game greys out what its own files have a higher level for
+                var list = Path.Combine(server, "launcher", "item_levels.txt");
+                if (!File.Exists(list)) return;
+                var levels = Numbers(list).Where(n => n.Length >= 3).ToDictionary(n => n[0], n => n);
+                foreach (var rel in Weapons)
+                {
+                    var file = Files.Inside(ffxi, rel);
+                    if (File.Exists(file)) SetLevels(file, Files.Inside(backup, rel), rel, levels, to);
+                    else to.Say($"  {rel} is missing.");
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException || e is PlayerException) { to.Say(Failed + e.Message); }
         }
 
         /// <summary>Puts the original files back. A file that a game update has replaced since then stays as it is.</summary>
@@ -52,7 +71,7 @@ namespace Roguelite
             try
             {
                 var restored = 0;
-                foreach (var rel in Armor.Concat(TraitText.All))
+                foreach (var rel in Armor.Concat(Weapons).Concat(TraitText.All))
                 {
                     string file = Files.Inside(ffxi, rel), saved = Files.Inside(backup, rel);
                     if (!File.Exists(saved)) continue;
@@ -69,9 +88,29 @@ namespace Roguelite
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { to.Say("The original item descriptions could not be put back. " + e.Message); }
         }
 
-        static Dictionary<int, Line> Read(string list) => File.ReadAllLines(list)
+        static IEnumerable<int[]> Numbers(string list) => File.ReadAllLines(list)
             .Where(l => l.Trim() != "" && l[0] != '#')
-            .Select(l => l.Split(' ').Select(int.Parse).ToArray())
+            .Select(l => l.Split(' ').Select(int.Parse).ToArray());
+
+        /// <summary>Only changes ammunition that has the level we expect, so an unknown layout stays as it is.</summary>
+        static void SetLevels(string file, string saved, string rel, Dictionary<int, int[]> levels, Reporter to)
+        {
+            var original = Original(file, saved);
+            var made = (byte[])original.Clone();
+            var done = 0;
+            for (var at = 0; at + Record <= made.Length; at += Record)
+            {
+                int Number(int place) => Turn(made[at + place], 5) | Turn(made[at + place + 1], 5) << 8;
+                if (!levels.TryGetValue(Number(0), out var level) || Number(LevelAt) != level[1] || Number(SlotsAt) != Ammunition) continue;
+                made[at + LevelAt] = Turn((byte)level[2], 3);
+                done++;
+            }
+            var same = made.SequenceEqual(File.ReadAllBytes(file));
+            to.Say($"  {rel}: {done} of {levels.Count} jugs have the run's level{(same && done > 0 ? " already" : "")}.");
+            if (done > 0 && !same) Store(file, saved, original, made);
+        }
+
+        static Dictionary<int, Line> Read(string list) => Numbers(list)
             .Where(n => n.Length >= 5)
             .ToDictionary(n => n[0], n => new Line { Low = n[1], High = n[2], First = n[3], Last = n[4] });
 

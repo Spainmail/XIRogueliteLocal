@@ -306,6 +306,7 @@ describe('Roguelite shop', function()
 
         assert(#getRun().found > before and accessories > 0, 'no accessory')
         assert(food > 0, 'no food')
+        assert(xi.roguelite.colorItem('Apple Pie') == '\30\2Apple Pie\30\1', 'not green')
     end)
 
     it('is there after each zone, and its menus go on', function()

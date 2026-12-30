@@ -358,6 +358,13 @@ xi.roguelite.describeFound = function(entry)
     return string.format('%s (%s)', entry.name, xi.roguelite.describeStats(entry))
 end
 
+-- For the chat, in the green of items that the game itself gives
+---@param name string
+---@return string
+xi.roguelite.colorItem = function(name)
+    return string.format('%s%s%s', string.char(0x1E, 2), name, string.char(0x1E, 1))
+end
+
 -- What this companion wears of the party's armor
 ---@param member CBaseEntity
 ---@param run table

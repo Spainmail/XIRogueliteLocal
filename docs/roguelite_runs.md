@@ -238,6 +238,9 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
 - **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon, and special kinds
   have to be found, one time in three in place of a weapon. Each is found once. Companions don't put on the kinds that
   put enemies to sleep by themselves.
+- **Jugs** are worn like ammunition by a beastmaster, and decide the pet. Everyone starts with Carrot Broth. In place of a
+  weapon a beastmaster finds another one as often as an archer finds special arrows. Once the pet of a jug stops growing
+  below the level of its owner, the first jug that still keeps up is put on.
 - A ninja always has the newest shuriken for their level, and a bard has every instrument in the list for theirs.
 
 ### What the player knows

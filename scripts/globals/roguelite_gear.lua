@@ -89,8 +89,9 @@ xi.roguelite.startingWeapons =
 
     [xi.job.BST] =
     {
-        { slot = xi.slot.MAIN, item = xi.item.BRONZE_AXE   },
-        { slot = xi.slot.SUB,  item = xi.item.LAUAN_SHIELD },
+        { slot = xi.slot.MAIN, item = xi.item.BRONZE_AXE          },
+        { slot = xi.slot.SUB,  item = xi.item.LAUAN_SHIELD        },
+        { slot = xi.slot.AMMO, item = xi.item.JUG_OF_CARROT_BROTH },
     },
 
     [xi.job.BRD] =
@@ -394,7 +395,9 @@ xi.roguelite.getWorth = function(member, itemId, augments)
 
     local job = member:getMainJob()
     local piece = xi.roguelite.getAccessoryOfItem()[itemId]
-    if piece and piece.slots[1] == xi.slot.AMMO then
+    if xi.roguelite.getJug(itemId) then
+        return xi.roguelite.getJugWorth(member, itemId)
+    elseif piece and piece.slots[1] == xi.slot.AMMO then
         return xi.roguelite.getAmmunitionWorth(itemId)
     elseif piece then
         return xi.roguelite.getAccessoryWorth(job, itemId)

@@ -532,7 +532,7 @@ local spawnRoom =
         spots = utils.shuffle(spots)
 
         -- Two guards for the main objective, the others are on the way
-        for i = 1, room.enemies do
+        for i = 1, area.enemies or room.enemies do
             if i <= 2 then
                 spawnOrdinary(player, plan, plan.objective, 4, i * math.pi, group.OTHERS)
             else

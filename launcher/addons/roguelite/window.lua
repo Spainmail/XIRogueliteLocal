@@ -424,7 +424,7 @@ local function render_gear(state, width, items, send, now)
             local y = top + math.floor((number - 1) / columns) * cell;
             local _, is_hovered = render_cell(('##piece%d'):format(number), x, y, cell, items.get_icon(piece.item), slots[piece.slot], colors.text, false);
             if (is_hovered) then
-                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text);
+                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text, piece.note);
             end
         end
         imgui.SetCursorScreenPos({ left, top });
@@ -439,7 +439,7 @@ local function render_gear(state, width, items, send, now)
 end
 
 --[[
-* The equipment of a companion, in the places of the equipment menu of the game.
+* The equipment of someone, in the places of the equipment menu of the game.
 --]]
 local function render_grid(state, companion, cell, items)
     local left, top = imgui.GetCursorScreenPos();
@@ -456,7 +456,7 @@ local function render_grid(state, companion, cell, items)
         end
         if (is_hovered and worn ~= nil) then
             local piece = state.armor[worn.found];
-            render_item(items, worn.item, worn.name, label, piece ~= nil and piece.text or nil);
+            render_item(items, worn.item, worn.name, label, piece ~= nil and piece.text or nil, piece ~= nil and piece.note or nil);
         end
     end
 
@@ -466,13 +466,35 @@ local function render_grid(state, companion, cell, items)
 end
 
 --[[
+* A line with an icon and a name. Returns if it was clicked, and if the mouse is on it.
+--]]
+local function render_choice(items, item_id, name, color, id, width)
+    local list      = imgui.GetWindowDrawList();
+    local size      = imgui.GetTextLineHeight() + 8;
+    local x, y      = imgui.GetCursorScreenPos();
+    local clicked   = imgui.InvisibleButton(id, { width, size });
+    local hovered   = imgui.IsItemHovered();
+    local after_x, after_y = imgui.GetCursorScreenPos();
+    if (hovered) then
+        list:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(colors.hovered), 0);
+    end
+
+    local icon = item_id ~= nil and items.get_icon(item_id) or nil;
+    if (icon ~= nil) then
+        list:AddImage(icon, { x + 1, y + 1 }, { x + size - 1, y + size - 1 });
+    end
+    imgui.SetCursorScreenPos({ x + size + 4, y + 4 });
+    imgui.TextColored(color, name);
+    imgui.SetCursorScreenPos({ after_x, after_y });
+    return clicked, hovered;
+end
+
+--[[
 * The found armor for the slot that was clicked. One click puts it on, because it can be changed back.
 --]]
 local function render_choices(state, companion, width, items, send, now)
-    local worn      = companion.worn[window.slot];
-    local list      = imgui.GetWindowDrawList();
-    local size      = imgui.GetTextLineHeight() + 8;
-    local any       = false;
+    local worn  = companion.worn[window.slot];
+    local any   = false;
 
     imgui.TextColored(colors.title, slots[window.slot]);
     imgui.BeginDisabled(not companion.can_change or now < window.waiting);
@@ -480,26 +502,15 @@ local function render_choices(state, companion, width, items, send, now)
         local piece = state.armor[index];
         if (piece.slot == (first_slot[window.slot] or window.slot) and companion.fits[index]) then
             any = true;
-            local is_worn   = worn ~= nil and worn.found == index;
-            local x, y      = imgui.GetCursorScreenPos();
-            if (imgui.InvisibleButton(('##choice%d'):format(index), { width, size }) and not is_worn) then
+            local is_worn = worn ~= nil and worn.found == index;
+            local clicked, hovered = render_choice(items, piece.item, piece.name, is_worn and colors.good or colors.text, ('##choice%d'):format(index), width);
+            if (clicked and not is_worn) then
                 window.waiting = now + 1;
                 send(('!run wear %d %d %d'):format(companion.id, index, window.slot));
             end
-
-            local after_x, after_y = imgui.GetCursorScreenPos();
-            if (imgui.IsItemHovered()) then
-                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text);
-                list:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(colors.hovered), 0);
+            if (hovered) then
+                render_item(items, piece.item, piece.name, slots[piece.slot], piece.text, piece.note);
             end
-
-            local icon = items.get_icon(piece.item);
-            if (icon ~= nil) then
-                list:AddImage(icon, { x + 1, y + 1 }, { x + size - 1, y + size - 1 });
-            end
-            imgui.SetCursorScreenPos({ x + size + 4, y + 4 });
-            imgui.TextColored(is_worn and colors.good or colors.text, piece.name);
-            imgui.SetCursorScreenPos({ after_x, after_y });
         end
     end
     imgui.EndDisabled();
@@ -507,6 +518,62 @@ local function render_choices(state, companion, width, items, send, now)
 
     if (not any) then
         imgui.TextColored(colors.dim, 'Nothing that fits yet');
+    end
+end
+
+-- If an item from the bag goes into a slot. A weapon goes into the second hand only with Dual Wield.
+local function fits_slot(player, items, item_id, slot)
+    local item  = items.get_text(item_id);
+    local mask  = item ~= nil and item.slots or 0;
+    if (slot == 1 and bit.band(mask, 1) ~= 0 and not player.can_dual_wield) then
+        return false;
+    end
+    return bit.band(mask, bit.lshift(1, slot)) ~= 0;
+end
+
+--[[
+* What the player has for the slot that was clicked, as in the equipment menu of the game.
+--]]
+local function render_bag(state, player, width, items, now)
+    local worn_in = {};
+    for slot, worn in pairs(player.worn) do
+        worn_in[worn.index] = slot;
+    end
+
+    imgui.TextColored(colors.title, slots[window.slot]);
+    imgui.BeginDisabled(not player.can_change or now < window.waiting);
+
+    local any = false;
+    if (player.worn[window.slot] ~= nil) then
+        any = true;
+        if (render_choice(items, nil, 'Remove', colors.dim, '##remove', width)) then
+            window.waiting = now + 1;
+            window.equip(0, window.slot);
+        end
+    end
+
+    for _, piece in ipairs(player.bag) do
+        if (fits_slot(player, items, piece.item, window.slot)) then
+            any = true;
+            local slot  = worn_in[piece.index];
+            local color = slot == window.slot and colors.good or slot ~= nil and colors.dim or colors.text;
+            local clicked, hovered = render_choice(items, piece.item, piece.name, color, ('##bag%d'):format(piece.index), width);
+            -- The game doesn't move a piece from one ear, finger or hand to the other either
+            if (clicked and slot == nil) then
+                window.waiting = now + 1;
+                window.equip(piece.index, window.slot);
+            end
+            if (hovered) then
+                local found = state.armor[piece.found] or {};
+                render_item(items, piece.item, piece.name, slots[window.slot], found.text, found.note);
+            end
+        end
+    end
+    imgui.EndDisabled();
+    imgui.Dummy({ width, 1 });
+
+    if (not any) then
+        imgui.TextColored(colors.dim, 'Nothing that fits');
     end
 end
 
@@ -540,7 +607,7 @@ local function render_upgrades(texts, width)
 end
 
 --[[
-* What everyone wears, and what was bought for their job. The player changes armor in the menu of the game.
+* What everyone wears, and what was bought for their job. The player can also use the menu of the game.
 --]]
 local function render_equipment_window(state, items, send, now)
     local members = { state.player };
@@ -588,7 +655,7 @@ local function render_equipment_window(state, items, send, now)
         imgui.SameLine(0, 10);
         imgui.BeginGroup();
         if (companion.is_player) then
-            wrapped_text(colors.dim, 'Change your own gear in the equipment menu of the game.', cell * 4 + 10 + side);
+            render_bag(state, companion, side, items, now);
         else
             render_choices(state, companion, side, items, send, now);
         end
@@ -596,9 +663,11 @@ local function render_equipment_window(state, items, send, now)
 
         render_upgrades(state.upgrades[companion.name] or {}, width);
         imgui.Dummy({ width, 2 });
-        if (not companion.is_player and not companion.can_change) then
+        if (companion.is_player and not companion.can_change) then
+            wrapped_text(colors.warning, 'You can\'t change gear now.', width);
+        elseif (not companion.can_change) then
             wrapped_text(colors.warning, ('%s can\'t change gear during a fight.'):format(companion.name), width);
-        elseif (not companion.is_player) then
+        else
             wrapped_text(colors.dim, 'Click a slot, then a piece on the right to put it on.', width);
         end
 
@@ -777,7 +846,7 @@ local function render_idle(state, width, send, now)
     end
 
     wrapped_text(colors.dim, 'A run sets the job each of them has now to level 1. The game asks before it starts.', width);
-    if (button('Start a run', { width, 0 }, now)) then
+    if (button('Display run menu', { width, 0 }, now)) then
         use('!run start', send, now);
     end
 end

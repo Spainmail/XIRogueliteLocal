@@ -61,11 +61,19 @@ ProfileEngine::ProfileEngine(Scheduler& scheduler)
                return profile::runProfileSession(std::move(stream), std::move(peer), credential.accountId, presence_);
            });
 
-    listen(kIrcPort,
-           [this](profile::Stream stream, std::string peer, const profile::accounts::Credential credential)
-           {
-               return profile::runIrcSession(std::move(stream), std::move(peer), credential, presence_);
-           });
+    // Friend messages only, so the game can do without it
+    try
+    {
+        listen(kIrcPort,
+               [this](profile::Stream stream, std::string peer, const profile::accounts::Credential credential)
+               {
+                   return profile::runIrcSession(std::move(stream), std::move(peer), credential, presence_);
+               });
+    }
+    catch (const std::system_error& e)
+    {
+        ShowErrorFmt("could not listen on {} (irc): {}", kIrcPort, e.what());
+    }
 
     refreshToken_ = scheduler_.intervalOnMainThread(kRefreshInterval,
                                                     [this]()

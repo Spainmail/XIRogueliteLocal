@@ -6,6 +6,7 @@
 local protocol = {
     packet_id   = 0x1F0, -- From the server. The game itself has no such packet.
     chat_id     = 0x0B5, -- To the server: a line of chat, for the commands
+    equip_id    = 0x050, -- To the server: puts on or takes off one piece
     version     = 1,
     header_size = 8,
 };
@@ -27,6 +28,14 @@ function protocol.pack_command(command)
         bytes[#bytes + 1] = 0;
     end
     return bytes;
+end
+
+--[[
+* Returns the bytes of the packet that the equipment menu of the game sends. index is the place in the bag, or 0 to take
+* off what is in the slot. The answer of the server changes the menu of the game too.
+--]]
+function protocol.pack_equip(index, slot)
+    return { protocol.equip_id, 4, 0, 0, index, slot, 0, 0 };
 end
 
 --[[
@@ -131,7 +140,7 @@ function protocol.parse(text)
             table.insert(state.gear_chests, { index = f[2], pieces = f[3] });
         end,
         armor = function (f)
-            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5], is_new = f[6] == 1 });
+            table.insert(state.armor, { name = f[2], text = f[3], slot = f[4], item = f[5], is_new = f[6] == 1, note = tostring(f[7] or '') });
         end,
         companion = function (f)
             local fits = {};
@@ -142,12 +151,16 @@ function protocol.parse(text)
             table.insert(state.companions, member);
         end,
         player = function (f)
-            member = { id = f[2], name = f[3], is_player = true, fits = {}, job = f[6], level = f[7], worn = {} };
+            member = { id = f[2], name = f[3], is_player = true, can_change = f[4] == 1, fits = {}, job = f[6], level = f[7], can_dual_wield = f[8] == 1, worn = {}, bag = {} };
             state.player = member;
+        end,
+        bag = function (f)
+            -- What the player can put on now, by the place in the bag. found is as in worn.
+            table.insert(state.player.bag, { index = f[2], item = f[3], name = f[4], found = f[5] });
         end,
         worn = function (f)
             -- found is the number of the piece in armor, or 0 for their own
-            member.worn[f[2]] = { item = f[3], name = f[4], found = f[5] };
+            member.worn[f[2]] = { item = f[3], name = f[4], found = f[5], index = f[6] };
         end,
         upgrade = function (f)
             -- The job point upgrades that work right now, by the name of the companion or the player

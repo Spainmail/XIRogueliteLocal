@@ -216,7 +216,7 @@ Each piece of armor rolls augments that suit one of its possible wearers. Their 
 
 A piece belongs to the whole party until the run ends, and several members can wear it.
 
-- **The player** gets a copy of each piece that their job can wear, and puts it on with the menu of the game. It waits
+- **The player** gets a copy of each piece that their job can wear, and puts it on with the menu of the game or the run window. It waits
   while the bag is full, or while they have the same Rare piece. All copies are taken back when the run ends, or at the
   next login if the server stopped.
 - **Companions** get a copy when they put it on, and give it back for another one. They have two earrings and two
@@ -294,8 +294,9 @@ Each chest has a window of its own for its boons. It opens by itself, and again 
 boons" are the merit upgrades from the launcher.
 
 "Party Equipment" opens a window with what the player and each companion wear, laid out like the equipment menu of the game and with
-its icons. A click on a slot lists what was found for it and fits, and a click on a piece puts it on. The
-player changes gear in the menu of the game. Below is what was bought for the job in the launcher and is active at the
+its icons. A click on a slot lists what was found for it and fits, and a click on a piece puts it on. For the
+player it lists what is in the bag and fits, and sends what the equipment menu of the game sends, so both always show
+the same. Below is what was bought for the job in the launcher and is active at the
 current level (`xi.roguelite.describeJobBonuses`). "Found armor" in the run window only has the pieces from this zone.
 
 "Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on

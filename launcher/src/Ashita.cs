@@ -69,7 +69,7 @@ namespace Roguelite
             var ini = new Ini(File.ReadAllText(At("config", "boot", "example-privateserver.ini")));
             ini.Set("ashita.launcher", "name", App.Name);
             ini.Set("ashita.boot", "file", @".\\bootloader\\xiloader.exe");
-            ini.Set("ashita.boot", "command", $"--server 127.0.0.1 --user {Config.Login} --pass {Config.Password} --lang {Config.Language} --hide");
+            ini.Set("ashita.boot", "command", $"--server 127.0.0.1 --user {Config.Login} --pass {Config.Password} --lang {Config.Language} --profileport {Server.ProfilePort} --hide");
             ini.Set("ashita.boot", "script", Script);
             ini.Set("ashita.language", "playonline", Config.Language == "JP" ? "1" : Config.Language == "EU" ? "3" : "2");
             string width = Config.Width.ToString(), height = Config.Height.ToString(), back = Config.Background.ToString();

@@ -5542,12 +5542,41 @@ void CLuaBaseEntity::equipItem(const uint16 itemID, const sol::object& container
         return;
     }
 
-    const uint8 slotId = PChar->getStorage(containerID)->SearchItem(itemID);
-    if (slotId != ERROR_SLOTID)
+    // A copy that is already worn in another slot stays there, such as the first of two axes
+    for (const auto slotId : PChar->getStorage(containerID)->SearchItems(itemID))
     {
         if (const auto* PItem = dynamic_cast<CItemEquipment*>(PChar->getStorage(containerID)->GetItem(slotId)))
         {
-            charutils::EquipItem(PChar, slotId, equipSlot.is<uint8>() ? equipSlot.as<uint8>() : PItem->getSlotType(), containerID);
+            continue;
+        }
+
+        const auto wantedSlot = [&]() -> uint8
+        {
+            if (equipSlot.is<uint8>())
+            {
+                return equipSlot.as<uint8>();
+            }
+
+            return PItem->getSlotType();
+        }();
+
+        const auto isWornElsewhere = [&]
+        {
+            for (uint8 slot = SLOT_MAIN; slot <= SLOT_BACK; ++slot)
+            {
+                if (slot != wantedSlot && PChar->getEquip(static_cast<SLOTTYPE>(slot)) == PItem)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }();
+
+        if (!isWornElsewhere)
+        {
+            charutils::EquipItem(PChar, slotId, wantedSlot, containerID);
+            return;
         }
     }
 }

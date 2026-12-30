@@ -172,17 +172,6 @@ xi.roguelite.maats =
     [xi.job.DRG] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_drg' },
 }
 
--- The avatars of the Trial Size quests. bigAttack is used once at around half HP.
-xi.roguelite.avatars =
-{
-    { zone = xi.zone.CLOISTER_OF_FLAMES,  template = 'Ifrit_Prime_TSTBF',     name = 'Ifrit',     bigAttack = xi.mobSkill.INFERNO_1,       element = xi.element.FIRE,    absorb = xi.mod.FIRE_ABSORB  },
-    { zone = xi.zone.CLOISTER_OF_FROST,   template = 'Shiva_Prime_TSTBI',     name = 'Shiva',     bigAttack = xi.mobSkill.DIAMOND_DUST_1,  element = xi.element.ICE,     absorb = xi.mod.ICE_ABSORB   },
-    { zone = xi.zone.CLOISTER_OF_GALES,   template = 'Garuda_Prime_TSTBW',    name = 'Garuda',    bigAttack = xi.mobSkill.AERIAL_BLAST_1,  element = xi.element.WIND,    absorb = xi.mod.WIND_ABSORB  },
-    { zone = xi.zone.CLOISTER_OF_TREMORS, template = 'Titan_Prime_TSTBE',     name = 'Titan',     bigAttack = xi.mobSkill.EARTHEN_FURY_1,  element = xi.element.EARTH,   absorb = xi.mod.EARTH_ABSORB },
-    { zone = xi.zone.CLOISTER_OF_STORMS,  template = 'Ramuh_Prime_TSTBL',     name = 'Ramuh',     bigAttack = xi.mobSkill.JUDGMENT_BOLT_1, element = xi.element.THUNDER, absorb = xi.mod.LTNG_ABSORB  },
-    { zone = xi.zone.CLOISTER_OF_TIDES,   template = 'Leviathan_Prime_TSTBW', name = 'Leviathan', bigAttack = xi.mobSkill.TIDAL_WAVE_1,    element = xi.element.WATER,   absorb = xi.mod.WATER_ABSORB },
-}
-
 -- What a purchased merit upgrade does to everyone in the party, for each rank.
 -- Ids are those in data/roguelite/rules.json. Upgrades that aren't here do nothing yet.
 xi.roguelite.upgradeMods =

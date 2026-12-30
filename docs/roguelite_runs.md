@@ -58,6 +58,31 @@ player can't walk, no enemy is left, and the run window shows the results. Its b
 back the gear and brings the player home. A completed run has its own music until then (`xi.roguelite.victoryMusic`). Without the window a menu does the same. After a defeat this happens at the
 home point. Everything earned is already saved by then, so leaving the game loses nothing.
 
+## Mini-bosses
+
+Each arena has one mini-boss at random, never the same twice in a run. All of them can appear in any arena. They wait
+at the center until someone attacks. The list is `xi.roguelite.bosses` in `scripts/globals/roguelite_bosses.lua`.
+
+| Mini-boss | Room | How it fights |
+| --- | --- | --- |
+| Maat | Any | Has the player's job, and gives up at 20% HP |
+| Ifrit, Shiva, Garuda, Titan, Ramuh, Leviathan | Any | Use their big attack once at around half HP |
+| Colo-colo and two Furies | 5 | All three heal themselves with Drain |
+| The Waughroon Kid | 5 | Uses Blow and Blank Gaze twice in a row, and counters below 40% HP |
+| Gessho | 5 | Ninjutsu and moves that stun |
+| Bitoso | 5 and 8 | Cures itself below 50% HP, and can't be silenced |
+| A dragon and an ahriman | 8 | The pair of mission 2-3 that belongs to the arena, or any of the three in the other arenas |
+| Snoll Tzar | 8 | Grows three times, then explodes for a third of everyone's HP and starts small again |
+| Apis | 8 | Changes between a normal, a wild and a hard stance. The hard one takes half damage from weapons and double from magic |
+
+- Several enemies share the HP of the room, and whoever attacks one fights all of them. The arena is cleared once all
+  have fallen.
+- Runs have five rooms so far, so those of room 8 don't appear yet.
+- Their long ailments are cut to between 8 and 45 seconds (`longestEffects`).
+
+The numbers are tuned with practice fights of a party of three, so that each boss is won about as often as an avatar
+(60 to 70%). They are not from retail.
+
 ## Bonus objectives
 
 Each small room and boss arena has one bonus objective at random, never the same twice in a row. It pays a quarter of
@@ -72,7 +97,7 @@ the job points of the room and adds one option to its chest. Most can be finishe
 | Defeat the bounty | The enemy with a name fell. It is two levels above the others, with twice the HP, and doesn't attack first. Small rooms from the second on |
 | Leave none standing | Every enemy fell, also the ones that weren't asked for. Small rooms only |
 | Hit the boss with its weakness | The player hit the avatar three times with the element it is weak to, if they know a spell for it |
-| Finish the boss with a weapon skill | The last hit was a weapon skill. Not for Maat, who gives up before that |
+| Finish the boss with a weapon skill | The last hit was a weapon skill, on the last enemy if there are several. Not for Maat, who gives up before that |
 
 ## Mijin Gakure
 
@@ -247,6 +272,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | File | Holds |
 | --- | --- |
 | `scripts/globals/roguelite_rooms.lua` | Rooms, places, enemies, rewards. Tuning happens here |
+| `scripts/globals/roguelite_bosses.lua` | Mini-bosses, and how each of them fights |
 | `scripts/globals/roguelite_chests.lua` | What upgrade chests offer, and their odds |
 | `scripts/globals/roguelite_gear.lua` | Starting gear, and who wears what of the found gear |
 | `scripts/globals/roguelite_shop.lua` | Gil, prices and the shopkeepers |
@@ -259,7 +285,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_ui.lua` | What the run window is told |
 | `scripts/commands/run.lua` | The command |
 | `launcher/addons/roguelite/` | The run window |
-| `scripts/tests/systems/roguelite/run.lua` | Tests |
+| `scripts/tests/systems/roguelite/` | Tests |
 
 Enemies are made for the run and disappear with it. The zone's own enemies are removed while the player
 is in a room, and come back later.

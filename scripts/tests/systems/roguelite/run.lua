@@ -503,6 +503,7 @@ describe('Roguelite run', function()
             start()
             getRun().plans[last].area  = area
             getRun().plans[last].start = area.start
+            getRun().plans[last].boss  = 2 -- Shiva. Those that fight together stand around the middle
             getRun().room              = last - 1
             getRun().state             = 3
             assert(xi.roguelite.nextRoom(player), 'could not go on')

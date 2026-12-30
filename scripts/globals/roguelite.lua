@@ -1719,6 +1719,7 @@ local function payExp(player, run)
         return
     end
 
+    xi.roguelite.stockAmmunition(player, run)
     for _, member in ipairs(getMembers(player)) do
         member:delStatusEffect(xi.effect.WEAKNESS)
         member:setHP(member:getMaxHP())

@@ -137,7 +137,7 @@ local function describeBag(add, run, player)
     for index = 1, player:getContainerSize(xi.inv.INVENTORY) do
         local item = player:getStorageItem(xi.inv.INVENTORY, index, 255)
         if item and player:canEquipItem(item:getID(), true) then
-            add('bag', index, item:getID(), xi.roguelite.getItemName(item:getID()), findFound(run, item))
+            add('bag', index, item:getID(), xi.roguelite.getItemName(item:getID()), findFound(run, item), item:getReqLvl())
         end
     end
 end
@@ -179,7 +179,7 @@ local function describeMember(add, run, member)
                 end
             end
 
-            add('worn', slot, item:getID(), xi.roguelite.getItemName(item:getID()), found, item:getSlotID())
+            add('worn', slot, item:getID(), xi.roguelite.getItemName(item:getID()), found, item:getSlotID(), item:getReqLvl())
         end
     end
 
@@ -292,9 +292,10 @@ local function describeLoot(add, player, run)
         end
     end
 
+    -- Levels are sent too, because some jugs have a lower one than in the files of the game
     -- Only the augments, because the add-on shows the stats of the item from the files of the game
     for _, entry in ipairs(run.found) do
-        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0, entry.note or '')
+        add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0, entry.note or '', GetReadOnlyItem(entry.item):getReqLvl())
     end
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
@@ -456,7 +457,8 @@ local function sendShop(player, run)
             local piece    = list.getItem and list.getItem(run, entry) or entry
             local stats    = piece.augments and xi.roguelite.describeAugments(piece.augments) or ''
             local note     = list.getNote and list.getNote(player, run, entry) or piece.note or ''
-            table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s', piece.item, piece.name, piece.slot or -1, price, stats, note))
+            local level    = piece.slot and GetReadOnlyItem(piece.item):getReqLvl() or 0 -- Potions have none
+            table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s\t%d', piece.item, piece.name, piece.slot or -1, price, stats, note, level))
         end
     end
 

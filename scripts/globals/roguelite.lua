@@ -1892,6 +1892,25 @@ local function checkObjectives(player, run, left)
     end
 end
 
+-- Counts down until the room starts, which is at once when the whole party is there
+local function updateArrival(player, run)
+    if run.arriving == 0 then
+        return
+    end
+
+    run.arriving = run.arriving - 1
+    if run.arriving == arrivalTicks - 2 then
+        arrive(player, run)
+    end
+
+    if
+        run.arriving <= arrivalTicks - 2 and
+        #getMembers(player) >= run.partySize
+    then
+        run.arriving = 0
+    end
+end
+
 local function tick(player, visit)
     local run = xi.roguelite.runs[player:getID()]
     if not run or run.visit ~= visit then
@@ -1923,12 +1942,7 @@ local function tick(player, visit)
         run.canReraise = player:hasStatusEffect(xi.effect.RERAISE)
     end
 
-    if run.arriving > 0 then
-        run.arriving = run.arriving - 1
-        if run.arriving == arrivalTicks - 2 then
-            arrive(player, run)
-        end
-    end
+    updateArrival(player, run)
 
     local left = sweep(player)
 
@@ -1955,14 +1969,6 @@ local function tick(player, visit)
 
     xi.roguelite.rateFound(player, run)
     xi.roguelite.fillBag(player, run)
-
-    if
-        run.arriving > 0 and
-        run.arriving <= arrivalTicks - 2 and
-        #getMembers(player) >= run.partySize
-    then
-        run.arriving = 0
-    end
 
     if run.arriving > 0 then
         xi.roguelite.updateWindow(player, run, left)

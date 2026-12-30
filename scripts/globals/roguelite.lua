@@ -1980,7 +1980,19 @@ xi.roguelite.start = function(player, companions)
         end
 
         for companionId in pairs(run.companions) do
+            local mainJob, subJob = playerArg:takeRogueliteJobs(companionId)
+            if mainJob then
+                playerArg:setCompanionJobs(companionId, mainJob, subJob)
+            end
+
             playerArg:setCompanionLevel(companionId, 1)
+        end
+
+        local mainJob, subJob = playerArg:takeRogueliteJobs(playerArg:getID())
+        if mainJob then
+            playerArg:changesJob(xi.job.NONE) -- It can become the main job
+            playerArg:changeJob(mainJob)
+            playerArg:changesJob(subJob)
         end
 
         setFirstLevel(playerArg)
@@ -2021,7 +2033,7 @@ xi.roguelite.openStartMenu = function(player, again)
         end
     end
 
-    player:printToPlayer(string.format('Party: %s. A run sets the job each of them has now to level 1.', table.concat(names, ', ')), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Party: %s. A run begins at level 1, with the jobs that the launcher shows.', table.concat(names, ', ')), xi.msg.channel.SYSTEM_3)
     player:printToPlayer('Type !run start to open this menu again. Your party is chosen on the PLAY page of the launcher.', xi.msg.channel.SYSTEM_3)
     player:customMenu({
         title   = again and 'Run again?' or 'Start a run at level 1?',

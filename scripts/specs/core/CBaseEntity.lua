@@ -3664,6 +3664,12 @@ end
 function CBaseEntity:addRogueliteUpgrade(upgrade)
 end
 
+---Main and support job that the launcher chose for the next run while the game was open, only once.
+---@param charId integer The player or a companion
+---@return xi.job?, xi.job?
+function CBaseEntity:takeRogueliteJobs(charId)
+end
+
 ---@param upgrade string
 ---@return boolean
 function CBaseEntity:useRogueliteUpgrade(upgrade)

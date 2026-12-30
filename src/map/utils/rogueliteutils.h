@@ -28,6 +28,7 @@
 #include "data/enums/job.h"
 
 #include <string>
+#include <utility>
 #include <vector>
 
 class CCharEntity;
@@ -82,6 +83,9 @@ auto GetAbilities(const CCharEntity* PChar) -> std::vector<JobAbility>;
 
 // Adds something that can't be bought, such as the first win of a chapter. Returns false if the account has it already
 auto AddUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;
+
+// Main and support job that the launcher chose for the next run while the game was open. They are read only once
+auto TakeJobs(uint32 charId) -> Maybe<std::pair<xi::Job, xi::Job>>;
 
 // Uses up an upgrade that lasts for one run. Returns false if the account doesn't own it
 auto UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool;

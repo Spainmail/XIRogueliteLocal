@@ -29,6 +29,8 @@ close the game. Only `!run start` opens it at other times.
 | `!run finish` | Leaves the results |
 
 - A run sets the job that everyone has at that moment to level 1. That level is not given back.
+- Whoever changes a job in the launcher while the game is open has it from the next run on. The launcher writes main job + 256 * support
+  job into the character variable `[Run]Jobs` of the player or the companion, and the run deletes it.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from side objectives. Clearing a room gives

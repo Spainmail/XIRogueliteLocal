@@ -35,6 +35,10 @@
 namespace
 {
 
+// What the launcher writes: main job + 256 * support job
+constexpr auto   kJobsVar = "[Run]Jobs";
+constexpr uint32 kLastJob = std::to_underlying(xi::Job::RUN);
+
 using Effects = HashMap<std::string, int32>;
 using Units   = HashMap<std::string, std::string>;
 
@@ -332,6 +336,29 @@ auto rogueliteutils::AddUpgrade(const CCharEntity* PChar, const std::string& upg
     const auto rset = db::preparedStmt("INSERT IGNORE INTO roguelite_upgrades (accid, upgrade) VALUES (?, ?)", PChar->accid, upgrade);
 
     return rset && rset->rowsAffected() > 0;
+}
+
+auto rogueliteutils::TakeJobs(const uint32 charId) -> Maybe<std::pair<xi::Job, xi::Job>>
+{
+    // Not through the variables in memory, which don't see what the launcher writes
+    const auto rset = db::preparedStmt("SELECT value FROM char_vars WHERE charid = ? AND varname = ?", charId, kJobsVar);
+    if (!rset || !rset->next())
+    {
+        return std::nullopt;
+    }
+
+    const auto value = rset->get<uint32>("value");
+    db::preparedStmt("DELETE FROM char_vars WHERE charid = ? AND varname = ?", charId, kJobsVar);
+
+    const auto mainJob = value % 256;
+    const auto subJob  = value / 256;
+    if (mainJob == 0 || mainJob > kLastJob || subJob > kLastJob || mainJob == subJob)
+    {
+        ShowWarningFmt("rogueliteutils: {} is no choice of jobs for character {}", value, charId);
+        return std::nullopt;
+    }
+
+    return std::pair{ static_cast<xi::Job>(mainJob), static_cast<xi::Job>(subJob) };
 }
 
 auto rogueliteutils::UseUpgrade(const CCharEntity* PChar, const std::string& upgrade) -> bool

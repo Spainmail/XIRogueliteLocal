@@ -224,6 +224,11 @@ describe('Roguelite job bonuses', function()
                         wait(3)
                     end
 
+                    if effect.ability == xi.jobAbility.BESTIAL_LOYALTY then
+                        player:addItem(xi.item.JUG_OF_FISH_OIL_BROTH)
+                        player:equipItem(xi.item.JUG_OF_FISH_OIL_BROTH, nil, xi.slot.AMMO)
+                    end
+
                     player.actions:useAbility(target, effect.ability)
                     wait(3)
                     assert(used == effect.ability, string.format('%s could not be used', name))
@@ -362,6 +367,8 @@ describe('Roguelite job bonuses', function()
 
     it('let Unleash call and command pets without waiting', function()
         start(xi.job.BST, 75)
+        player:addItem(xi.item.JUG_OF_FISH_OIL_BROTH)
+        player:equipItem(xi.item.JUG_OF_FISH_OIL_BROTH, nil, xi.slot.AMMO)
         player:addStatusEffect(xi.effect.UNLEASH, { duration = 60, origin = player, tick = 3 })
         player.actions:useAbility(player, xi.jobAbility.CALL_BEAST)
         wait(3)

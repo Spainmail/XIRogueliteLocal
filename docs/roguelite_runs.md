@@ -205,7 +205,8 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
 `scripts/globals/roguelite_learning.lua` teaches the player what the level of the main and the support job allows, at the
 start and at every level: spells, songs, ninjutsu, blue magic, avatars, Corsair rolls and automaton parts. New blue magic
 is also set at once if there is room. Automaton frames come at level 1, 10, 20 and 30, and the basic attachments at once.
-Ninja tools, cards, jugs, pet food and automaton oil are never needed (`CONSUME_JOB_ITEMS`).
+Ninja tools, cards, pet food and automaton oil are never needed (`CONSUME_JOB_ITEMS`). Jugs are needed, but never
+used up.
 
 ### Accessories
 

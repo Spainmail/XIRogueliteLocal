@@ -70,18 +70,11 @@ describe('Job items', function()
         expectKept(xi.item.SHIHEI, 4)
     end)
 
-    it('calls a jug pet for the level without a jug', function()
-        spawn(xi.job.BST)
-        use(player, xi.jobAbility.CALL_BEAST)
-
-        local pet = assert(player:getPet(), 'no pet came')
-        assert(pet:getPetID() == xi.petId.LIFEDRINKER_LARS, string.format('got pet %d', pet:getPetID()))
-    end)
-
     it('calls a pet of level 1 or 2 for a beastmaster of that level', function()
         for level = 1, 2 do
             for _ = 1, 10 do
                 player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.BST, level = level })
+                wear(xi.item.JUG_OF_CARROT_BROTH, xi.slot.AMMO)
                 use(player, xi.jobAbility.CALL_BEAST)
 
                 local pet = assert(player:getPet(), 'no pet came')
@@ -93,16 +86,17 @@ describe('Job items', function()
 
     local earlyPets =
     {
-        { level =  1, petId = xi.petId.HARE_FAMILIAR,    move = xi.jobAbility.FOOT_KICK   },
-        { level =  6, petId = xi.petId.SHEEP_FAMILIAR,   move = xi.jobAbility.LAMB_CHOP   },
-        { level = 11, petId = xi.petId.FLOWERPOT_BILL,   move = xi.jobAbility.HEAD_BUTT   },
-        { level = 17, petId = xi.petId.FUNGUAR_FAMILIAR, move = xi.jobAbility.FROGKICK    },
+        { level =  1, jug = xi.item.JUG_OF_CARROT_BROTH,  petId = xi.petId.HARE_FAMILIAR,    move = xi.jobAbility.FOOT_KICK   },
+        { level =  6, jug = xi.item.JUG_OF_HERBAL_BROTH,  petId = xi.petId.SHEEP_FAMILIAR,   move = xi.jobAbility.LAMB_CHOP   },
+        { level = 11, jug = xi.item.JUG_OF_HUMUS,         petId = xi.petId.FLOWERPOT_BILL,   move = xi.jobAbility.HEAD_BUTT   },
+        { level = 17, jug = xi.item.JUG_OF_SEEDBED_SOIL,  petId = xi.petId.FUNGUAR_FAMILIAR, move = xi.jobAbility.FROGKICK    },
     }
 
     for _, case in ipairs(earlyPets) do
         it(string.format('calls and commands pet %d at level %d', case.petId, case.level), function()
             player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.BST, level = case.level })
             player:setRunBonuses({ abilities = { xi.jobAbility.SIC, xi.jobAbility.READY } })
+            wear(case.jug, xi.slot.AMMO)
 
             local mob = player.entities:get('Wild_Rabbit')
             mob:respawn()
@@ -144,20 +138,38 @@ describe('Job items', function()
         expectKept(xi.item.JUG_OF_FISH_OIL_BROTH, 5)
     end)
 
-    it('calls nothing without a jug with the setting on', function()
-        xi.test.world:setSetting('map.CONSUME_JOB_ITEMS', true)
+    it('knows the level and the pet of each jug', function()
+        for _, jug in ipairs(xi.job_utils.beastmaster.jugs) do
+            spawn(xi.job.BST)
+            wear(jug.item, xi.slot.AMMO)
+            assert(player:getEquipID(xi.slot.AMMO) == jug.item, string.format('can not wear %d', jug.item))
+            assert(player:getEquippedItem(xi.slot.AMMO):getReqLvl() == jug.level, string.format('wrong level for %d', jug.item))
+            use(player, xi.jobAbility.CALL_BEAST)
+
+            local pet = assert(player:getPet(), string.format('no pet from %d', jug.item))
+            assert(pet:getPetID() == jug.petId, string.format('got pet %d from %d', pet:getPetID(), jug.item))
+            assert(pet:getMainLvl() <= math.min(75, jug.petMaxLevel) and pet:getMainLvl() >= math.min(75, jug.petMaxLevel) - 3, string.format('pet %d is level %d', jug.petId, pet:getMainLvl()))
+        end
+    end)
+
+    it('calls nothing without a jug', function()
         spawn(xi.job.BST)
         use(player, xi.jobAbility.CALL_BEAST)
         assert(not player:getPet(), 'a pet came')
+    end)
 
+    it('uses the jug up with the setting on', function()
+        xi.test.world:setSetting('map.CONSUME_JOB_ITEMS', true)
+        spawn(xi.job.BST)
         wear(xi.item.JUG_OF_FISH_OIL_BROTH, xi.slot.AMMO)
         use(player, xi.jobAbility.CALL_BEAST)
-        assert(player:getPet(), 'no pet came with a jug')
+        assert(player:getPet(), 'no pet came')
         expectKept(xi.item.JUG_OF_FISH_OIL_BROTH, 4)
     end)
 
     it('heals pets without food', function()
         spawn(xi.job.BST)
+        wear(xi.item.JUG_OF_FISH_OIL_BROTH, xi.slot.AMMO)
         use(player, xi.jobAbility.CALL_BEAST)
 
         local pet = assert(player:getPet(), 'no pet came')

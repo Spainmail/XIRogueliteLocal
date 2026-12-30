@@ -86,6 +86,7 @@ describe('Roguelite job bonuses', function()
         local success, reason = xi.roguelite.start(player, player:getCompanions())
         assert(success, reason)
         wait(12)
+        player:release() -- Nyzul Isle begins with an event that a client ends by itself
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             member:setLevel(level)
         end

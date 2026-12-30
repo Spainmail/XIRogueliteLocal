@@ -566,6 +566,7 @@ local spawnRoom =
     [xi.roguelite.roomType.MINI_BOSS] = function(player, run, plan)
         local room   = plan.room
         local enemy  = { spot = plan.area.spots[1], levels = room.levels, group = group.MAIN }
+        local x, y, z, rotation = unpack(plan.area.spots[1])
         local hp     = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
         local avatar = xi.roguelite.avatars[plan.boss]
         local mob
@@ -582,6 +583,11 @@ local spawnRoom =
             return
         end
 
+        -- It waits in the middle of the arena, and looks at the entrance
+        mob:setSpawn(x, y, z, rotation)
+        mob:setPos(x, y, z, rotation)
+        mob:setRoamFlags(xi.roamFlag.SCRIPTED)
+        mob:setMobMod(xi.mobMod.ROAM_RESET_FACING, 1)
         mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
         mob:setMaxHP(math.floor(hp))
         mob:setHP(mob:getMaxHP())

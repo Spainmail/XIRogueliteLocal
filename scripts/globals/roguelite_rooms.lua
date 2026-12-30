@@ -128,11 +128,11 @@ xi.roguelite.areas =
     -- One at random. The boss waits until someone attacks it.
     [roomType.MINI_BOSS] =
     {
-        { zone = xi.zone.HORLAIS_PEAK,      start = { -316, 113, -103, 128 }, spots = { { -396, 94, -72 }       } },
-        { zone = xi.zone.BALGAS_DAIS,       start = { -139, 56, -141, 64 },   spots = { { -140.8, 57, -184.5 }  } },
-        { zone = xi.zone.WAUGHROON_SHRINE,  start = { -262, 60, -140, 0 },    spots = { { -177.4, 59.7, -142 }  } },
-        { zone = xi.zone.SPIRE_OF_VAHZL,    start = { -240, 58, 36, 64 },     spots = { { -240, 60.75, 0 }      } },
-        { zone = xi.zone.BEARCLAW_PINNACLE, start = { -440, 0, 836, 192 },    spots = { { -460, 0.4, 902 }      } },
+        { zone = xi.zone.HORLAIS_PEAK,      start = { -316, 113, -103, 128 }, spots = { { -396.2, 94.7, -64.3, 46 }   } },
+        { zone = xi.zone.BALGAS_DAIS,       start = { -139, 56, -141, 64 },   spots = { { -139, 56, -224.2, 192 }     } },
+        { zone = xi.zone.WAUGHROON_SHRINE,  start = { -262, 60, -140, 0 },    spots = { { -177.4, 59.7, -142, 128 }   } },
+        { zone = xi.zone.SPIRE_OF_VAHZL,    start = { -240, 58, 36, 64 },     spots = { { -240, 60.75, 0, 187 }       } },
+        { zone = xi.zone.BEARCLAW_PINNACLE, start = { -440, 0, 836, 192 },    spots = { { -460, 0, 903, 64 }          } },
     },
 }
 

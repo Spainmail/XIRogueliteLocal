@@ -169,6 +169,12 @@ describe('Roguelite master', function()
         assert(not getRun() and player:getSubJob() == xi.job.MNK, string.format('support job %d after the run', player:getSubJob()))
     end)
 
+    it('looks like herself, also with the numbers of Maat', function()
+        local boss = meet('Kupipi')
+        local _, kupipi = findBoss('Kupipi')
+        assert(boss:getPacketName() == 'Kupipi' and boss:getModelId() == kupipi.look, string.format('%s with model %d', boss:getPacketName(), boss:getModelId()))
+    end)
+
     it('can not teach someone their own job', function()
         beat('Tenzen')
         local mira = getCompanion('Mira')
@@ -180,10 +186,14 @@ describe('Roguelite master', function()
 
     local abilities =
     {
-        Maat   = xi.mobSkill.MIGHTY_STRIKES_MAAT, -- As the player is a warrior
-        Prishe = xi.mobSkill.HUNDRED_FISTS_1,
-        Tenzen = xi.mobSkill.MEIKYO_SHISUI_1,
-        Zeid   = xi.mobSkill.BLOOD_WEAPON_1,
+        ['Maat']          = xi.mobSkill.MIGHTY_STRIKES_MAAT, -- As the player is a warrior
+        ['Nanaa Mihgo']   = xi.mobSkill.PERFECT_DODGE_1,
+        ['Prishe']        = xi.mobSkill.HUNDRED_FISTS_1,
+        ['Semih Lafihna'] = xi.mobSkill.EES_MAAT,
+        ['Shantotto']     = xi.mobSkill.MANAFONT_1,
+        ['Tenzen']        = xi.mobSkill.MEIKYO_SHISUI_1,
+        ['Volker']        = xi.mobSkill.MIGHTY_STRIKES_1,
+        ['Zeid']          = xi.mobSkill.BLOOD_WEAPON_1,
     }
 
     for name, ability in pairs(abilities) do

@@ -299,10 +299,11 @@ local function spawnEnemy(player, enemy)
 
     local mob = room:insertDynamicEntity({
         objtype              = xi.objType.MOB,
-        name                 = string.format('Run_%s', enemy.template),
+        name                 = string.format('Run_%s', enemy.key or enemy.template),
         packetName           = xi.roguelite.shortenName(name),
         template             = enemy.template,
         templateZone         = enemy.zone,
+        look                 = enemy.look,
         x                    = x,
         y                    = y,
         z                    = z,
@@ -567,6 +568,8 @@ local spawnRoom =
                 area                = plan.area,
                 zone                = kind.zone,
                 template            = kind.template,
+                key                 = kind.key,
+                look                = kind.look,
                 name                = kind.name,
                 spot                = plan.area.spots[1],
                 distance            = #enemies > 1 and bossDistance or nil, -- One alone stands at the center

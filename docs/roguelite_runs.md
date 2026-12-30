@@ -124,6 +124,11 @@ job can't be the support job of everyone yet are drawn, so none are left once al
 | Tenzen | Samurai | Three moves in a row with Meikyo Shisui, once |
 | Prishe | Monk | Hundred Fists once, Banish, and cures below 40% HP |
 | Gessho | Ninja | Ninjutsu and moves that stun |
+| Volker | Warrior | Sword skills that hit harder after his war cry, and Mighty Strikes once |
+| Kupipi | White Mage | Banish, Banishga, Slow and Paralyze, and cures below 40% HP |
+| Shantotto | Black Mage | Can't be silenced, and Manafont once |
+| Nanaa Mihgo | Thief | King Cobra Clamp stuns, and Perfect Dodge once |
+| Semih Lafihna | Ranger | Shoots, and Eagle Eye Shot once |
 
 - A master gives up at 20% HP, stays in the camp, and gives the job to one member of the party as a support job. That can
   be the player, but nobody whose main job it is. It lasts until the end of the run, and replaces the support job from the launcher.

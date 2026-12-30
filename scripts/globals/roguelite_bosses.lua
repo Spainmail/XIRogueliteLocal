@@ -475,6 +475,7 @@ end
 -- room gives its enemies. Magic doesn't go by it, so setup can add to MATT, but never set it.
 -- Functions other than setup are bound to the zone and the template, so they can't depend on the run.
 -- versions replaces enemies: the one of the arena, or else a random one.
+-- look replaces the model of the template, and key its name, when several enemies come from one template.
 -- givesUp is the HP in percent at which a boss stops the fight. HP comes on top for it.
 -- master is the job that a boss teaches, see roguelite_masters.lua. These are drawn on their own, and can wait in any
 -- room with a mini-boss. look is that of the template, for the character who stays after the fight.
@@ -761,6 +762,156 @@ xi.roguelite.bosses =
         enemies =
         {
             { zone = xi.zone.TALACCA_COVE, template = 'Gessho', damage = 150 },
+        },
+    },
+
+    -- An ally on retail
+    {
+        name     = 'Volker',
+        text     = 'Defeat Volker',
+        farewell = 'Well done! Bastok could use fighters like you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.WAR,
+        jobName  = 'Warrior',
+        look     = 773,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.STELLAR_FULCRUM,
+                template = 'Volker',
+                damage   = 112,
+                hp       = 108,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.MIGHTY_STRIKES_1),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.VOLKER_RED_LOTUS_BLADE, xi.mobSkill.VOLKER_SPIRITS_WITHIN, xi.mobSkill.VOLKER_VORPAL_BLADE, xi.mobSkill.BERSERK_VOLKER }),
+            },
+        },
+    },
+
+    -- Never fought on retail, so she is Maat with another look, like the next three. Benediction would start the fight over.
+    {
+        name     = 'Kupipi',
+        text     = 'Defeat Kupipi',
+        farewell = 'Kupipi yields! Do take good care of your friends.',
+        givesUp  = givesUpAt,
+        master   = xi.job.WHM,
+        jobName  = 'White Mage',
+        look     = 3002,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BALGAS_DAIS,
+                template = 'Maat_whm',
+                key      = 'Kupipi',
+                name     = 'Kupipi',
+                look     = 3002,
+                damage   = 100,
+
+                setup = function(mob)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+                end,
+
+                onMobSpellChoose = chooseSpell({ xi.magic.spell.BANISH, xi.magic.spell.BANISHGA, xi.magic.spell.PARALYZE, xi.magic.spell.SLOW }, xi.magic.spell.CURE_II),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SHINING_STRIKE_1, xi.mobSkill.SERAPH_STRIKE_1, xi.mobSkill.BRAINSHAKER_1 }),
+            },
+        },
+    },
+
+    {
+        name     = 'Shantotto',
+        text     = 'Defeat Shantotto',
+        farewell = 'Ohohoho! You may borrow my art, so do play your part.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BLM,
+        jobName  = 'Black Mage',
+        look     = 3000,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.HORLAIS_PEAK,
+                template = 'Maat_blm',
+                key      = 'Shantotto',
+                name     = 'Shantotto',
+                look     = 3000,
+                damage   = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.MANAFONT_1)(mob)
+                    mob:addMod(xi.mod.MATT, -20)
+                    mob:addImmunity(xi.immunity.SILENCE)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+                end,
+
+                onMobSpellChoose = chooseSpell({ xi.magic.spell.FIRE, xi.magic.spell.BLIZZARD, xi.magic.spell.THUNDER, xi.magic.spell.STONEGA, xi.magic.spell.WATERGA }),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.EARTH_CRUSHER, xi.mobSkill.SHELL_CRUSHER, xi.mobSkill.FULL_SWING }),
+            },
+        },
+    },
+
+    {
+        name     = 'Nanaa Mihgo',
+        text     = 'Defeat Nanaa Mihgo',
+        farewell = 'Fine, you win! Hands off my purse, though.',
+        givesUp  = givesUpAt,
+        master   = xi.job.THF,
+        jobName  = 'Thief',
+        look     = 3005,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.WAUGHROON_SHRINE,
+                template = 'Maat_thf',
+                key      = 'Nanaa_Mihgo',
+                name     = 'Nanaa Mihgo',
+                look     = 3005,
+                damage   = 155,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.PERFECT_DODGE_1),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.WASP_STING_1, xi.mobSkill.DANCING_EDGE, xi.mobSkill.KING_COBRA_CLAMP }),
+            },
+        },
+    },
+
+    {
+        name     = 'Semih Lafihna',
+        text     = 'Defeat Semih Lafihna',
+        farewell = 'Your aim is true. The Sibyl was right about you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.RNG,
+        jobName  = 'Ranger',
+        look     = 3044,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.HORLAIS_PEAK,
+                template = 'Maat_rng',
+                key      = 'Semih_Lafihna',
+                name     = 'Semih Lafihna',
+                look     = 3044,
+                damage   = 170,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.EES_MAAT)(mob) -- The usual one hits twice as hard
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SIDEWINDER, xi.mobSkill.ARCHING_ARROW_3488, xi.mobSkill.STELLAR_ARROW, xi.mobSkill.LUX_ARROW }),
+            },
         },
     },
 

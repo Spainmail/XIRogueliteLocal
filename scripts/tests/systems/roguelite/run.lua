@@ -73,6 +73,7 @@ describe('Roguelite run', function()
         getRun().state = 3 -- Cleared
         assert(xi.roguelite.nextRoom(player), 'could not go on')
         wait(10)
+        player:release() -- As in start
         player.assert:inZone(getRun().plans[room].area.zone)
     end
 

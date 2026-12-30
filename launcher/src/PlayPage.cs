@@ -79,6 +79,8 @@ namespace Roguelite
                 var support = Party.Support(i == 0);
                 var added = list.Rows[one == null ? list.Rows.Add("", "", Nobody, "") : list.Rows.Add(i == 0 ? one.Name + "  (you)" : one.Name, Member.Races[one.Race - 1], JobName(one.Job), one.SubJob != 0 ? JobName(one.SubJob) : support ? None : "not purchased yet")];
                 if (i == 0) added.DefaultCellStyle.Font = Look.Bold;
+                if (one != null) Look.JobIcon(added.Cells[(int)Column.Job], one.Job, 24);
+                if (one != null && one.SubJob != 0) Look.JobIcon(added.Cells[(int)Column.SubJob], one.SubJob, 24);
                 if (one == null) added.DefaultCellStyle.ForeColor = Look.Dim;
                 else if (one.SubJob == 0) added.Cells[3].Style.ForeColor = Look.Dim;
             }

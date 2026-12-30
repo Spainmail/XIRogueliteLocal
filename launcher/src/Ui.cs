@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.IO;
 using System.Linq;
@@ -77,7 +78,40 @@ namespace Roguelite
             grid.DefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(240, 243, 248), ForeColor = Text, SelectionBackColor = Color.FromArgb(62, 100, 176), SelectionForeColor = White, Font = Normal };
             grid.ColumnHeadersDefaultCellStyle = new DataGridViewCellStyle { BackColor = Color.FromArgb(112, 130, 170), ForeColor = White, SelectionBackColor = Color.FromArgb(112, 130, 170), Font = Bold };
             typeof(DataGridView).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(grid, true, null);
+            grid.CellPainting += PaintIcon;
             return grid;
+        }
+
+        class CellIcon { public Bitmap Image; public int Size; public bool Dim; }
+
+        /// <summary>Puts the icon of a job in front of the text of a cell. Does nothing if the game's files had none.</summary>
+        public static void JobIcon(DataGridViewCell cell, int job, int size, bool dim = false)
+        {
+            var image = JobIcons.Of(job);
+            if (image == null) return;
+            cell.Tag = new CellIcon { Image = image, Size = size, Dim = dim };
+            cell.Style.Padding = new Padding(size + 5, 0, 0, 0);
+        }
+
+        static void PaintIcon(object sender, DataGridViewCellPaintingEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.ColumnIndex < 0 || !(((DataGridView)sender)[e.ColumnIndex, e.RowIndex].Tag is CellIcon icon)) return;
+            e.Paint(e.ClipBounds, DataGridViewPaintParts.All);
+            DrawIcon(e.Graphics, icon.Image, new Rectangle(e.CellBounds.Left + 3, e.CellBounds.Top + (e.CellBounds.Height - 1 - icon.Size) / 2, icon.Size, icon.Size), icon.Dim);
+            e.Handled = true;
+        }
+
+        public static void DrawIcon(Graphics g, Bitmap image, Rectangle area, bool dim)
+        {
+            using (var look = new ImageAttributes())
+            {
+                if (dim) look.SetColorMatrix(new ColorMatrix { Matrix33 = 0.45f });
+                look.SetWrapMode(WrapMode.TileFlipXY);         // or the edges get mixed with nothing
+                var before = g.InterpolationMode;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(image, area, 0, 0, image.Width, image.Height, GraphicsUnit.Pixel, look);
+                g.InterpolationMode = before;
+            }
         }
 
         // ---- drawing ----

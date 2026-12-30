@@ -54,6 +54,14 @@ end
 function CInstance:getEntryPos()
 end
 
+---@param x number
+---@param y number
+---@param z number
+---@param rotation integer
+---@return nil
+function CInstance:setEntryPos(x, y, z, rotation)
+end
+
 ---@nodiscard
 ---@return integer
 function CInstance:getLevelCap()

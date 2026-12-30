@@ -53,26 +53,35 @@ xi.roguelite.gil =
 
 local prices = xi.roguelite.gil
 
--- The one in the menu of a boon chest
-xi.roguelite.gilBoon =
-{
-    id     = 'gil',
-    name   = string.format('%d gil', prices.boon),
-    text   = 'For the shops of this run, in place of a boon',
-    rarity = xi.roguelite.rarity.COMMON,
-}
-
 -----------------------------------
 -- The gil of the player
 -----------------------------------
 
--- Everything that is earned gets the bonus of the merit upgrade. Parts of a gil add up.
+-- Everything that is earned gets the bonus of the merit upgrade
+local function addGilBonus(run, amount)
+    return amount * (100 + prices.percentPerRank * (run.upgrades.gil or 0)) / 100
+end
+
+-- The one in the menu of a boon chest, with what it really pays
+---@param run table
+---@return table
+xi.roguelite.getGilBoon = function(run)
+    return
+    {
+        id     = 'gil',
+        name   = string.format('%d gil', addGilBonus(run, prices.boon)),
+        text   = 'For the shops of this run, in place of a boon',
+        rarity = xi.roguelite.rarity.COMMON,
+    }
+end
+
+-- Parts of a gil add up
 ---@param player CBaseEntity
 ---@param run table
 ---@param amount number
 ---@return integer earned
 xi.roguelite.earnGil = function(player, run, amount)
-    local total  = run.gilPart + amount * (100 + prices.percentPerRank * (run.upgrades.gil or 0)) / 100
+    local total  = run.gilPart + addGilBonus(run, amount)
     local earned = math.floor(total + 0.001)
     run.gilPart  = total - earned
     player:addGil(earned)
@@ -82,13 +91,14 @@ end
 
 ---@param player CBaseEntity
 ---@param run table
+---@return integer earned
 xi.roguelite.earnEnemyGil = function(player, run)
     local gilfinder = 0
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
         gilfinder = math.max(gilfinder, member:getMod(xi.mod.GILFINDER))
     end
 
-    xi.roguelite.earnGil(player, run, prices.enemy * (100 + prices.percentPerGilfinder * gilfinder) / 100)
+    return xi.roguelite.earnGil(player, run, prices.enemy * (100 + prices.percentPerGilfinder * gilfinder) / 100)
 end
 
 -- The run is checked again, because a menu can stay open for long

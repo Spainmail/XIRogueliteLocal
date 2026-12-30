@@ -111,10 +111,15 @@ describe('Roguelite shop', function()
         local run     = getRun()
         local chest   = run.roomChest
         local options = xi.roguelite.getOptions(run, chest)
-        assert(options[#options] == xi.roguelite.gilBoon and #options == #chest.options + 1, 'not offered')
+        assert(options[#options].name == string.format('%d gil', prices.boon) and #options == #chest.options + 1, 'not offered')
         assert(xi.roguelite.pickUpgrade(player, 1, #options), 'not taken')
         assert(player:getGil() == 5000 + prices.boon and chest.taken and next(run.copies) == nil, 'wrong reward')
         assert(not xi.roguelite.pickUpgrade(player, 1, #options), 'taken twice')
+
+        -- It tells what it really pays
+        run.upgrades = { gil = 1 }
+        options      = xi.roguelite.getOptions(run, chest)
+        assert(options[#options].name == '206 gil', options[#options].name)
 
         run.room = #run.plans
         assert(#xi.roguelite.getOptions(run, chest) == #chest.options, 'gil without a shop')

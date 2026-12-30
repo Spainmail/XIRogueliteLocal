@@ -350,7 +350,7 @@ local function spawnEnemy(player, enemy)
 
         run.kills = run.kills + 1
         payPoints(owner, run, xi.roguelite.pointsPerKill)
-        xi.roguelite.earnEnemyGil(owner, run)
+        owner:printToPlayer(string.format('You obtain %d gil.', xi.roguelite.earnEnemyGil(owner, run)), xi.msg.channel.SYSTEM_3)
         if enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.gil.foodChance then
             xi.roguelite.dropFood(owner)
         end
@@ -1278,7 +1278,7 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
     end
 
     chest.taken = true
-    if upgrade == xi.roguelite.gilBoon then
+    if upgrade.id == 'gil' then
         player:printToPlayer(string.format('Your party gains %d gil.', xi.roguelite.earnGil(player, run, xi.roguelite.gil.boon)), xi.msg.channel.SYSTEM_3)
         return true
     end
@@ -1304,7 +1304,7 @@ end
 xi.roguelite.getOptions = function(run, chest)
     local options = { unpack(chest.options) }
     if run.room < #run.plans then
-        table.insert(options, xi.roguelite.gilBoon)
+        table.insert(options, xi.roguelite.getGilBoon(run))
     end
 
     return options
@@ -1731,12 +1731,12 @@ local function checkObjectives(player, run, left)
                 clearRoom(player, run)
             else
                 payPoints(player, run, objective.points)
-                xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
+                local gil = xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
                 for _, member in ipairs(getMembers(player)) do
                     member:addExp(objective.exp)
                 end
 
-                player:printToPlayer(string.format('%s: done! %d job points for each job in your party.', objective.text, objective.points), xi.msg.channel.SYSTEM_3)
+                player:printToPlayer(string.format('%s: done! %d job points for each job in your party, and %d gil.', objective.text, objective.points, gil), xi.msg.channel.SYSTEM_3)
 
                 local spots       = getSpots(player, 2)
                 local number      = math.randomInt(1, 100)

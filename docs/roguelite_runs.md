@@ -253,7 +253,8 @@ Runs use the player's own gil. A run starts with 0 and leaves none, whatever the
 - Cleared rooms, side objectives and every enemy pay. The merit upgrade `gil` adds 3% for each rank, and `extra_gil`
   starts the run with 1,000. The last room pays nothing, because there is no shop after it.
 - Gilfinder raises the gil from enemies, and Mug takes a little from each enemy once.
-- Each boon chest offers gil in place of a boon, except after the last room.
+- The chat tells what every enemy and objective pays.
+- Each boon chest offers gil in place of a boon, with the bonus already in the number, except after the last room.
 - **The gear seller** has new stock after every room: weapons, armor, accessories, a Potion and an Ether.
   The seller buys found gear back for a tenth of its price, from everyone who has it.
 - **The gear smith** rolls all augments of a weapon or a piece of armor again, for twice as much each time for the same piece. An

@@ -77,8 +77,8 @@ the job points of the room and adds one option to its chest. Most can be finishe
 ## Mijin Gakure
 
 Mijin Gakure deals twice the ninja's maximum HP, at least half of it through any resistance, and still knocks the ninja
-out. If it completes the main objective of the zone, everyone who fell gets up, and the whole party has Reraise until
-the end of the next zone. The numbers are guesses to be tested, not from retail.
+out. If it completes the main objective of the zone, everyone who fell gets up, as after
+any completed zone. The numbers are guesses to be tested, not from retail.
 
 ## Upgrade chests
 

@@ -436,15 +436,9 @@ describe('Roguelite job bonuses', function()
 
         assert(xi.roguelite.runs[player:getID()] == run, 'the run is over')
         assert(run.cleared == 1, 'not cleared')
-        assert(run.mijinRoom == 2, 'no Reraise')
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             assert(member:isAlive(), 'someone is still down')
-        end
-
-        xi.roguelite.nextRoom(player)
-        wait(14)
-        for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            assert(member:hasStatusEffect(xi.effect.RERAISE), string.format('%s has no Reraise', member:getName()))
+            assert(not member:hasStatusEffect(xi.effect.RERAISE), 'Reraise comes on top')
         end
     end)
 

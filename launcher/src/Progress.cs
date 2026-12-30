@@ -180,6 +180,8 @@ SELECT 'upgrade', `upgrade`, `rank`, 0 FROM roguelite_upgrades WHERE accid = {Me
         // ---- reading ----
         public long Points(Job job) => points.TryGetValue(job.id, out var amount) ? amount : 0;
         public bool Unlocked(Job job) => job.starter || unlocked.Contains(job.id);
+        /// <summary>Whether a master was beaten in a run, who teaches this job as a support job. The server saves it, see roguelite_masters.lua.</summary>
+        public bool WonSupport(Job job) => ranks.ContainsKey("support_job_" + job.id);
         public bool Has(Job job, int level, bool support) => bought.Contains(Tuple.Create(job.id, level, support));
         public int Rank(Rules.MeritUpgrade upgrade) => ranks.TryGetValue(upgrade.id, out var rank) ? Math.Min(rank, upgrade.prices.Count) : 0;
         // never more than the data offers, in case a list got shorter in an update

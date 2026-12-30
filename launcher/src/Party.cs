@@ -51,6 +51,9 @@ namespace Roguelite
         /// <summary>Whether support jobs were purchased, for the player or for everyone else.</summary>
         public bool Support(bool player) { var upgrade = progress.Rules.MeritUpgrades.FirstOrDefault(u => u.id == Upgrade(player)); return upgrade != null && progress.Rank(upgrade) > 0; }
 
+        /// <summary>The support jobs to choose from: every unlocked job once support jobs were purchased, and those won from masters in a run.</summary>
+        public IEnumerable<Job> SupportJobs(bool player) => progress.Rules.Jobs.Where(j => progress.WonSupport(j) || Support(player) && progress.Unlocked(j));
+
         public Member Player => new Member { Name = Config.MyName, Race = Config.MyRace, Face = Config.MyFace, Job = Config.MyJob, SubJob = Config.MySubJob };
         /// <summary>One for each place in the party. The first is the player, and null is a place that stays empty.</summary>
         public List<Member> Places => new[] { Player }.Concat(Enumerable.Range(1, Size - 1).Select(At)).ToList();
@@ -100,7 +103,7 @@ UPDATE roguelite_party AS p INNER JOIN chars AS c ON c.charname = p.name INNER J
             Load();
         }
 
-        bool Allowed(bool player, int job, int sub) => sub == 0 || Support(player) && sub != job && Jobs.Any(j => j.id == sub);
+        bool Allowed(bool player, int job, int sub) => sub == 0 || sub != job && SupportJobs(player).Any(j => j.id == sub);
 
         /// <summary>Whoever waits for a place comes first, then somebody new.</summary>
         void Fill(int place, int job)
@@ -199,7 +202,7 @@ AND NOT EXISTS (SELECT 1 FROM char_vars AS v WHERE v.charid = c.charid AND v.var
         public void SetSubJob(int place, int job)
         {
             var one = Someone(place, true);
-            if (job != 0 && !Support(place == 0)) throw new PlayerException("Support jobs " + (place == 0 ? "for yourself" : "for companions") + " are not purchased yet. They are on the UPGRADES page, under Merits.");
+            if (job != 0 && !SupportJobs(place == 0).Any()) throw new PlayerException("Support jobs " + (place == 0 ? "for yourself" : "for companions") + " are not purchased yet. They are on the UPGRADES page, under Merits.");
             if (!Allowed(place == 0, one.Job, job)) throw new PlayerException(job == one.Job ? "A support job has to be another job." : "This job is not unlocked yet.");
             if (place == 0) { Config.MySubJob = job; install.Save(); ForNextRun(0); return; }
             database.Query($"UPDATE roguelite_party SET subjob = {job} WHERE id = {one.Id};");
@@ -231,8 +234,8 @@ DELETE FROM accounts WHERE id = @accid AND login LIKE 'CMP\_%';";
             var found = Find();
             if (found == "") database.Backup("before-first-character", to);
             var id = found != "" ? long.Parse(found) : long.Parse(database.Query("SELECT COALESCE(MAX(charid), 0) + 1 FROM chars;"));
-            var unlocked = Jobs.ToList();
-            var bits = unlocked.Aggregate(Support(true) ? 1 : 0, (all, j) => all | 1 << j.id);
+            var unlocked = Jobs.Union(SupportJobs(true)).ToList();
+            var bits = unlocked.Aggregate(SupportJobs(true).Any() ? 1 : 0, (all, j) => all | 1 << j.id);
             const string Home = "243, 192, 0, 2, 50";         // Ru'Lude Gardens, in front of the palace, away from the home points
             database.Query($@"START TRANSACTION;
 DELETE FROM accounts_sessions WHERE charid = {id};

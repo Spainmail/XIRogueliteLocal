@@ -76,7 +76,7 @@ namespace Roguelite
             for (var i = 0; i < places.Count; i++)
             {
                 var one = places[i];
-                var support = Party.Support(i == 0);
+                var support = Party.SupportJobs(i == 0).Any();
                 var added = list.Rows[one == null ? list.Rows.Add("", "", Nobody, "") : list.Rows.Add(i == 0 ? one.Name + "  (you)" : one.Name, Member.Races[one.Race - 1], JobName(one.Job), one.SubJob != 0 ? JobName(one.SubJob) : support ? None : "not purchased yet")];
                 if (i == 0) added.DefaultCellStyle.Font = Look.Bold;
                 if (one != null) Look.JobIcon(added.Cells[(int)Column.Job], one.Job, 24);
@@ -120,9 +120,9 @@ namespace Roguelite
             }
             else
             {
-                if (!Party.Support(place == 0)) { hint.Text = "Support jobs " + (place == 0 ? "for yourself" : "for companions") + " are on the UPGRADES page, under Merits."; return; }
+                if (!Party.SupportJobs(place == 0).Any()) { hint.Text = "Support jobs " + (place == 0 ? "for yourself" : "for companions") + " are on the UPGRADES page, under Merits."; return; }
                 Add(0, None);
-                foreach (var job in jobs.Where(j => j.id != one.Job)) Add(job.id, job.name);
+                foreach (var job in Party.SupportJobs(place == 0).Where(j => j.id != one.Job)) Add(job.id, job.name);
             }
             pick.Items.Clear();
             pick.Items.AddRange(names.ToArray());

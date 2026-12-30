@@ -66,7 +66,9 @@ same `charid`, because the client keeps macros in a folder named after it. The c
 marks it, and the account's other characters are never touched. Nothing that should last may be kept on it.
 
 The launcher only gives support jobs to the player with the upgrade `support_job`, and to companions with
-`companion_support_jobs`.
+`companion_support_jobs`. Jobs won from a master in a run (see [roguelite_runs.md](roguelite_runs.md#masters)) can be the
+support job of anyone without either of them. The server saves each as the upgrade `support_job_<job id>`. They don't
+unlock the job as a main job.
 
 ## Paying rewards
 

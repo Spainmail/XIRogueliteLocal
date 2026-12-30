@@ -52,6 +52,7 @@ local crystalLook      = 51 -- A home point
 local chestLook        = 965 -- A blue treasure casket
 local gearChestLook    = 966 -- A treasure coffer
 local sellerLook       = 82 -- A moogle
+local bigAttackMatt    = -35 -- The big attack of an avatar is made for level 20, in percent
 local smithLook        = '0x01000B081B107620763000400F50006000700000' -- Ghemp, the smith of the Metalworks
 local campDistance     = 4 -- Of the crystal and the chest from the player
 local renewalTicks     = 15
@@ -133,6 +134,27 @@ end
 -- Planning
 -----------------------------------
 
+-- The zone where the last room of this type was, by type. It outlives a server restart.
+local lastZoneVar = '[Run]LastZone%d'
+
+-- Not the same one as in the last run
+local function pickArea(type)
+    local lastZone = GetServerVariable(string.format(lastZoneVar, type))
+    local areas    = {}
+    for _, area in ipairs(xi.roguelite.areas[type]) do
+        if area.zone ~= lastZone then
+            table.insert(areas, area)
+        end
+    end
+
+    -- There is only one
+    if #areas == 0 then
+        areas = xi.roguelite.areas[type]
+    end
+
+    return areas[math.randomInt(1, #areas)]
+end
+
 -- Decides everything random about where the run goes, so that it can be told in advance
 local function planRooms()
     local types      = xi.roguelite.roomType
@@ -140,20 +162,19 @@ local function planRooms()
     local plans      = {}
 
     for _, room in ipairs(xi.roguelite.rooms) do
-        local areas = xi.roguelite.areas[room.type]
-        local plan  = { room = room }
+        local plan = { room = room }
 
         if room.type == types.SMALL then
             plan.area  = table.remove(smallAreas, math.randomInt(1, #smallAreas))
             plan.start = plan.area.start
         elseif room.type == types.OPEN then
-            plan.area = areas[math.randomInt(1, #areas)]
+            plan.area = pickArea(room.type)
 
             local entrances = { unpack(plan.area.entrances) }
             plan.start     = table.remove(entrances, math.randomInt(1, #entrances)).start
             plan.objective = table.remove(entrances, math.randomInt(1, #entrances)).objective
         else
-            plan.area  = areas[math.randomInt(1, #areas)]
+            plan.area  = pickArea(room.type)
             plan.start = plan.area.start
             plan.boss  = math.randomInt(0, #xi.roguelite.avatars) -- 0 is Maat
         end
@@ -288,6 +309,13 @@ local function spawnEnemy(player, enemy)
     mob:setMobMod(xi.mobMod.NO_LINK, 1)
     mob:setMobMod(xi.mobMod.ROAM_DISTANCE, roamDistance)
 
+    -- The multiplier is only for weapons, so magic needs its own. Some templates have a multiplier already.
+    local run        = xi.roguelite.runs[player:getID()]
+    local share      = run.plans[run.room].room.enemyDamage
+    local multiplier = mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER)
+    mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor((multiplier == 0 and 100 or multiplier) * share / 100))
+    mob:addMod(xi.mod.MATT, share - 100)
+
     if enemy.area then
         mob:setMobMod(xi.mobMod.ROAM_COOL, roamPause)
         if not enemy.area.blocked then
@@ -358,14 +386,14 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
 
     local kind = names[math.randomInt(1, #names)]
     if type(kind) == 'string' then
-        kind = { zone = area.zone, template = kind }
+        kind = { template = kind }
     end
 
-    return spawnEnemy(player,
+    local mob = spawnEnemy(player,
     {
         canDrop  = true,
         area     = area,
-        zone     = kind.zone,
+        zone     = kind.zone or area.zone,
         template = kind.template,
         name     = changes and changes.name,
         spot     = spot,
@@ -374,6 +402,13 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
         levels   = changes and changes.levels or plan.room.levels,
         group    = enemyGroup,
     })
+
+    if mob and kind.hp then
+        mob:setMaxHP(math.floor(mob:getMaxHP() * kind.hp / 100))
+        mob:setHP(mob:getMaxHP())
+    end
+
+    return mob
 end
 
 -- A stronger enemy with a name, for a bonus objective. It waits until someone attacks it.
@@ -433,7 +468,7 @@ local function spawnAvatar(player, enemy, avatar)
     mob:setMod(avatar.absorb, 100)
     mob:setMod(xi.mod.UDMGPHYS, -2500)
     mob:setMod(xi.mod.UDMGRANGE, -2500)
-    mob:setMod(xi.mod.MATT, -50) -- The big attack is made for level 20
+    mob:addMod(xi.mod.MATT, bigAttackMatt)
 
     for _, immunity in ipairs({ xi.immunity.BLIND, xi.immunity.SLOW, xi.immunity.PARALYZE, xi.immunity.GRAVITY, xi.immunity.BIND, xi.immunity.SILENCE, xi.immunity.LIGHT_SLEEP, xi.immunity.DARK_SLEEP, xi.immunity.TERROR }) do
         mob:addImmunity(immunity)
@@ -546,6 +581,7 @@ local spawnRoom =
     [xi.roguelite.roomType.MINI_BOSS] = function(player, run, plan)
         local room   = plan.room
         local enemy  = { spot = plan.area.spots[1], levels = room.levels, group = group.MAIN }
+        local x, y, z, rotation = unpack(plan.area.spots[1])
         local hp     = room.bossHP * (1 + xi.roguelite.bossHPPerExtra * math.max(0, #getMembers(player) - basePartySize))
         local avatar = xi.roguelite.avatars[plan.boss]
         local mob
@@ -562,6 +598,11 @@ local spawnRoom =
             return
         end
 
+        -- It waits in the middle of the arena, and looks at the entrance
+        mob:setSpawn(x, y, z, rotation)
+        mob:setPos(x, y, z, rotation)
+        mob:setRoamFlags(xi.roamFlag.SCRIPTED)
+        mob:setMobMod(xi.mobMod.ROAM_RESET_FACING, 1)
         mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
         mob:setMaxHP(math.floor(hp))
         mob:setHP(mob:getMaxHP())
@@ -569,7 +610,7 @@ local spawnRoom =
     end,
 }
 
--- Returns the enemies of each group that are left, and removes the zone's own ones
+-- Returns the enemies of each group that are left, and removes the zone's own ones and those of runs that are over
 local function sweep(player)
     local place    = player:getInstance() or player:getZone()
     local playerId = player:getID()
@@ -582,7 +623,7 @@ local function sweep(player)
                 local mobGroup = mob:getLocalVar(groupVar)
                 left[mobGroup] = left[mobGroup] or {}
                 table.insert(left[mobGroup], mob)
-            elseif owner == 0 then
+            elseif not xi.roguelite.runs[owner] or not GetPlayerByID(owner) then
                 DespawnMob(mob:getID(), player:getInstance())
             end
         end
@@ -1075,9 +1116,6 @@ local function prepareMember(member, run)
     end
 
     member:addMod(xi.mod.RECYCLE, 100) -- Ammunition never runs out
-    for mod, value in pairs(xi.roguelite.gearMods) do
-        member:addMod(mod, value)
-    end
 
     for upgrade, rank in pairs(run.upgrades) do
         local bonus = xi.roguelite.upgradeMods[upgrade]
@@ -2116,6 +2154,10 @@ xi.roguelite.onGameIn = function(player, zoning)
         end)
 
         return
+    end
+
+    if plan.room.type ~= xi.roguelite.roomType.SMALL then
+        SetServerVariable(string.format(lastZoneVar, plan.room.type), plan.area.zone)
     end
 
     run.visit    = run.visit + 1

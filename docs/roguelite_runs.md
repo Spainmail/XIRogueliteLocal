@@ -19,8 +19,8 @@ Rows of statues stand in open passages out of a small zone. They don't stop anyo
 La Theine Plateau has 170 enemies, about one every 70 yalms, and the other open areas have 50.
 
 The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
-first, over all runs of the server, and the last one never comes back right away. The server variables `[Run]SeenAreas`
-and `[Run]SeenBosses` keep them. They hold places in the lists, so after a change to a list one can come back early.
+first, over all runs of the server, and the last one never comes back right away. The server variables that begin with
+`[Run]SeenArea` and `[Run]SeenBoss` keep them. They hold places in the lists, so after a change to a list one can come back early.
 Later, with a large enough pool of mini-bosses, their draw is meant to be fully random.
 
 A party of six should be all but required from the ninth room on. Practice runs without any upgrade from the launcher,
@@ -125,7 +125,7 @@ The numbers are tuned with practice fights of a party of three, so that each bos
 
 ### Masters
 
-In one of four mini-boss arenas a master waits in place of a mini-boss (`xi.roguelite.masterChance`). Only masters whose
+In half of the mini-boss arenas a master waits in place of a mini-boss (`xi.roguelite.masterChance`). Only masters whose
 job can't be the support job of everyone yet are drawn, so none are left once all are won. A run has each at most once.
 
 | Master | Job | How they fight |

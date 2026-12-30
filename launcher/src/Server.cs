@@ -89,6 +89,9 @@ namespace Roguelite
         }
 
         // ---- settings ----
+        /// <summary>Usually 51220, but Windows hands out the ports from 49152 to any program that connects somewhere. The loader is told about ours.</summary>
+        public const int ProfilePort = 48220;
+
         /// <summary>The server loads settings\default first and then settings\*.lua in name order. Ours comes last, so it wins,
         /// and the server's own files stay untouched.</summary>
         public void WriteSettings()
@@ -99,6 +102,7 @@ namespace Roguelite
             Set("SQL_PORT", install.Config.DbPort.ToString());
             Set("SQL_LOGIN", $"'{Database.User}'");
             Set("SQL_PASSWORD", $"'{install.Config.DbPassword}'");
+            Set("PROFILE_PORT", ProfilePort.ToString());
             Set("SQL_DATABASE", $"'{Database.Name}'");
             text.Append("xi.settings.login.ACCOUNT_CREATION = false\n");      // the launcher made the only account, and the login ports are open to the home network
             Files.WriteSafely(Path.Combine(install.Server, "settings", Overlay), text.ToString());
@@ -110,8 +114,13 @@ namespace Roguelite
         public void Start(Reporter to)
         {
             if (!Installed) throw new PlayerException("The server is not installed yet. Press INSTALL on the SETUP page.");
-            foreach (var port in new[] { 54001, 54002, 54003, 54230, 54231, 51220 })
-                if (Run.TcpUsed(port)) throw new PlayerException($"Network port {port}, which the server needs, is used by {Run.Holder(port)}. Close that program and press PLAY again.");
+            foreach (var port in new[] { 54001, 54002, 54003, 54230, 54231, ProfilePort, 51240 })
+            {
+                if (!Run.TcpUsed(port) && !Run.TcpRefused(port)) continue;
+                var holder = Run.Holder(port);
+                if (holder != Run.Unknown || Run.TcpUsed(port)) throw new PlayerException($"Network port {port}, which the server needs, is used by {holder}. Close that program and press PLAY again. You can open it again when the game is running.");
+                to.Say($"Windows keeps network port {port} for itself. If the server does not start, restart the computer and press PLAY before you open other programs.");
+            }
             if (Run.UdpUsed(54230)) throw new PlayerException($"Network port 54230, which the server needs, is used by {Run.Holder(54230)}. Close that program and press PLAY again.");
             WriteSettings();
             RemoveHalfCertificate();

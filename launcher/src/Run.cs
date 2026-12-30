@@ -76,12 +76,25 @@ namespace Roguelite
         public static bool TcpUsed(int port) => IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(e => e.Port == port);
         public static bool UdpUsed(int port) => IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(e => e.Port == port);
 
-        /// <summary>The name of the program listening on a port, or "another program".</summary>
+        /// <summary>Tries the port in the way the server does. Windows can keep ranges of ports for itself, which no list of programs shows.</summary>
+        public static bool TcpRefused(int port)
+        {
+            using (var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp))
+            {
+                socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
+                try { socket.Bind(new IPEndPoint(IPAddress.Any, port)); return false; }
+                catch (SocketException) { return true; }
+            }
+        }
+
+        public const string Unknown = "another program";
+
+        /// <summary>The name of the program that has a port, or Unknown. It can have it without listening, which only the q shows.</summary>
         public static string Holder(int port)
         {
             try
             {
-                foreach (var line in Wait("netstat", "-ano", null, App.IsWindows ? Environment.SystemDirectory : "/").Out.Split('\n'))
+                foreach (var line in Wait("netstat", App.IsWindows ? "-anoq" : "-ano", null, App.IsWindows ? Environment.SystemDirectory : "/").Out.Split('\n'))
                 {
                     var words = line.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
                     if (words.Length < 4 || !words[1].EndsWith(":" + port) || !int.TryParse(words[words.Length - 1], out var id) || id == 0) continue;
@@ -89,7 +102,7 @@ namespace Roguelite
                 }
             }
             catch (Exception e) when (e is PlayerException || e is ArgumentException || e is InvalidOperationException) { }
-            return "another program";
+            return Unknown;
         }
 
         /// <summary>Asks a hidden console program to close the way Ctrl+C would, so the server can save first. Kills it after the wait.</summary>

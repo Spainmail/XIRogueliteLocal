@@ -915,6 +915,177 @@ xi.roguelite.bosses =
         },
     },
 
+    -- Of the Campaign battles, where he is an ally. So is the next one.
+    {
+        name     = 'Rainemard',
+        text     = 'Defeat Rainemard',
+        farewell = 'A fine duel. My blade has nothing left to teach you.',
+        givesUp  = givesUpAt,
+        master   = xi.job.RDM,
+        jobName  = 'Red Mage',
+        look     = '0x0100090348104820483048404850166100700000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BASTOK_MARKETS_S,
+                template = 'Rainemard',
+                damage   = 105,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.CHAINSPELL_1)(mob)
+                    mob:setAllegiance(xi.allegiance.MOB)
+                    mob:setMobMod(xi.mobMod.SKILL_LIST, xi.mobSkillList.RAUBAHN) -- Without any list he wouldn't choose a move
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 20)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.BURNING_BLADE_1, xi.mobSkill.RED_LOTUS_BLADE_1, xi.mobSkill.VORPAL_BLADE_1 }),
+            },
+        },
+    },
+
+    {
+        name     = 'Lewenhart',
+        text     = 'Defeat Lewenhart',
+        farewell = 'Bravo! That deserves a song of its own.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BRD,
+        jobName  = 'Bard',
+        look     = '0x01000D0100100B20063003400850A46000700080',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.BASTOK_MARKETS_S,
+                template = 'Lewenhart',
+                damage   = 150,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.SOUL_VOICE_1)(mob)
+                    mob:setAllegiance(xi.allegiance.MOB)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.SHINING_STRIKE_1, xi.mobSkill.SERAPH_STRIKE_1, xi.mobSkill.BRAINSHAKER_1, xi.mobSkill.TRUE_STRIKE_1 }),
+            },
+        },
+    },
+
+    -- The Beast Within, with the blue magic of low levels
+    {
+        name     = 'Raubahn',
+        text     = 'Defeat Raubahn',
+        farewell = 'Your soul is strong. Take care that no beast devours it.',
+        givesUp  = givesUpAt,
+        master   = xi.job.BLU,
+        jobName  = 'Blue Mage',
+        look     = '0x0500710500000000000000000000000000000000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.JADE_SEPULCHER,
+                template = 'Raubahn',
+                damage   = 100,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    setupMaster(xi.mobSkill.AZURE_LORE_RAUBAHN)(mob)
+                    mob:addImmunity(xi.immunity.SILENCE)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 18)
+                end,
+
+                onMobSpellChoose = chooseSpell({
+                    xi.magic.spell.POWER_ATTACK,
+                    xi.magic.spell.SANDSPIN,
+                    xi.magic.spell.QUEASYSHROOM,
+                    xi.magic.spell.HEAD_BUTT,
+                    xi.magic.spell.FEATHER_STORM,
+                    xi.magic.spell.BATTLE_DANCE,
+                }, xi.magic.spell.POLLEN),
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.FAST_BLADE_1, xi.mobSkill.RED_LOTUS_BLADE_1, xi.mobSkill.FLAT_BLADE_1, xi.mobSkill.SERAPH_BLADE_1, xi.mobSkill.SPIRITS_WITHIN_1 }),
+            },
+        },
+    },
+
+    -- Breaking the Bonds of Fate, without his rolls
+    {
+        name     = 'Qultada',
+        text     = 'Defeat Qultada',
+        farewell = 'Ha! Lady Luck was on your side today.',
+        givesUp  = givesUpAt,
+        master   = xi.job.COR,
+        jobName  = 'Corsair',
+        look     = '0x0500720500000000000000000000000000000000',
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.TALACCA_COVE,
+                template = 'Qultada',
+                damage   = 145,
+                hp       = 115,
+                mixins   = { require('scripts/mixins/job_special') },
+                setup    = setupMaster(xi.mobSkill.WILD_CARD), -- Fills his TP. The one of his own does nothing.
+
+                onMobMobskillChoose = chooseFrom({
+                    xi.mobSkill.BURNING_BLADE_1,
+                    xi.mobSkill.SAVAGE_BLADE_1,
+                    xi.mobSkill.SNIPER_SHOT_1,
+                    xi.mobSkill.DETONATOR_1,
+                    xi.mobSkill.FIRE_SHOT,
+                    xi.mobSkill.ICE_SHOT,
+                    xi.mobSkill.THUNDER_SHOT,
+                }),
+            },
+        },
+    },
+
+    -- An ally on retail. The server doesn't have her own moves yet, only how they look.
+    {
+        name     = 'Lilisette',
+        text     = 'Defeat Lilisette',
+        farewell = 'You dance well! Shall we do it again some time?',
+        givesUp  = givesUpAt,
+        master   = xi.job.DNC,
+        jobName  = 'Dancer',
+        look     = 2191,
+
+        enemies =
+        {
+            {
+                zone     = xi.zone.RUHOTZ_SILVERMINES,
+                template = 'Lilisette',
+                damage   = 140,
+                mixins   = { require('scripts/mixins/job_special') },
+
+                setup = function(mob)
+                    xi.mix.jobSpecial.config(mob,
+                    {
+                        specials =
+                        {
+                            {
+                                id      = xi.mobSkill.VIVIFYING_WALTZ,
+                                hpp     = 50,
+                                endCode = function(dancer)
+                                    dancer:addHP(dancer:getMaxHP() * 0.15)
+                                end,
+                            },
+                        },
+                    })
+                end,
+
+                onMobMobskillChoose = chooseFrom({ xi.mobSkill.WASP_STING_1, xi.mobSkill.GUST_SLASH, xi.mobSkill.CYCLONE, xi.mobSkill.DANCING_EDGE }),
+            },
+        },
+    },
+
     -- Mission 5-2, with weaker spells
     {
         name  = 'Shadow Lord',

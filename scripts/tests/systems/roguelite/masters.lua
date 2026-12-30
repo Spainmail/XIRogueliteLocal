@@ -186,9 +186,14 @@ describe('Roguelite master', function()
 
     local abilities =
     {
+        ['Lewenhart']     = xi.mobSkill.SOUL_VOICE_1,
+        ['Lilisette']     = xi.mobSkill.VIVIFYING_WALTZ, -- In place of one
         ['Maat']          = xi.mobSkill.MIGHTY_STRIKES_MAAT, -- As the player is a warrior
         ['Nanaa Mihgo']   = xi.mobSkill.PERFECT_DODGE_1,
         ['Prishe']        = xi.mobSkill.HUNDRED_FISTS_1,
+        ['Qultada']       = xi.mobSkill.WILD_CARD,
+        ['Rainemard']     = xi.mobSkill.CHAINSPELL_1,
+        ['Raubahn']       = xi.mobSkill.AZURE_LORE_RAUBAHN,
         ['Semih Lafihna'] = xi.mobSkill.EES_MAAT,
         ['Shantotto']     = xi.mobSkill.MANAFONT_1,
         ['Tenzen']        = xi.mobSkill.MEIKYO_SHISUI_1,

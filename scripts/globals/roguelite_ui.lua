@@ -29,6 +29,10 @@ local sent = {}
 ---@type table<integer, string>
 local sentNear = {}
 
+-- For what changes with every fight
+---@type table<integer, string>
+local sentLive = {}
+
 -- And for the long names of enemies
 ---@type table<integer, string>
 local sentNames = {}
@@ -151,13 +155,11 @@ local function describeMember(add, run, member)
         end
     end
 
-    local isPlayer  = not member:isCompanion()
-    local canChange = member:isAlive() and (isPlayer or not member:isEngaged())
+    local isPlayer = not member:isCompanion()
     add(
         isPlayer and 'player' or 'companion',
         member:getID(),
         member:getName(),
-        canChange and 1 or 0,
         table.concat(fitting, ','),
         getJobName(member:getMainJob()),
         member:getMainLvl(),
@@ -264,13 +266,12 @@ local function updateMarker(player, run, left)
     end
 end
 
-local function describeObjectives(add, run, left)
+local function describeObjectives(add, run)
     for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
         local objective = run.objectives[id]
         if objective then
-            local amount    = objective.needed or left[id] and #left[id] or 0
             local isTracked = run.tracked and run.tracked.visit == run.visit and run.tracked.id == id
-            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, amount, id, isTracked and 1 or 0, objective.failed and 1 or 0)
+            add('objective', objective.text, objective.done and 1 or 0, objective.points or 0, id, isTracked and 1 or 0, objective.failed and 1 or 0)
         end
     end
 end
@@ -307,7 +308,7 @@ local function describeLoot(add, player, run)
     end
 end
 
-local function describeRun(player, run, left)
+local function describeRun(player, run)
     local lines = {}
     local function add(...)
         table.insert(lines, table.concat({ ... }, '\t'))
@@ -320,12 +321,10 @@ local function describeRun(player, run, left)
 
     local plan     = run.plans[run.room]
     local zoneName = getZoneName(plan.area.zone)
-    local exp      = xi.roguelite.expPerRoom * (run.room - 1)
 
     add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
-    add('earned', run.points, run.merits, exp, player:getGil())
 
-    describeObjectives(add, run, left)
+    describeObjectives(add, run)
     describeLoot(add, player, run)
 
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
@@ -348,6 +347,31 @@ local function describeRun(player, run, left)
     end
 
     return table.concat(lines, '\n')
+end
+
+-- What changes with every kill and fight. It is a small message of its own, because the big one takes several packets.
+local function sendLive(player, run, left)
+    local exp   = xi.roguelite.expPerRoom * (run.room - 1)
+    local lines = { string.format('live\t%d\t%d\t%d\t%d', player:getGil(), run.points, run.merits, exp) }
+    for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
+        local objective = run.objectives[id]
+        if objective then
+            table.insert(lines, string.format('left\t%d\t%d', id, objective.needed or left[id] and #left[id] or 0))
+        end
+    end
+
+    -- Who can change their equipment now
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        if member:isAlive() and not (member:isCompanion() and member:isEngaged()) then
+            table.insert(lines, string.format('free\t%d', member:getID()))
+        end
+    end
+
+    local text = table.concat(lines, '\n')
+    if sentLive[player:getID()] ~= text then
+        sentLive[player:getID()] = text
+        send(player, text)
+    end
 end
 
 local function describeParty(player)
@@ -524,7 +548,12 @@ xi.roguelite.updateWindow = function(player, run, left)
         return
     end
 
-    local text = run and describeRun(player, run, left) or describeParty(player)
+    -- First, so that new objectives appear with their numbers
+    if run then
+        sendLive(player, run, left)
+    end
+
+    local text = run and describeRun(player, run) or describeParty(player)
     if sent[player:getID()] ~= text then
         sent[player:getID()] = text
         send(player, text)
@@ -577,6 +606,7 @@ end
 xi.roguelite.connectWindow = function(player, isThere)
     sent[player:getID()]      = nil
     sentNear[player:getID()]  = nil
+    sentLive[player:getID()]  = nil
     sentNames[player:getID()] = nil
     player:setLocalVar(windowVar, isThere and 1 or 0)
 

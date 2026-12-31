@@ -124,11 +124,8 @@ function protocol.parse(text)
             state.room, state.rooms, state.state, state.zone, state.kind = f[2], f[3], f[4], f[5], f[6];
             state.busy = f[7] == 1;
         end,
-        earned = function (f)
-            state.points, state.merits, state.exp, state.gil = f[2], f[3], f[4], f[5] or 0;
-        end,
         objective = function (f)
-            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], left = f[5], id = f[6], tracked = f[7] == 1, failed = f[8] == 1, distance = 0, point = '' });
+            table.insert(state.objectives, { text = f[2], done = f[3] == 1, points = f[4], id = f[5], tracked = f[6] == 1, failed = f[7] == 1, left = 0, distance = 0, point = '' });
         end,
         -- A message of its own, for how far away the objectives are. The first line has no fields.
         near = function (f)
@@ -136,6 +133,17 @@ function protocol.parse(text)
             if (f[2] ~= nil) then
                 state.near[f[2]] = { distance = f[3], point = f[4] };
             end
+        end,
+        -- And one for what changes with every fight, so that the big message doesn't come again: the gil, what
+        -- was earned, how many enemies of an objective are left, and who can change their equipment now
+        live = function (f)
+            state.live = { gil = f[2], points = f[3], merits = f[4], exp = f[5], left = {}, free = {} };
+        end,
+        left = function (f)
+            state.live.left[f[2]] = f[3];
+        end,
+        free = function (f)
+            state.live.free[f[2]] = true;
         end,
         -- Another one, for enemies whose name is too long for the packets of the game
         name = function (f)
@@ -156,14 +164,14 @@ function protocol.parse(text)
         end,
         companion = function (f)
             local fits = {};
-            for index in tostring(f[5]):gmatch('%d+') do
+            for index in tostring(f[4]):gmatch('%d+') do
                 fits[tonumber(index)] = true;
             end
-            member = { id = f[2], name = f[3], can_change = f[4] == 1, fits = fits, job = f[6], level = f[7], worn = {} };
+            member = { id = f[2], name = f[3], can_change = false, fits = fits, job = f[5], level = f[6], worn = {} };
             table.insert(state.companions, member);
         end,
         player = function (f)
-            member = { id = f[2], name = f[3], is_player = true, can_change = f[4] == 1, fits = {}, job = f[6], level = f[7], can_dual_wield = f[8] == 1, worn = {}, bag = {} };
+            member = { id = f[2], name = f[3], is_player = true, can_change = false, fits = {}, job = f[5], level = f[6], can_dual_wield = f[7] == 1, worn = {}, bag = {} };
             state.player = member;
         end,
         bag = function (f)
@@ -197,6 +205,27 @@ function protocol.parse(text)
         end
     end
     return state;
+end
+
+--[[
+* Puts what came in the small messages into the state. Each of them can be nil, and stays true for the next state.
+--]]
+function protocol.apply(state, live, near)
+    for _, objective in ipairs(state.objectives) do
+        local place = near ~= nil and near[objective.id] or nil;
+        objective.distance, objective.point = place ~= nil and place.distance or 0, place ~= nil and place.point or '';
+        objective.left = live ~= nil and live.left[objective.id] or 0;
+    end
+
+    for _, name in ipairs({ 'gil', 'points', 'merits', 'exp' }) do
+        state[name] = live ~= nil and live[name] or 0;
+    end
+    for _, companion in ipairs(state.companions) do
+        companion.can_change = live ~= nil and live.free[companion.id] == true;
+    end
+    if (state.player ~= nil) then
+        state.player.can_change = live ~= nil and live.free[state.player.id] == true;
+    end
 end
 
 return protocol;

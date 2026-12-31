@@ -4,6 +4,7 @@
 
 local bit       = require('bit');
 local imgui     = require('imgui');
+local notes     = require('notes');
 local protocol  = require('protocol');
 
 local window = {
@@ -1058,6 +1059,45 @@ local function render_bosses_window(send, now)
     imgui.End();
 end
 
+-- For the log of the launcher, with the time when the player pressed the key
+local function render_note_window()
+    local note = notes.list[1];
+    if (note == nil) then
+        return;
+    end
+
+    center_next();
+    if (imgui.Begin('Note', { true }, flags)) then
+        draw_panel();
+
+        local width = get_width(60);
+        local half  = (width - 6) / 2;
+        imgui.TextColored(colors.title, note.title);
+        if (#notes.list > 1) then
+            right_text(colors.dim, ('%d more after this'):format(#notes.list - 1), width);
+        end
+
+        if (not note.is_open) then
+            note.is_open = true;
+            imgui.SetKeyboardFocusHere();
+        end
+        imgui.PushItemWidth(width);
+        local is_entered = imgui.InputText('##note', note.text, notes.size, ImGuiInputTextFlags_EnterReturnsTrue);
+        imgui.PopItemWidth();
+
+        if (imgui.Button('Save##note', { half, 0 }) or is_entered) then
+            note.is_open = false; -- An empty note stays, and the keyboard goes back to it
+            notes.save();
+        end
+        imgui.SameLine(0, 6);
+        if (imgui.Button('Cancel##note', { half, 0 })) then
+            notes.drop();
+        end
+        wrapped_text(colors.dim, 'Goes to the LOG page of the launcher. Press the key again for another time.', width);
+    end
+    imgui.End();
+end
+
 --[[
 * What the gear seller or the gear smith offers. The menus of the game can't show the pieces.
 --]]
@@ -1208,6 +1248,8 @@ function window.render(state, send, items, now)
     imgui.PushStyleColor(ImGuiCol_ButtonHovered, colors.chosen);
     imgui.PushStyleColor(ImGuiCol_ButtonActive, colors.chosen);
     imgui.PushStyleColor(ImGuiCol_Text, colors.text);
+
+    render_note_window();
 
     local changed = false;
     if (state ~= nil and state.results ~= nil) then

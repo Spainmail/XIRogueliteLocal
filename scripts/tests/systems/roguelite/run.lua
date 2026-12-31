@@ -107,6 +107,7 @@ describe('Roguelite run', function()
 
     -- What the run window does with the packets since the last call. Returns the newest state, the
     -- big words, the chest whose boon window opened, the place of the arrow, how far away the objectives are, and the long names of enemies.
+    local live -- The newest gil, enemies left and who can change. It stays true for the next state.
     local function readWindow()
         local read = protocol.new_reader()
         local banners = {}
@@ -127,6 +128,8 @@ describe('Roguelite run', function()
                     mark = news.mark
                 elseif news and news.near then
                     near = news.near
+                elseif news and news.live then
+                    live = news.live
                 elseif news and news.names then
                     names = news.names
                 else
@@ -136,6 +139,9 @@ describe('Roguelite run', function()
         end
 
         player.packets:clear()
+        if state then
+            protocol.apply(state, live, near)
+        end
 
         return state, table.concat(banners, ' '), chestIndex, mark, near, names
     end
@@ -2098,6 +2104,38 @@ describe('Roguelite run', function()
         assert(state.effects[1].text == 'Max HP +10%' and state.effects[1].copies == 2, state.effects[1].text)
         assert(state.bought[1].name == 'Max HP +30' and state.bought[1].icon == xi.effect.MAX_HP_BOOST, state.bought[1].name)
         assert(state.bought[#state.bought].name == 'EXP +6%' and state.exp == 0, string.format('%s, %s%% EXP', state.bought[#state.bought].name, state.exp))
+    end)
+
+    it('sends little to the window when an enemy falls', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        player.packets:clear()
+
+        kill({ getEnemies()[1] })
+        player:addGil(50)
+        wait(2)
+
+        local state = readWindow()
+        assert(not state, 'the whole run again')
+        assert(live.left[1] == xi.roguelite.rooms[1].enemies - 1, 'a wrong number of enemies')
+        assert(live.gil == player:getGil(), string.format('%d gil', live.gil))
+        assert(live.points == getRun().points and live.points > 0, string.format('%d points', live.points))
+        assert(live.free[player:getID()], 'the player can not change')
+
+        player.actions:engage(getEnemies()[1]) -- The companions help
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            member:setAutoAttackEnabled(false)
+        end
+
+        wait(8)
+        state = readWindow()
+        assert(not state, 'the whole run again after an attack')
+        assert(live.free[player:getID()], 'the player can not change')
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            local isFighting = member:isCompanion() and member:isEngaged()
+            assert((live.free[member:getID()] == nil) == isFighting, string.format('%s is wrong', member:getName()))
+        end
     end)
 
     it('takes an upgrade and goes on from the window', function()

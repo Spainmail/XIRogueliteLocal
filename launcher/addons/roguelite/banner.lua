@@ -11,6 +11,8 @@ local banner = {
     font    = nil,
     queue   = {},   -- What to show, one after the other
     started = nil,  -- When the first one appeared
+    size    = 0,    -- Of the letters that are ready
+    ready   = 0,    -- How many of them
 };
 
 local duration      = 3.0;
@@ -18,10 +20,11 @@ local appears       = 0.25;
 local fades         = 0.7;
 local above_head    = 2.6;  -- In yalms from the ground
 local bands         = 8;    -- Of the gradient
+local letters       = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!';
 
 local top       = { 1.00, 0.99, 0.88 };
 local bottom    = { 1.00, 0.70, 0.18 };
-local outline   = { 0.10, 0.06, 0.22 };
+local outline   = { 0.10, 0.06, 0.22, 1.00 };
 
 function banner.add(text)
     table.insert(banner.queue, text);
@@ -43,9 +46,28 @@ local function get_position()
     return nil;
 end
 
+-- ImGui draws each letter once for every size, which takes a moment for big ones. This does one with each picture,
+-- outside of the screen, before the words are needed.
+local function prepare(size)
+    if (banner.size ~= size) then
+        banner.size, banner.ready = size, 0;
+    end
+    if (banner.ready >= #letters) then
+        return;
+    end
+
+    banner.ready = banner.ready + 1;
+    imgui.PushFont(banner.font, size);
+    imgui.GetBackgroundDrawList():AddText({ -size * 4, 0 }, imgui.GetColorU32(outline), letters:sub(banner.ready, banner.ready));
+    imgui.PopFont();
+end
+
 function banner.render(now)
-    local text = banner.queue[1];
+    local display   = imgui.GetIO().DisplaySize;
+    local size      = math.floor(display.y * 0.07); -- Always the same, see above
+    local text      = banner.queue[1];
     if (text == nil) then
+        prepare(size);
         return;
     end
 
@@ -63,17 +85,15 @@ function banner.render(now)
         x, y = 0.5, 0.3;
     end
 
-    -- Comes in big, stays, and rises a little as it goes
-    local display   = imgui.GetIO().DisplaySize;
+    -- Comes up quickly, stays, and rises a little as it goes
     local start     = math.min(age / appears, 1);
     local leaving   = math.max(0, (age - duration + fades) / fades);
     local alpha     = start * (1 - leaving);
-    local size      = math.floor(display.y * 0.07 * (1.6 - 0.6 * start));
 
     imgui.PushFont(banner.font, size);
     local width, height = imgui.CalcTextSize(text);
     local left          = math.max(8, math.min(x * display.x - width / 2, display.x - width - 8));
-    local up            = math.max(8, y * display.y - height - leaving * display.y * 0.03);
+    local up            = math.max(8, y * display.y - height + ((1 - start) ^ 2 - leaving) * display.y * 0.03);
     local list          = imgui.GetBackgroundDrawList();
     local thick         = math.max(1, size / 24);
 

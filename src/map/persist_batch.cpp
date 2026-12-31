@@ -22,11 +22,14 @@
 #include "persist_batch.h"
 
 #include <algorithm>
-#include <unordered_set>
+#include <atomic>
+#include <unordered_map>
 
 #include "entities/char_entity.h"
 #include "status_effect_container.h"
 #include "utils/charutils.h"
+#include "utils/zoneutils.h"
+#include "zone.h"
 
 #include <common/database.h>
 #include <common/synchronized.h>
@@ -35,9 +38,9 @@
 namespace
 {
 
-// Characters already updated by teardown. Held for the duration of any write so sweeps and
-// teardowns can't interleave.
-Synchronized<std::unordered_set<uint32>> flushedAtTeardown;
+// Characters already updated by teardown, with the number of the batch that did it. Only sweeps that were collected
+// before it are outdated. Held for the duration of any write so sweeps and teardowns can't interleave.
+Synchronized<std::unordered_map<uint32, uint32>> flushedAtTeardown;
 
 void writeRows(const PersistBatch& batch)
 {
@@ -96,18 +99,20 @@ void PersistBatch::write()
     TracyZoneScoped;
 
     flushedAtTeardown.write(
-        [this](std::unordered_set<uint32>& flushed)
+        [this](std::unordered_map<uint32, uint32>& flushed)
         {
             if (!flushed.empty())
             {
-                const auto dropRow = [&](const auto& row)
-                {
-                    return flushed.contains(row.charid);
-                };
-
                 const auto dropKey = [&](const uint32 charid)
                 {
-                    return flushed.contains(charid);
+                    const auto entry = flushed.find(charid);
+
+                    return entry != flushed.end() && entry->second > number;
+                };
+
+                const auto dropRow = [&](const auto& row)
+                {
+                    return dropKey(row.charid);
                 };
 
                 std::erase_if(positions, dropRow);
@@ -118,7 +123,12 @@ void PersistBatch::write()
                 std::erase_if(appearances, dropRow);
                 std::erase_if(charVars, dropRow);
 
-                flushed.clear();
+                // Later sweeps are newer than these
+                std::erase_if(flushed,
+                              [&](const auto& entry)
+                              {
+                                  return entry.second < number;
+                              });
             }
 
             std::ranges::stable_sort(positions, {}, &CharPosition::charid);
@@ -131,6 +141,38 @@ void PersistBatch::write()
 
             writeRows(*this);
         });
+}
+
+auto persist::nextBatchNumber() -> uint32
+{
+    static std::atomic<uint32> lastNumber = 0;
+
+    return ++lastNumber;
+}
+
+auto persist::collect() -> PersistBatch
+{
+    TracyZoneScoped;
+
+    PersistBatch batch;
+
+    zoneutils::ForEachZone(
+        [&](CZone* PZone)
+        {
+            PZone->ForEachChar(
+                [&](CCharEntity* PChar)
+                {
+                    // mid-teardown characters are written by persist::flush instead
+                    if (PChar->status == xi::Status::Disappear || PChar->status == xi::Status::Shutdown)
+                    {
+                        return;
+                    }
+
+                    batch.add(PChar);
+                });
+        });
+
+    return batch;
 }
 
 void persist::flush(CCharEntity* PChar, const IsLogout logout)
@@ -146,9 +188,9 @@ void persist::flush(CCharEntity* PChar, const IsLogout logout)
     batch.add(PChar, logout);
 
     flushedAtTeardown.write(
-        [&](std::unordered_set<uint32>& flushed)
+        [&](std::unordered_map<uint32, uint32>& flushed)
         {
             writeRows(batch);
-            flushed.insert(PChar->id);
+            flushed[PChar->id] = batch.number;
         });
 }

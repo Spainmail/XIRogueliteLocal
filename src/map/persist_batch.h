@@ -86,8 +86,17 @@ struct CharVarChange
     uint32      expiry{};
 };
 
+namespace persist
+{
+
+auto nextBatchNumber() -> uint32;
+
+} // namespace persist
+
 struct PersistBatch
 {
+    uint32 number = persist::nextBatchNumber(); // Rises with each batch
+
     std::vector<CharPosition> positions;
 
     std::vector<uint32>          replaceEffectsFor;
@@ -109,6 +118,9 @@ struct PersistBatch
 
 namespace persist
 {
+
+// Take the pending changes of everyone who is in a zone (main thread)
+auto collect() -> PersistBatch;
 
 // Write one character now, outside of the periodic sweep.
 void flush(CCharEntity* PChar, IsLogout logout);

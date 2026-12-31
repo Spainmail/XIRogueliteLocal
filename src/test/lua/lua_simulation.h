@@ -65,6 +65,7 @@ public:
     void processClientUpdates() const;
     void tickEntity(CLuaBaseEntity& entity) const;
     void skipTime(uint32 seconds) const;
+    void savePlayers() const;
     auto getSteadyTime() const -> double;
     auto getLogs() const -> sol::table;
     void setVanaTime(uint8 vanaHour, uint8 vanaMinute) const;

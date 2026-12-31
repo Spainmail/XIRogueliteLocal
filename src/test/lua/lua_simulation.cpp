@@ -40,6 +40,7 @@
 #include "map/map_constants.h"
 #include "map/map_engine.h"
 #include "map/map_networking.h"
+#include "map/persist_batch.h"
 #include "map/spawn_slot.h"
 #include "map/time_server.h"
 #include "map/utils/zoneutils.h"
@@ -160,6 +161,17 @@ void CLuaSimulation::skipTime(uint32 seconds) const
         });
 
     tick();
+}
+
+/************************************************************************
+ *  Function: savePlayers()
+ *  Purpose : Saves what changed on all players, as the server does every 5 seconds.
+ *  Example : sim:savePlayers()
+ ************************************************************************/
+
+void CLuaSimulation::savePlayers() const
+{
+    persist::collect().write();
 }
 
 /************************************************************************
@@ -919,6 +931,7 @@ void CLuaSimulation::Register()
     SOL_REGISTER("tick", CLuaSimulation::tick);
     SOL_REGISTER("tickEntity", CLuaSimulation::tickEntity);
     SOL_REGISTER("skipTime", CLuaSimulation::skipTime);
+    SOL_REGISTER("savePlayers", CLuaSimulation::savePlayers);
     SOL_REGISTER("getSteadyTime", CLuaSimulation::getSteadyTime);
     SOL_REGISTER("getLogs", CLuaSimulation::getLogs);
     SOL_REGISTER("setVanaTime", CLuaSimulation::setVanaTime);

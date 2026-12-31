@@ -398,23 +398,7 @@ auto MapEngine::persistSweep() -> Task<void>
 {
     TracyZoneScoped;
 
-    PersistBatch batch;
-
-    zoneutils::ForEachZone(
-        [&](CZone* PZone)
-        {
-            PZone->ForEachChar(
-                [&](CCharEntity* PChar)
-                {
-                    // mid-teardown characters are written by persist::flush instead
-                    if (PChar->status == xi::Status::Disappear || PChar->status == xi::Status::Shutdown)
-                    {
-                        return;
-                    }
-
-                    batch.add(PChar);
-                });
-        });
+    auto batch = persist::collect();
 
     co_await scheduler_.spawnOnWorkerThread(
         [batch = std::move(batch)]() mutable

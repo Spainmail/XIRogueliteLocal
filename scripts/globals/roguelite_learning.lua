@@ -17,6 +17,29 @@ local lateAvatars =
     [xi.magic.spell.SIREN    ] = true,
 }
 
+-- Merit upgrades by their id in data/roguelite/rules.json. The game itself asks for the skill and the job. The order must
+-- stay, because the bits of weaponSkillsVar depend on it.
+local questedWeaponSkills =
+{
+    { 'evisceration',   xi.wsUnlock.EVISCERATION   },
+    { 'black_halo',     xi.wsUnlock.BLACK_HALO     },
+    { 'retribution',    xi.wsUnlock.RETRIBUTION    },
+    { 'savage_blade',   xi.wsUnlock.SAVAGE_BLADE   },
+    { 'decimation',     xi.wsUnlock.DECIMATION     },
+    { 'steel_cyclone',  xi.wsUnlock.STEEL_CYCLONE  },
+    { 'spiral_hell',    xi.wsUnlock.SPIRAL_HELL    },
+    { 'impulse_drive',  xi.wsUnlock.IMPULSE_DRIVE  },
+    { 'asuran_fists',   xi.wsUnlock.ASURAN_FISTS   },
+    { 'ground_strike',  xi.wsUnlock.GROUND_STRIKE  },
+    { 'blade_ku',       xi.wsUnlock.BLADE_KU       },
+    { 'tachi_kasha',    xi.wsUnlock.TACHI_KASHA    },
+    { 'empyreal_arrow', xi.wsUnlock.EMPYREAL_ARROW },
+    { 'detonator',      xi.wsUnlock.DETONATOR      },
+}
+
+-- Character variable: which of them the run gave, one bit each. It outlives a server restart.
+local weaponSkillsVar = '[Run]WeaponSkills'
+
 local automatonParts =
 {
     { level = 1,  items = { xi.item.HARLEQUIN_FRAME, xi.item.HARLEQUIN_HEAD   } },
@@ -161,4 +184,38 @@ xi.roguelite.learn = function(player)
             learnAutomatonParts(player, level)
         end
     end
+end
+
+-- Companions know what the player knows whenever they are called, so those of the run are taken from them in any case
+---@param member CBaseEntity
+---@param upgrades table<string, integer> The merit upgrades of the run
+xi.roguelite.teachWeaponSkills = function(member, upgrades)
+    local given = member:getCharVar(weaponSkillsVar)
+    for i, entry in ipairs(questedWeaponSkills) do
+        local upgrade, weaponSkill = unpack(entry)
+        local isBought             = (upgrades[upgrade] or 0) > 0
+        if isBought and (member:isCompanion() or not member:hasLearnedWeaponskill(weaponSkill)) then
+            member:addLearnedWeaponskill(weaponSkill)
+            given = bit.bor(given, bit.lshift(1, i - 1))
+        end
+    end
+
+    member:setCharVar(weaponSkillsVar, given)
+end
+
+-- What they learned by themselves stays
+---@param member CBaseEntity
+xi.roguelite.forgetWeaponSkills = function(member)
+    local given = member:getCharVar(weaponSkillsVar)
+    if given == 0 then
+        return
+    end
+
+    for i, entry in ipairs(questedWeaponSkills) do
+        if bit.band(given, bit.lshift(1, i - 1)) ~= 0 then
+            member:delLearnedWeaponskill(entry[2])
+        end
+    end
+
+    member:setCharVar(weaponSkillsVar, 0)
 end

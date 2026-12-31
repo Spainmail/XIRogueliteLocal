@@ -1221,6 +1221,7 @@ local function prepareMember(member, run)
         end
     end
 
+    xi.roguelite.teachWeaponSkills(member, run.upgrades)
     member:addMod(xi.mod.RECYCLE, 100) -- Ammunition never runs out
 
     for upgrade, rank in pairs(run.upgrades) do

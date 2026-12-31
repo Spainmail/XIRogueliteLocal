@@ -561,6 +561,32 @@ xi.roguelite.maats =
     [xi.job.DRG] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_drg' },
 }
 
+-- Each rank of the merit upgrade two_hour_recast takes off this many seconds, from an hour
+xi.roguelite.twoHourRecast    = 600
+xi.roguelite.twoHourAbilities =
+{
+    [xi.job.WAR] = xi.jobAbility.MIGHTY_STRIKES,
+    [xi.job.MNK] = xi.jobAbility.HUNDRED_FISTS,
+    [xi.job.WHM] = xi.jobAbility.BENEDICTION,
+    [xi.job.BLM] = xi.jobAbility.MANAFONT,
+    [xi.job.RDM] = xi.jobAbility.CHAINSPELL,
+    [xi.job.THF] = xi.jobAbility.PERFECT_DODGE,
+    [xi.job.PLD] = xi.jobAbility.INVINCIBLE,
+    [xi.job.DRK] = xi.jobAbility.BLOOD_WEAPON,
+    [xi.job.BST] = xi.jobAbility.FAMILIAR,
+    [xi.job.BRD] = xi.jobAbility.SOUL_VOICE,
+    [xi.job.RNG] = xi.jobAbility.EAGLE_EYE_SHOT,
+    [xi.job.SAM] = xi.jobAbility.MEIKYO_SHISUI,
+    [xi.job.NIN] = xi.jobAbility.MIJIN_GAKURE,
+    [xi.job.DRG] = xi.jobAbility.SPIRIT_SURGE,
+    [xi.job.SMN] = xi.jobAbility.ASTRAL_FLOW,
+    [xi.job.BLU] = xi.jobAbility.AZURE_LORE,
+    [xi.job.COR] = xi.jobAbility.WILD_CARD,
+    [xi.job.PUP] = xi.jobAbility.OVERDRIVE,
+    [xi.job.DNC] = xi.jobAbility.TRANCE,
+    [xi.job.SCH] = xi.jobAbility.TABULA_RASA,
+}
+
 -- What a purchased merit upgrade does to everyone in the party, for each rank.
 -- Ids are those in data/roguelite/rules.json. Upgrades that aren't here do nothing yet.
 xi.roguelite.upgradeMods =

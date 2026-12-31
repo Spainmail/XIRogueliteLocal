@@ -878,6 +878,12 @@ xi.roguelite.updateJobBonuses = function(member, run)
         member:addPetMod(mod, value)
     end
 
+    -- The game keeps the time of the ability itself, so only the one of the main job matters
+    local twoHour = xi.roguelite.twoHourAbilities[member:getMainJob()]
+    if twoHour then
+        bonuses.recasts[twoHour] = xi.roguelite.twoHourRecast * (run.upgrades.two_hour_recast or 0)
+    end
+
     run.jobBonuses[member:getID()] = { key = key, mods = mods, petMods = petMods, ranks = ranks }
     member:setRunBonuses(bonuses)
     member:updateHealth()

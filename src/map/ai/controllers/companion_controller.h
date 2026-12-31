@@ -63,6 +63,7 @@ private:
         uint8                 mainLevel{};
         uint8                 subLevel{};
         const CItemEquipment* PMain{};
+        const CItemEquipment* PSub{};
         const CItemEquipment* PRanged{};
         const CItemEquipment* PAmmo{};
 
@@ -105,6 +106,7 @@ private:
     bool  m_fightsAlone{ false }; // From the player's defeat until the player fights again or nothing attacks the party
 
     timer::time_point m_nextJobAction{};
+    timer::time_point m_nextAggroCheck{};
     timer::time_point m_lastRangedAttack{};
     timer::time_point m_lastReposition{};
     timer::time_point m_lastRecovery{};

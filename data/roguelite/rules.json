@@ -87,6 +87,12 @@
           "unit": " min",
           "start": 60,
           "prices": [100, 200, 300]
+        },
+        {
+          "id": "starting_gear",
+          "name": "Starting gear",
+          "text": "Rank 1: the first weapon and shield are +1. Rank 2: the weapon has an augment. Rank 3: the clothes have one each.",
+          "prices": [30, 80, 150]
         }
       ]
     },

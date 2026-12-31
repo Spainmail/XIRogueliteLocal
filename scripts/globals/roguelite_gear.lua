@@ -21,6 +21,12 @@ local kitItemsVar = '[Run]KitItems'
 -- In kitItemsVar, above the bits of the items: the kit was one for Dual Wield
 local kitDualBit = 0x10000
 
+-- Above those: a piece with an augment took the place of the same one that they owned
+local kitSwapBit = 0x20000
+
+-- What was bought of the merit upgrade for starting gear
+local kitRankVar = '[Run]KitRank'
+
 -- The found gear that a companion wears, one for each slot
 local foundVar = '[Run]Found%d'
 
@@ -150,20 +156,44 @@ xi.roguelite.startingWeapons =
     },
 }
 
+-- The merit upgrade for starting gear, by rank: better versions, an augment on weapons, and one on clothes too
+local kitRank = { PLUS_ONE = 1, WEAPON_AUGMENT = 2, CLOTHES_AUGMENT = 3 }
+
+-- There are none of the clothes, nor of the first weapons of dark knights and samurai
+local plusOne =
+{
+    [xi.item.BRONZE_AXE   ] = xi.item.BRONZE_AXE_P1,
+    [xi.item.CESTI        ] = xi.item.CESTI_P1,
+    [xi.item.BRONZE_KNIFE ] = xi.item.BRONZE_KNIFE_P1,
+    [xi.item.BRONZE_DAGGER] = xi.item.BRONZE_DAGGER_P1,
+    [xi.item.BRONZE_SWORD ] = xi.item.BRONZE_SWORD_P1,
+    [xi.item.MAPLE_WAND   ] = xi.item.MAPLE_WAND_P1,
+    [xi.item.ASH_STAFF    ] = xi.item.ASH_STAFF_P1,
+    [xi.item.SHORTBOW     ] = xi.item.SHORTBOW_P1,
+    [xi.item.HARPOON      ] = xi.item.HARPOON_P1,
+    [xi.item.KUNAI        ] = xi.item.KUNAI_P1,
+    [xi.item.CAT_BAGHNAKHS] = xi.item.CAT_BAGHNAKHS_P1,
+    [xi.item.SILVER_GUN   ] = xi.item.SILVER_GUN_P1,
+    [xi.item.LAUAN_SHIELD ] = xi.item.LAUAN_SHIELD_P1,
+}
+
 -- Always in the same order, because the bits of kitItemsVar depend on it.
 -- With Dual Wield the weapon comes twice, in place of a shield. A paladin lives by the shield and keeps it.
 ---@param race xi.race
 ---@param job xi.job
 ---@param hasDualWield boolean?
+---@param rank integer? Of the merit upgrade for starting gear
 ---@return table[]
-xi.roguelite.getKit = function(race, job, hasDualWield)
+xi.roguelite.getKit = function(race, job, hasDualWield, rank)
+    rank          = rank or 0
     local clothes = xi.player.startingRaceInfo[race].gear
+    local isSewn  = rank >= kitRank.CLOTHES_AUGMENT
     local kit     =
     {
-        { slot = xi.slot.BODY,  item = clothes.body },
-        { slot = xi.slot.HANDS, item = clothes.hand },
-        { slot = xi.slot.LEGS,  item = clothes.leg  },
-        { slot = xi.slot.FEET,  item = clothes.feet },
+        { slot = xi.slot.BODY,  item = clothes.body, isAugmented = isSewn },
+        { slot = xi.slot.HANDS, item = clothes.hand, isAugmented = isSewn },
+        { slot = xi.slot.LEGS,  item = clothes.leg,  isAugmented = isSewn },
+        { slot = xi.slot.FEET,  item = clothes.feet, isAugmented = isSewn },
     }
 
     local weapons = xi.roguelite.startingWeapons[job] or {}
@@ -171,12 +201,24 @@ xi.roguelite.getKit = function(race, job, hasDualWield)
     local isDual  = hasDualWield and job ~= xi.job.PLD and main and not main:isTwoHanded() and not main:isHandToHand()
     for _, piece in ipairs(weapons) do
         if not isDual or piece.slot ~= xi.slot.SUB then
-            table.insert(kit, piece)
+            table.insert(kit, { slot = piece.slot, item = piece.item, quantity = piece.quantity })
         end
     end
 
     if isDual then
         table.insert(kit, { slot = xi.slot.SUB, item = weapons[1].item })
+    end
+
+    for _, piece in ipairs(kit) do
+        local isShooter = piece.slot == xi.slot.RANGED and (job == xi.job.RNG or job == xi.job.COR)
+        local isWeapon  = piece.slot == xi.slot.MAIN or isShooter or (piece.slot == xi.slot.SUB and isDual)
+        if rank >= kitRank.PLUS_ONE then
+            piece.item = plusOne[piece.item] or piece.item
+        end
+
+        if isWeapon and rank >= kitRank.WEAPON_AUGMENT then
+            piece.isAugmented = true
+        end
     end
 
     return kit
@@ -261,6 +303,19 @@ xi.roguelite.takeFoundFromBag = function(player)
     player:setCharVar(bagVar, 0)
 end
 
+-- Only what a run gives has augments
+---@param member CBaseEntity
+---@param itemId integer
+---@param isAugmented boolean
+---@return CItem?
+local function findCopy(member, itemId, isAugmented)
+    for _, item in ipairs(member:findItems(itemId, xi.inv.INVENTORY)) do
+        if (item:getAugment(0)[1] > 0) == isAugmented then
+            return item
+        end
+    end
+end
+
 -- Takes back what was given. What they owned before stays.
 ---@param member CBaseEntity
 xi.roguelite.takeKit = function(member)
@@ -279,7 +334,7 @@ xi.roguelite.takeKit = function(member)
         return
     end
 
-    local kit = xi.roguelite.getKit(member:getRace(), member:getCharVar(kitJobVar), bit.band(items, kitDualBit) ~= 0)
+    local kit = xi.roguelite.getKit(member:getRace(), member:getCharVar(kitJobVar), bit.band(items, kitDualBit) ~= 0, member:getCharVar(kitRankVar))
     for _, piece in ipairs(kit) do
         if member:getEquipID(piece.slot) == piece.item then
             member:unequipItem(piece.slot)
@@ -287,22 +342,35 @@ xi.roguelite.takeKit = function(member)
     end
 
     for i, piece in ipairs(kit) do
-        if bit.band(items, bit.lshift(1, i - 1)) ~= 0 then
+        local wasGiven = bit.band(items, bit.lshift(1, i - 1)) ~= 0
+        if wasGiven and piece.isAugmented then
+            local copy = findCopy(member, piece.item, true)
+            if copy then
+                member:delItemAt(piece.item, 1, xi.inv.INVENTORY, copy:getSlotID())
+            end
+        elseif wasGiven then
             local quantity = math.min(member:getItemCount(piece.item), piece.quantity or 1)
             if quantity > 0 then
                 member:delItem(piece.item, quantity)
             end
         end
+
+        if bit.band(items, bit.lshift(kitSwapBit, i - 1)) ~= 0 then
+            member:addItem({ id = piece.item, silent = true })
+        end
     end
 
     member:setCharVar(kitItemsVar, 0)
     member:setCharVar(kitJobVar, 0)
+    member:setCharVar(kitRankVar, 0)
 end
 
--- Everything else comes off. An item they already own is worn, and not given again.
+-- Everything else comes off. An item they already own is worn, and not given again. One with an augment takes its place
+-- until the end of the run.
 ---@param member CBaseEntity
+---@param rank integer? Of the merit upgrade for starting gear
 ---@return boolean complete
-xi.roguelite.giveKit = function(member)
+xi.roguelite.giveKit = function(member, rank)
     xi.roguelite.takeKit(member)
 
     for slot = xi.slot.MAIN, xi.slot.BACK do
@@ -313,11 +381,23 @@ xi.roguelite.giveKit = function(member)
     local items        = hasDualWield and kitDualBit or 0
     local complete     = true
     local copies       = {} -- Two of the same weapon
-    for i, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield)) do
+    for i, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield, rank)) do
         copies[piece.item] = (copies[piece.item] or 0) + 1
+
+        local exdata = nil
+        local own    = piece.isAugmented and findCopy(member, piece.item, false)
+        if piece.isAugmented then
+            exdata = xi.roguelite.packAugments({ xi.roguelite.rollStartingAugment(member, piece.slot) })
+        end
+
+        if own then
+            member:delItemAt(piece.item, 1, xi.inv.INVENTORY, own:getSlotID())
+            items = bit.bor(items, bit.lshift(kitSwapBit, i - 1))
+        end
+
         if
             #member:findItems(piece.item, xi.inv.INVENTORY) < copies[piece.item] and
-            member:addItem({ id = piece.item, quantity = piece.quantity or 1, silent = true })
+            member:addItem({ id = piece.item, quantity = piece.quantity or 1, silent = true, exdata = exdata })
         then
             items = bit.bor(items, bit.lshift(1, i - 1))
         end
@@ -328,6 +408,7 @@ xi.roguelite.giveKit = function(member)
 
     member:setCharVar(kitJobVar, member:getMainJob())
     member:setCharVar(kitItemsVar, items)
+    member:setCharVar(kitRankVar, rank or 0)
 
     return complete
 end
@@ -559,7 +640,7 @@ end
 ---@param slot xi.slot
 xi.roguelite.wearKitPiece = function(member, slot)
     local hasDualWield = bit.band(member:getCharVar(kitItemsVar), kitDualBit) ~= 0
-    for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield)) do
+    for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield, member:getCharVar(kitRankVar))) do
         if
             piece.slot == slot and
             member:getEquipID(slot) == 0 and

@@ -597,6 +597,18 @@ xi.roguelite.rollAugments = function(member, slot, setLevel)
     return roll(member, slot, nil, rolls.tier, rolls.amount, rolls.special, lists)
 end
 
+-- The one augment of starting gear, which is always a plain stat that their job has a use for
+---@param member CBaseEntity
+---@param slot xi.slot
+---@return { name: string, value: integer }
+xi.roguelite.rollStartingAugment = function(member, slot)
+    local names = xi.roguelite.getArmorAugments(member:getMainJob()).basic
+    local name  = names[math.randomInt(1, #names)]
+    local range = xi.roguelite.getAugmentRange(name, member, slot, 1)
+
+    return { name = name, value = math.randomInt(range[1], range[2]) }
+end
+
 -- As the game stores them
 ---@param augments { name: string, value: integer }[]
 ---@return table exdata

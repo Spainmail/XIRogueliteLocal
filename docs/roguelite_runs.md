@@ -215,8 +215,15 @@ Endless Chain, Mana Echo, Close Ranks, Bloodlust, Volley and Free Casting.
 ## Purchased upgrades
 
 They are read when the run starts. These work: party size, max HP, max MP, the seven attributes,
-critical hit rate, enemy critical hit rate, spell interruption rate, EXP, chest options, and the reraise and
-early chest for the next run.
+critical hit rate, enemy critical hit rate, spell interruption rate, EXP, gil, chest options, two-hour recast, starting
+gear, the quested weapon skills, and the reraise and early chest for the next run.
+
+- **Two-hour recast** takes 10 minutes off for each rank, from 60 down to 30.
+- **Starting gear** has three ranks. The first gives the first weapon and shield as +1 (there is none for dark knights and
+  samurai), the second an augment on the weapon, and the third one on each piece of clothing. Each augment is a plain
+  stat that the job of the wearer has a use for. A piece that somebody owned before comes back after the run.
+- **Quested weapon skills** are known to everyone during a run. The game still asks for their skill and job.
+
 The others do nothing yet. Next-run upgrades that do nothing yet are kept.
 
 ## Job purchases

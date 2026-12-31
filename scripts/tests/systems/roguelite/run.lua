@@ -1862,6 +1862,67 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('has shorter two-hour abilities when they are bought', function()
+        player:changeJob(xi.job.WAR)
+        assert(xi.roguelite.start(player, companions))
+        getRun().upgrades = { two_hour_recast = 3 }
+        wait(12)
+
+        player.actions:useAbility(player, xi.jobAbility.MIGHTY_STRIKES)
+        wait(2)
+        assert(player:hasStatusEffect(xi.effect.MIGHTY_STRIKES), 'not used')
+        xi.test.world:skipTime(29 * 60)
+        assert(player:hasRecast(xi.recast.ABILITY, 0), 'ready too early')
+        xi.test.world:skipTime(2 * 60)
+        assert(not player:hasRecast(xi.recast.ABILITY, 0), 'not ready after half an hour')
+    end)
+
+    it('teaches the quested weapon skills that are bought, and takes them back', function()
+        assert(xi.roguelite.start(player, companions))
+        getRun().upgrades = { decimation = 1 }
+        wait(12)
+
+        local party = player:getPartyWithTrusts()
+        for _, member in ipairs(party) do
+            assert(member:hasLearnedWeaponskill(xi.wsUnlock.DECIMATION), string.format('%s has not learned it', member:getName()))
+            assert(not member:hasLearnedWeaponskill(xi.wsUnlock.SAVAGE_BLADE), string.format('%s knows another', member:getName()))
+        end
+
+        xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
+        for _, member in ipairs(party) do
+            assert(not member:hasLearnedWeaponskill(xi.wsUnlock.DECIMATION), string.format('%s still knows it', member:getName()))
+        end
+    end)
+
+    it('gives better starting gear for each rank that is bought', function()
+        for rank, augmented in ipairs({ 0, 1, 5 }) do
+            for job in pairs(xi.roguelite.startingWeapons) do
+                player:changeJob(job)
+                player:setLevel(1)
+                xi.roguelite.takeKit(player)
+
+                local clothes = xi.player.startingRaceInfo[player:getRace()].gear.body
+                local owned   = player:getItemCount(clothes)
+                assert(xi.roguelite.giveKit(player, rank), string.format('job %d lacks something of rank %d', job, rank))
+
+                local count = 0
+                for _, slot in ipairs({ xi.slot.MAIN, xi.slot.BODY, xi.slot.HANDS, xi.slot.LEGS, xi.slot.FEET }) do
+                    count = count + (player:getEquippedItem(slot):getAugment(0)[1] > 0 and 1 or 0)
+                end
+
+                assert(count == augmented, string.format('%d augments for job %d of rank %d', count, job, rank))
+                xi.roguelite.takeKit(player)
+                assert(player:getItemCount(clothes) == owned, 'the clothes from before are gone')
+                for _, item in ipairs(player:findItems(clothes)) do
+                    assert(item:getAugment(0)[1] == 0, 'kept an augment')
+                end
+            end
+        end
+
+        assert(xi.roguelite.getKit(player:getRace(), xi.job.WAR, false, 1)[5].item == xi.item.BRONZE_AXE_P1, 'an ordinary axe')
+    end)
+
     it('reads what the launcher sold', function()
         assert(xi.roguelite.companionLimit(player) == 2, 'more than two companions without an upgrade')
         xi.test.world:saveLauncherParty(player:getID(), {}, 1)

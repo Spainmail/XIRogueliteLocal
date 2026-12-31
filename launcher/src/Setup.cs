@@ -230,6 +230,7 @@ namespace Roguelite
                     Server.CheckAlive();
                     Ashita.SayGame(to);
                     Ashita.SayNotes(to);
+                    Server.SayLags(to);
                     to.Cancel.WaitHandle.WaitOne(1000);
                     if (to.Cancel.IsCancellationRequested) return;
                 }

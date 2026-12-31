@@ -150,6 +150,8 @@ namespace Roguelite
                 if (e.Data == null) return;
                 lock (log) { try { log.WriteLine(e.Data); } catch (ObjectDisposedException) { } }
                 if (e.Data.Contains("server is ready to work")) lock (running) ready.Add(name);
+                var lag = LagLine(e.Data);
+                if (lag != null) lock (lags) lags.Enqueue(lag);
             };
             process.OutputDataReceived += read;
             process.ErrorDataReceived += read;
@@ -159,6 +161,31 @@ namespace Roguelite
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
             lock (running) { running[name] = process; logs[name] = log; }
+        }
+
+        // What the server writes when it answers late, see LAG_REPORT in settings/default/logging.lua
+        const int MostLags = 400;
+        readonly Queue<string> lags = new Queue<string>();
+        int lagsSaid;
+
+        /// <summary>"Lag at [10:02:31]: the server was busy for 480 ms", or null if the line is about something else.</summary>
+        internal static string LagLine(string line)
+        {
+            if (!line.Contains("Lag: ")) return null;
+            var parts = Regex.Match(Regex.Replace(line, @"\x1b\[[0-9;]*m", ""), @"^\[(?:\S+ )?(\d\d:\d\d:\d\d)[^\]]*\].*?\bLag: (.+)$");
+            return parts.Success ? $"Lag at [{parts.Groups[1].Value}]: {parts.Groups[2].Value.Trim()}" : null;
+        }
+
+        /// <summary>Called while the game runs, so the log shows them beside the player's notes.</summary>
+        public void SayLags(Reporter to)
+        {
+            string[] fresh;
+            lock (lags) { fresh = lags.ToArray(); lags.Clear(); }
+            foreach (var line in fresh)
+            {
+                if (lagsSaid > MostLags) return;
+                to.Say(lagsSaid++ < MostLags ? line : "More of these are only in logs\\xi_map.log.");
+            }
         }
 
         void WaitFor(Reporter to, int seconds, params string[] names)
@@ -185,6 +212,7 @@ namespace Roguelite
 
         public void Stop()
         {
+            lagsSaid = 0;
             List<KeyValuePair<string, Process>> all;
             lock (running) all = Programs.Reverse().Where(running.ContainsKey).Select(n => new KeyValuePair<string, Process>(n, running[n])).ToList();   // the map first: it saves the characters
             foreach (var one in all) Run.StopGently(one.Value, one.Key == "xi_map" ? 20000 : 5000);

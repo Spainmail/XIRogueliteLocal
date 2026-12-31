@@ -1323,8 +1323,9 @@ xi.roguelite.updateAmmunition = function(member)
         return
     end
 
-    local isWorse = xi.roguelite.getAmmunitionWorth(worn) < xi.roguelite.getAmmunitionWorth(plain)
-    if mayWear and (not lists or not utils.contains(worn, lists.special) or isWorse) then
+    local isWorse   = xi.roguelite.getAmmunitionWorth(worn) < xi.roguelite.getAmmunitionWorth(plain)
+    local isSpecial = lists and utils.contains(worn, lists.special)
+    if mayWear and (not isSpecial or isWorse) then
         xi.roguelite.takeFound(member, xi.slot.AMMO)
         member:equipItem(plain, xi.inv.INVENTORY, xi.slot.AMMO)
     end

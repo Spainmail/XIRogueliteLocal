@@ -48,13 +48,13 @@ commandObj.onTrigger = function(player, action, first, second, third)
             player:printToPlayer('Your run is not over. End it with !run end')
         end
     elseif action == 'ui' then
-        xi.roguelite.connectWindow(player, first == 1)
+        xi.roguelite.connectWindow(player, first)
     elseif action == 'wear' then
-        if not xi.roguelite.wearFromWindow(player, first or 0, second or 0, third) then
+        if not xi.roguelite.wearFromWindow(player, first, second, third) then
             player:printToPlayer('That can\'t be put on now. Nobody can change during a fight.')
         end
     elseif action == 'feed' then
-        if not xi.roguelite.feed(player, first or 0, second or 0) then
+        if not xi.roguelite.feed(player, first, second) then
             player:printToPlayer('That food can\'t be given now.')
         end
     elseif action == 'shop' then

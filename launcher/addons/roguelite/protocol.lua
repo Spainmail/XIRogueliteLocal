@@ -7,6 +7,7 @@ local protocol = {
     packet_id   = 0x1F0, -- From the server. The game itself has no such packet.
     chat_id     = 0x0B5, -- To the server: a line of chat, for the commands
     equip_id    = 0x050, -- To the server: puts on or takes off one piece
+    action_id   = 0x01A, -- To the server: uses an ability, among other things
     version     = 1,
     header_size = 8,
 };
@@ -36,6 +37,26 @@ end
 --]]
 function protocol.pack_equip(index, slot)
     return { protocol.equip_id, 4, 0, 0, index, slot, 0, 0 };
+end
+
+local function add_number(bytes, number, size)
+    for _ = 1, size do
+        bytes[#bytes + 1] = number % 256;
+        number = math.floor(number / 256);
+    end
+end
+
+--[[
+* Returns the bytes of the packet that the game sends for an ability. id and index are those of the target.
+--]]
+function protocol.pack_ability(id, index, ability)
+    local bytes = { protocol.action_id, 14, 0, 0 };
+    add_number(bytes, id, 4);
+    add_number(bytes, index, 2);
+    add_number(bytes, 9, 2); -- An ability, and not a spell or an attack
+    add_number(bytes, ability, 4);
+    add_number(bytes, 0, 12);
+    return bytes;
 end
 
 --[[
@@ -79,7 +100,7 @@ end
 * Turns the text into a table for the window. Lines that a newer server may add are left out.
 --]]
 function protocol.parse(text)
-    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {}, upgrades = {} };
+    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {}, upgrades = {}, foods = {}, meals = {} };
     local member; -- Of the party, for the lines after theirs
 
     local add = {
@@ -100,16 +121,19 @@ function protocol.parse(text)
         list = function (f)
             table.insert(state.shop.lists, { name = f[2], button = f[3], is_sale = f[4] == 1, info = f[5], goods = {} });
         end,
+        -- And what is in each list, in messages of their own
+        goods = function (f)
+            state.goods = { number = f[2], list = f[3] };
+        end,
         good = function (f)
-            local goods = state.shop.lists[#state.shop.lists].goods;
-            table.insert(goods, { item = f[2], name = f[3], slot = f[4], price = f[5], text = tostring(f[6]), note = tostring(f[7]), level = f[8] });
+            table.insert(state.goods, { item = f[2], name = f[3], slot = f[4], price = f[5], text = tostring(f[6]), note = tostring(f[7]), level = f[8] });
         end,
         -- For testing, a message of its own: the mini-bosses, and the name of the one that comes next
         bosses = function (f)
             state.bosses = { chosen = tostring(f[2]) };
         end,
         boss = function (f)
-            table.insert(state.bosses, { number = f[2], name = tostring(f[3]), job = tostring(f[4]) });
+            table.insert(state.bosses, { number = f[2], name = tostring(f[3]), job = tostring(f[4]), fight = tostring(f[5] or '') });
         end,
         show = function (f)
             state.show = f[2];
@@ -176,11 +200,11 @@ function protocol.parse(text)
         end,
         bag = function (f)
             -- What the player can put on now, by the place in the bag. found is as in worn.
-            table.insert(state.player.bag, { index = f[2], item = f[3], name = f[4], found = f[5], level = f[6] });
+            table.insert(state.player.bag, { index = f[2], item = f[3], name = '', found = f[4], level = f[5] });
         end,
         worn = function (f)
             -- found is the number of the piece in armor, or 0 for their own
-            member.worn[f[2]] = { item = f[3], name = f[4], found = f[5], index = f[6], level = f[7] };
+            member.worn[f[2]] = { item = f[3], name = '', found = f[4], index = f[5], level = f[6] };
         end,
         upgrade = function (f)
             -- The job point upgrades that work right now, by the name of the companion or the player
@@ -192,6 +216,13 @@ function protocol.parse(text)
         end,
         bought = function (f)
             table.insert(state.bought, { name = tostring(f[2]), icon = f[3] });
+        end,
+        food = function (f)
+            table.insert(state.foods, { item = f[2], count = f[3] });
+        end,
+        -- By the id of the companion: the food they ate, and the one after it. 0 is none.
+        meal = function (f)
+            state.meals[f[2]] = { eaten = f[3], waiting = f[4] };
         end,
         trait = function (f)
             table.insert(state.traits, { name = f[2], text = tostring(f[3] or '') });
@@ -205,6 +236,66 @@ function protocol.parse(text)
         end
     end
     return state;
+end
+
+--[[
+* Returns a function that takes each text, and returns what is new for the window, as parse does. The state comes in
+* parts, and a list of them with their versions at the end. It returns nil until then, and a table with missing if parts
+* of the list were lost on the way.
+--]]
+function protocol.new_state()
+    local parts, shop, waiting = {}, nil, nil;
+
+    -- An open shop stays as it is until all of its lists are there again
+    local function read_shop(news)
+        if (news.shop ~= nil) then
+            waiting = news.shop.name ~= nil and news.shop or nil;
+            if (waiting == nil or shop == nil or shop.name ~= waiting.name) then
+                shop = waiting;
+                return news;
+            end
+            return nil;
+        end
+
+        if (waiting == nil or news.goods.number ~= waiting.number) then
+            return nil;
+        end
+        waiting.lists[news.goods.list].goods    = news.goods;
+        waiting.filled                          = (waiting.filled or 0) + 1;
+        if (waiting ~= shop and waiting.filled < #waiting.lists) then
+            return nil;
+        end
+        shop = waiting;
+        return { shop = shop };
+    end
+
+    return function (text)
+        local name, revision, content = text:match('^part\t([^\t]*)\t(%d+)\n(.*)$');
+        if (name ~= nil) then
+            parts[name] = { revision = revision, content = content };
+            return nil;
+        end
+
+        if (text:sub(1, 6) ~= 'state\t') then
+            local news = protocol.parse(text);
+            if (news.shop ~= nil or news.goods ~= nil) then
+                return read_shop(news);
+            end
+            return news;
+        end
+
+        local contents, listed = {}, {};
+        for wanted, number in text:sub(7):gmatch('([^\t]+)\t(%d+)') do
+            local part = parts[wanted];
+            if (part == nil or part.revision ~= number) then
+                return { missing = true };
+            end
+            listed[wanted] = part;
+            table.insert(contents, part.content);
+        end
+        parts = listed;
+        return protocol.parse(table.concat(contents, '\n'));
+    end
 end
 
 --[[

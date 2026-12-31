@@ -15,6 +15,10 @@ namespace Roguelite
         const int FirstTrait = 1536, FirstFree = 139, Known = FirstTrait + 4;       // Defense Bonus
         public static readonly string[] All = { Names, Data };
 
+        // The game keeps the shots of Quick Draw waiting until level 40, because it counts their charges by the level.
+        // With a timer of their own that never runs they can always be chosen, and the server still checks the charges.
+        const int FirstShot = 512 + 125, Shots = 8, TimerAt = 8, QuickDraw = 195, NoTimer = 200;
+
         static readonly string[] Numerals = { "", "", " II", " III+" };       // The last one stands for every higher rank too
 
         class Rank { public int Trait, Number, Id; }
@@ -30,7 +34,9 @@ namespace Roguelite
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is FormatException) { to.Say("The ranks of traits could not be read. " + e.Message); return; }
             Try(ffxi, backup, Names, file => SetNames(file, ranks), ranks.Length, to);
-            Try(ffxi, backup, Data, file => SetData(file, ranks), ranks.Length, to);
+            var shots = 0;
+            Try(ffxi, backup, Data, file => SetData(file, ranks, out shots), ranks.Length, to);
+            to.Say($"  {Data}: {shots} of {Shots} Quick Draw shots can be used early.");
         }
 
         static void Try(string ffxi, string backup, string rel, Func<byte[], byte[]> change, int count, Reporter to)
@@ -101,8 +107,9 @@ namespace Roguelite
         }
 
         /// <summary>The icon and kind of each ability and trait: 48 bytes in the block of kind 0x53, at the place of its number.</summary>
-        static byte[] SetData(byte[] file, Rank[] ranks)
+        static byte[] SetData(byte[] file, Rank[] ranks, out int shots)
         {
+            shots = 0;
             const int Record = 0x30;
             for (var at = 0; at + 16 <= file.Length;)
             {
@@ -119,6 +126,14 @@ namespace Roguelite
                         var data = Data(FirstTrait + one.Trait);
                         BitConverter.GetBytes((short)(FirstTrait + one.Id)).CopyTo(data, 0);
                         Turn(data, false).CopyTo(file, first + (FirstTrait + one.Id) * Record);
+                    }
+                    for (var number = FirstShot; number < FirstShot + Shots; number++)
+                    {
+                        var data = Data(number);
+                        if (BitConverter.ToInt16(data, 0) != number || BitConverter.ToInt16(data, TimerAt) != QuickDraw) continue;
+                        BitConverter.GetBytes((short)NoTimer).CopyTo(data, TimerAt);
+                        Turn(data, false).CopyTo(file, first + number * Record);
+                        shots++;
                     }
                     return file;
                 }

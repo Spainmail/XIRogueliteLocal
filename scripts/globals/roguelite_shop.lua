@@ -402,11 +402,12 @@ end
 -- Healing items and food
 -----------------------------------
 
+xi.roguelite.foods = { xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item.APPLE_PIE }
+
 -- What the player had of their own before, plus one. The rest is taken back.
 local ownItemVar = '[Run]Own%d'
-local foods      = { xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item.APPLE_PIE }
 local foodTime   = 1800 -- Seconds, as in the scripts of these items
-local supplies   = { xi.item.POTION, xi.item.ETHER, unpack(foods) }
+local supplies   = { xi.item.POTION, xi.item.ETHER, unpack(xi.roguelite.foods) }
 
 local function giveSupply(player, itemId)
     if player:getFreeSlotsCount() == 0 then
@@ -444,7 +445,7 @@ end
 
 ---@param player CBaseEntity
 xi.roguelite.dropFood = function(player)
-    local itemId = foods[math.randomInt(1, #foods)]
+    local itemId = xi.roguelite.foods[math.randomInt(1, #xi.roguelite.foods)]
     if giveSupply(player, itemId) then
         player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, itemId)
     end
@@ -459,7 +460,7 @@ xi.roguelite.feed = function(player, memberId, itemId)
     local run = xi.roguelite.runs[player:getID()]
     if
         not run or
-        not utils.contains(itemId, foods) or
+        not utils.contains(itemId, xi.roguelite.foods) or
         player:getItemCount(itemId) == 0
     then
         return false
@@ -482,6 +483,8 @@ xi.roguelite.feed = function(player, memberId, itemId)
             if run.meals[memberId] then
                 player:printToPlayer(string.format('%s will eat %s once the food before wears off.', member:getName(), xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
             end
+
+            xi.roguelite.refreshWindow(player, run)
 
             return true
         end
@@ -672,7 +675,14 @@ end
 local function describeWearers(player, run, entry)
     local wearers = {}
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
-        if member:isCompanion() and xi.roguelite.getWornSlot(member, run, entry) then
+        local isWorn
+        if member:isCompanion() then
+            isWorn = xi.roguelite.getWornSlot(member, run, entry) ~= nil
+        else
+            isWorn = xi.roguelite.isWornByPlayer(member, run, entry)
+        end
+
+        if isWorn then
             table.insert(wearers, member:getName())
         end
     end

@@ -35,6 +35,7 @@
 #include "utils/zoneutils.h"
 
 #include "ipc_client.h"
+#include "lag_report.h"
 #include "latent_effect_container.h"
 #include "map_session.h"
 #include "map_statistics.h"
@@ -144,6 +145,8 @@ void MapNetworking::handle_incoming_packet(ByteSpan buffer, const IPP& ipp)
 
     if (decryptCount != -1)
     {
+        lagreport::received(*PSession);
+
         // DecryptCount of 0 means the main key decrypted the packet
         if (decryptCount == 0 && PSession->PChar)
         {
@@ -788,6 +791,7 @@ auto MapNetworking::send_parse(uint8* buff, size_t* buffsize, MapSession* PSessi
     }
 
     auto remainingPackets = PChar->getPacketCount();
+    lagreport::sent(*PSession, packets, *buffsize, remainingPackets);
     mapStatistics_.increment(MapStatistics::Key::TotalPacketsDelayedPerTick, static_cast<uint32>(remainingPackets));
 
     if (settings::get<bool>("logging.DEBUG_PACKET_BACKLOG"))

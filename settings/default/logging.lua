@@ -68,5 +68,9 @@ xi.settings.logging =
     SQL_SLOW_QUERY_WARNING_TIME = 100,  -- uint (milliseconds).
     SQL_SLOW_QUERY_ERROR_TIME   = 250,  -- uint (milliseconds).
 
+    -- Logs what makes the server answer late: when the main thread was busy for long, when the client was silent, and when
+    -- messages had to wait because they did not fit into one datagram. Also the worst values of each minute.
+    LAG_REPORT = true,
+
     PACKET_CAPTURE_DIR = './log/packets', -- Output folder for the packetcap module (modules/tools/packetcap)
 }

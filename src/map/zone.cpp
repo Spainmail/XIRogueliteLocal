@@ -61,6 +61,7 @@ constexpr uint16 kManualWeatherFade = 6;
 #include "battlefield.h"
 #include "enums/loot_recast.h"
 #include "ipc_client.h"
+#include "lag_report.h"
 #include "latent_effect_container.h"
 #include "map_engine.h"
 #include "monstrosity.h"
@@ -1105,6 +1106,7 @@ void CZone::createZoneTimers()
             }
 
             co_await this->ZoneServer(now);
+            lagreport::zoneTicked(getName(), timer::now() - now);
         });
 
     zoneTimerTriggerAreasToken_ = scheduler_.intervalOnMainThread(

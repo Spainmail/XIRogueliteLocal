@@ -76,6 +76,9 @@ struct MapSession
     timer::time_point            loginTime          = {};    // when the first C2S 0x00A for this key was taken
     timer::time_point            gameOkTime         = {};    // when C2S 0x00C arrived for this zone
     timer::time_point            addressChanged     = {};    // last time a 0x00A moved this session
+    timer::time_point            lastReceived       = {};    // for lagreport, like the next two
+    timer::time_point            queueSince         = {};    // since when messages wait that did not fit into a datagram
+    std::size_t                  queueStart         = 0;     // how many
 
     // Store old blowfish data, when a player recieves 0x00B their key should increment
     // If it doesn't, and we can still successfully decrypt here, that means we need to resend 0x00B.

@@ -36,6 +36,7 @@
 #include "grades.h"
 #include "ipc_client.h"
 #include "job_points.h"
+#include "lag_report.h"
 #include "map_networking.h"
 #include "map_statistics.h"
 #include "mob_spell_list.h"
@@ -254,6 +255,7 @@ auto MapEngine::init() -> Task<void>
         pumpIPCToken_                   = scheduler_.intervalOnMainThread(kIPCPumpInterval, message::handle_incoming);
         flushStatisticsToken_           = scheduler_.intervalOnMainThread(kTimeServerTickInterval, std::bind(&MapNetworking::flushStatistics, networking_.get()));
 
+        lagReportToken_    = scheduler_.intervalOnMainThread(lagreport::kHeartbeat, lagreport::heartbeat);
         persistSweepToken_ = scheduler_.intervalOnMainThread(
             kPersistSweepInterval,
             [this]() -> Task<void>

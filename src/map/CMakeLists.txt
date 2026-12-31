@@ -61,6 +61,8 @@ set(MAP_CORE_SOURCES
     ${CMAKE_CURRENT_SOURCE_DIR}/items.h
     ${CMAKE_CURRENT_SOURCE_DIR}/job_points.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/job_points.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/lag_report.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/lag_report.h
     ${CMAKE_CURRENT_SOURCE_DIR}/latent_effect_container.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/latent_effect_container.h
     ${CMAKE_CURRENT_SOURCE_DIR}/latent_effect.cpp

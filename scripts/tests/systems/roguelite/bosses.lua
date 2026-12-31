@@ -305,6 +305,52 @@ describe('Roguelite mini-boss', function()
         end), 'never heals')
     end)
 
+    describe('Maat', function()
+        local petJobs = { xi.job.BST, xi.job.SMN, xi.job.PUP }
+
+        for name, job in pairs(xi.job) do
+            if xi.roguelite.maats[job] then
+                it(string.format('has the job of the player, and stops the fight (%s)', name), function()
+                    player:changeJob(job)
+                    local bosses = meet('Maat')
+                    local maat   = bosses[1]
+                    for _, mob in ipairs(bosses) do
+                        if mob:getPacketName() == 'Maat' then
+                            maat = mob
+                        end
+                    end
+
+                    assert(maat:getPacketName() == 'Maat' and maat:getModelId() == 762, string.format('%s with model %d', maat:getPacketName(), maat:getModelId()))
+                    assert(maat:getMainJob() == job, string.format('has job %d', maat:getMainJob()))
+                    assert((#bosses == 2) == utils.contains(job, petJobs), string.format('%d enemies', #bosses))
+
+                    fight(maat, 5)
+                    maat:setHP(math.floor(maat:getMaxHP() * 0.15))
+                    wait(3)
+                    assert(getRun().objectives[1].done, 'does not stop')
+                    assert(#getBosses() == 0, 'someone is left')
+                end)
+            end
+        end
+
+        for _, case in ipairs({ { 'corsair', xi.job.COR }, { 'dragoon', xi.job.DRG } }) do
+            local name, job = unpack(case)
+            it(string.format('uses moves of his job (%s)', name), function()
+                player:changeJob(job)
+                local maat = meet('Maat')[1]
+                local used = false
+                maat:addListener('WEAPONSKILL_STATE_EXIT', 'TEST_MOVES', function(_, skillId, wasExecuted)
+                    used = used or wasExecuted and utils.contains(skillId, xi.roguelite.maats[job].moves)
+                end)
+
+                assert(fight(maat, 90, function()
+                    maat:setTP(3000)
+                    return used
+                end), 'never')
+            end)
+        end
+    end)
+
     it('has a Shadow Lord who ignores magic or weapons below half of his HP, but never for long', function()
         local lord = meet('Shadow Lord', nil, lastRoom)[1]
         assert(not fight(lord, 10, function()
@@ -336,6 +382,13 @@ describe('Roguelite mini-boss', function()
         meet('Shadow Lord', nil, lastRoom)[1]:setHP(0)
         wait(3)
         local lord = assert(getBosses()[1], 'did not come back')
+
+        local lords = 0
+        for _, mob in pairs(player:getZone():getMobs()) do
+            lords = lords + (mob:isSpawned() and mob:getLocalVar('RogueliteRun') == player:getID() and 1 or 0)
+        end
+
+        assert(lords == 1, 'the fallen one is still there')
         assert(getRun().state == 2, 'completed too early')
         assert(lord:isEngaged(), 'waits')
 

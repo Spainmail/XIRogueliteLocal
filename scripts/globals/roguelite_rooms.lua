@@ -541,9 +541,9 @@ xi.roguelite.areas =
     },
 }
 
--- Maat takes the job of the player. For those he has no version of, he takes any of these.
+-- Maat takes the job of the player. For a job without a template he fights like the master of the job.
 -- He uses the ability once. White mages, ninjas and dragoons have none, as theirs would start the fight over or end it, or
--- needs a wyvern.
+-- needs a wyvern. moves are of the job, and take the place of some of his punches.
 xi.roguelite.maats =
 {
     [xi.job.WAR] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_war', ability = xi.mobSkill.MIGHTY_STRIKES_MAAT },
@@ -558,7 +558,14 @@ xi.roguelite.maats =
     [xi.job.RNG] = { zone = xi.zone.HORLAIS_PEAK,       template = 'Maat_rng', ability = xi.mobSkill.EES_MAAT },
     [xi.job.SAM] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_sam', ability = xi.mobSkill.MEIKYO_SHISUI_MAAT },
     [xi.job.NIN] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_nin' },
-    [xi.job.DRG] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_drg' },
+    [xi.job.DRG] = { zone = xi.zone.CHAMBER_OF_ORACLES, template = 'Maat_drg', moves = { xi.mobSkill.JUMP_1 } },
+    [xi.job.BST] = { damage = 140 },
+    [xi.job.SMN] = { damage = 115 },
+    [xi.job.BLU] = { damage = 115 },
+    [xi.job.COR] = { damage = 160, moves = { xi.mobSkill.FIRE_SHOT, xi.mobSkill.ICE_SHOT, xi.mobSkill.THUNDER_SHOT } },
+    [xi.job.PUP] = { damage = 150 },
+    [xi.job.DNC] = { damage = 150 },
+    [xi.job.SCH] = { damage = 85 },
 }
 
 -- What a purchased merit upgrade does to everyone in the party, for each rank.

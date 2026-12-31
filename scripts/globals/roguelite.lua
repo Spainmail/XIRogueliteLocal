@@ -663,7 +663,7 @@ local spawnRoom =
 
             if mob then
                 -- They wait in the middle of the arena, and look at the entrance
-                local isAlone = #enemies == 1 or boss.master and not kind.isPet
+                local isAlone = #enemies == 1 or boss.givesUp and not kind.isPet
                 local pos     = isAlone and { x = x, y = y, z = z } or mob:getPos()
                 mob:setSpawn(pos.x, pos.y, pos.z, rotation)
                 mob:setPos(pos.x, pos.y, pos.z, rotation)

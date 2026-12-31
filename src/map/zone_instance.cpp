@@ -303,6 +303,16 @@ void CZoneInstance::SpawnMOBs(CCharEntity* PChar)
     }
 }
 
+void CZoneInstance::CheckAggro(CCharEntity* PChar)
+{
+    TracyZoneScoped;
+
+    if (PChar->PInstance)
+    {
+        PChar->PInstance->CheckAggro(PChar);
+    }
+}
+
 void CZoneInstance::SpawnPETs(CCharEntity* PChar)
 {
     TracyZoneScoped;

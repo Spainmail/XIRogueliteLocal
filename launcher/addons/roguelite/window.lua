@@ -32,6 +32,7 @@ local window = {
     list        = 1,        -- Which of the lists of the shop is open
     page        = 1,        -- Of that list
     good        = nil,      -- The one that was clicked, by its place in the list
+    clock       = nil,      -- The time in this zone: limit, started and stopped
     waiting     = 0,        -- Until when the buttons are off, after one of them was used
 };
 
@@ -903,11 +904,31 @@ local function render_leaving(state, width, send, now)
     render_confirmation(state, is_last, send, now);
 end
 
+-- The time left for the speed bonus, or how long the party took. Being slow costs nothing, so then nothing is shown.
+local function render_clock(width, now)
+    local clock = window.clock;
+    if (clock == nil) then
+        return;
+    end
+
+    local time      = clock.stopped or now - clock.started;
+    local is_fast   = time <= clock.limit;
+    if (clock.stopped == nil and not is_fast) then
+        return;
+    end
+
+    local seconds   = clock.stopped or math.ceil(clock.limit - time);
+    local label     = clock.stopped ~= nil and 'Time' or 'Speed bonus';
+    local color     = clock.stopped ~= nil and is_fast and colors.good or colors.text;
+    right_text(color, ('%s: %d:%02d'):format(label, math.floor(seconds / 60), seconds % 60), width);
+end
+
 local function render_run(state, width, items, send, now)
     render_progress(state, width);
     imgui.TextColored(colors.text, state.zone);
     right_text(colors.dim, state.kind, width);
     imgui.TextColored(colors.title, ('Gil: %d'):format(state.gil));
+    render_clock(width, now);
     render_objectives(state, width, send, now);
     render_rewards(state, width, now);
     render_gear(state, width, items, send, now);
@@ -1260,6 +1281,20 @@ function window.set_shop(shop)
     end
     window.shop = shop;
     window.good = nil;
+end
+
+-- What the server says about the time, which can be up to 30 seconds old. So within a zone the clock never goes back.
+function window.set_clock(clock, now)
+    if (clock == nil) then
+        window.clock = nil;
+        return;
+    end
+
+    local started = now - clock.elapsed;
+    if (window.clock ~= nil) then
+        started = math.min(started, window.clock.started);
+    end
+    window.clock = { limit = clock.limit, started = started, stopped = clock.stopped and clock.elapsed or nil };
 end
 
 -- When the player touches the chest

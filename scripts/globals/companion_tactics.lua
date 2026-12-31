@@ -57,10 +57,18 @@ local function canShoot(member)
     return ammo ~= nil and (skill == xi.skill.ARCHERY or skill == xi.skill.MARKSMANSHIP)
 end
 
+-- Who the gambits count as the tank of a party
+local tankJobs = set{ xi.job.NIN, xi.job.PLD, xi.job.RUN }
+
 local profiles = {}
 
 profiles[xi.job.WAR] = function(member)
-    addAbility(member, ai.t.TARGET, { ai.c.NOT_PT_HAS_TANK, 0 }, xi.jobAbility.PROVOKE)
+    if tankJobs[member:getMainJob()] then
+        addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.PROVOKE)
+    elseif not xi.companion.tactics.backLineJobs[member:getMainJob()] then
+        addAbility(member, ai.t.TARGET, { ai.c.NOT_PT_HAS_TANK, 0 }, xi.jobAbility.PROVOKE)
+    end
+
     addStance(member, xi.jobAbility.BERSERK, xi.effect.BERSERK)
     addStance(member, xi.jobAbility.AGGRESSOR, xi.effect.AGGRESSOR)
     addStance(member, xi.jobAbility.WARCRY, xi.effect.WARCRY)
@@ -153,11 +161,20 @@ profiles[xi.job.PLD] = function(member)
 
     if member:getShieldSize() > 0 then
         addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.SHIELD_BASH)
+
+        -- Until Flash at level 37 this is what gets the enemy's attention back without a warrior's Provoke
+        addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.SHIELD_BASH)
     end
 
     addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, xi.jobAbility.DIVINE_EMBLEM)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
     addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+
+    -- Cures draw the enemy too, so the tank helps with small wounds while it is after someone else
+    if member:getMainJob() == xi.job.PLD then
+        addSpell(member, ai.t.PARTY, { { ai.c.HPP_LT, 80 }, { ai.c.NOT_HAS_TOP_ENMITY, 0 } }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
+    end
+
     addSpell(member, ai.t.PARTY_DEAD, { ai.c.ALWAYS, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.RAISE)
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PROTECT }, ai.s.HIGHEST, xi.magic.spellFamily.PROTECT)
 end
@@ -256,16 +273,13 @@ profiles[xi.job.DRG] = function(member)
 end
 
 profiles[xi.job.DNC] = function(member)
-    -- These pick a rank by main level, so they are for a main dancer
-    if member:getMainJob() == xi.job.DNC then
-        if member:knowsAbility(xi.jobAbility.CURING_WALTZ) then
-            addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 40 }, xi.jobAbility.CONTRADANCE)
-            member:addGambit(ai.t.PARTY, { ai.c.HPP_LT, 50 }, { ai.r.JA, ai.s.HIGHEST_WALTZ, xi.jobAbility.CURING_WALTZ })
-        end
+    if member:knowsAbility(xi.jobAbility.CURING_WALTZ) then
+        addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 40 }, xi.jobAbility.CONTRADANCE)
+        member:addGambit(ai.t.PARTY, { ai.c.HPP_LT, 50 }, { ai.r.JA, ai.s.HIGHEST_WALTZ, xi.jobAbility.CURING_WALTZ })
+    end
 
-        if member:knowsAbility(xi.jobAbility.DRAIN_SAMBA) then
-            member:addGambit(ai.t.SELF, { ai.c.NO_SAMBA, 0 }, { ai.r.JA, ai.s.BEST_SAMBA, xi.jobAbility.DRAIN_SAMBA })
-        end
+    if member:knowsAbility(xi.jobAbility.DRAIN_SAMBA) then
+        member:addGambit(ai.t.SELF, { ai.c.NO_SAMBA, 0 }, { ai.r.JA, ai.s.BEST_SAMBA, xi.jobAbility.DRAIN_SAMBA })
     end
 
     addAbility(member, ai.t.PARTY, { ai.c.STATUS_FLAG, xi.effectFlag.WALTZABLE }, xi.jobAbility.HEALING_WALTZ)

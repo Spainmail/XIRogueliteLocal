@@ -44,6 +44,7 @@ public:
 
     void SpawnPCs(CCharEntity* PChar) override;
     void SpawnMOBs(CCharEntity* PChar) override;
+    void CheckAggro(CCharEntity* PChar) override;
     void SpawnPETs(CCharEntity* PChar) override;
     void SpawnTRUSTs(CCharEntity* PChar) override;
     void SpawnNPCs(CCharEntity* PChar) override;

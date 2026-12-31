@@ -163,6 +163,10 @@ function protocol.parse(text)
         live = function (f)
             state.live = { gil = f[2], points = f[3], merits = f[4], exp = f[5], left = {}, free = {} };
         end,
+        -- The time in this zone and the limit for the speed bonus, in seconds. It only comes now and then.
+        clock = function (f)
+            state.live.clock = { limit = f[2], elapsed = f[3], stopped = f[4] == 1 };
+        end,
         left = function (f)
             state.live.left[f[2]] = f[3];
         end,

@@ -402,10 +402,11 @@ end
 -- Healing items and food
 -----------------------------------
 
+xi.roguelite.foods = { xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item.APPLE_PIE }
+
 -- What the player had of their own before, plus one. The rest is taken back.
 local ownItemVar = '[Run]Own%d'
-local foods      = { xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item.APPLE_PIE }
-local supplies   = { xi.item.POTION, xi.item.ETHER, unpack(foods) }
+local supplies   = { xi.item.POTION, xi.item.ETHER, unpack(xi.roguelite.foods) }
 
 local function giveSupply(player, itemId)
     if player:getFreeSlotsCount() == 0 then
@@ -443,7 +444,7 @@ end
 
 ---@param player CBaseEntity
 xi.roguelite.dropFood = function(player)
-    local itemId = foods[math.randomInt(1, #foods)]
+    local itemId = xi.roguelite.foods[math.randomInt(1, #xi.roguelite.foods)]
     if giveSupply(player, itemId) then
         player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, itemId)
     end
@@ -614,7 +615,14 @@ end
 local function describeWearers(player, run, entry)
     local wearers = {}
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
-        if member:isCompanion() and xi.roguelite.getWornSlot(member, run, entry) then
+        local isWorn
+        if member:isCompanion() then
+            isWorn = xi.roguelite.getWornSlot(member, run, entry) ~= nil
+        else
+            isWorn = xi.roguelite.isWornByPlayer(member, run, entry)
+        end
+
+        if isWorn then
             table.insert(wearers, member:getName())
         end
     end

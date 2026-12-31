@@ -152,6 +152,7 @@ local function read_packet(e)
         marker.set();
         window.set_shop(nil);
         window.bosses = nil;
+        window.set_clock(nil);
         names.set({});
 
         -- Results that were closed are over, and the server sends others again
@@ -189,6 +190,7 @@ local function read_packet(e)
             apply_small();
         elseif (state and state.live) then
             roguelite.live = state.live;
+            window.set_clock(state.live.clock, os.clock());
             apply_small();
         elseif (state and state.mark) then
             marker.set(state.mark[1], state.mark[2], state.mark[3]);

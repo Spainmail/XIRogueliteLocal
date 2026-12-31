@@ -398,6 +398,7 @@ if a part of it was lost. After a zone it asks with `!run ui 2`, and only gets w
 How far away the objectives are is a small message of its own, twice a second (`xi.roguelite.updateDistances`).
 What changes with every kill and fight is another one, so that the big message doesn't come each time: the gil, what was
 earned, how many enemies are left, and who can change their equipment (`sendLive`).
+The time for the speed bonus is in it too (`clock`), every 30 seconds. The window counts on by itself, and never back.
 The names of enemies with more than 15 letters go in another one, because the packets of the game have no room for
 them. The add-on writes them into the game, which keeps up to 23 (`launcher/addons/roguelite/names.lua`).
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on

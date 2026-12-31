@@ -150,11 +150,11 @@ describe('Companion jobs', function()
     for _, case in ipairs(supportCases) do
         it(string.format('%s', case.name), function()
             local member = call(case.job, case.level)
+            local used   = listen(member, 'ABILITY_USE') -- Arts come before the fight
             member:changesJob(case.support)
             member:setsLevel(case.level / 2)
             wait(1)
 
-            local used = listen(member, 'ABILITY_USE')
             assert(fight(60, function()
                 member:setTP(500)
                 if case.hurt then

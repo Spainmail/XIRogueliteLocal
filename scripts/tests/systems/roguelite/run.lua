@@ -245,12 +245,76 @@ describe('Roguelite run', function()
         wait(20)
 
         assert(player:getRogueliteMerits() == merits + room.merits, 'wrong merits')
-        assert(getRun().points == room.points + room.enemies + xi.roguelite.spareEnemies, string.format('%d job points', getRun().points))
+        assert(getRun().points == room.points * 1.5 + room.enemies + xi.roguelite.spareEnemies, string.format('%d job points', getRun().points))
         assert(player:getMainLvl() >= room.levelAfter, string.format('level %d', player:getMainLvl()))
 
         for _, member in ipairs(player:getPartyWithTrusts()) do
             assert(member:getHPP() == 100, string.format('%s has %d%% HP', member:getName(), member:getHPP()))
             assert(member:getMainLvl() >= room.levelAfter, string.format('%s is level %d', member:getName(), member:getMainLvl()))
+        end
+    end)
+
+    it('leaves HP and MP as they are on the way to the next room', function()
+        start()
+        kill(getEnemies())
+        wait(20)
+
+        local party = player:getPartyWithTrusts()
+        for _, member in ipairs(party) do
+            member:setHP(member:getMaxHP() - 20)
+            member:setMP(0)
+        end
+
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(3) -- Companions rest after that
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            assert(member:getHP() < member:getMaxHP(), string.format('%s was healed', member:getName()))
+            assert(member:getHP() >= member:getMaxHP() - 20, string.format('%s has %d of %d HP', member:getName(), member:getHP(), member:getMaxHP()))
+            assert(member:getMP() == 0, string.format('%s has %d MP', member:getName(), member:getMP()))
+        end
+    end)
+
+    it('pays more job points for a room that is done fast', function()
+        local room  = xi.roguelite.rooms[1]
+        local kills = room.enemies + xi.roguelite.spareEnemies
+        local limit = 120 + 30 * room.enemies
+
+        -- The share of the time that is over, and the bonus in percent
+        for _, case in ipairs({ { 0.2, 50 }, { 0.75, 24 }, { 1.1, 0 } }) do
+            start()
+            assert(getRun().clock.limit == limit, string.format('%d seconds', getRun().clock.limit))
+            getRun().clock.started = getRun().clock.started - limit * case[1]
+            kill(getEnemies())
+            wait(5)
+            local bonus = getRun().points - room.points - kills
+            assert(math.abs(bonus - room.points * case[2] / 100) <= 1, string.format('%d more after %d%% of the time', bonus, case[1] * 100))
+
+            -- Nobody has to hurry after that
+            local elapsed = xi.roguelite.getElapsed(getRun())
+            wait(20)
+            assert(xi.roguelite.getElapsed(getRun()) == elapsed, 'the clock goes on')
+            xi.roguelite.endRun(player)
+            assert(xi.roguelite.confirmResults(player), 'no results')
+            wait(5)
+        end
+    end)
+
+    it('has a bonus objective for the time', function()
+        useBonus('clock')
+        for _, isFast in ipairs({ true, false }) do
+            start()
+            local objective = assert(getRun().objectives[5], 'no objective')
+            assert(objective.text == 'Beat the clock: finish within 3:20', objective.text)
+            getRun().clock.started = getRun().clock.started - (isFast and 100 or 210)
+            wait(2)
+            kill(getEnemies())
+            wait(5)
+            assert((objective.done or false) == isFast, isFast and 'not done' or 'done')
+            assert((objective.failed or false) ~= isFast, isFast and 'failed' or 'not failed')
+            getRun().lastBonus = nil
+            xi.roguelite.endRun(player)
+            assert(xi.roguelite.confirmResults(player), 'no results')
+            wait(5)
         end
     end)
 
@@ -355,7 +419,7 @@ describe('Roguelite run', function()
         kill(getEnemies())
         wait(20)
         assert(bonus.done, 'not done')
-        assert(getRun().points == points + 8 + 20 + 5, string.format('%d job points', getRun().points))
+        assert(getRun().points == points + 8 + 20 + 10 + 5, string.format('%d job points', getRun().points))
         assert(#getRun().roomChest.options == xi.roguelite.chestOptions + 1, 'no extra option')
 
         getRun().lastBonus = nil -- Or it isn't picked again
@@ -817,6 +881,22 @@ describe('Roguelite run', function()
             assert(player:getZone():isNavigablePoint(npc:getPos()), string.format('%s is in a wall', name))
             assert(player:checkDistance(npc) < 5, string.format('%s is far away', name))
         end
+    end)
+
+    it('has open ground for the chests and shops in the middle of each boss arena', function()
+        for _, roomType in ipairs({ xi.roguelite.roomType.MINI_BOSS, xi.roguelite.roomType.BOSS }) do
+            for _, area in ipairs(xi.roguelite.areas[roomType]) do
+                player:gotoZone(area.zone)
+                for i, spot in ipairs(xi.roguelite.getArenaSpots(area)) do
+                    assert(player:getZone():isNavigablePoint(spot), string.format('place %d in %s is in a wall', i, player:getZoneName()))
+                end
+            end
+        end
+    end)
+
+    it('starts with a bag of 80 places', function()
+        xi.player.charCreate(player)
+        assert(player:getContainerSize(xi.inv.INVENTORY) == 80, string.format('%d places', player:getContainerSize(xi.inv.INVENTORY)))
     end)
 
     it('gives an upgrade from a chest to everyone, once, and in later rooms', function()
@@ -1863,6 +1943,67 @@ describe('Roguelite run', function()
             assert(member:getMod(xi.mod.HP) >= 30, string.format('%s has %d extra HP', member:getName(), member:getMod(xi.mod.HP)))
             assert(member:getMod(xi.mod.STR) >= 2, string.format('%s has no STR', member:getName()))
         end
+    end)
+
+    it('has shorter two-hour abilities when they are bought', function()
+        player:changeJob(xi.job.WAR)
+        assert(xi.roguelite.start(player, companions))
+        getRun().upgrades = { two_hour_recast = 3 }
+        wait(12)
+
+        player.actions:useAbility(player, xi.jobAbility.MIGHTY_STRIKES)
+        wait(2)
+        assert(player:hasStatusEffect(xi.effect.MIGHTY_STRIKES), 'not used')
+        xi.test.world:skipTime(29 * 60)
+        assert(player:hasRecast(xi.recast.ABILITY, 0), 'ready too early')
+        xi.test.world:skipTime(2 * 60)
+        assert(not player:hasRecast(xi.recast.ABILITY, 0), 'not ready after half an hour')
+    end)
+
+    it('teaches the quested weapon skills that are bought, and takes them back', function()
+        assert(xi.roguelite.start(player, companions))
+        getRun().upgrades = { decimation = 1 }
+        wait(12)
+
+        local party = player:getPartyWithTrusts()
+        for _, member in ipairs(party) do
+            assert(member:hasLearnedWeaponskill(xi.wsUnlock.DECIMATION), string.format('%s has not learned it', member:getName()))
+            assert(not member:hasLearnedWeaponskill(xi.wsUnlock.SAVAGE_BLADE), string.format('%s knows another', member:getName()))
+        end
+
+        xi.roguelite.endRun(player)
+        assert(xi.roguelite.confirmResults(player), 'no results')
+        for _, member in ipairs(party) do
+            assert(not member:hasLearnedWeaponskill(xi.wsUnlock.DECIMATION), string.format('%s still knows it', member:getName()))
+        end
+    end)
+
+    it('gives better starting gear for each rank that is bought', function()
+        for rank, augmented in ipairs({ 0, 1, 5 }) do
+            for job in pairs(xi.roguelite.startingWeapons) do
+                player:changeJob(job)
+                player:setLevel(1)
+                xi.roguelite.takeKit(player)
+
+                local clothes = xi.player.startingRaceInfo[player:getRace()].gear.body
+                local owned   = player:getItemCount(clothes)
+                assert(xi.roguelite.giveKit(player, rank), string.format('job %d lacks something of rank %d', job, rank))
+
+                local count = 0
+                for _, slot in ipairs({ xi.slot.MAIN, xi.slot.BODY, xi.slot.HANDS, xi.slot.LEGS, xi.slot.FEET }) do
+                    count = count + (player:getEquippedItem(slot):getAugment(0)[1] > 0 and 1 or 0)
+                end
+
+                assert(count == augmented, string.format('%d augments for job %d of rank %d', count, job, rank))
+                xi.roguelite.takeKit(player)
+                assert(player:getItemCount(clothes) == owned, 'the clothes from before are gone')
+                for _, item in ipairs(player:findItems(clothes)) do
+                    assert(item:getAugment(0)[1] == 0, 'kept an augment')
+                end
+            end
+        end
+
+        assert(xi.roguelite.getKit(player:getRace(), xi.job.WAR, false, 1)[5].item == xi.item.BRONZE_AXE_P1, 'an ordinary axe')
     end)
 
     it('reads what the launcher sold', function()

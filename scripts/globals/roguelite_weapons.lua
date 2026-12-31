@@ -62,6 +62,8 @@ local skillOfType =
     [weaponType.GREAT_KATANA] = xi.skill.GREAT_KATANA,
 }
 
+local tidyVar = 'Run_TidyAmmo' -- The plain ammunition that is in place of all older kinds
+
 local magicTypes = { [weaponType.WAND] = true, [weaponType.STAFF] = true }
 
 -- By type, from the lowest level to the highest
@@ -1243,6 +1245,28 @@ xi.roguelite.suitsWeapons = function(member, entry)
     return true
 end
 
+-- The player hears of new ammunition and jugs, and puts them on themself. A companion does it at once.
+---@param member CBaseEntity
+---@param itemId integer
+---@return boolean mayWear
+local function givePlainAmmunition(member, itemId)
+    local isNew = not member:hasItem(itemId, xi.inv.INVENTORY)
+    if not xi.roguelite.giveAccessory(member, itemId) then
+        return false
+    end
+
+    if member:isCompanion() then
+        return true
+    end
+
+    if isNew then
+        member:messageSpecial(zones[member:getZoneID()].text.ITEM_OBTAINED, itemId)
+        member:printToPlayer(string.format('%s is in your bag. It suits your level, and it is never used up. Put it on in the equipment menu.', xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
+    end
+
+    return false
+end
+
 -- A beastmaster is never without a jug, or with one whose pet stopped growing. Pet food can stay on.
 ---@param member CBaseEntity
 xi.roguelite.updateJug = function(member)
@@ -1262,7 +1286,7 @@ xi.roguelite.updateJug = function(member)
             plain.petMaxLevel >= member:getMainLvl() and
             member:canEquipItem(plain.item, true)
         then
-            if xi.roguelite.giveAccessory(member, plain.item) then
+            if givePlainAmmunition(member, plain.item) then
                 member:equipItem(plain.item, xi.inv.INVENTORY, xi.slot.AMMO)
             end
 
@@ -1271,8 +1295,8 @@ xi.roguelite.updateJug = function(member)
     end
 end
 
--- Whoever shoots always has the plain kind for their level and for what they hold. The player keeps on what was found,
--- and a companion does until the plain kind is better.
+-- Whoever shoots always has the plain kind for their level and for what they hold. The player chooses what to put on, and
+-- a companion keeps on what was found until the plain kind is better.
 ---@param member CBaseEntity
 xi.roguelite.updateAmmunition = function(member)
     if member:getMainJob() == xi.job.BST then
@@ -1284,22 +1308,24 @@ xi.roguelite.updateAmmunition = function(member)
     local kinds = member:getMainJob() == xi.job.NIN and xi.roguelite.shurikens or (lists or {}).plain
     local plain = kinds and getNewest(member, kinds)[1]
     local worn  = member:getEquipID(xi.slot.AMMO)
+    local isTidy = plain and member:getLocalVar(tidyVar) == plain and member:hasItem(plain, xi.inv.INVENTORY)
     if
         not plain or
-        plain == worn or
+        (isTidy and (plain == worn or not member:isCompanion())) or
         member:isEngaged() or
-        member:isDead() or
-        not xi.roguelite.giveAccessory(member, plain)
+        member:isDead()
     then
         return
     end
 
-    local isWorse = xi.roguelite.getAmmunitionWorth(worn) < xi.roguelite.getAmmunitionWorth(plain)
-    if
-        not lists or
-        not utils.contains(worn, lists.special) or
-        (member:isCompanion() and isWorse)
-    then
+    local mayWear = givePlainAmmunition(member, plain)
+    if not member:hasItem(plain, xi.inv.INVENTORY) then
+        return
+    end
+
+    local isWorse   = xi.roguelite.getAmmunitionWorth(worn) < xi.roguelite.getAmmunitionWorth(plain)
+    local isSpecial = lists and utils.contains(worn, lists.special)
+    if mayWear and (not isSpecial or isWorse) then
         xi.roguelite.takeFound(member, xi.slot.AMMO)
         member:equipItem(plain, xi.inv.INVENTORY, xi.slot.AMMO)
     end
@@ -1309,13 +1335,20 @@ xi.roguelite.updateAmmunition = function(member)
         table.insert(old, others.plain)
     end
 
+    -- What the player still wears is taken once they change it
+    worn         = member:getEquipID(xi.slot.AMMO)
+    local tidied = plain
     for _, items in ipairs(old) do
         for _, itemId in ipairs(items) do
-            if itemId ~= plain then
+            if itemId ~= plain and itemId == worn then
+                tidied = 0
+            elseif itemId ~= plain then
                 xi.roguelite.takeAccessory(member, itemId)
             end
         end
     end
+
+    member:setLocalVar(tidyVar, tidied)
 end
 
 ---@param member CBaseEntity

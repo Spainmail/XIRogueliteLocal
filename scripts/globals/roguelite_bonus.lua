@@ -251,6 +251,26 @@ xi.roguelite.bonusObjectives =
     },
 
     {
+        id       = 'clock',
+        types    = { roomType.SMALL, roomType.MINI_BOSS, roomType.BOSS },
+        fromRoom = 1,
+
+        make = function(player, run, plan)
+            local seconds = math.floor(run.clock.limit * xi.roguelite.zoneTime.clockShare / 10) * 10
+            return { text = string.format('Beat the clock: finish within %s', xi.roguelite.formatTime(seconds)), seconds = seconds }
+        end,
+
+        update = function(player, run, objective)
+            if xi.roguelite.getElapsed(run) > objective.seconds then
+                objective.failed = true
+                player:printToPlayer('The bonus objective failed, because the time for it is up.', xi.msg.channel.SYSTEM_3)
+            elseif run.state == xi.roguelite.state.CLEARED then
+                xi.roguelite.completeBonus(player, run, objective)
+            end
+        end,
+    },
+
+    {
         id       = 'weakness',
         types    = { roomType.MINI_BOSS },
         fromRoom = 1,

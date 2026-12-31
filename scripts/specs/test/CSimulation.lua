@@ -118,6 +118,11 @@ end
 function CSimulation:skipTime(seconds)
 end
 
+---Saves what changed on all players, as the server does every 5 seconds.
+---@return nil
+function CSimulation:savePlayers()
+end
+
 ---Returns the simulated steady clock in seconds.
 ---@return number
 function CSimulation:getSteadyTime()

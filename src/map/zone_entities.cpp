@@ -1004,6 +1004,22 @@ void CZoneEntities::SpawnMOBs(CCharEntity* PChar)
         });
 }
 
+void CZoneEntities::CheckAggro(CCharEntity* PChar)
+{
+    TracyZoneScoped;
+
+    spatialGrid_.forEachInRange(
+        PChar->loc.p,
+        ENTITY_RENDER_DISTANCE,
+        [&](CBaseEntity* entity)
+        {
+            if (entity->objtype == TYPE_MOB && entity->status != xi::Status::Disappear && isWithinVerticalDistance(PChar, entity))
+            {
+                tapMobAggro(PChar, static_cast<CMobEntity*>(entity));
+            }
+        });
+}
+
 void CZoneEntities::SpawnPETs(CCharEntity* PChar)
 {
     TracyZoneScoped;

@@ -57,6 +57,17 @@ Companions attack as soon as the player does. They don't wait for the player's f
 On retail, nobody can engage again until some time after a fight. Here the player draws the weapon at once, and that time
 is added to the first swing. A first swing takes 3 seconds, as on retail.
 
+## Tanks, support jobs and enemies that join in
+
+- Paladins, ninjas and rune fencers with a support warrior use Provoke whenever it is ready. Other fighters use it when
+  the party has none of these three as a main job, and mages never do.
+- A paladin without Provoke uses Shield Bash (from 15, with a shield) and Flash (from 37), and cures party members
+  below 80% HP while the enemy is after someone else, because cures draw enemies too.
+- Support jobs also bring their abilities, as far as their level has them: sambas and waltzes, rolls, and Light Arts, or
+  Dark Arts for black mages and dark knights. Pets and blue magic are only for main jobs.
+- Aggressive enemies leave companions alone, until an enemy has them on its hate list. From then on other
+  enemies nearby can notice them too, by the rules that apply to the player. Enemies in a run don't link by family.
+
 ## Rangers
 
 - They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and

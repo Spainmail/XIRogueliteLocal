@@ -46,6 +46,7 @@ close the game. Only `!run start` opens it at other times.
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run gear` | Changes what companions wear of the gear you found. The crystal offers it too |
+| `!run feed (companion id) (item id)` | Gives a companion one of the foods from your bag. They eat it at once, or when the food before wears off |
 | `!run traits` | Tells the traits of the party with their ranks. Each bought bonus of a trait is a rank. The game itself can only list the names |
 | `!run end` | Ends the run and shows the results. The crystal offers this too, with everything earned kept |
 | `!run finish` | Leaves the results |
@@ -56,10 +57,18 @@ close the game. Only `!run start` opens it at other times.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from bonus objectives. Clearing a room gives
-  some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
+  some too, and raises whoever is knocked out. HP and MP stay as they are, so the party rests when it needs to. A new
+  level still restores both, as in the original game. Whoever is below the lowest level for the next room is brought
+  to it.
 - Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
   Nobody is too strong for them, however low their level is. Those of the first room never attack first.
+- Each room has a time for the speed bonus: two minutes and 30 seconds for each enemy that has to fall in a small room,
+  20 minutes in an open area, 5 for a mini-boss and 8 for the boss of the chapter. The clock starts when the enemies are
+  there and stops when the main objective is done, so resting after that costs nothing. Each percent of the time that is
+  left adds one percent to the job points of the room, 50 at most. Nothing is lost when the time is up. These
+  numbers are a first guess (`xi.roguelite.zoneTime`), and nothing like them is in the original game.
+- "Beat the clock" is a bonus objective of small rooms and bosses. It wants two thirds of that time.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
 - A larger party shares the EXP of ordinary enemies as in the original game: each member of a party of four gets 89% of
   what one of three gets, of five 82% and of six 78%. Objectives and bosses give everyone as much as in a party of three.
@@ -67,7 +76,7 @@ close the game. Only `!run start` opens it at other times.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
   player has left. Doors stay.
 - A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
-  None of them opens by itself.
+  None of them opens by itself. After a boss they stand around the middle of the arena, each at its own place.
 - In an open area the player starts at one entrance, and the main objective is near another. The objectives are notorious
   monsters. Each area has its own, in three lists: for the third, the sixth and the ninth room. Many come from zones
   nearby, and all take the level of the room. The ninth room adds harder ordinary enemies. The undead of Valkurm Dunes
@@ -84,8 +93,8 @@ close the game. Only `!run start` opens it at other times.
   shield. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
 - The party takes full damage. Enemies of open areas and bosses hit less hard than in the original game (`enemyDamage` in
-  `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. With this,
-  22 of 72 practice runs were won, and 25 of 84 with a party that took 30% less.
+  `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. Billy
+  asked for ten points less of this after v0.1.31, and that is not measured yet.
 - Bosses wait in the middle of the arena until someone attacks them. The first arena is never the last one of the run before.
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.
@@ -230,8 +239,15 @@ Endless Chain, Mana Echo, Close Ranks, Bloodlust, Volley and Free Casting.
 ## Purchased upgrades
 
 They are read when the run starts. These work: party size, max HP, max MP, the seven attributes,
-critical hit rate, enemy critical hit rate, spell interruption rate, EXP, chest options, and the reraise and
-early chest for the next run.
+critical hit rate, enemy critical hit rate, spell interruption rate, EXP, gil, chest options, two-hour recast, starting
+gear, the quested weapon skills, and the reraise and early chest for the next run.
+
+- **Two-hour recast** takes 10 minutes off for each rank, from 60 down to 30.
+- **Starting gear** has three ranks. The first gives the first weapon and shield as +1 (there is none for dark knights and
+  samurai), the second an augment on the weapon, and the third one on each piece of clothing. Each augment is a plain
+  stat that the job of the wearer has a use for. A piece that somebody owned before comes back after the run.
+- **Quested weapon skills** are known to everyone during a run. The game still asks for their skill and job.
+
 The others do nothing yet. Next-run upgrades that do nothing yet are kept.
 
 ## Job purchases
@@ -304,7 +320,8 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
   the newest one for the level can appear, once in a run. They have one or two augments. The shops never have them.
 - A companion only changes to another weapon of the same type by itself. The player can give them any type.
 - A shield can take the place of the armor. A weapon for both hands takes it off until the next one for one hand.
-- **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon, and special kinds
+- **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon. Companions put it on.
+  The player gets it in the bag with a message, and puts it on themself. The same goes for jugs. Special kinds
   have to be found, one time in three in place of a weapon. Each is found once. Companions don't put on the kinds that
   put enemies to sleep by themselves.
 - **Jugs** are worn like ammunition by a beastmaster, and decide the pet. Everyone starts with Carrot Broth. In place of a

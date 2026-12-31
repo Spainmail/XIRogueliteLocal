@@ -849,6 +849,11 @@ void CZone::SpawnMOBs(CCharEntity* PChar)
     m_zoneEntities->SpawnMOBs(PChar);
 }
 
+void CZone::CheckAggro(CCharEntity* PChar)
+{
+    m_zoneEntities->CheckAggro(PChar);
+}
+
 void CZone::SpawnPETs(CCharEntity* PChar)
 {
     m_zoneEntities->SpawnPETs(PChar);

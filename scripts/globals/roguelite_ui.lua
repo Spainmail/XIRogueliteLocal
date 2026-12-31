@@ -19,6 +19,8 @@ local pieceSize = 480
 local trackingId    = 0x0F5
 local trackingState = { START = 1, STOP = 3 }
 
+local clockInterval = 30 -- Seconds between two messages about the time
+
 local shopRange = 10 -- Yalms from the shopkeeper, before the shop window closes
 
 -- What was sent last, by player id. The state goes out in parts, and only those that changed.
@@ -441,6 +443,17 @@ local function sendLive(player, run, left)
         if objective then
             table.insert(lines, string.format('left\t%d\t%d', id, objective.needed or left[id] and #left[id] or 0))
         end
+    end
+
+    -- The add-on counts on by itself, and is set right every half minute
+    if run.clock and run.clock.visit == run.visit then
+        local elapsed = xi.roguelite.getElapsed(run)
+        local isOver  = run.clock.stopped ~= nil
+        if not isOver then
+            elapsed = elapsed - elapsed % clockInterval
+        end
+
+        table.insert(lines, string.format('clock\t%d\t%d\t%d', run.clock.limit, elapsed, isOver and 1 or 0))
     end
 
     -- Who can change their equipment now

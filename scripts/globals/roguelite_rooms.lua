@@ -27,17 +27,28 @@ xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemyDamage = 100, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, calm = true },
     { type = roomType.SMALL,     levels = {  3,  5 }, enemyDamage = 100, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -15 },
-    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 70, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000, notorious = 1 },
+    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 80, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000, notorious = 1 },
     { type = roomType.SMALL,     levels = { 10, 12 }, enemyDamage = 100, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
-    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 58, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 15, bossHP = 800 },
-    { type = roomType.OPEN,      levels = { 14, 16 }, enemyDamage = 70, enemies = 50, points = 60, optional = 20, merits = 15, exp = 4200, levelAfter = 18, mainLevel = 18, mainHP = 1000, mainDamage = 78, sideLevels = { 16, 17 }, sideHP = 620, sideExp = 1700, notorious = 2 },
+    { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 68, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 15, bossHP = 800 },
+    { type = roomType.OPEN,      levels = { 14, 16 }, enemyDamage = 80, enemies = 50, points = 60, optional = 20, merits = 15, exp = 4200, levelAfter = 18, mainLevel = 18, mainHP = 1000, mainDamage = 78, sideLevels = { 16, 17 }, sideHP = 620, sideExp = 1700, notorious = 2 },
     { type = roomType.SMALL,     levels = { 18, 20 }, enemyDamage = 100, enemies = 10, points = 32, optional = 0,  merits = 8,  exp = 4300, levelAfter = 21, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
-    { type = roomType.MINI_BOSS, levels = { 23, 23 }, enemyDamage = 40, enemies = 0,  points = 102, optional = 0, merits = 26, exp = 3400, levelAfter = 24, bossHP = 1300 },
+    { type = roomType.MINI_BOSS, levels = { 23, 23 }, enemyDamage = 50, enemies = 0,  points = 102, optional = 0, merits = 26, exp = 3400, levelAfter = 24, bossHP = 1300 },
     { type = roomType.OPEN,      levels = { 23, 26 }, enemyDamage = 105, enemies = 50, points = 72, optional = 24, merits = 18, exp = 5800, levelAfter = 27, mainLevel = 28, mainHP = 3000, mainDamage = 120, sideLevels = { 25, 26 }, sideHP = 1500, sideExp = 2300, notorious = 3, hard = true },
-    { type = roomType.BOSS,      levels = { 31, 31 }, enemyDamage = 28, enemies = 0,  points = 190, optional = 0, merits = 76, exp = 5000, levelAfter = 30, bossHP = 4000, hpPerExtra = 0 },
+    { type = roomType.BOSS,      levels = { 31, 31 }, enemyDamage = 38, enemies = 0,  points = 190, optional = 0, merits = 76, exp = 5000, levelAfter = 30, bossHP = 4000, hpPerExtra = 0 },
 }
 
 xi.roguelite.firstWinMerits  = 50 -- Once for each account
+-- How long a zone may take for the speed bonus, in seconds. Small zones get more for each enemy that has to fall.
+-- What is left when the main objective is done adds as many percent to the job points, but not more than mostBonus.
+-- clockShare is the part of the time that the objective "Beat the clock" allows.
+xi.roguelite.zoneTime =
+{
+    base       = { [roomType.SMALL] = 120, [roomType.OPEN] = 1200, [roomType.MINI_BOSS] = 300, [roomType.BOSS] = 480 },
+    perEnemy   = 30,
+    mostBonus  = 50,
+    clockShare = 2 / 3,
+}
+
 xi.roguelite.pointsPerKill   = 1
 xi.roguelite.smallSpots      = 3
 xi.roguelite.startDistance   = 40 -- From the start of a room to its enemies, and to the hidden chest of a small one
@@ -575,6 +586,32 @@ xi.roguelite.maats =
     [xi.job.PUP] = { damage = 150 },
     [xi.job.DNC] = { damage = 150 },
     [xi.job.SCH] = { damage = 85 },
+}
+
+-- Each rank of the merit upgrade two_hour_recast takes off this many seconds, from an hour
+xi.roguelite.twoHourRecast    = 600
+xi.roguelite.twoHourAbilities =
+{
+    [xi.job.WAR] = xi.jobAbility.MIGHTY_STRIKES,
+    [xi.job.MNK] = xi.jobAbility.HUNDRED_FISTS,
+    [xi.job.WHM] = xi.jobAbility.BENEDICTION,
+    [xi.job.BLM] = xi.jobAbility.MANAFONT,
+    [xi.job.RDM] = xi.jobAbility.CHAINSPELL,
+    [xi.job.THF] = xi.jobAbility.PERFECT_DODGE,
+    [xi.job.PLD] = xi.jobAbility.INVINCIBLE,
+    [xi.job.DRK] = xi.jobAbility.BLOOD_WEAPON,
+    [xi.job.BST] = xi.jobAbility.FAMILIAR,
+    [xi.job.BRD] = xi.jobAbility.SOUL_VOICE,
+    [xi.job.RNG] = xi.jobAbility.EAGLE_EYE_SHOT,
+    [xi.job.SAM] = xi.jobAbility.MEIKYO_SHISUI,
+    [xi.job.NIN] = xi.jobAbility.MIJIN_GAKURE,
+    [xi.job.DRG] = xi.jobAbility.SPIRIT_SURGE,
+    [xi.job.SMN] = xi.jobAbility.ASTRAL_FLOW,
+    [xi.job.BLU] = xi.jobAbility.AZURE_LORE,
+    [xi.job.COR] = xi.jobAbility.WILD_CARD,
+    [xi.job.PUP] = xi.jobAbility.OVERDRIVE,
+    [xi.job.DNC] = xi.jobAbility.TRANCE,
+    [xi.job.SCH] = xi.jobAbility.TABULA_RASA,
 }
 
 -- What a purchased merit upgrade does to everyone in the party, for each rank.

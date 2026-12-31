@@ -225,6 +225,9 @@ local maneuverEffects =
 }
 
 local healerJobs = set{ xi.job.WHM, xi.job.RDM, xi.job.SCH }
+-- These also do it as a support job. The pets of the others belong to a main job.
+local supportJobs = set{ xi.job.COR, xi.job.DNC, xi.job.SCH }
+
 local mageJobs   = set{ xi.job.WHM, xi.job.BLM, xi.job.RDM, xi.job.SMN, xi.job.SCH, xi.job.GEO }
 
 -----------------------------------
@@ -242,6 +245,13 @@ local function mayTry(member, key)
     return true
 end
 
+-- Of the job that the ability belongs to
+local function getLevelFor(member, ability)
+    local isSupport = ability:getJob() == member:getSubJob() and ability:getJob() ~= member:getMainJob()
+
+    return isSupport and member:getSubLvl() or member:getMainLvl()
+end
+
 -- Abilities that need a pet or arts are not in the list of what the member knows, but bought ones are, below their level
 local function useAbility(member, abilityId, target)
     local ability = GetAbility(abilityId)
@@ -253,7 +263,7 @@ local function useAbility(member, abilityId, target)
     local ready  = GetAbility(xi.jobAbility.READY)
     local source = ability:getRecastID() == ready:getRecastID() and xi.jobAbility.READY or abilityId
     if
-        (ability:getLevel() > member:getMainLvl() and not member:knowsAbility(source)) or
+        (ability:getLevel() > getLevelFor(member, ability) and not member:knowsAbility(source)) or
         member:hasRecast(xi.recast.ABILITY, ability:getRecastID(), ability:getRecast()) or
         not mayTry(member, string.format('[Companion]Ability%d', abilityId))
     then
@@ -707,7 +717,9 @@ end
 -- Cures with Light Arts, unless someone else in the party does
 actions[xi.job.SCH] = function(member, target)
     local arts, addendum, artsEffect, addendumEffect = xi.jobAbility.LIGHT_ARTS, xi.jobAbility.ADDENDUM_WHITE, xi.effect.LIGHT_ARTS, xi.effect.ADDENDUM_WHITE
-    if partyHas(member, healerJobs) then
+    local mainJob   = member:getMainJob()
+    local wantsDark = mainJob == xi.job.SCH and partyHas(member, healerJobs) or mainJob == xi.job.BLM or mainJob == xi.job.DRK
+    if wantsDark then
         arts, addendum, artsEffect, addendumEffect = xi.jobAbility.DARK_ARTS, xi.jobAbility.ADDENDUM_BLACK, xi.effect.DARK_ARTS, xi.effect.ADDENDUM_BLACK
     end
 
@@ -760,7 +772,12 @@ xi.companion.jobs.act = function(member, target)
     member:setLocalVar('[Companion]JobTicks', member:getLocalVar('[Companion]JobTicks') + 1)
 
     local action = actions[member:getMainJob()]
-    return action ~= nil and action(member, target) == true
+    if action and action(member, target) then
+        return true
+    end
+
+    local supportAction = supportJobs[member:getSubJob()] and actions[member:getSubJob()]
+    return supportAction and supportAction(member, target) == true or false
 end
 
 ---@param member CBaseEntity

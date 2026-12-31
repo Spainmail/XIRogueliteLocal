@@ -194,7 +194,8 @@ xi.roguelite.teachWeaponSkills = function(member, upgrades)
     for i, entry in ipairs(questedWeaponSkills) do
         local upgrade, weaponSkill = unpack(entry)
         local isBought             = (upgrades[upgrade] or 0) > 0
-        if isBought and (member:isCompanion() or not member:hasLearnedWeaponskill(weaponSkill)) then
+        local isNew                = member:isCompanion() or not member:hasLearnedWeaponskill(weaponSkill)
+        if isBought and isNew then
             member:addLearnedWeaponskill(weaponSkill)
             given = bit.bor(given, bit.lshift(1, i - 1))
         end

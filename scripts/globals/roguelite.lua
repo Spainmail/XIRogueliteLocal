@@ -1225,7 +1225,8 @@ local function prepareMember(member, run)
 
     if not run.kits[member:getID()] then
         run.kits[member:getID()] = true
-        if not xi.roguelite.giveKit(member, run.upgrades.starting_gear) and not member:isCompanion() then
+        local isComplete = xi.roguelite.giveKit(member, run.upgrades.starting_gear)
+        if not isComplete and not member:isCompanion() then
             member:printToPlayer('Your bag has no room for all of the starting gear.', xi.msg.channel.SYSTEM_3)
         end
     end

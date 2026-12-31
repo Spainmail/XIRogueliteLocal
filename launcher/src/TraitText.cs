@@ -15,7 +15,7 @@ namespace Roguelite
         const int FirstTrait = 1536, FirstFree = 139, Known = FirstTrait + 4;       // Defense Bonus
         public static readonly string[] All = { Names, Data };
 
-        static readonly string[] Numerals = { "", "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X" };
+        static readonly string[] Numerals = { "", "", " II", " III+" };       // The last one stands for every higher rank too
 
         class Rank { public int Trait, Number, Id; }
 
@@ -75,6 +75,7 @@ namespace Roguelite
                 var model = entries[FirstTrait + one.Trait];
                 var name = Name(model) + Numerals[one.Number];
                 var bytes = model.Take(Letters(model)).Concat(Encoding.ASCII.GetBytes(name)).ToArray();
+                if (size != 0 && bytes.Length == size && name.EndsWith("+")) bytes = bytes.Take(size - 1).ToArray();       // better without the + than without a name
                 var length = size == 0 ? bytes.Length / 4 * 4 + 4 : size;
                 if (bytes.Length >= length) throw new FormatException($"There is no room for \"{name}\" in {size} bytes.");
                 Array.Resize(ref bytes, length);

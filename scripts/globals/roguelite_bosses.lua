@@ -356,6 +356,7 @@ end
 local function setupLord(mob)
     addLordImmunities(mob)
     mob:setAnimationSub(lordStance.FIRST)
+    mob:setMod(xi.mod.DESPAWN_TIME_REDUCTION, 14) -- As on retail, so he is gone once his last form rises
     mob:setMobMod(xi.mobMod.MAGIC_COOL, 35) -- 20 on retail
     mob:setMobMod(xi.mobMod.NO_SPELL_COST, 1)
     mob:addMod(xi.mod.MATT, -8) -- Nearly all of his spells hit everyone
@@ -447,6 +448,8 @@ end
 
 local petVar      = 'RoguelitePet'
 local givesUpAt   = 20 -- Of Maat too, HP in percent
+local maatLook    = 762
+local moveChance  = 50 -- For Maat to use a move of the job, in percent. The others are his own punches.
 local masterCures = 40 -- After Hundred Fists, or else a cure could keep it away
 
 -- They use the two-hour ability of their job once, at around half HP. onUse adds what the ability itself doesn't do.
@@ -1416,39 +1419,56 @@ xi.roguelite.listBosses = function(room, taken)
     return numbers
 end
 
--- Maat takes the job of the player, or any other when he has no version of it
-local function getMaat(player)
-    local maat = xi.roguelite.maats[player:getMainJob()]
-    if not maat then
-        local others = {}
-        for _, other in pairs(xi.roguelite.maats) do
-            table.insert(others, other)
-        end
+-- Without Asuran Fists, which is for those who take too long
+local maatPunches =
+{
+    xi.mobSkill.COMBO_MAAT,
+    xi.mobSkill.TACKLE_MAAT,
+    xi.mobSkill.ONE_ILM_PUNCH_MAAT,
+    xi.mobSkill.BACKHAND_BLOW_MAAT,
+    xi.mobSkill.SPINNING_ATTACK_MAAT,
+    xi.mobSkill.HOWLING_FIST_MAAT,
+    xi.mobSkill.DRAGON_KICK_MAAT,
+}
 
-        maat = others[math.randomInt(1, #others)]
+-- Maat takes the job of the player. Where he has no version of it, he fights like the master of the job, with the same pet.
+local function getMaat(player)
+    local job     = player:getMainJob()
+    local maat    = xi.roguelite.maats[job]
+    local enemies = {}
+    if maat.template then
+        enemies[1] =
+        {
+            zone     = maat.zone,
+            template = maat.template,
+            mixins   = maat.ability and { require('scripts/mixins/job_special') } or nil,
+            setup    = maat.ability and setupMaster(maat.ability) or nil,
+        }
+    else
+        for _, boss in ipairs(xi.roguelite.bosses) do
+            if boss.master == job then
+                enemies    = { unpack(boss.enemies) }
+                enemies[1] = {}
+                for key, value in pairs(boss.enemies[1]) do
+                    enemies[1][key] = value
+                end
+            end
+        end
     end
 
-    return
-    {
-        zone     = maat.zone,
-        template = maat.template,
-        name     = 'Maat',
-        damage   = maat.damage or 205,
-        hp       = 125,
-        mixins   = maat.ability and { require('scripts/mixins/job_special') } or nil,
-        setup    = maat.ability and setupMaster(maat.ability) or nil,
+    local kind  = enemies[1]
+    kind.key    = string.format('Maat_%d', job) -- Each has functions of his own
+    kind.name   = 'Maat'
+    kind.look   = maatLook
+    kind.damage = maat.damage or 205
+    kind.hp     = 125
 
-        -- Without Asuran Fists, which is for those who take too long
-        onMobMobskillChoose = chooseFrom({
-            xi.mobSkill.COMBO_MAAT,
-            xi.mobSkill.TACKLE_MAAT,
-            xi.mobSkill.ONE_ILM_PUNCH_MAAT,
-            xi.mobSkill.BACKHAND_BLOW_MAAT,
-            xi.mobSkill.SPINNING_ATTACK_MAAT,
-            xi.mobSkill.HOWLING_FIST_MAAT,
-            xi.mobSkill.DRAGON_KICK_MAAT,
-        }),
-    }
+    kind.onMobMobskillChoose = function()
+        local moves = maat.moves and math.randomInt(1, 100) <= moveChance and maat.moves or maatPunches
+        return moves[math.randomInt(1, #moves)]
+    end
+
+    return enemies
 end
 
 -- Every single enemy of a boss, in the arena of this zone
@@ -1458,7 +1478,7 @@ end
 ---@return table[]
 xi.roguelite.listBossEnemies = function(player, boss, zoneId)
     if boss.name == 'Maat' then
-        return { getMaat(player) }
+        return getMaat(player)
     end
 
     local kinds = boss.enemies

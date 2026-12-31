@@ -239,7 +239,7 @@ describe('Roguelite run', function()
         wait(20)
 
         assert(player:getRogueliteMerits() == merits + room.merits, 'wrong merits')
-        assert(getRun().points == room.points + room.enemies + xi.roguelite.spareEnemies, string.format('%d job points', getRun().points))
+        assert(getRun().points == room.points * 1.5 + room.enemies + xi.roguelite.spareEnemies, string.format('%d job points', getRun().points))
         assert(player:getMainLvl() >= room.levelAfter, string.format('level %d', player:getMainLvl()))
 
         for _, member in ipairs(player:getPartyWithTrusts()) do
@@ -413,7 +413,7 @@ describe('Roguelite run', function()
         kill(getEnemies())
         wait(20)
         assert(bonus.done, 'not done')
-        assert(getRun().points == points + 8 + 20 + 5, string.format('%d job points', getRun().points))
+        assert(getRun().points == points + 8 + 20 + 10 + 5, string.format('%d job points', getRun().points))
         assert(#getRun().roomChest.options == xi.roguelite.chestOptions + 1, 'no extra option')
 
         getRun().lastBonus = nil -- Or it isn't picked again

@@ -61,6 +61,12 @@ close the game. Only `!run start` opens it at other times.
 - Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
   Nobody is too strong for them, however low their level is. Those of the first room never attack first.
+- Each room has a time for the speed bonus: two minutes and 30 seconds for each enemy that has to fall in a small room,
+  20 minutes in an open area, 5 for a mini-boss and 8 for the boss of the chapter. The clock starts when the enemies are
+  there and stops when the main objective is done, so resting after that costs nothing. Each percent of the time that is
+  left adds one percent to the job points of the room, 50 at most. Nothing is lost when the time is up. These
+  numbers are a first guess (`xi.roguelite.zoneTime`), and nothing like them is in the original game.
+- "Beat the clock" is a bonus objective of small rooms and bosses. It wants two thirds of that time.
 - Every cleared room adds 3% to the EXP from enemies until the run ends.
 - A larger party shares the EXP of ordinary enemies as in the original game: each member of a party of four gets 89% of
   what one of three gets, of five 82% and of six 78%. Objectives and bosses give everyone as much as in a party of three.

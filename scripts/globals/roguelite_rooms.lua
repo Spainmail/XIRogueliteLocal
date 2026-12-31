@@ -38,6 +38,17 @@ xi.roguelite.rooms =
 }
 
 xi.roguelite.firstWinMerits  = 50 -- Once for each account
+-- How long a zone may take for the speed bonus, in seconds. Small zones get more for each enemy that has to fall.
+-- What is left when the main objective is done adds as many percent to the job points, but not more than mostBonus.
+-- clockShare is the part of the time that the objective "Beat the clock" allows.
+xi.roguelite.zoneTime =
+{
+    base       = { [roomType.SMALL] = 120, [roomType.OPEN] = 1200, [roomType.MINI_BOSS] = 300, [roomType.BOSS] = 480 },
+    perEnemy   = 30,
+    mostBonus  = 50,
+    clockShare = 2 / 3,
+}
+
 xi.roguelite.pointsPerKill   = 1
 xi.roguelite.smallSpots      = 3
 xi.roguelite.startDistance   = 40 -- From the start of a room to its enemies, and to the hidden chest of a small one

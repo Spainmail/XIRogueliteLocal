@@ -1143,6 +1143,10 @@ xi.roguelite.printStatus = function(player)
         player:printToPlayer(string.format('Bonus objective: %s', describe(player, bonus, left[group.BONUS])), xi.msg.channel.SYSTEM_3)
     end
 
+    if run.state == state.FIGHT then
+        player:printToPlayer(string.format('Time: %s of %s for the speed bonus.', xi.roguelite.formatTime(xi.roguelite.getElapsed(run)), xi.roguelite.formatTime(run.clock.limit)), xi.msg.channel.SYSTEM_3)
+    end
+
     if run.state == state.CLEARED then
         player:printToPlayer('This zone is completed. Touch the crystal, or type !run next to go on.', xi.msg.channel.SYSTEM_3)
     end
@@ -1244,7 +1248,8 @@ local function prepareMember(member, run)
 
     xi.roguelite.updateJobBonuses(member, run)
 
-    -- Nobody carries wounds into the next room, but coming back to the same one is not a rest
+    -- Everyone starts a run in full health, and has to rest after that. The game cuts HP and MP to what they would be
+    -- without the bonuses when it loads somebody, so those from before the way are given again.
     if member:isAlive() and run.state == state.TRAVEL then
         local kept = run.keptHealth[member:getID()] or {}
         member:setHP(math.min(kept.hp or member:getMaxHP(), member:getMaxHP()))
@@ -1254,6 +1259,36 @@ local function prepareMember(member, run)
         local keptTP = run.room > 1 and member:getTP() or 0
         member:setTP(math.max(keptTP, math.min(maxTP, 1000 * (run.copies.flying_start or 0))))
     end
+end
+
+---@param seconds integer
+---@return string
+xi.roguelite.formatTime = function(seconds)
+    return string.format('%d:%02d', math.floor(seconds / 60), seconds % 60)
+end
+
+-- How long the party has been busy with this room. The clock stops with the main objective.
+---@param run table
+---@return integer seconds
+xi.roguelite.getElapsed = function(run)
+    return (run.clock.stopped or GetSystemTime()) - run.clock.started
+end
+
+-- Pays for the time that is left. Being slow costs nothing.
+local function stopClock(player, run, room)
+    run.clock.stopped = GetSystemTime()
+
+    local limit   = run.clock.limit
+    local elapsed = xi.roguelite.getElapsed(run)
+    local left    = math.floor(math.max(limit - elapsed, 0) * 100 / limit)
+    local points  = math.floor(room.points * math.min(left, xi.roguelite.zoneTime.mostBonus) / 100)
+    if points == 0 then
+        player:printToPlayer(string.format('Time: %s. The speed bonus was for less than %s.', xi.roguelite.formatTime(elapsed), xi.roguelite.formatTime(limit)), xi.msg.channel.SYSTEM_3)
+        return
+    end
+
+    payPoints(player, run, points)
+    player:printToPlayer(string.format('Time: %s of %s. Speed bonus: %d more job points for each job in your party.', xi.roguelite.formatTime(elapsed), xi.roguelite.formatTime(limit), points), xi.msg.channel.SYSTEM_3)
 end
 
 local function clearRoom(player, run)
@@ -1284,6 +1319,7 @@ local function clearRoom(player, run)
     end
 
     player:printToPlayer(string.format('Zone %d of %d is completed! %d job points for each job in your party, and %d merits.', run.room, #run.plans, room.points, room.merits), xi.msg.channel.SYSTEM_3)
+    stopClock(player, run, room)
 
     if boss and boss.master then
         xi.roguelite.winSupportJob(player, boss)
@@ -1729,6 +1765,17 @@ local function startRoom(player, run)
     local plan = run.plans[run.room]
 
     run.state = state.FIGHT
+    run.clock =
+    {
+        visit   = run.visit,
+        started = GetSystemTime(),
+        limit   = xi.roguelite.zoneTime.base[plan.room.type],
+    }
+
+    if plan.room.type == xi.roguelite.roomType.SMALL then
+        run.clock.limit = run.clock.limit + plan.room.enemies * xi.roguelite.zoneTime.perEnemy
+    end
+
     spawnRoom[plan.room.type](player, run, plan)
     run.isCalm = plan.room.type == xi.roguelite.roomType.OPEN
     if run.isCalm then

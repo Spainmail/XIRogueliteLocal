@@ -48,7 +48,8 @@ auto getType(const CItem* item) -> Type
         return Type::Linkshell;
     }
 
-    if (fishingutils::IsFish(item))
+    // Rusty weapons and armor are fished up too, but they hold augments like other equipment
+    if (fishingutils::IsFish(item) && !item->isType(ITEM_EQUIPMENT))
     {
         return Type::Fish;
     }

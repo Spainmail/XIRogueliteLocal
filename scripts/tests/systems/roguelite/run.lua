@@ -1736,6 +1736,19 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('plays battle music in a town', function()
+        goToRoom(3, xi.zone.EASTERN_ADOULIN)
+        local slots = {}
+        for _, packet in ipairs(player.packets:getIncoming()) do
+            if packet.type == 0x05F then
+                slots[packet.data[4] + 256 * packet.data[5]] = packet.data[6] + 256 * packet.data[7]
+            end
+        end
+
+        local music = getRun().plans[3].area.music
+        assert(music and slots[xi.musicSlot.COMBAT_SOLO] == music and slots[xi.musicSlot.COMBAT_PARTY] == music, 'the music of the town')
+    end)
+
     it('has notorious monsters of its own in each open area, early and late', function()
         local seen = {}
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do

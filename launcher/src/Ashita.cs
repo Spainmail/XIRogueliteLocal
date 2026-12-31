@@ -367,6 +367,32 @@ namespace Roguelite
             to.Say("Its description of the Hume Tunic: " + (lines[1] == "" ? "not found" : lines[1]));
         }
 
+        // What the run window's add-on writes for the log: the player's notes, and when the game stood still.
+        // Ashita writes it with higher rights, so it may not be ours to delete. The add-on starts it anew when it gets long.
+        string GameNotes => At("addons", RunWindow, "log.txt");
+        long notesRead;
+
+        /// <summary>Called while the game runs, and once after it. Says each line the game has written since the last time.</summary>
+        public void SayNotes(Reporter to)
+        {
+            try
+            {
+                if (!File.Exists(GameNotes)) { notesRead = 0; return; }
+                byte[] fresh;
+                using (var stream = new FileStream(GameNotes, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                {
+                    if (stream.Length < notesRead) notesRead = 0;
+                    if (stream.Length == notesRead) return;
+                    stream.Position = notesRead;
+                    using (var copy = new MemoryStream()) { stream.CopyTo(copy); fresh = copy.ToArray(); }
+                }
+                var end = Array.LastIndexOf(fresh, (byte)'\n') + 1;       // the rest is still being written
+                notesRead += end;
+                foreach (var line in Encoding.UTF8.GetString(fresh, 0, end).Split('\n').Select(l => l.Trim()).Where(l => l != "")) to.Say(line);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }      // the next second brings another try
+        }
+
         static readonly string[] GameNames = { "xiloader" };
         public static bool GameRunning => GameNames.Any(n => { var all = Process.GetProcessesByName(n); foreach (var p in all) p.Dispose(); return all.Length > 0; });
 
@@ -379,6 +405,7 @@ namespace Roguelite
             // Ashita writes it with higher rights, so it may not be ours to delete
             try { File.Delete(GameReport); reported = false; }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { reported = true; to.Say("The report of the last game could not be removed: " + e.Message); }
+            notesRead = File.Exists(GameNotes) ? new FileInfo(GameNotes).Length : 0;                 // the log has the ones of the last game
             to.Say("Starting the game. Windows asks for permission for Ashita: choose Yes.");
             try { Process.Start(new ProcessStartInfo(At("Ashita-cli.exe"), Boot) { UseShellExecute = true, WorkingDirectory = install.Ashita })?.Dispose(); }
             catch (System.ComponentModel.Win32Exception e)

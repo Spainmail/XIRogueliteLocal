@@ -2112,9 +2112,13 @@ describe('Roguelite run', function()
         wait(2)
         player.packets:clear()
 
+        -- What an enemy leaves behind is news for the whole window
+        local chance = xi.roguelite.enemyAccessoryChance
+        xi.roguelite.enemyAccessoryChance = 0
         kill({ getEnemies()[1] })
         player:addGil(50)
         wait(2)
+        xi.roguelite.enemyAccessoryChance = chance
 
         local state = readWindow()
         assert(not state, 'the whole run again')
@@ -2128,14 +2132,25 @@ describe('Roguelite run', function()
             member:setAutoAttackEnabled(false)
         end
 
-        wait(8)
-        state = readWindow()
-        assert(not state, 'the whole run again after an attack')
-        assert(live.free[player:getID()], 'the player can not change')
-        for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            local isFighting = member:isCompanion() and member:isEngaged()
-            assert((live.free[member:getID()] == nil) == isFighting, string.format('%s is wrong', member:getName()))
+        -- The window hears of it up to a second later. The healer doesn't always join the fight.
+        local isRight, fighting
+        for _ = 1, 15 do
+            wait(1)
+            assert(not readWindow(), 'the whole run again after an attack')
+            assert(live.free[player:getID()], 'the player can not change')
+            isRight, fighting = true, 0
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do
+                local isFighting = member:isCompanion() and member:isEngaged()
+                fighting         = fighting + (isFighting and 1 or 0)
+                isRight          = isRight and (live.free[member:getID()] == nil) == isFighting
+            end
+
+            if isRight and fighting > 0 then
+                break
+            end
         end
+
+        assert(isRight and fighting > 0, string.format('%d fighting, and the window does not know it', fighting))
     end)
 
     it('takes an upgrade and goes on from the window', function()

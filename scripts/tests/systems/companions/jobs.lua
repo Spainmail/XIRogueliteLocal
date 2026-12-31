@@ -78,7 +78,7 @@ describe('Companion jobs', function()
     -- What the member uses, by id
     local function listen(member, event)
         local used = {}
-        member:addListener(event, 'COMPANION_JOBS_TEST', function(_, _, action)
+        member:addListener(event, string.format('COMPANION_JOBS_%s', event), function(_, _, action)
             used[action:getID()] = (used[action:getID()] or 0) + 1
         end)
 
@@ -135,6 +135,95 @@ describe('Companion jobs', function()
             assert(member:getPet():getPetID() == case.petId, string.format('got pet %d', member:getPet():getPetID()))
         end)
     end
+
+    -- Abilities at a level where a support job already gives them
+    local supportCases =
+    {
+        { name = 'provokes as PLD/WAR',        job = xi.job.PLD, support = xi.job.WAR, level = 20, ability = xi.jobAbility.PROVOKE      },
+        { name = 'dances a samba as SAM/DNC',  job = xi.job.SAM, support = xi.job.DNC, level = 20, ability = xi.jobAbility.DRAIN_SAMBA  },
+        { name = 'cures as SAM/DNC',           job = xi.job.SAM, support = xi.job.DNC, level = 40, ability = xi.jobAbility.CURING_WALTZ, hurt = true },
+        { name = 'rolls as RNG/COR',           job = xi.job.RNG, support = xi.job.COR, level = 20, ability = xi.jobAbility.CORSAIRS_ROLL },
+        { name = 'uses Light Arts as WHM/SCH', job = xi.job.WHM, support = xi.job.SCH, level = 20, ability = xi.jobAbility.LIGHT_ARTS   },
+        { name = 'uses Dark Arts as BLM/SCH',  job = xi.job.BLM, support = xi.job.SCH, level = 20, ability = xi.jobAbility.DARK_ARTS    },
+    }
+
+    for _, case in ipairs(supportCases) do
+        it(string.format('%s', case.name), function()
+            local member = call(case.job, case.level)
+            member:changesJob(case.support)
+            member:setsLevel(case.level / 2)
+            wait(1)
+
+            local used = listen(member, 'ABILITY_USE')
+            assert(fight(60, function()
+                member:setTP(500)
+                if case.hurt then
+                    member:setHP(member:getMaxHP() / 4)
+                end
+
+                return used[case.ability] ~= nil
+            end), 'never used it')
+        end)
+    end
+
+    it('leaves the enemy to the tank as a mage with a support warrior', function()
+        local member = call(xi.job.BLM, 20)
+        member:changesJob(xi.job.WAR)
+        member:setsLevel(10)
+        wait(1)
+
+        local used = listen(member, 'ABILITY_USE')
+        fight(20)
+        assert(not used[xi.jobAbility.PROVOKE], 'provoked')
+    end)
+
+    it('gets the enemy back with Shield Bash and cures as a paladin without a warrior\'s help', function()
+        local member = call(xi.job.PLD, 20, { { xi.slot.SUB, xi.item.LAUAN_SHIELD } })
+        local used   = listen(member, 'ABILITY_USE')
+        local cures  = listen(member, 'MAGIC_USE')
+        assert(fight(60, function()
+            player:setHP(player:getMaxHP() * 0.7)
+            mob:addEnmity(player, 5000, 5000)
+
+            return used[xi.jobAbility.SHIELD_BASH] ~= nil and next(cures) ~= nil
+        end), 'did nothing for its enmity')
+    end)
+
+    it('is noticed by other enemies once one is after it', function()
+        local member = call(xi.job.WAR, 20)
+        fight(10, function()
+            return member:isEngaged()
+        end)
+
+        local other
+        for _, enemy in pairs(player:getZone():getMobs()) do
+            if
+                enemy:isSpawned() and
+                enemy:isAlive() and
+                not enemy:isEngaged() and
+                enemy:getID() ~= mob:getID()
+            then
+                other = enemy
+                break
+            end
+        end
+
+        assert(other, 'precondition: another enemy')
+        other:setAggressive(true)
+        other:setMobMod(xi.mobMod.ALWAYS_AGGRO, 1)
+        other:setMobMod(xi.mobMod.DETECTION, xi.detects.HEARING)
+        other:setMobMod(xi.mobMod.SOUND_RANGE, 20)
+        mob:addEnmity(member, 100, 100)
+
+        local pos = member:getPos()
+        other:setPos(pos.x + 2, pos.y, pos.z)
+        local noticed = wait(5, function()
+            return other:isEngaged() and other:getTarget() ~= nil and other:getTarget():getID() == member:getID()
+        end)
+
+        DespawnMob(other:getID())
+        assert(noticed, 'left it alone')
+    end)
 
     it('takes its pet to the next zone', function()
         local member, companionId = call(xi.job.DRG, 50)

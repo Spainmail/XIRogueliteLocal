@@ -72,6 +72,7 @@ constexpr auto  kRetreatTurns = std::to_array<float>({ 0.0f, kEighthTurn, -kEigh
 
 constexpr auto kRestAfter       = 5s; // Without a step from the player
 constexpr auto kJobActionPeriod = 2s;
+constexpr auto kAggroPeriod     = 1s;
 constexpr auto kHealAfter       = 1s; // Without a step from the player
 constexpr auto kHealPause       = 3s; // From one spell to the next
 
@@ -141,6 +142,13 @@ auto CCompanionController::Tick(const timer::time_point tick) -> Task<void>
     updateBuild();
     updateFightsAlone();
 
+    // Enemies leave it alone until it is part of a fight
+    if (tick >= m_nextAggroCheck && PChar->PNotorietyContainer->hasEnmity())
+    {
+        m_nextAggroCheck = tick + kAggroPeriod;
+        PChar->loc.zone->CheckAggro(PChar);
+    }
+
     if (PChar->PAI->IsEngaged())
     {
         co_await combatTick(tick);
@@ -161,6 +169,7 @@ void CCompanionController::updateBuild()
         .mainLevel = PChar->GetMLevel(),
         .subLevel  = PChar->GetSLevel(),
         .PMain     = PChar->getEquip(SLOT_MAIN),
+        .PSub      = PChar->getEquip(SLOT_SUB),
         .PRanged   = PChar->getEquip(SLOT_RANGED),
         .PAmmo     = PChar->getEquip(SLOT_AMMO),
     };

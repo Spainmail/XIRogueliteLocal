@@ -68,6 +68,7 @@ public:
 
     void SpawnPCs(CCharEntity* PChar);
     void SpawnMOBs(CCharEntity* PChar);
+    void CheckAggro(CCharEntity* PChar); // For characters without a client. SpawnMOBs does it for the others.
     void SpawnPETs(CCharEntity* PChar);
     void SpawnNPCs(CCharEntity* PChar);
     void SpawnTRUSTs(CCharEntity* PChar);

@@ -406,6 +406,7 @@ xi.roguelite.foods = { xi.item.STRIP_OF_MEAT_JERKY, xi.item.BOILED_CRAB, xi.item
 
 -- What the player had of their own before, plus one. The rest is taken back.
 local ownItemVar = '[Run]Own%d'
+local foodTime   = 1800 -- Seconds, as in the scripts of these items
 local supplies   = { xi.item.POTION, xi.item.ETHER, unpack(xi.roguelite.foods) }
 
 local function giveSupply(player, itemId)
@@ -447,6 +448,65 @@ xi.roguelite.dropFood = function(player)
     local itemId = xi.roguelite.foods[math.randomInt(1, #xi.roguelite.foods)]
     if giveSupply(player, itemId) then
         player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, itemId)
+    end
+end
+
+-- A companion eats right away, or once the food before has worn off. Then the new food waits in run.meals.
+---@param player CBaseEntity
+---@param memberId integer A companion
+---@param itemId integer
+---@return boolean success
+xi.roguelite.feed = function(player, memberId, itemId)
+    local run = xi.roguelite.runs[player:getID()]
+    if
+        not run or
+        not utils.contains(itemId, xi.roguelite.foods) or
+        player:getItemCount(itemId) == 0
+    then
+        return false
+    end
+
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        if member:getID() == memberId and member:isCompanion() then
+            -- Another choice while one is waiting gives the first one back
+            local waiting = run.meals[memberId]
+            if not player:delItem(itemId, 1) then
+                return false
+            end
+
+            if waiting then
+                giveSupply(player, waiting)
+            end
+
+            run.meals[memberId] = itemId
+            xi.roguelite.updateMeals(player, run)
+            if run.meals[memberId] then
+                player:printToPlayer(string.format('%s will eat %s once the food before wears off.', member:getName(), xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
+            end
+
+            xi.roguelite.refreshWindow(player, run)
+
+            return true
+        end
+    end
+
+    return false
+end
+
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.updateMeals = function(player, run)
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        local itemId = run.meals[member:getID()]
+        if
+            itemId and
+            member:isAlive() and
+            not member:hasStatusEffect(xi.effect.FOOD)
+        then
+            run.meals[member:getID()] = nil
+            member:addStatusEffect(xi.effect.FOOD, { duration = foodTime, origin = member, sourceType = xi.effectSourceType.FOOD, sourceTypeParam = itemId })
+            player:printToPlayer(string.format('%s eats %s.', member:getName(), xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
+        end
     end
 end
 

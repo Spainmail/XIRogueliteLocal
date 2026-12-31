@@ -92,6 +92,10 @@ xi.settings.map =
     -- level. Call Beast always needs a jug, and only uses it up with this on.
     CONSUME_JOB_ITEMS = false,
 
+    -- Seconds between two updates of a zone without players. Occupied ones get 2.5 updates each second. 0 updates all of
+    -- them that often, as on a retail-like server, which keeps one CPU core busy.
+    EMPTY_ZONE_TICK = 2,
+
     -- Minimum level at which experience points can be lost
     EXP_LOSS_LEVEL = 31,
 

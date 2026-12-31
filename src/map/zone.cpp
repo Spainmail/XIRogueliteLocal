@@ -1039,6 +1039,40 @@ void CZone::ForEachAllyInstance(CBaseEntity* PEntity, FnRef<void(CMobEntity*)> f
     ForEachAlly(func);
 }
 
+// Nobody sees what happens in a zone without players, and there are 300 of them on one thread
+auto CZone::isResting(const timer::time_point tick) -> bool
+{
+    bool isEmpty = true;
+    ForEachChar(
+        [&](CCharEntity* /*PChar*/)
+        {
+            isEmpty = false;
+        });
+
+    if (!isEmpty)
+    {
+        m_lastOccupied = tick;
+        return false;
+    }
+
+    // What the last player left behind goes away at the usual pace
+    const timer::duration pause = std::chrono::seconds(settings::get<uint8>("map.EMPTY_ZONE_TICK"));
+    if (pause == timer::duration::zero() || tick - m_lastOccupied < 30s)
+    {
+        return false;
+    }
+
+    // Each zone has its own part of the pause, because all of them at once would hold up everything else
+    const auto turn = (tick.time_since_epoch() + pause * static_cast<uint16>(GetID()) / MAX_ZONEID) / pause;
+    if (turn == m_emptyTurn)
+    {
+        return true;
+    }
+
+    m_emptyTurn = turn;
+    return false;
+}
+
 void CZone::createZoneTimers()
 {
     TracyZoneScoped;
@@ -1064,7 +1098,13 @@ void CZone::createZoneTimers()
         kLogicUpdateInterval,
         [this]() -> Task<void>
         {
-            co_await this->ZoneServer(timer::now());
+            const auto now = timer::now();
+            if (isResting(now))
+            {
+                co_return;
+            }
+
+            co_await this->ZoneServer(now);
         });
 
     zoneTimerTriggerAreasToken_ = scheduler_.intervalOnMainThread(

@@ -251,6 +251,7 @@ public:
     auto GetZoneEntities() -> CZoneEntities*;
 
     void createZoneTimers();
+    auto isResting(timer::time_point tick) -> bool; // Whether it skips this tick, see EMPTY_ZONE_TICK
 
     virtual auto ZoneServer(timer::time_point tick) -> Task<void>;
     virtual auto CheckTriggerAreas() -> Task<void>;
@@ -294,6 +295,9 @@ protected:
     Maybe<Scheduler::Token> zoneTimerToken_;
     Maybe<Scheduler::Token> zoneTimerTriggerAreasToken_;
     Maybe<Scheduler::Token> spawnHandlerTimerToken_;
+
+    timer::time_point m_lastOccupied{};
+    int64             m_emptyTurn{ -1 };
 
     triggerAreaList_t m_triggerAreaList;
 

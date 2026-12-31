@@ -90,8 +90,8 @@ close the game. Only `!run start` opens it at other times.
   shield. What they wore before comes off at the start, and stays in the bag.
 - Armor has a defense that grows with the level of its wearer, see below.
 - The party takes full damage. Enemies of open areas and bosses hit less hard than in the original game (`enemyDamage` in
-  `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. With this,
-  22 of 72 practice runs were won, and 25 of 84 with a party that took 30% less.
+  `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. Billy
+  asked for ten points less of this after v0.1.31, and that is not measured yet.
 - Bosses wait in the middle of the arena until someone attacks them. The first arena is never the last one of the run before.
 - Companions who join the party after the start are sent away until the run is over.
 - The run is lost once everyone is down, or when the player is sent home. Logging out also ends it.

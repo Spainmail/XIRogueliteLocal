@@ -2133,7 +2133,8 @@ describe('Roguelite run', function()
         assert(not state, 'the whole run again after an attack')
         assert(live.free[player:getID()], 'the player can not change')
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            assert(not live.free[member:getID()] == (member:isCompanion() and member:isEngaged()), string.format('%s is wrong', member:getName()))
+            local isFighting = member:isCompanion() and member:isEngaged()
+            assert((live.free[member:getID()] == nil) == isFighting, string.format('%s is wrong', member:getName()))
         end
     end)
 

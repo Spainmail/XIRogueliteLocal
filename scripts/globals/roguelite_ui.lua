@@ -741,23 +741,24 @@ end
 local nextBosses = {}
 
 ---@param boss table From xi.roguelite.bosses
----@return boolean
-local function isMiniBoss(boss)
-    return not (boss.rooms and utils.contains(#xi.roguelite.rooms, boss.rooms))
+---@return xi.roguelite.roomType
+local function getRoomType(boss)
+    local isLast = boss.rooms and utils.contains(#xi.roguelite.rooms, boss.rooms)
+
+    return isLast and xi.roguelite.roomType.BOSS or xi.roguelite.roomType.MINI_BOSS
 end
 
--- Lists every mini-boss and master, in a window of the add-on or in the chat
+-- Lists every boss and master, in a window of the add-on or in the chat
 ---@param player CBaseEntity
 xi.roguelite.showNextBoss = function(player)
     local chosen    = nextBosses[player:getID()]
     local hasWindow = xi.roguelite.hasWindow(player)
     local lines     = { string.format('bosses\t%s', chosen or '') }
     for number, boss in ipairs(xi.roguelite.bosses) do
-        if isMiniBoss(boss) then
-            table.insert(lines, string.format('boss\t%d\t%s\t%s\t%s', number, boss.name, boss.jobName or '', boss.fight or ''))
-            if not hasWindow then
-                player:printToPlayer(string.format('%d: %s', number, boss.fight or boss.name), xi.msg.channel.SYSTEM_3)
-            end
+        local fight = getRoomType(boss) == xi.roguelite.roomType.BOSS and string.format('Chapter boss: %s', boss.name) or boss.fight
+        table.insert(lines, string.format('boss\t%d\t%s\t%s\t%s', number, boss.name, boss.jobName or '', fight or ''))
+        if not hasWindow then
+            player:printToPlayer(string.format('%d: %s', number, fight or boss.name), xi.msg.channel.SYSTEM_3)
         end
     end
 
@@ -773,34 +774,35 @@ end
 ---@param number integer In xi.roguelite.bosses, or 0 for a random one
 xi.roguelite.chooseNextBoss = function(player, number)
     local boss = xi.roguelite.bosses[number]
-    if boss and not isMiniBoss(boss) then
-        return
-    end
-
     nextBosses[player:getID()] = boss and boss.name or nil
     xi.roguelite.showNextBoss(player)
 end
 
--- Puts the chosen boss into the room that the party goes to. A later room that has it gets the other one.
+-- Puts the chosen boss into the room that the party goes to, once it is one for this boss. A later room that has it gets the other one.
 ---@param player CBaseEntity
 ---@param run table
 xi.roguelite.useNextBoss = function(player, run)
     local plan   = run.plans[run.room]
     local chosen = nextBosses[player:getID()]
-    if not chosen or plan.room.type ~= xi.roguelite.roomType.MINI_BOSS then
-        return
-    end
-
-    nextBosses[player:getID()] = nil
     for number, boss in ipairs(xi.roguelite.bosses) do
-        if boss.name == chosen then
+        if boss.name == chosen and getRoomType(boss) == plan.room.type then
             for _, other in ipairs(run.plans) do
                 if other.boss == number then
                     other.boss = plan.boss
                 end
             end
 
-            plan.boss = number
+            plan.boss                  = number
+            nextBosses[player:getID()] = nil
+
+            -- Those of the last room have an arena of their own
+            for _, area in ipairs(xi.roguelite.areas[plan.room.type]) do
+                if area.boss == chosen then
+                    plan.area  = area
+                    plan.start = area.start
+                end
+            end
+
             return
         end
     end

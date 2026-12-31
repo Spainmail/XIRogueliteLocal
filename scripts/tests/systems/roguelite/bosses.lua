@@ -56,6 +56,12 @@ describe('Roguelite mini-boss', function()
         local plan = run.plans[room or bossRoom]
         plan.boss  = findBoss(name)
         plan.area  = arena or xi.roguelite.areas[plan.room.type][1]
+        for _, area in ipairs(xi.roguelite.areas[plan.room.type]) do
+            if area.boss == name then
+                plan.area = area
+            end
+        end
+
         plan.start = plan.area.start
 
         -- On the way
@@ -116,16 +122,24 @@ describe('Roguelite mini-boss', function()
         assert(not has(early, 'Dragon') and not has(early, 'Apis'), 'room 5 has a boss of room 8')
 
         local late = xi.roguelite.listBosses(8, { [findBoss('Shiva')] = true })
-        assert(#xi.roguelite.listBosses(lastRoom, {}) == 1 and not has(late, 'Shadow Lord') and not has(early, 'Shadow Lord'), 'the boss of the chapter is not at the end')
+        assert(#xi.roguelite.listBosses(lastRoom, {}) == #xi.roguelite.areas[xi.roguelite.roomType.BOSS] and not has(late, 'Shadow Lord') and not has(early, 'Shadow Lord'), 'the boss of the chapter is not at the end')
         assert(has(late, 'Maat') and has(late, 'Dragon') and has(late, 'Snoll Tzar') and has(late, 'Bitoso'), 'one is missing in room 8')
         assert(not has(late, 'Gessho') and not has(late, 'Shiva'), 'room 8 has a boss of room 5 or an earlier one')
     end)
 
     for _, boss in ipairs(xi.roguelite.bosses) do
         it(string.format('stands in the middle of every arena: %s', boss.name), function()
-            local isLast = boss.name == 'Shadow Lord'
+            local isLast = boss.rooms and utils.contains(lastRoom, boss.rooms)
             local room   = isLast and lastRoom or bossRoom
-            for _, arena in ipairs(xi.roguelite.areas[xi.roguelite.rooms[room].type]) do
+            local places = {}
+            for _, area in ipairs(xi.roguelite.areas[xi.roguelite.rooms[room].type]) do
+                if not area.boss or area.boss == boss.name then
+                    table.insert(places, area)
+                end
+            end
+
+            assert(#places > 0, 'no arena')
+            for _, arena in ipairs(places) do
                 local bosses   = meet(boss.name, arena, room)
                 local kinds    = xi.roguelite.listBossEnemies(player, boss, arena.zone)
                 local expected = #kinds
@@ -350,6 +364,51 @@ describe('Roguelite mini-boss', function()
             end)
         end
     end)
+
+    for _, name in ipairs({ 'Genbu', 'Suzaku', 'Seiryu', 'Byakko', 'Kirin' }) do
+        it(string.format('has a god who casts and uses special moves, and can be defeated (%s)', name), function()
+            local god = meet(name, nil, lastRoom)[1]
+            assert(getRun().plans[lastRoom].area.boss == name, 'not at home')
+            for _, member in ipairs(xi.roguelite.getMembers(player)) do
+                member:setLevel(45) -- Nobody falls in a single second
+            end
+
+            local hasCast, hasMoved = false, false
+            god:addListener('MAGIC_STATE_EXIT', 'TEST_CAST', function()
+                hasCast = true
+            end)
+
+            god:addListener('WEAPONSKILL_STATE_EXIT', 'TEST_MOVE', function(_, skillId, wasExecuted)
+                hasMoved = hasMoved or wasExecuted
+            end)
+
+            assert(fight(god, 180, function()
+                god:setTP(3000)
+                return hasCast and hasMoved
+            end), string.format('casts: %s, moves: %s', hasCast, hasMoved))
+
+            god:setHP(0)
+            wait(4)
+            assert(getRun().state == 3, 'not cleared')
+        end)
+
+        it(string.format('has an island or a room that nobody leaves (%s)', name), function()
+            meet(name, nil, lastRoom)
+            local area  = getRun().plans[lastRoom].area
+            local x, y, z, rotation = unpack(area.start)
+            assert(player:getZone():isNavigablePoint({ x = x, y = y, z = z }), 'starts outside')
+            local spotX, _, spotZ = unpack(area.spots[1])
+            assert(math.sqrt((x - spotX) ^ 2 + (z - spotZ) ^ 2) > 45, 'starts beside the boss')
+
+            player:setPos(x, y, z, rotation)
+            wait(2)
+            assert(math.abs(player:getXPos() - x) < 1, 'put back too early')
+
+            player:setPos(spotX + 70, y, spotZ, 0)
+            wait(2)
+            assert(math.abs(player:getXPos() - x) < 1, 'not put back')
+        end)
+    end
 
     it('has a Shadow Lord who ignores magic or weapons below half of his HP, but never for long', function()
         local lord = meet('Shadow Lord', nil, lastRoom)[1]

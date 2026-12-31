@@ -61,6 +61,7 @@ xi.roguelite.areas =
     -- After that come the height and rotation of the statues in it.
     -- bottom is the height below which nobody can get back up. Whoever falls that deep is put back at the entrance.
     -- secrets are places for a hidden chest.
+    -- boss is the only one who waits in an arena. radius is how far from it the player can go, where there are no walls.
     -- music is for fights, in towns, which have none.
     -- A small room starts at one of starts. Its enemies are at smallSpots of the spots. Neither they nor the chest are near the start.
     -- enemies takes the place of the number for the room. wilds are more places for them, but not for objectives.
@@ -540,7 +541,12 @@ xi.roguelite.areas =
 
     [roomType.BOSS] =
     {
-        { zone = xi.zone.THRONE_ROOM, start = { -442, -167, -240, 128 }, spots = { { -464.5, -167.2, -240, 0 } } },
+        { zone = xi.zone.THRONE_ROOM, boss = 'Shadow Lord', start = { -442, -167, -240, 128 }, spots = { { -464.5, -167.2, -240, 0 } } },
+        { zone = xi.zone.RUAUN_GARDENS, boss = 'Genbu', radius = 63, start = { 206, -70.5, 515, 254 }, spots = { { 254, -70, 517, 126 } } },
+        { zone = xi.zone.RUAUN_GARDENS, boss = 'Seiryu', radius = 63, start = { 550, -70.8, -30, 53 }, spots = { { 565, -70.2, -86, 181 } } },
+        { zone = xi.zone.RUAUN_GARDENS, boss = 'Byakko', radius = 63, start = { -434, -70.8, 350, 210 }, spots = { { -411, -70.2, 400, 82 } } },
+        { zone = xi.zone.RUAUN_GARDENS, boss = 'Suzaku', radius = 63, start = { -470, -70.8, -301, 159 }, spots = { { -508, -70.2, -265, 31 } } },
+        { zone = xi.zone.THE_SHRINE_OF_RUAVITAU, boss = 'Kirin', radius = 63, start = { -72, 31.9, -46, 186 }, spots = { { -79, 32, 0, 58 } } },
     },
 }
 

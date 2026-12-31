@@ -242,7 +242,13 @@ local function planRooms(player)
                 choices = masters
             end
 
-            plan.boss         = pickNew(seenBossesVar, choices)
+            plan.boss = pickNew(seenBossesVar, choices)
+            for _, choice in ipairs(choices) do
+                if xi.roguelite.bosses[choice].name == plan.area.boss then
+                    plan.boss = choice
+                end
+            end
+
             bosses[plan.boss] = true
         end
 
@@ -1849,8 +1855,14 @@ local function checkBlocked(player, run, left)
         end
     end
 
-    local pos = player:getPos()
-    if isInPassage(area, pos, 0) then
+    local pos   = player:getPos()
+    local isFar = false
+    if area.radius then
+        local x, _, z = unpack(area.spots[1])
+        isFar = math.sqrt((pos.x - x) ^ 2 + (pos.z - z) ^ 2) > area.radius
+    end
+
+    if isFar or isInPassage(area, pos, 0) then
         local inside = run.inside
         player:setPos(inside.x, inside.y, inside.z, inside.rot)
         player:printToPlayer('The way out is closed during a run.', xi.msg.channel.SYSTEM_3)

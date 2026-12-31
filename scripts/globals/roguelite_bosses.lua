@@ -313,6 +313,22 @@ local function setupApis(mob)
     end)
 end
 
+-- A large party gives a boss TP much faster, but it doesn't hit everyone more often for it
+local skillPause = 15
+
+local function pauseSkills(mob)
+    mob:addListener('WEAPONSKILL_STATE_EXIT', 'ROGUELITE_PAUSE', function(boss)
+        boss:setMobAbilityEnabled(false)
+        boss:setLocalVar('skillTime', boss:getBattleTime() + skillPause)
+    end)
+
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_PAUSE_TICK', function(boss)
+        if boss:getBattleTime() >= boss:getLocalVar('skillTime') then
+            boss:setMobAbilityEnabled(true)
+        end
+    end)
+end
+
 -----------------------------------
 -- The Shadow Lord
 -----------------------------------
@@ -322,7 +338,6 @@ end
 local lordStance      = { FIRST = 0, MAGIC = 1, WEAPON = 2 } -- The animation sub
 local lordStanceHPP   = 10
 local lordStanceTime  = 30
-local lordSkillTime   = 15 -- A large party gives him TP much faster, but he doesn't hit everyone more often for it
 local lordImplodeTime = 9
 local lordFallTime    = 12 -- As long as his last animation
 
@@ -373,17 +388,10 @@ local function setupLord(mob)
         end
     end)
 
-    mob:addListener('WEAPONSKILL_STATE_EXIT', 'ROGUELITE_LORD_SKILL', function(lord)
-        lord:setMobAbilityEnabled(false)
-        lord:setLocalVar('skillTime', lord:getBattleTime() + lordSkillTime)
-    end)
+    pauseSkills(mob)
 
     mob:addListener('COMBAT_TICK', 'ROGUELITE_LORD_TICK', function(lord)
         local stance = lord:getAnimationSub()
-        if lord:getBattleTime() >= lord:getLocalVar('skillTime') then
-            lord:setMobAbilityEnabled(true)
-        end
-
         if stance == lordStance.FIRST then
             if lord:getHPP() <= 50 then
                 setLordStance(lord, lordStance.MAGIC)
@@ -489,6 +497,85 @@ local function chooseSpell(spells, cure)
 
         return spells[math.randomInt(1, #spells)]
     end
+end
+
+-----------------------------------
+-- The gods of Tu'Lia
+-----------------------------------
+
+-- Each is fought where it is on retail. Their spells are two tiers lower, and their breaths are left out, because these
+-- take a part of a boss's HP. god.ability is that of their job, used once at around half HP. god.lines are what they
+-- say before and after the fight, counted from the text in the IDs.lua of their zone.
+local function makeGod(god)
+    return
+    {
+        name  = god.name,
+        text  = string.format('Defeat %s', god.name),
+        rooms = { 10 },
+
+        enemies =
+        {
+            {
+                zone     = god.zone,
+                template = god.name,
+                hp       = god.hp,
+                damage   = god.damage,
+                mixins   = god.ability and { require('scripts/mixins/job_special') } or nil,
+
+                onMobEngage = function(mob)
+                    mob:messageText(mob, zones[god.zone].text[god.lines[1]] + god.lines[2])
+                end,
+
+                onAdditionalEffect = function(mob, target, damage)
+                    local params =
+                    {
+                        chance         = 100,
+                        attackType     = xi.attackType.MAGICAL,
+                        magicalElement = god.element,
+                        basePower      = math.floor(damage / 2),
+                        actorStat      = xi.mod.INT,
+                    }
+
+                    return xi.combat.action.executeAddEffectDamage(mob, target, params)
+                end,
+
+                onMobSpellChoose    = chooseSpell(god.spells),
+                onMobMobskillChoose = chooseFrom(god.moves),
+
+                setup = function(mob)
+                    if god.ability then
+                        setupMaster(god.ability)(mob)
+                    end
+
+                    for _, immunity in ipairs({ xi.immunity.DARK_SLEEP, xi.immunity.LIGHT_SLEEP, xi.immunity.TERROR, xi.immunity.PLAGUE, xi.immunity.SILENCE }) do
+                        mob:addImmunity(immunity)
+                    end
+
+                    mob:setMobMod(xi.mobMod.ADD_EFFECT, 1)
+                    mob:setMobMod(xi.mobMod.NO_STANDBACK, 1)
+                    mob:setMobMod(xi.mobMod.NO_SPELL_COST, 1)
+                    mob:setMobMod(xi.mobMod.MAGIC_COOL, 35)
+                    pauseSkills(mob)
+
+                    mob:addListener('DEATH', 'ROGUELITE_GOD_LINE', function(fallen)
+                        fallen:messageText(fallen, zones[god.zone].text[god.lines[1]] + god.lines[3])
+                    end)
+
+                    if god.setup then
+                        god.setup(mob)
+                    end
+                end,
+            },
+        },
+    }
+end
+
+-- Hits harder the less HP it has left, as on retail
+local function setupGenbu(mob)
+    mob:setMod(xi.mod.COUNTER, 10) -- 20 on retail
+    mob:addListener('COMBAT_TICK', 'ROGUELITE_GENBU_TICK', function(genbu)
+        genbu:setMod(xi.mod.ATTP, math.floor((100 - genbu:getHPP()) / 4))
+    end)
 end
 
 -----------------------------------
@@ -1393,6 +1480,72 @@ xi.roguelite.bosses =
             },
         },
     },
+
+    makeGod({
+        name    = 'Genbu',
+        zone    = xi.zone.RUAUN_GARDENS,
+        damage  = 75,
+        hp      = 85,
+        element = xi.element.WATER,
+        lines   = { 'SKY_GOD_OFFSET', 5, 6 },
+        ability = xi.mobSkill.INVINCIBLE_1,
+        setup   = setupGenbu,
+        spells  = { xi.magic.spell.WATER_II, xi.magic.spell.WATERGA, xi.magic.spell.POISONGA, xi.magic.spell.DROWN },
+        moves   = { xi.mobSkill.HEAD_BUTT_TURTLE_1, xi.mobSkill.TORTOISE_STOMP_1, xi.mobSkill.HARDEN_SHELL_1 },
+    }),
+
+    makeGod({
+        name    = 'Suzaku',
+        zone    = xi.zone.RUAUN_GARDENS,
+        damage  = 110,
+        hp      = 105,
+        element = xi.element.FIRE,
+        lines   = { 'SKY_GOD_OFFSET', 7, 8 },
+        ability = xi.mobSkill.CHAINSPELL_1,
+        spells  = { xi.magic.spell.FIRE_II, xi.magic.spell.FIRAGA, xi.magic.spell.BURN },
+        moves   = { xi.mobSkill.BLIND_VORTEX, xi.mobSkill.GIGA_SCREAM, xi.mobSkill.DREAD_DIVE, xi.mobSkill.FEATHER_BARRIER, xi.mobSkill.STORMWIND_403 },
+    }),
+
+    -- Without Wind Wall, which weapons of low levels can't get through
+    makeGod({
+        name    = 'Seiryu',
+        zone    = xi.zone.RUAUN_GARDENS,
+        damage  = 110,
+        hp      = 105,
+        element = xi.element.WIND,
+        lines   = { 'SKY_GOD_OFFSET', 9, 10 },
+        ability = xi.mobSkill.HUNDRED_FISTS_1,
+        spells  = { xi.magic.spell.AERO_II, xi.magic.spell.AEROGA, xi.magic.spell.GRAVITY, xi.magic.spell.CHOKE },
+        moves   = { xi.mobSkill.DISPELLING_WIND, xi.mobSkill.DEADLY_DRIVE, xi.mobSkill.FANG_RUSH, xi.mobSkill.TAIL_CRUSH },
+    }),
+
+    makeGod({
+        name    = 'Byakko',
+        zone    = xi.zone.RUAUN_GARDENS,
+        damage  = 115,
+        hp      = 110,
+        element = xi.element.LIGHT,
+        lines   = { 'SKY_GOD_OFFSET', 11, 12 },
+        ability = xi.mobSkill.PERFECT_DODGE_1,
+        spells  = { xi.magic.spell.BANISH_II, xi.magic.spell.BANISHGA, xi.magic.spell.DIA_II, xi.magic.spell.DIAGA },
+        moves   = { xi.mobSkill.ROAR_1, xi.mobSkill.RAZOR_FANG_1, xi.mobSkill.CLAW_CYCLONE_1 },
+
+        setup = function(mob)
+            mob:setMod(xi.mod.TRIPLE_ATTACK, 25) -- 45 on retail
+        end,
+    }),
+
+    -- Without the other gods, whom he calls on retail
+    makeGod({
+        name    = 'Kirin',
+        zone    = xi.zone.THE_SHRINE_OF_RUAVITAU,
+        damage  = 340,
+        hp      = 130,
+        element = xi.element.EARTH,
+        lines   = { 'KIRIN_OFFSET', 0, 1 },
+        spells  = { xi.magic.spell.STONE_II, xi.magic.spell.STONEGA, xi.magic.spell.RASP, xi.magic.spell.SLEEPGA },
+        moves   = { xi.mobSkill.DEADLY_HOLD_1, xi.mobSkill.TAIL_SWING_1, xi.mobSkill.TAIL_SMASH_1, xi.mobSkill.GREAT_SANDSTORM_1, xi.mobSkill.GREAT_WHIRLWIND_1 },
+    }),
 }
 
 -----------------------------------

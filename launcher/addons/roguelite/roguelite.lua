@@ -18,6 +18,7 @@ require('common');
 local imgui     = require('imgui');
 local settings  = require('settings');
 local chat      = require('chat');
+local abilities = require('abilities');
 local banner    = require('banner');
 local freezes   = require('freezes');
 local items     = require('items');
@@ -41,6 +42,8 @@ local default_settings = T{
 local roguelite = T{
     settings    = settings.load(default_settings),
     read        = protocol.new_reader(),
+    follow      = protocol.new_state(),
+    has_state   = false, -- The server only sends what is new after this
     state       = nil,
     near        = nil,  -- The newest small messages, see protocol.apply
     live        = nil,
@@ -58,6 +61,32 @@ end
 -- As the equipment menu of the game does
 function window.equip(index, slot)
     AshitaCore:GetPacketManager():AddOutgoingPacket(protocol.equip_id, protocol.pack_equip(index, slot));
+end
+
+-- Returns whether the command was one for the server, see abilities.lua
+local function use_ability(args)
+    if (roguelite.state == nil or roguelite.state.room == nil) then
+        return false;
+    end
+
+    local memory        = AshitaCore:GetMemoryManager();
+    local player        = memory:GetPlayer();
+    local ability, aims = abilities.find(args, player:GetMainJob(), player:GetMainJobLevel());
+    if (ability == nil) then
+        return false;
+    end
+
+    local target    = memory:GetTarget();
+    local entity    = GetPlayerEntity();
+    if (aims) then
+        entity = GetEntity(target:GetTargetIndex(target:GetIsSubTargetActive() == 1 and 1 or 0));
+    end
+    if (entity == nil) then
+        return false; -- The game says what is wrong
+    end
+
+    AshitaCore:GetPacketManager():AddOutgoingPacket(protocol.action_id, protocol.pack_ability(entity.ServerId, entity.TargetIndex, ability));
+    return true;
 end
 
 -- The server forgets the window in every zone
@@ -98,7 +127,7 @@ ashita.events.register('load', 'load_cb', function (e)
     news.load(addon.path:append('\\news.txt'));
     pcall(report.write, addon.path:append('\\game.txt'));
     log.load(addon.path:append('\\log.txt'));
-    AshitaCore:GetChatManager():QueueCommand(1, ('/bind %s /roguelite note'):format(notes.key));
+    AshitaCore:GetChatManager():QueueCommand(1, ('/bind %s /rlxi note'):format(notes.key));
     ask_again();
 end);
 
@@ -146,9 +175,12 @@ local function read_packet(e)
         roguelite.tries = 0;
 
         local text = roguelite.read(e.data);
-        local state = text and protocol.parse(text);
+        local state = text and roguelite.follow(text);
         local kind  = text and text:match('^%a+');
-        if (state and state.quit) then
+        if (state and state.missing) then
+            roguelite.has_state = false;
+            send('!run ui 1');
+        elseif (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
         elseif (state and state.names) then
             names.set(state.names);
@@ -169,7 +201,8 @@ local function read_packet(e)
         elseif (state and state.banner) then
             banner.add(state.banner);
         elseif (state) then
-            roguelite.state = state;
+            roguelite.state     = state;
+            roguelite.has_state = true;
             apply_small();
         end
         return kind;
@@ -193,7 +226,14 @@ end);
 --]]
 ashita.events.register('command', 'command_cb', function (e)
     local args = e.command:args();
-    if (#args == 0 or args[1] ~= '/roguelite') then
+    if (#args >= 2) then
+        local is_done, is_used = pcall(use_ability, args);
+        if (is_done and is_used) then
+            e.blocked = true;
+            return;
+        end
+    end
+    if (#args == 0 or (args[1] ~= '/rlxi' and args[1] ~= '/roguelite')) then
         return;
     end
 
@@ -214,7 +254,7 @@ ashita.events.register('command', 'command_cb', function (e)
             roguelite.settings.scale = window.scale;
             settings.save();
         end
-        print(chat.header(addon.name):append(chat.message(('The windows have a size of %d%%. Change it with /roguelite size and a number from %d to %d.'):format(window.scale, window.smallest, window.biggest))));
+        print(chat.header(addon.name):append(chat.message(('The windows have a size of %d%%. Change it with /rlxi size and a number from %d to %d.'):format(window.scale, window.smallest, window.biggest))));
         return;
     end
 
@@ -262,7 +302,7 @@ ashita.events.register('d3d_present', 'present_cb', function ()
     if (roguelite.tries > 0 and now >= roguelite.next_try) then
         roguelite.tries     = roguelite.tries - 1;
         roguelite.next_try  = now + try_delay;
-        send('!run ui 1');
+        send(roguelite.has_state and '!run ui 2' or '!run ui 1');
     end
 
     -- Nothing else stops when the arrow can't be drawn

@@ -624,6 +624,33 @@ local function render_upgrades(texts, width)
 end
 
 --[[
+* What a companion ate, and the food of the player that they can have. It waits until the food before wears off.
+--]]
+local function render_food(state, companion, width, items, send, now)
+    local meal = state.meals[companion.id] or { eaten = 0, waiting = 0 };
+    heading('Food', width);
+    imgui.TextColored(meal.eaten > 0 and colors.text or colors.dim, meal.eaten > 0 and items.get_name(meal.eaten, 'Food') or 'None');
+    if (meal.waiting > 0) then
+        right_text(colors.good, 'Next: ' .. items.get_name(meal.waiting, 'Food'), width);
+    end
+
+    if (#state.foods == 0) then
+        imgui.TextColored(colors.dim, 'You have no food to give.');
+        return;
+    end
+
+    for _, food in ipairs(state.foods) do
+        if (button(('Give %s (%d)##food%d'):format(items.get_name(food.item, 'Food'), food.count, food.item), { width, 0 }, now)) then
+            window.waiting = now + 1;
+            send(('!run feed %d %d'):format(companion.id, food.item));
+        end
+        if (imgui.IsItemHovered()) then
+            render_item(items, food.item, 'Food');
+        end
+    end
+end
+
+--[[
 * What everyone wears, and what was bought for their job. The player can also use the menu of the game.
 --]]
 local function render_equipment_window(state, items, send, now)
@@ -679,6 +706,9 @@ local function render_equipment_window(state, items, send, now)
         imgui.EndGroup();
 
         render_upgrades(state.upgrades[companion.name] or {}, width);
+        if (not companion.is_player) then
+            render_food(state, companion, width, items, send, now);
+        end
         imgui.Dummy({ width, 2 });
         if (companion.is_player and not companion.can_change) then
             wrapped_text(colors.warning, 'You can\'t change gear now.', width);
@@ -766,13 +796,13 @@ local function render_icons(entries, id, width, items)
 end
 
 local function render_effects(state, width, items)
-    heading('Boons', width);
+    heading('Temporary Boons', width);
     local boons = {};
     for _, effect in ipairs(state.effects) do
         table.insert(boons, effect);
     end
     if (state.exp > 0) then
-        table.insert(boons, { name = 'EXP', text = ('EXP +%d%%'):format(state.exp), icon = 249 }); -- Dedication
+        table.insert(boons, { name = 'EXP', text = ('EXP +%d%%'):format(state.exp) }); -- No icon says it, so its letters are there
     end
 
     if (#boons > 0) then
@@ -783,7 +813,7 @@ local function render_effects(state, width, items)
 
     -- Bought in the launcher, for every run
     if (#state.bought > 0) then
-        heading('Permanent boons', width);
+        heading('Merit Boons', width);
         render_icons(state.bought, 'bought', width, items);
     end
 
@@ -971,6 +1001,11 @@ local function render_goods(shop, list, width, items, send, now)
         imgui.SetCursorScreenPos({ x + size + 6, y + 6 });
         imgui.TextColored(colors.text, items.get_name(good.item, good.name));
         right_text((list.is_sale or good.price <= shop.gil) and colors.title or colors.warning, ('%d gil'):format(good.price), width - 8);
+        if (list.is_sale) then
+            -- The note says who wears it
+            local is_worn = good.note ~= '';
+            right_text(is_worn and colors.dim or colors.good, is_worn and 'Worn' or 'Not worn', width - 8 - get_width(10));
+        end
         imgui.SetCursorScreenPos({ after_x, after_y });
         if (is_hovered) then
             render_item(items, good.item, good.name, slots[good.slot], good.text, good.note, good.level);
@@ -980,15 +1015,20 @@ local function render_goods(shop, list, width, items, send, now)
 
     if (pages > 1) then
         local half = (width - 6) / 2;
+        local page = window.page;
+        imgui.BeginDisabled(page <= 1);
         if (imgui.Button('Previous page', { half, 0 })) then
-            window.page = math.max(1, window.page - 1);
+            window.page = page - 1;
             window.good = nil;
         end
+        imgui.EndDisabled();
         imgui.SameLine(0, 6);
+        imgui.BeginDisabled(page >= pages);
         if (imgui.Button('Next page', { half, 0 })) then
-            window.page = math.min(pages, window.page + 1);
+            window.page = page + 1;
             window.good = nil;
         end
+        imgui.EndDisabled();
     end
 
     local good = list.goods[window.good];
@@ -1012,19 +1052,22 @@ local function render_bosses(is_master, each, send, now)
             end
             count = count + 1;
 
-            local label = is_master and ('%s (%s)'):format(boss.name, boss.job) or boss.name;
+            local label = is_master and ('%s (%s)'):format(boss.name, boss.job) or (boss.fight ~= '' and boss.fight or boss.name);
             imgui.PushStyleColor(ImGuiCol_Button, boss.name == window.bosses.chosen and colors.chosen or colors.button);
             if (button(('%s##boss%d'):format(label, boss.number), { each, 0 }, now)) then
                 window.waiting = now + 1;
                 send(('!run nextboss %d'):format(boss.number));
             end
             imgui.PopStyleColor(1);
+            if (not is_master and boss.fight ~= '' and imgui.IsItemHovered()) then
+                imgui.SetTooltip(boss.name);
+            end
         end
     end
 end
 
 --[[
-* For testing: which mini-boss comes next. Opens with "/roguelite nextboss".
+* For testing: which mini-boss comes next. Opens with "/rlxi nextboss".
 --]]
 local function render_bosses_window(send, now)
     if (window.bosses == nil) then
@@ -1035,11 +1078,17 @@ local function render_bosses_window(send, now)
     if (imgui.Begin('Next mini-boss', { true }, flags)) then
         draw_panel();
 
-        local each      = get_width(25);
+        local each      = get_width(29);
         local width     = each * 3 + 12;
         local is_random = window.bosses.chosen == '';
         imgui.TextColored(colors.title, 'Next mini-boss');
-        right_text(colors.text, is_random and 'Random' or window.bosses.chosen, width);
+        local chosen = is_random and 'Random' or window.bosses.chosen;
+        for _, boss in ipairs(window.bosses) do
+            if (boss.name == window.bosses.chosen and boss.fight ~= '') then
+                chosen = ('%s (%s)'):format(boss.fight, boss.name);
+            end
+        end
+        right_text(colors.text, chosen, width);
         render_bosses(false, each, send, now);
         heading('Support job masters', width);
         render_bosses(true, each, send, now);

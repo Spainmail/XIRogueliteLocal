@@ -16,7 +16,8 @@ picks one start for each, and three places for enemies that are at least 40 yalm
 
 Rows of statues stand in open passages out of a small zone. They don't stop anyone, so whoever walks past them is put back.
 
-La Theine Plateau has 170 enemies and Valkurm Dunes 120, about one every 70 yalms in both.
+La Theine Plateau has 170 enemies and Valkurm Dunes 120, about one every 70 and 60 yalms. All are placed on ground that
+the player can walk to, not on the cliffs.
 
 The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
 first, over all runs of the server, and the last one never comes back right away. The server variables that begin with
@@ -73,6 +74,7 @@ close the game. Only `!run start` opens it at other times.
   stay by day there, unlike in the original game.
 - No enemy of an open area is placed within 40 yalms of the start, and none attacks first until the player is 20 yalms
   away from it.
+- Fights in Nashmau and Eastern Adoulin have the battle music of the wilds nearby, because towns have none.
 - In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next goblin.
 - Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
@@ -344,10 +346,10 @@ Runs use the player's own gil. A run starts with 0 and leaves none, whatever the
 ## The run window
 
 The launcher loads an Ashita add-on with the game, which shows the zone, its objectives, chests and boons.
-Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures and
-mini-bosses bosses. Its buttons send the commands above, `!run pick` and `!run open` for chests, `!run wear` for the
+Boons are the upgrades from chests. The window calls rooms zones, small areas missions, open areas adventures,
+mini-bosses bosses, and the last one of a chapter its chapter boss. Its buttons send the commands above, `!run pick` and `!run open` for chests, `!run wear` for the
 gear of companions, `!run track` for the map and `!run finish` after the results. It works beside the menus of the crystal and the chest. It can be made small with its button
-or `/roguelite`, but not closed or moved off the screen.
+or `/rlxi`, but not closed or moved off the screen.
 
 Each chest has a window of its own for its boons. It opens by itself, and again when the player touches the chest
 (`xi.roguelite.showChest`). Several can be open at once, and each can be made small to choose later. Chests that are left behind are lost, and the window warns about them before it leaves the zone. "Permanent
@@ -362,15 +364,23 @@ current level (`xi.roguelite.describeJobBonuses`). "Found armor" in the run wind
 "Show" beside an objective puts an arrow above its nearest enemy, or at the edge of the screen when the enemy isn't on
 it. The server also sends the marker of the wide scan, for the map and the compass of the game. Only one objective is
 shown at a time. Where the screen position of the enemy isn't known, the arrow is at the top, and up is where the player
-looks. `/roguelite arrow` tells how the arrow is drawn. At the end, the results take the place of the window until the player clicks "Finish".
+looks. `/rlxi arrow` tells how the arrow is drawn. At the end, the results take the place of the window until the player clicks "Finish".
 
-For testing, `/roguelite nextboss` lists all mini-bosses and masters. The one that is clicked waits in the next room with a
+For testing, `/rlxi nextboss` lists all mini-bosses and masters. The one that is clicked waits in the next room with a
 mini-boss, once. It can be chosen before a run too. `!run nextboss` does the same in the chat.
 
-Boons are shown as the icons that the game has for effects (`icon` in `xi.roguelite.chestUpgrades`), with the name and the
-effect behind the mouse. `/roguelite size 75` sets how big all windows are, from 50 to 150 percent. It is kept.
+All commands of the add-on begin with `/rlxi`, and `/roguelite` works too.
 
-Ctrl and F12, or `/roguelite note`, opens a window for a note. It goes to the LOG page of the launcher with the time of the
+Boons are shown as the icons that the game has for effects (`icon` in `xi.roguelite.chestUpgrades`), with the name and the
+effect behind the mouse. `/rlxi size 75` sets how big all windows are, from 50 to 150 percent. It is kept.
+
+The window for gear has buttons that give the food of the player to a companion (`!run feed`).
+
+The game refuses abilities below their usual level, even if the server allows them. In a run the add-on sends Quick Draw
+below level 40 and the moves of Ready below level 25 to the server itself (`abilities.lua`). That only works for commands
+and macros such as `/ja "Fire Shot" <t>`, and the menu of the game stays gray.
+
+Ctrl and F12, or `/rlxi note`, opens a window for a note. It goes to the LOG page of the launcher with the time of the
 key press, through `log.txt` in the folder of the add-on. The add-on also writes a line there when the game stands still
 for more than 150 ms, with how long the add-on itself worked and which message came last (`freezes.lua`). The times are
 those of the computer, so they can be compared with the logs of the server.
@@ -381,6 +391,10 @@ resembles the menus of the game, whose own letters are small pictures. It was sl
 set closer together.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
+It goes out in parts (`describeRun`), and only those that changed, followed by a list of all parts with their versions.
+The server can only answer the client with about 1300 bytes at a time, so a big message holds up everything else, such as
+the answer to a change of equipment. The window changes once the list is there, and asks for everything with `!run ui 1`
+if a part of it was lost. After a zone it asks with `!run ui 2`, and only gets what is new.
 How far away the objectives are is a small message of its own, twice a second (`xi.roguelite.updateDistances`).
 What changes with every kill and fight is another one, so that the big message doesn't come each time: the gil, what was
 earned, how many enemies are left, and who can change their equipment (`sendLive`).

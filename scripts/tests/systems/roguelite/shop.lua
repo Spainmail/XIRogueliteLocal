@@ -365,13 +365,15 @@ describe('Roguelite shop', function()
         end
 
         -- The newest shop since the last call
+        local follow = protocol.new_state()
         local function readShop()
             local read = protocol.new_reader()
             local shop
             for _, packet in ipairs(player.packets:getIncoming()) do
                 if packet.type == protocol.packet_id then
                     local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
-                    shop = text and protocol.parse(text).shop or shop
+                    local news = text and follow(text)
+                    shop       = news and news.shop or shop
                 end
             end
 

@@ -82,6 +82,16 @@ local avatarImmunities =
     xi.immunity.SILENCE, xi.immunity.LIGHT_SLEEP, xi.immunity.DARK_SLEEP, xi.immunity.TERROR,
 }
 
+local elementNames =
+{
+    [xi.element.FIRE   ] = 'Fire',
+    [xi.element.ICE    ] = 'Ice',
+    [xi.element.WIND   ] = 'Wind',
+    [xi.element.EARTH  ] = 'Earth',
+    [xi.element.THUNDER] = 'Lightning',
+    [xi.element.WATER  ] = 'Water',
+}
+
 -- Like in the Trial Size quests, but not as hard on a party without mages. bigAttack is used once at around half HP.
 local function makeAvatar(name, zone, template, element, bigAttack, absorb)
     return
@@ -89,6 +99,7 @@ local function makeAvatar(name, zone, template, element, bigAttack, absorb)
         element = element,
         text    = string.format('Defeat %s', name),
         name    = name,
+        fight   = string.format('Trial-size Trial by %s', elementNames[element]),
 
         enemies =
         {
@@ -494,6 +505,7 @@ end
 -- master is the job that a boss teaches, see roguelite_masters.lua. These are drawn on their own, and can wait in any
 -- room with a mini-boss. look is that of the template, for the character who stays after the fight.
 -- isPet is for those who fight for a master. They don't have to be defeated, and leave with the master.
+-- fight is the battlefield of the game that a boss comes from, for the list of !run nextboss.
 -- nextForm takes the place of a boss that fell, and attacks at once.
 ---@type table[]
 xi.roguelite.bosses =
@@ -508,6 +520,7 @@ xi.roguelite.bosses =
     -- He can't be defeated, and stops the fight. enemies depend on the player's job.
     {
         name     = 'Maat',
+        fight    = 'Shattering Stars',
         text     = 'Defeat Maat',
         farewell = 'That\'s enough! You\'ve grown strong.',
         givesUp  = givesUpAt,
@@ -529,6 +542,7 @@ xi.roguelite.bosses =
     -- BCNM Wings of Fury
     {
         name  = 'Colo-colo',
+        fight = 'Wings of Fury',
         text  = 'Defeat Colo-colo and its Furies',
         rooms = { 5 },
 
@@ -572,6 +586,7 @@ xi.roguelite.bosses =
     -- BCNM The Final Bout
     {
         name  = 'The Waughroon Kid',
+        fight = 'The Final Bout',
         text  = 'Defeat the Waughroon Kid',
         rooms = { 5 },
 
@@ -594,6 +609,7 @@ xi.roguelite.bosses =
     -- BCNM Creeping Doom
     {
         name  = 'Bitoso',
+        fight = 'Creeping Doom',
         text  = 'Defeat Bitoso',
         rooms = { 5, 8 },
 
@@ -623,6 +639,7 @@ xi.roguelite.bosses =
     -- ENM Snoll Tzar. Without Hiemal Storm, which deals a third of its HP to everyone.
     {
         name  = 'Snoll Tzar',
+        fight = 'When Hell Freezes Over',
         text  = 'Defeat Snoll Tzar before it explodes',
         rooms = { 8 },
 
@@ -649,6 +666,7 @@ xi.roguelite.bosses =
     -- ENM Holy Cow
     {
         name  = 'Apis',
+        fight = 'Holy Cow',
         text  = 'Defeat Apis',
         rooms = { 8 },
 

@@ -108,6 +108,7 @@ describe('Roguelite run', function()
     -- What the run window does with the packets since the last call. Returns the newest state, the
     -- big words, the chest whose boon window opened, the place of the arrow, how far away the objectives are, and the long names of enemies.
     local live -- The newest gil, enemies left and who can change. It stays true for the next state.
+    local follow -- What the add-on has of the state
     local function readWindow()
         local read = protocol.new_reader()
         local banners = {}
@@ -119,7 +120,11 @@ describe('Roguelite run', function()
         for _, packet in ipairs(player.packets:getIncoming()) do
             if packet.type == protocol.packet_id then
                 local text = read(string.char(unpack(packet.data, 0, packet.size - 1)))
-                local news = text and protocol.parse(text)
+                local news = text and follow(text)
+                if news and news.missing then
+                    news = nil -- Lost with a zone. The add-on asks for everything then.
+                end
+
                 if news and news.banner then
                     table.insert(banners, news.banner)
                 elseif news and news.show then
@@ -153,6 +158,7 @@ describe('Roguelite run', function()
     end
 
     before_each(function()
+        follow = protocol.new_state()
         player = xi.test.world:spawnPlayer({ zone = xi.zone.WEST_RONFAURE, job = xi.job.WAR, level = 20 })
         xi.companion.create(player, 'Mira', xi.race.MITHRA, xi.job.MNK, 1)
         xi.companion.create(player, 'Tora', xi.race.TARU_F, xi.job.WHM, 1)
@@ -771,7 +777,7 @@ describe('Roguelite run', function()
 
         start()
         getName:called()
-        xi.roguelite.connectWindow(player, true)
+        xi.roguelite.connectWindow(player, 1)
         wait(3)
 
         local names = select(6, readWindow())
@@ -782,7 +788,7 @@ describe('Roguelite run', function()
     end)
 
     it('closes the game when asked', function()
-        xi.roguelite.connectWindow(player, true)
+        xi.roguelite.connectWindow(player, 1)
         readWindow()
         xi.roguelite.quit(player)
         assert(readWindow().quit, 'the window was not told')
@@ -1736,6 +1742,19 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('plays battle music in a town', function()
+        goToRoom(3, xi.zone.EASTERN_ADOULIN)
+        local slots = {}
+        for _, packet in ipairs(player.packets:getIncoming()) do
+            if packet.type == 0x05F then
+                slots[packet.data[4] + 256 * packet.data[5]] = packet.data[6] + 256 * packet.data[7]
+            end
+        end
+
+        local music = getRun().plans[3].area.music
+        assert(music and slots[xi.musicSlot.COMBAT_SOLO] == music and slots[xi.musicSlot.COMBAT_PARTY] == music, 'the music of the town')
+    end)
+
     it('has notorious monsters of its own in each open area, early and late', function()
         local seen = {}
         for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.OPEN]) do
@@ -2150,6 +2169,42 @@ describe('Roguelite run', function()
 
         xi.roguelite.enemyAccessoryChance = chance
         assert(isRight and fighting > 0, string.format('%d fighting, and the window does not know it', fighting))
+    end)
+
+    it('only sends the parts of the run that the window does not have', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        assert(readWindow(), 'no answer')
+
+        -- The add-on asks like this after each zone
+        local function countPackets(command)
+            player.packets:clear()
+            sendFromWindow(command)
+            wait(2)
+            local count = 0
+            for _, packet in ipairs(player.packets:getIncoming()) do
+                count = count + (packet.type == protocol.packet_id and 1 or 0)
+            end
+
+            return count
+        end
+
+        local some  = countPackets('!run ui 2')
+        local state = assert(readWindow(), 'no answer after a zone')
+        assert(#state.companions == 2 and state.player and state.room == 1, 'not the whole state')
+
+        local all = countPackets('!run ui 1')
+        assert(some < all, string.format('%d of %d packets', some, all))
+
+        -- Without the parts, the window notices that something was lost
+        follow = protocol.new_state()
+        countPackets('!run ui 2')
+        assert(not readWindow(), 'did not notice it')
+
+        follow = protocol.new_state()
+        countPackets('!run ui 1')
+        assert(readWindow(), 'no answer to a new window')
     end)
 
     it('takes an upgrade and goes on from the window', function()

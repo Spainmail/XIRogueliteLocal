@@ -289,7 +289,8 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
   the newest one for the level can appear, once in a run. They have one or two augments. The shops never have them.
 - A companion only changes to another weapon of the same type by itself. The player can give them any type.
 - A shield can take the place of the armor. A weapon for both hands takes it off until the next one for one hand.
-- **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon, and special kinds
+- **Ammunition** never runs out. Whoever shoots always has the plain kind for their level and weapon. Companions put it on.
+  The player gets it in the bag with a message, and puts it on themself. The same goes for jugs. Special kinds
   have to be found, one time in three in place of a weapon. Each is found once. Companions don't put on the kinds that
   put enemies to sleep by themselves.
 - **Jugs** are worn like ammunition by a beastmaster, and decide the pet. Everyone starts with Carrot Broth. In place of a

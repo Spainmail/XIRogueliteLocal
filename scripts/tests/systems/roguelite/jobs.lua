@@ -91,14 +91,40 @@ describe('Roguelite jobs', function()
         assert(xi.roguelite.suitsWeapons(player, found), 'not for a beastmaster')
         assert(xi.roguelite.getWorth(player, found.item, {}) > xi.roguelite.getWorth(player, xi.item.JUG_OF_CARROT_BROTH, {}), 'not better')
 
-        -- The hare of the first jug stops at level 35
+        -- The hare of the first jug stops at level 35. The player puts on the next one.
         setLevel(36)
-        local worn = xi.roguelite.getJug(player:getEquipID(xi.slot.AMMO))
-        assert(worn and worn.petMaxLevel >= 36, 'the pet stopped growing')
+        assert(player:getEquipID(xi.slot.AMMO) == xi.item.JUG_OF_CARROT_BROTH, 'changed by itself')
+        local worn
+        for _, other in ipairs(xi.job_utils.beastmaster.jugs) do
+            worn = worn or other.petMaxLevel >= 36 and player:hasItem(other.item, xi.inv.INVENTORY) and other
+        end
+
+        assert(worn, 'the pet stopped growing')
 
         -- What was given is taken back
         xi.roguelite.takeKit(player)
         assert(not player:hasItem(worn.item, xi.inv.INVENTORY) and not player:hasItem(xi.item.JUG_OF_CARROT_BROTH, xi.inv.INVENTORY), 'kept a jug')
+    end)
+
+    it('puts new ammunition in the bag of the player, who puts it on themself', function()
+        start(xi.job.COR, 1)
+        local first = player:getEquipID(xi.slot.AMMO)
+        assert(first == xi.item.BRONZE_BULLET, 'no bullets at the start')
+
+        setLevel(20)
+        local new
+        for _, itemId in ipairs(xi.roguelite.ammunition[xi.roguelite.weaponType.GUN].plain) do
+            if itemId ~= first and player:hasItem(itemId, xi.inv.INVENTORY) then
+                new = itemId
+            end
+        end
+
+        assert(new, 'no new bullets')
+        assert(player:getEquipID(xi.slot.AMMO) == first, 'changed by itself')
+
+        player:equipItem(new, xi.inv.INVENTORY, xi.slot.AMMO)
+        setLevel(player:getMainLvl())
+        assert(player:getEquipID(xi.slot.AMMO) == new, 'does not stay on')
     end)
 
     it('offers the newest jug and ammunition for the level, and nothing older', function()
@@ -161,7 +187,8 @@ describe('Roguelite jobs', function()
 
     it('lets a ninja throw what suits the level, and cast without tools', function()
         start(xi.job.NIN, 30)
-        assert(player:getEquipID(xi.slot.AMMO) == xi.item.JUJI_SHURIKEN, 'no shuriken')
+        assert(player:hasItem(xi.item.JUJI_SHURIKEN, xi.inv.INVENTORY), 'no shuriken')
+        player:equipItem(xi.item.JUJI_SHURIKEN, xi.inv.INVENTORY, xi.slot.AMMO)
         local enemy = getEnemy()
         for _ = 1, 3 do -- Some miss
             player.actions:rangedAttack(enemy)

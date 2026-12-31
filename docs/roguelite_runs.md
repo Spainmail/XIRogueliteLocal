@@ -66,7 +66,7 @@ close the game. Only `!run start` opens it at other times.
 - The zone is quiet during a run: its own enemies and everything that can be touched are gone, and come back once the
   player has left. Doors stay.
 - A cleared room leaves an upgrade chest, a gear chest, a gear seller, a gear smith and a crystal beside the player.
-  None of them opens by itself.
+  None of them opens by itself. After a boss they stand around the middle of the arena, each at its own place.
 - In an open area the player starts at one entrance, and the main objective is near another. The objectives are notorious
   monsters. Each area has its own, in three lists: for the third, the sixth and the ninth room. Many come from zones
   nearby, and all take the level of the room. The ninth room adds harder ordinary enemies. The undead of Valkurm Dunes

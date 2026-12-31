@@ -55,7 +55,9 @@ close the game. Only `!run start` opens it at other times.
 - A support job is always at half the level of the main job. The player learns its spells too.
 - The party is the player and two companions, plus one for each rank of the party size upgrade.
 - Most EXP comes from enemies, which give two and a half times the usual amount, and from bonus objectives. Clearing a room gives
-  some too, gets everyone up and heals them. Whoever is still below the lowest level for the next room is brought to it.
+  some too, and raises whoever is knocked out. HP and MP stay as they are, so the party rests when it needs to. A new
+  level still restores both, as in the original game. Whoever is below the lowest level for the next room is brought
+  to it.
 - Enemies of the small rooms after the first have more HP, so that a skillchain is possible, and hit less hard in return.
 - Enemies attack first, by sight or sound, if their family does that in the original game (`aggressive` in `data/zones`).
   Nobody is too strong for them, however low their level is. Those of the first room never attack first.

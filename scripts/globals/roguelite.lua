@@ -1036,6 +1036,11 @@ xi.roguelite.nextRoom = function(player)
         return true
     end
 
+    run.keptHealth = {}
+    for _, member in ipairs(getMembers(player)) do
+        run.keptHealth[member:getID()] = { hp = member:getHP(), mp = member:getMP() }
+    end
+
     run.room       = run.room + 1
     run.state      = state.TRAVEL
     run.objectives = {}
@@ -1241,8 +1246,9 @@ local function prepareMember(member, run)
 
     -- Nobody carries wounds into the next room, but coming back to the same one is not a rest
     if member:isAlive() and run.state == state.TRAVEL then
-        member:setHP(member:getMaxHP())
-        member:setMP(member:getMaxMP())
+        local kept = run.keptHealth[member:getID()] or {}
+        member:setHP(math.min(kept.hp or member:getMaxHP(), member:getMaxHP()))
+        member:setMP(math.min(kept.mp or member:getMaxMP(), member:getMaxMP()))
 
         -- TP is kept between rooms, but not from before the run
         local keptTP = run.room > 1 and member:getTP() or 0
@@ -1794,8 +1800,6 @@ local function payExp(player, run)
     xi.roguelite.stockAmmunition(player, run)
     for _, member in ipairs(getMembers(player)) do
         member:delStatusEffect(xi.effect.WEAKNESS)
-        member:setHP(member:getMaxHP())
-        member:setMP(member:getMaxMP())
     end
 
     -- Nothing opens by itself, because players are still pressing buttons from the fight
@@ -2179,6 +2183,7 @@ xi.roguelite.start = function(player, companions)
         gilPart     = 0, -- Less than one gil, see roguelite_shop.lua
         kits        = {}, -- Who has their starting gear, by character id
         gearChests  = {},
+        keptHealth  = {}, -- By the id of a member, as they left the last room
         found       = {}, -- Gear for the whole party, see roguelite_gear.lua
         worn        = {}, -- Which of it they wear, by character id and slot
         ticks       = 0,

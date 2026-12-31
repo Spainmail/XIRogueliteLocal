@@ -248,6 +248,70 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('leaves HP and MP as they are on the way to the next room', function()
+        start()
+        kill(getEnemies())
+        wait(20)
+
+        local party = player:getPartyWithTrusts()
+        for _, member in ipairs(party) do
+            member:setHP(member:getMaxHP() - 20)
+            member:setMP(0)
+        end
+
+        assert(xi.roguelite.nextRoom(player), 'could not go on')
+        wait(3) -- Companions rest after that
+        for _, member in ipairs(player:getPartyWithTrusts()) do
+            assert(member:getHP() < member:getMaxHP(), string.format('%s was healed', member:getName()))
+            assert(member:getHP() >= member:getMaxHP() - 20, string.format('%s has %d of %d HP', member:getName(), member:getHP(), member:getMaxHP()))
+            assert(member:getMP() == 0, string.format('%s has %d MP', member:getName(), member:getMP()))
+        end
+    end)
+
+    it('pays more job points for a room that is done fast', function()
+        local room  = xi.roguelite.rooms[1]
+        local kills = room.enemies + xi.roguelite.spareEnemies
+        local limit = 120 + 30 * room.enemies
+
+        -- The share of the time that is over, and the bonus in percent
+        for _, case in ipairs({ { 0.2, 50 }, { 0.75, 24 }, { 1.1, 0 } }) do
+            start()
+            assert(getRun().clock.limit == limit, string.format('%d seconds', getRun().clock.limit))
+            getRun().clock.started = getRun().clock.started - limit * case[1]
+            kill(getEnemies())
+            wait(5)
+            local bonus = getRun().points - room.points - kills
+            assert(math.abs(bonus - room.points * case[2] / 100) <= 1, string.format('%d more after %d%% of the time', bonus, case[1] * 100))
+
+            -- Nobody has to hurry after that
+            local elapsed = xi.roguelite.getElapsed(getRun())
+            wait(20)
+            assert(xi.roguelite.getElapsed(getRun()) == elapsed, 'the clock goes on')
+            xi.roguelite.endRun(player)
+            assert(xi.roguelite.confirmResults(player), 'no results')
+            wait(5)
+        end
+    end)
+
+    it('has a bonus objective for the time', function()
+        useBonus('clock')
+        for _, isFast in ipairs({ true, false }) do
+            start()
+            local objective = assert(getRun().objectives[5], 'no objective')
+            assert(objective.text == 'Beat the clock: finish within 3:20', objective.text)
+            getRun().clock.started = getRun().clock.started - (isFast and 100 or 210)
+            wait(2)
+            kill(getEnemies())
+            wait(5)
+            assert((objective.done or false) == isFast, isFast and 'not done' or 'done')
+            assert((objective.failed or false) ~= isFast, isFast and 'failed' or 'not failed')
+            getRun().lastBonus = nil
+            xi.roguelite.endRun(player)
+            assert(xi.roguelite.confirmResults(player), 'no results')
+            wait(5)
+        end
+    end)
+
     it('asks for fewer enemies than there are, and the others leave the party alone', function()
         start()
         local enemies = getEnemies()

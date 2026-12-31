@@ -23,8 +23,8 @@ local clockInterval = 30 -- Seconds between two messages about the time
 
 local shopRange = 10 -- Yalms from the shopkeeper, before the shop window closes
 
--- What was sent last, by player id
----@type table<integer, string>
+-- What was sent last, by player id. The state goes out in parts, and only those that changed.
+---@type table<integer, { parts: table<string, { text: string, revision: integer }>, list: string }>
 local sent = {}
 
 -- The same for the distances
@@ -42,12 +42,15 @@ local sentNames = {}
 -- Counts the messages, so that pieces of two are never mixed
 local serial = 0
 
+-- And the versions of all parts
+local revision = 0
+
 local roomNames =
 {
     [xi.roguelite.roomType.SMALL]     = 'Mission',
     [xi.roguelite.roomType.OPEN]      = 'Adventure',
     [xi.roguelite.roomType.MINI_BOSS] = 'Boss',
-    [xi.roguelite.roomType.BOSS]      = 'Boss',
+    [xi.roguelite.roomType.BOSS]      = 'Chapter Boss',
 }
 
 -- Purchased upgrades in the order they are shown, with the ids of xi.roguelite.upgradeMods
@@ -65,7 +68,7 @@ local purchased =
     { 'critical_hit_rate',       'Critical hit rate +%d%%',      xi.effect.ROGUES_ROLL },
     { 'enemy_critical_hit_rate', 'Enemy critical hit rate -%d%%', xi.effect.BLINK },
     { 'spell_interruption_rate', 'Spell interruption -%d%%',     xi.effect.AQUAVEIL },
-    { 'exp',                     'EXP +%d%%',                    xi.effect.DEDICATION },
+    { 'exp',                     'EXP +%d%%',                    0 }, -- No icon says it, so the window shows the letters
 }
 
 -- The effect of several copies together. Each text has the number that grows first.
@@ -138,12 +141,27 @@ local function findFound(run, item)
     return 0
 end
 
+---@param player CBaseEntity
+---@param run table
+---@param entry table In run.found
+---@return boolean
+xi.roguelite.isWornByPlayer = function(player, run, entry)
+    for slot = xi.slot.MAIN, xi.slot.BACK do
+        local item = player:getEquippedItem(slot)
+        if item and run.found[findFound(run, item)] == entry then
+            return true
+        end
+    end
+
+    return false
+end
+
 -- What the player can put on now, as in the equipment menu of the game. The add-on knows which slots an item fits.
 local function describeBag(add, run, player)
     for index = 1, player:getContainerSize(xi.inv.INVENTORY) do
         local item = player:getStorageItem(xi.inv.INVENTORY, index, 255)
         if item and player:canEquipItem(item:getID(), true) then
-            add('bag', index, item:getID(), xi.roguelite.getItemName(item:getID()), findFound(run, item), item:getReqLvl())
+            add('bag', index, item:getID(), findFound(run, item), item:getReqLvl())
         end
     end
 end
@@ -183,12 +201,8 @@ local function describeMember(add, run, member)
                 end
             end
 
-            add('worn', slot, item:getID(), xi.roguelite.getItemName(item:getID()), found, item:getSlotID(), item:getReqLvl())
+            add('worn', slot, item:getID(), found, item:getSlotID(), item:getReqLvl())
         end
-    end
-
-    if isPlayer then
-        describeBag(add, run, member)
     end
 end
 
@@ -278,8 +292,8 @@ local function describeObjectives(add, run)
     end
 end
 
--- The chests of this zone, and the armor of the whole run
-local function describeLoot(add, player, run)
+-- The chests of this zone
+local function describeChests(add, run)
     for index, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
             add('chest', index)
@@ -294,28 +308,18 @@ local function describeLoot(add, player, run)
             add('gearchest', index, #chest.pieces)
         end
     end
+end
 
+-- The armor of the whole run
+local function describeArmor(add, run)
     -- Levels are sent too, because some jugs have a lower one than in the files of the game
     -- Only the augments, because the add-on shows the stats of the item from the files of the game
     for _, entry in ipairs(run.found) do
         add('armor', entry.name, xi.roguelite.describeAugments(entry.augments), entry.slot, entry.item, entry.visit == run.visit and 1 or 0, entry.note or '', GetReadOnlyItem(entry.item):getReqLvl())
     end
-
-    for _, member in ipairs(xi.roguelite.getMembers(player)) do
-        describeMember(add, run, member)
-
-        for _, text in ipairs(xi.roguelite.describeJobBonuses(member, run)) do
-            add('upgrade', member:getName(), text)
-        end
-    end
 end
 
-local function describeRun(player, run)
-    local lines = {}
-    local function add(...)
-        table.insert(lines, table.concat({ ... }, '\t'))
-    end
-
+local function describeProgress(add, run)
     local results = run.results
     if results then
         add('results', results.won and 1 or 0, results.cleared, results.zones, results.points, results.merits, results.kills, results.seconds)
@@ -327,8 +331,9 @@ local function describeRun(player, run)
     add('run', run.room, #run.plans, run.state, zoneName, roomNames[plan.room.type], run.expOwed and 1 or 0)
 
     describeObjectives(add, run)
-    describeLoot(add, player, run)
+end
 
+local function describeBoons(add, player, run)
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
         local copies = run.copies[upgrade.id]
         if copies then
@@ -347,8 +352,86 @@ local function describeRun(player, run)
     for index, trait in ipairs(traits) do
         add('trait', trait, traitEffects[index])
     end
+end
 
-    return table.concat(lines, '\n')
+-- The food in the bag, and for each companion the one they ate and the one that waits
+local function describeMeals(add, player, run)
+    for _, itemId in ipairs(xi.roguelite.foods) do
+        local count = player:getItemCount(itemId)
+        if count > 0 then
+            add('food', itemId, count)
+        end
+    end
+
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        if member:isCompanion() then
+            local effect  = member:getStatusEffect(xi.effect.FOOD)
+            local waiting = run.meals and run.meals[member:getID()] or 0
+            add('meal', member:getID(), effect and effect:getSourceTypeParam() or 0, waiting)
+        end
+    end
+end
+
+-- Adds a part to the list. describe gets a function that adds a line with these fields.
+local function addPart(parts, name, describe, ...)
+    local lines = {}
+    describe(function(...)
+        table.insert(lines, table.concat({ ... }, '\t'))
+    end, ...)
+
+    table.insert(parts, { name = name, text = table.concat(lines, '\n') })
+end
+
+-- The server can only answer the client with about 1300 bytes at a time, and everything waits in one line. One big
+-- text for each change would hold up what the game itself waits for, such as the answer to a change of equipment.
+local function describeRun(player, run)
+    local parts = {}
+    addPart(parts, 'progress', describeProgress, run)
+    addPart(parts, 'chests', describeChests, run)
+    addPart(parts, 'armor', describeArmor, run)
+    addPart(parts, 'boons', describeBoons, player, run)
+    for _, member in ipairs(xi.roguelite.getMembers(player)) do
+        addPart(parts, string.format('member%d', member:getID()), describeMember, run, member)
+        if not member:isCompanion() then
+            addPart(parts, 'bag', describeBag, run, member)
+        end
+    end
+
+    addPart(parts, 'meals', describeMeals, player, run)
+    addPart(parts, 'upgrades', function(add)
+        for _, member in ipairs(xi.roguelite.getMembers(player)) do
+            for _, text in ipairs(xi.roguelite.describeJobBonuses(member, run)) do
+                add('upgrade', member:getName(), text)
+            end
+        end
+    end)
+
+    return parts
+end
+
+-- Sends the parts that changed, and then the list of all parts. The window only changes with the list, and asks for
+-- everything if it doesn't have the parts that the list names.
+local function sendParts(player, parts)
+    local last    = sent[player:getID()] or { parts = {}, list = '' }
+    local current = { parts = {}, list = 'state' }
+    for _, part in ipairs(parts) do
+        local before = last.parts[part.name]
+        if before and before.text == part.text then
+            current.parts[part.name] = before
+        else
+            revision                 = revision + 1
+            current.parts[part.name] = { text = part.text, revision = revision }
+            send(player, string.format('part\t%s\t%d\n%s', part.name, revision, part.text))
+        end
+
+        current.list = string.format('%s\t%s\t%d', current.list, part.name, current.parts[part.name].revision)
+    end
+
+    if last.list ~= current.list then
+        send(player, current.list)
+    end
+
+    sent[player:getID()] = current
 end
 
 -- What changes with every kill and fight. It is a small message of its own, because the big one takes several packets.
@@ -486,9 +569,15 @@ local function sendShop(player, run)
 
     local lines = { string.format('shop\t%s\t%d\t%d', xi.roguelite.shopNames[shop.kind], player:getGil(), shop.number) }
     for _, list in ipairs(xi.roguelite.shopLists[shop.kind]) do
+        table.insert(lines, string.format('list\t%s\t%s\t%d\t%s', list.name, list.button, list.isSale and 1 or 0, list.info or ''))
+    end
+
+    -- The window opens with this, and the goods follow list by list
+    send(player, table.concat(lines, '\n'))
+    for index, list in ipairs(xi.roguelite.shopLists[shop.kind]) do
         local entries = list.getEntries(run)
         table.insert(shop.goods, { unpack(entries) })
-        table.insert(lines, string.format('list\t%s\t%s\t%d\t%s', list.name, list.button, list.isSale and 1 or 0, list.info or ''))
+        lines = { string.format('goods\t%d\t%d', shop.number, index) }
         for _, entry in ipairs(entries) do
             local _, price = list.describe(run, entry, player)
             local piece    = list.getItem and list.getItem(run, entry) or entry
@@ -497,9 +586,9 @@ local function sendShop(player, run)
             local level    = piece.slot and GetReadOnlyItem(piece.item):getReqLvl() or 0 -- Potions have none
             table.insert(lines, string.format('good\t%d\t%s\t%d\t%d\t%s\t%s\t%d', piece.item, piece.name, piece.slot or -1, price, stats, note, level))
         end
-    end
 
-    send(player, table.concat(lines, '\n'))
+        send(player, table.concat(lines, '\n'))
+    end
 end
 
 ---@param player CBaseEntity
@@ -550,6 +639,16 @@ xi.roguelite.pickFromShop = function(player, listIndex, index, number)
     end
 
     sendShop(player, run)
+    xi.roguelite.refreshWindow(player, run)
+end
+
+-- For what the player just did in the window. The rest comes with the next tick.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.refreshWindow = function(player, run)
+    if xi.roguelite.hasWindow(player) then
+        sendParts(player, describeRun(player, run))
+    end
 end
 
 -- Only sends what the window doesn't show yet
@@ -566,11 +665,7 @@ xi.roguelite.updateWindow = function(player, run, left)
         sendLive(player, run, left)
     end
 
-    local text = run and describeRun(player, run) or describeParty(player)
-    if sent[player:getID()] ~= text then
-        sent[player:getID()] = text
-        send(player, text)
-    end
+    sendParts(player, run and describeRun(player, run) or { { name = 'idle', text = describeParty(player) } })
 
     -- Here, because the window only connects some time after the first zone was loaded
     if
@@ -609,15 +704,22 @@ end
 ---@param run table
 xi.roguelite.keepWindow = function(player, run)
     if run.hasWindow and not xi.roguelite.hasWindow(player) then
-        xi.roguelite.connectWindow(player, true)
+        xi.roguelite.connectWindow(player, 2)
     end
 end
 
 -- The add-on asks for the state, or is about to go
 ---@param player CBaseEntity
----@param isThere boolean
-xi.roguelite.connectWindow = function(player, isThere)
-    sent[player:getID()]      = nil
+---@param mode integer? 0 or nothing when it goes, 1 when it has nothing yet, and 2 when it still has what it got before a zone
+xi.roguelite.connectWindow = function(player, mode)
+    local isThere = mode == 1 or mode == 2
+    local last    = sent[player:getID()]
+    if mode == 2 and last then
+        last.list = '' -- Some of it may be lost, so the window compares the list with what it has
+    else
+        sent[player:getID()] = nil
+    end
+
     sentNear[player:getID()]  = nil
     sentLive[player:getID()]  = nil
     sentNames[player:getID()] = nil
@@ -665,9 +767,9 @@ xi.roguelite.showNextBoss = function(player)
     local lines     = { string.format('bosses\t%s', chosen or '') }
     for number, boss in ipairs(xi.roguelite.bosses) do
         if isMiniBoss(boss) then
-            table.insert(lines, string.format('boss\t%d\t%s\t%s', number, boss.name, boss.jobName or ''))
+            table.insert(lines, string.format('boss\t%d\t%s\t%s\t%s', number, boss.name, boss.jobName or '', boss.fight or ''))
             if not hasWindow then
-                player:printToPlayer(string.format('%d: %s', number, boss.name), xi.msg.channel.SYSTEM_3)
+                player:printToPlayer(string.format('%d: %s', number, boss.fight or boss.name), xi.msg.channel.SYSTEM_3)
             end
         end
     end
@@ -732,7 +834,10 @@ xi.roguelite.wearFromWindow = function(player, companionId, index, slot)
 
     for _, member in ipairs(xi.roguelite.getMembers(player)) do
         if member:getID() == companionId and member:isCompanion() then
-            return xi.roguelite.wearFound(member, run, entry, slot)
+            local success = xi.roguelite.wearFound(member, run, entry, slot)
+            xi.roguelite.refreshWindow(player, run)
+
+            return success
         end
     end
 

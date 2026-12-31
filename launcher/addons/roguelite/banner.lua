@@ -92,8 +92,8 @@ function banner.render(now)
 
     imgui.PushFont(banner.font, size);
     local width, height = imgui.CalcTextSize(text);
-    local left          = math.max(8, math.min(x * display.x - width / 2, display.x - width - 8));
-    local up            = math.max(8, y * display.y - height + ((1 - start) ^ 2 - leaving) * display.y * 0.03);
+    local left          = math.floor(math.max(8, math.min(x * display.x - width / 2, display.x - width - 8)));
+    local up            = math.floor(math.max(8, y * display.y - height + ((1 - start) ^ 2 - leaving) * display.y * 0.03));
     local list          = imgui.GetBackgroundDrawList();
     local thick         = math.max(1, size / 24);
 
@@ -112,11 +112,10 @@ function banner.render(now)
         end
         color[4] = alpha;
 
-        local clip_top      = number == 0 and up or from + number * band;
-        local clip_bottom   = number == bands - 1 and up + height or from + (number + 1) * band;
-        list:PushClipRect({ left, clip_top }, { left + width, clip_bottom }, true);
-        list:AddText({ left, up }, imgui.GetColorU32(color), text);
-        list:PopClipRect();
+        -- ImGui cuts the letters itself. With PushClipRect the graphics card does, and lines appeared between the bands.
+        local clip_top      = number == 0 and up or math.floor(from + number * band);
+        local clip_bottom   = number == bands - 1 and up + height or math.floor(from + (number + 1) * band);
+        list:AddText(banner.font, size, { left, up }, imgui.GetColorU32(color), text, 0, { left, clip_top, left + width, clip_bottom });
     end
     imgui.PopFont();
 end

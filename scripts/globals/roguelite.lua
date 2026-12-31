@@ -1740,7 +1740,13 @@ local function placeGearChest(player, run, spot, armor, accessories, weapons)
 end
 
 local function arrive(player, run)
-    for _, passage in ipairs(run.plans[run.room].area.blocked or {}) do
+    local area = run.plans[run.room].area
+    if area.music then
+        player:changeMusic(xi.musicSlot.COMBAT_SOLO, area.music)
+        player:changeMusic(xi.musicSlot.COMBAT_PARTY, area.music)
+    end
+
+    for _, passage in ipairs(area.blocked or {}) do
         local x, z, radius, y, rotation = unpack(passage)
         local across                    = rotation * math.pi / 128 + math.pi / 2
         local amount                    = math.floor(2 * radius / barrierDistance + 0.5)

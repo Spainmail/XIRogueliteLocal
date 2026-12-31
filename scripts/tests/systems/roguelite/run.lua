@@ -1279,7 +1279,7 @@ describe('Roguelite run', function()
                     local times   = {}
                     local special = 0
                     for _, entry in ipairs(augments) do
-                        local isBasic      = utils.contains(entry.name, lists.basic)
+                        local isBasic      = xi.roguelite.isPlainStat(entry.name)
                         times[entry.name]  = (times[entry.name] or 0) + 1
                         special            = special + (isBasic and 0 or 1)
                         assert(times[entry.name] <= (isBasic and 2 or 1), string.format('%s is there too often', entry.name))
@@ -1295,13 +1295,37 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('can roll any plain stat for any job, but companions only want those they can use', function()
+        player:changeJob(xi.job.WAR)
+        player:setLevel(75)
+        local axe    = { item = xi.item.BRONZE_AXE, slot = xi.slot.MAIN, kind = xi.roguelite.weaponType.AXE, level = 68 }
+        local rolled = { {}, {} }
+        for _ = 1, 400 do
+            for i, augments in ipairs({ xi.roguelite.rollAugments(player, xi.slot.BODY, 68), xi.roguelite.rollWeaponAugments(player, axe) }) do
+                for _, entry in ipairs(augments) do
+                    rolled[i][entry.name] = true
+                end
+            end
+        end
+
+        for _, name in ipairs(xi.roguelite.plainStats) do
+            assert(rolled[1][name] and rolled[2][name], string.format('never %s', name))
+        end
+
+        assert(rolled[2].DAMAGE and not rolled[1].DAMAGE and not rolled[2].MAGIC_DAMAGE, 'the wrong damage')
+
+        local none = xi.roguelite.getWeaponWorth(xi.job.WAR, axe.item, {})
+        assert(xi.roguelite.getWeaponWorth(xi.job.WAR, axe.item, { { name = 'INT', value = 6 } }) == none, 'a warrior wants INT')
+        assert(xi.roguelite.getWeaponWorth(xi.job.WAR, axe.item, { { name = 'STR', value = 6 } }) > none, 'a warrior does not want STR')
+    end)
+
     it('has nothing in the lists of augments that a job can never roll', function()
         for job in pairs(xi.roguelite.startingWeapons) do
             player:changeJob(job)
             player:setLevel(75)
             local lists = xi.roguelite.jobAugments[job]
-            for _, name in ipairs(lists and lists.basic or {}) do
-                assert(xi.roguelite.getAugmentRange(name, player, xi.slot.HANDS, 5), string.format('%s of job %d', name, job))
+            for _, name in ipairs(xi.roguelite.plainStats) do
+                assert(xi.roguelite.getAugmentRange(name, player, xi.slot.HANDS, 1), string.format('%s of job %d', name, job))
             end
 
             for _, name in ipairs(lists and lists.special or {}) do
@@ -1310,10 +1334,6 @@ describe('Roguelite run', function()
             end
 
             for kind, weaponLists in pairs(xi.roguelite.jobWeaponAugments[job] or {}) do
-                for _, name in ipairs(weaponLists.basic) do
-                    assert(xi.roguelite.getAugmentRange(name, player, xi.slot.MAIN, 5, kind), string.format('%s of job %d on weapon type %d', name, job, kind))
-                end
-
                 for _, name in ipairs(weaponLists.special) do
                     assert(xi.roguelite.getAugmentRange(name, player, xi.slot.MAIN, 5, kind), string.format('%s of job %d on weapon type %d', name, job, kind))
                 end

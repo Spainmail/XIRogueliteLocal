@@ -1172,16 +1172,18 @@ xi.roguelite.getWeaponWorth = function(job, itemId, augments)
     local damage = item:getDamage()
     local delay  = item:getDelay()
     local staff  = elementalStaffs[itemId]
+    local useful = xi.roguelite.getUsefulAugments(job)
     if staff then
         worth = worth + (staff[job] or -1000)
     end
 
     for _, entry in ipairs(augments) do
+        local isUseless = xi.roguelite.isPlainStat(entry.name) and not useful[entry.name]
         if entry.name == 'DAMAGE' or entry.name == 'RANGED_DAMAGE' then
             damage = damage + entry.value
         elseif entry.name == 'DELAY' then
             delay = delay * (100 - entry.value) / 100
-        else
+        elseif not isUseless then
             worth = worth + xi.roguelite.augments[entry.name].worth * entry.value
         end
     end

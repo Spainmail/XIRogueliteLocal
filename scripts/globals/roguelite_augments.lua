@@ -71,6 +71,7 @@ local largest      = { nil,      { 2, 4 }, { 3, 6 },  { 5, 8 },  { 6, 10 } }
 local heavyDamage  = { { 1, 2 }, { 2, 4 }, { 3, 6 },  { 4, 8 },  { 6, 10 } }
 local normalDamage = { { 1, 1 }, { 1, 2 }, { 2, 3 },  { 2, 4 },  { 3, 6 }  }
 local lightDamage  = { { 1, 1 }, { 1, 1 }, { 1, 2 },  { 1, 3 },  { 2, 4 }  }
+local magicDamage  = { { 1, 2 }, { 2, 4 }, { 4, 7 },  { 6, 10 }, { 8, 14 } }
 local rangedJobs   = { [xi.job.RNG] = true, [xi.job.COR] = true }
 local handJobs     = { [xi.job.MNK] = true, [xi.job.PUP] = true }
 
@@ -117,11 +118,13 @@ xi.roguelite.augments =
         next     = 10,
         text     = 'MP+%d',
         worth    = 0.4,
-        needsMP  = true,
         valuesOf =
         {
-            [archetype.HEALER] = { { 4, 7 }, { 7, 13 }, { 12, 22 }, { 17, 28 }, { 22, 36 } },
-            [archetype.CASTER] = { { 4, 8 }, { 8, 16 }, { 14, 26 }, { 20, 32 }, { 28, 45 } },
+            [archetype.HEAVY  ] = { { 2, 4 }, { 4, 8 },  { 7, 14 },  { 10, 18 }, { 14, 24 } },
+            [archetype.MARTIAL] = { { 2, 4 }, { 4, 8 },  { 7, 14 },  { 10, 18 }, { 14, 24 } },
+            [archetype.SCOUT  ] = { { 2, 4 }, { 4, 8 },  { 7, 14 },  { 10, 18 }, { 14, 24 } },
+            [archetype.HEALER ] = { { 4, 7 }, { 7, 13 }, { 12, 22 }, { 17, 28 }, { 22, 36 } },
+            [archetype.CASTER ] = { { 4, 8 }, { 8, 16 }, { 14, 26 }, { 20, 32 }, { 28, 45 } },
         },
     },
 
@@ -187,13 +190,32 @@ xi.roguelite.augments =
     },
 
     -- perStep is for augments that the game stores in larger steps
-    MAGIC_DAMAGE        = { id = 362, text = 'Magic Damage+%d',               worth = 2,   values = { { 1, 2 }, { 2, 4 }, { 4, 7 }, { 6, 10 }, { 8, 14 } }    },
+    MAGIC_DAMAGE        = { id = 362, text = 'Magic Damage+%d',               worth = 2,   valuesOfType = { [weaponType.WAND] = magicDamage, [weaponType.STAFF] = magicDamage } },
     DELAY               = { id = 48,  text = 'Delay-%d%%',                    worth = 2,   values = { nil, { 1, 2 }, { 2, 3 }, { 3, 4 }, { 4, 6 } }           },
     TP_BONUS            = { id = 353, text = 'TP Bonus+%d',                   worth = 0.1, values = { nil, { 1, 1 }, { 1, 2 }, { 2, 3 }, { 2, 4 } }, perStep = 50 },
     ENSPELL_DAMAGE      = { id = 896, text = 'Enspell damage+%d',             worth = 2,   values = { nil, { 1, 1 }, { 1, 2 }, { 2, 3 }, { 3, 5 } }           },
 }
 
--- What each archetype can roll. Haste comes on top.
+-- Any piece can roll any of these, whoever wears it, so that the best gear is different in each run. The jobs of an augment
+-- only tell who has a use for it.
+xi.roguelite.plainStats =
+{
+    'STR', 'DEX', 'VIT', 'AGI', 'INT', 'MND', 'CHR', 'HP', 'MP', 'ACCURACY', 'ATTACK', 'RANGED_ACCURACY', 'RANGED_ATTACK',
+    'MAGIC_ACCURACY', 'MAGIC_ATTACK', 'EVASION', 'MAGIC_EVASION',
+}
+
+local isPlain = {}
+for _, name in ipairs(xi.roguelite.plainStats) do
+    isPlain[name] = true
+end
+
+-- Weapons have more damage in place of a plain stat at times, in percent for each
+xi.roguelite.weaponDamageChance = 20
+
+local damageStats = { 'DAMAGE', 'RANGED_DAMAGE', 'MAGIC_DAMAGE' }
+
+-- special is what armor can roll for each archetype. Haste comes on top. basic are the plain stats that companions of it
+-- have a use for.
 xi.roguelite.augmentsOf =
 {
     [archetype.HEAVY] =
@@ -227,7 +249,7 @@ xi.roguelite.augmentsOf =
     },
 }
 
--- In place of those of the archetype, for jobs that it doesn't quite fit. Without an entry here, a job rolls the shared ones.
+-- In place of the lists of the archetype, for jobs that it doesn't quite fit. Without an entry here, a job rolls the shared ones.
 xi.roguelite.jobAugments =
 {
     [xi.job.DRK] =
@@ -305,77 +327,65 @@ xi.roguelite.jobAugments =
 
 local shooting =
 {
-    basic   = { 'RANGED_DAMAGE', 'STR', 'AGI', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
     special = { 'SNAPSHOT', 'RAPID_SHOT', 'CRITICAL_HIT_RATE', 'STORE_TP', 'WEAPON_SKILL_DAMAGE', 'ENMITY_DOWN' },
 }
 
 local casting =
 {
-    basic   = { 'INT', 'HP', 'MP', 'MAGIC_ACCURACY', 'MAGIC_ATTACK', 'MAGIC_DAMAGE' },
     special = { 'FAST_CAST', 'CONSERVE_MP', 'ENMITY_DOWN', 'MAGIC_BURST_DAMAGE' },
 }
 
 local summoning =
 {
-    basic   = { 'HP', 'MP', 'EVASION' },
     special = { 'FAST_CAST', 'CONSERVE_MP', 'ENMITY_DOWN' },
 }
 
 local singing =
 {
-    basic   = { 'DAMAGE', 'DEX', 'CHR', 'ACCURACY', 'ATTACK' },
     special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'FAST_CAST', 'ENMITY_DOWN', 'DELAY' },
 }
 
 -- For a dagger that is only held while shooting
 local besideShooting =
 {
-    basic   = { 'STR', 'AGI', 'RANGED_ACCURACY', 'RANGED_ATTACK' },
     special = { 'SNAPSHOT', 'RAPID_SHOT', 'CRITICAL_HIT_RATE', 'STORE_TP', 'ENMITY_DOWN' },
 }
 
 local curing =
 {
-    basic   = { 'MND', 'HP', 'MP', 'MAGIC_ACCURACY' },
     special = { 'FAST_CAST', 'CONSERVE_MP', 'ENMITY_DOWN', 'CURE_POTENCY' },
 }
 
--- What each type of weapon can roll
+-- The special augments of each type of weapon
 xi.roguelite.weaponAugmentsOf =
 {
     [weaponType.GREAT_AXE] =
     {
-        basic   = { 'DAMAGE', 'STR', 'VIT', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'TP_BONUS', 'DELAY' },
     },
 
     [weaponType.AXE] =
     {
-        basic   = { 'DAMAGE', 'STR', 'VIT', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
     },
 
     [weaponType.SWORD] =
     {
-        basic   = { 'DAMAGE', 'STR', 'MND', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'DELAY' },
     },
 
     [weaponType.DAGGER] =
     {
-        basic   = { 'DAMAGE', 'DEX', 'AGI', 'ACCURACY', 'ATTACK' },
         special = { 'TRIPLE_ATTACK', 'CRITICAL_HIT_RATE', 'CRITICAL_HIT_DAMAGE', 'TP_BONUS', 'DELAY' },
     },
 
     [weaponType.HAND_TO_HAND] =
     {
-        basic   = { 'DAMAGE', 'STR', 'DEX', 'ACCURACY', 'ATTACK' },
         special = { 'COUNTER', 'KICK_ATTACKS', 'STORE_TP', 'TP_BONUS', 'DELAY' },
     },
 
     [weaponType.HAMMER] =
     {
-        basic   = { 'DAMAGE', 'STR', 'MND', 'HP', 'ACCURACY' },
         special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'CURE_POTENCY', 'DELAY' },
     },
 
@@ -387,31 +397,26 @@ xi.roguelite.weaponAugmentsOf =
 
     [weaponType.GREAT_SWORD] =
     {
-        basic   = { 'DAMAGE', 'STR', 'VIT', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'TP_BONUS', 'DELAY' },
     },
 
     [weaponType.SCYTHE] =
     {
-        basic   = { 'DAMAGE', 'STR', 'INT', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
     },
 
     [weaponType.POLEARM] =
     {
-        basic   = { 'DAMAGE', 'STR', 'VIT', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
     },
 
     [weaponType.KATANA] =
     {
-        basic   = { 'DAMAGE', 'DEX', 'AGI', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'CRITICAL_HIT_DAMAGE', 'STORE_TP', 'DELAY' },
     },
 
     [weaponType.GREAT_KATANA] =
     {
-        basic   = { 'DAMAGE', 'STR', 'DEX', 'ACCURACY', 'ATTACK' },
         special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'TP_BONUS', 'DELAY' },
     },
 }
@@ -425,17 +430,7 @@ xi.roguelite.jobWeaponAugments =
     {
         [weaponType.SWORD] =
         {
-            basic   = { 'DAMAGE', 'STR', 'MND', 'ACCURACY', 'ATTACK' },
             special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'DELAY', 'FAST_CAST', 'ENSPELL_DAMAGE' },
-        },
-    },
-
-    [xi.job.WAR] =
-    {
-        [weaponType.SWORD] =
-        {
-            basic   = { 'DAMAGE', 'STR', 'VIT', 'ACCURACY', 'ATTACK' },
-            special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'DELAY' },
         },
     },
 
@@ -443,17 +438,7 @@ xi.roguelite.jobWeaponAugments =
     {
         [weaponType.SWORD] =
         {
-            basic   = { 'DAMAGE', 'STR', 'DEX', 'ACCURACY', 'ATTACK' },
             special = { 'DOUBLE_ATTACK', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
-        },
-    },
-
-    [xi.job.BST] =
-    {
-        [weaponType.SCYTHE] =
-        {
-            basic   = { 'DAMAGE', 'STR', 'DEX', 'ACCURACY', 'ATTACK' },
-            special = { 'DOUBLE_ATTACK', 'CRITICAL_HIT_RATE', 'WEAPON_SKILL_DAMAGE', 'STORE_TP', 'DELAY' },
         },
     },
 
@@ -468,11 +453,18 @@ xi.roguelite.jobWeaponAugments =
     [xi.job.SMN] = { [weaponType.WAND] = summoning, [weaponType.STAFF] = summoning },
 }
 
--- What armor can roll for a job
+-- The lists of a job for armor
 ---@param job xi.job
 ---@return { basic: string[], special: string[] }
 xi.roguelite.getArmorAugments = function(job)
     return xi.roguelite.jobAugments[job] or xi.roguelite.augmentsOf[xi.roguelite.archetypeOfJob[job]]
+end
+
+-- Special augments count for whoever has them
+---@param name string A key of xi.roguelite.augments
+---@return boolean
+xi.roguelite.isPlainStat = function(name)
+    return isPlain[name] or false
 end
 
 -- Only those that suit the job. Accessories have some that armor doesn't roll for it.
@@ -503,7 +495,7 @@ local mostInOneStep = 32 -- The game stores 1 to 32 for each augment
 xi.roguelite.getAugmentRange = function(name, member, slot, tier, kind)
     local augment = xi.roguelite.augments[name]
     if
-        (augment.jobs and not augment.jobs[member:getMainJob()]) or
+        (augment.jobs and not isPlain[name] and not augment.jobs[member:getMainJob()]) or
         (augment.slots and not augment.slots[slot]) or
         (augment.needsMP and member:getMaxMP() == 0)
     then
@@ -538,11 +530,12 @@ local function roll(member, slot, kind, tier, amount, specialChances, lists)
 
     local found   = {}
     local special = getPool(lists.special, 1)
-    local basic   = getPool(lists.basic, 2)
+    local basic   = getPool(xi.roguelite.plainStats, 2)
+    local damage  = getPool(damageStats, 2)
     local rare    = getPool({ 'HASTE' }, 1)
 
     for i = 1, amount do
-        local pool = basic
+        local pool = #damage > 0 and math.randomInt(1, 100) <= xi.roguelite.weaponDamageChance and damage or basic
         if #special > 0 and math.randomInt(1, 100) <= (specialChances[i] or 0) then
             pool = special
             if #rare > 0 and math.randomInt(1, 100) <= xi.roguelite.hasteChance then

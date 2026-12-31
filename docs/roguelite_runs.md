@@ -262,10 +262,11 @@ first sets, at level 7, and not after the last room. Each bonus objective of an 
 piece: a weapon, armor or an accessory, a third each. Armor comes from the best set that each member can wear, and those
 that the party doesn't have yet come first.
 
-Each piece of armor rolls augments that suit one of its possible wearers. Their numbers, and how many a set has, are in
-`scripts/globals/roguelite_augments.lua`. A basic augment can appear twice on a piece, a special one once.
-Jobs of a kind share a list (`augmentsOf`), and `jobAugments` has a list of its own for each job that it doesn't fit.
-Without its entry there, a job rolls the shared list again.
+Each piece of armor rolls plain stats and special augments. Their numbers, and how many a set has, are in
+`scripts/globals/roguelite_augments.lua`. A plain stat can appear twice on a piece, a special augment once.
+Any piece can roll any plain stat (`plainStats`), such as Attack or INT, whoever wears it. This makes other gear worth
+wearing in each run. Special augments, such as Double Attack, suit the wearer: jobs of a kind share a list (`augmentsOf`),
+and `jobAugments` has one for each job that it doesn't fit. Companions don't count plain stats that they have no use for.
 
 A piece belongs to the whole party until the run ends, and several members can wear it.
 
@@ -283,7 +284,7 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
 - A chest picks the member with the oldest weapon first, as long as there is something newer for them. Three times in
   four it gives the type that they use, and otherwise another type of their job (`weaponTypesOfJob`).
 - It gives the newest weapon of the type for their level. It can come again with other augments.
-- Weapons roll augments by their type, and the job can change the list (`jobWeaponAugments`).
+- Weapons roll plain stats and damage, and special augments by their type. The job can change that list (`jobWeaponAugments`).
 - **Stand-outs** take the place of one in ten weapons. Each skill has four, at about level 20, 35, 50 and 65, and only
   the newest one for the level can appear, once in a run. They have one or two augments. The shops never have them.
 - A companion only changes to another weapon of the same type by itself. The player can give them any type.

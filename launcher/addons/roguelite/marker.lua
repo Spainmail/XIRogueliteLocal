@@ -1,5 +1,5 @@
 --[[
-* An arrow above the enemy that the player wants to find. It is at the edge of the screen when the enemy isn't on it.
+* A red arrow above the enemy that the player wants to find, like the one of the game for a target. It is at the edge of the screen when the enemy isn't on it.
 --]]
 
 require('common');
@@ -21,8 +21,10 @@ local above_enemy   = 2.5;  -- In yalms
 local jump          = 20;   -- In yalms. Farther away it is another enemy.
 local margin        = 0.07; -- Of the screen
 
-local gold = { 1.00, 0.80, 0.30, 1.00 };
-local dark = { 0.10, 0.06, 0.22, 0.90 };
+local light = { 1.00, 0.42, 0.36, 1.00 }; -- The side of the arrow in the light
+local shade = { 0.74, 0.06, 0.08, 1.00 }; -- And the other one
+local dark  = { 0.16, 0.02, 0.04, 0.90 };
+local white = { 1.00, 0.93, 0.90, 1.00 };
 
 -- Without a place, the arrow goes away
 function marker.set(x, y, z)
@@ -39,7 +41,7 @@ local function draw_text(x, y, text)
     for angle = 0, 7 do
         list:AddText({ x + math.cos(angle * math.pi / 4) * 1.5, y + math.sin(angle * math.pi / 4) * 1.5 }, color, text);
     end
-    list:AddText({ x, y }, imgui.GetColorU32(gold), text);
+    list:AddText({ x, y }, imgui.GetColorU32(white), text);
 end
 
 -- Above the enemy, or at the edge of the screen in its direction
@@ -88,7 +90,7 @@ function marker.render(now)
 
     local position  = player.Movement.LocalPosition;
     local display   = imgui.GetIO().DisplaySize;
-    local size      = math.max(12, display.y * 0.018);
+    local size      = math.max(18, display.y * 0.028);
     local x, y, angle;
     if (camera.is_usable(position)) then
         marker.method   = 'camera';
@@ -106,8 +108,12 @@ function marker.render(now)
             y * display.y + math.sin(angle) * along + math.cos(angle) * across,
         };
     end
-    list:AddTriangleFilled(corner(4, 0), corner(-size - 3, size * 0.75 + 4), corner(-size - 3, -size * 0.75 - 4), imgui.GetColorU32(dark));
-    list:AddTriangleFilled(corner(0, 0), corner(-size, size * 0.75), corner(-size, -size * 0.75), imgui.GetColorU32(gold));
+    local half, notch = size * 0.62, size * 0.72; -- The back of the arrow is cut in
+    for side = -1, 1, 2 do
+        list:AddTriangleFilled(corner(5, 0), corner(-size - 4, side * (half + 4)), corner(-notch - 4, 0), imgui.GetColorU32(dark));
+    end
+    list:AddTriangleFilled(corner(0, 0), corner(-size, half), corner(-notch, 0), imgui.GetColorU32(light));
+    list:AddTriangleFilled(corner(0, 0), corner(-size, -half), corner(-notch, 0), imgui.GetColorU32(shade));
 
     -- The distance is behind the arrow, seen from its point. Ashita calls the height Z.
     local distance  = math.sqrt((shown[1] - position.X) ^ 2 + (shown[3] - position.Y) ^ 2);

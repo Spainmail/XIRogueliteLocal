@@ -813,6 +813,22 @@ describe('Roguelite run', function()
         end
     end)
 
+    it('has open ground for the chests and shops in the middle of each boss arena', function()
+        for _, roomType in ipairs({ xi.roguelite.roomType.MINI_BOSS, xi.roguelite.roomType.BOSS }) do
+            for _, area in ipairs(xi.roguelite.areas[roomType]) do
+                player:gotoZone(area.zone)
+                for i, spot in ipairs(xi.roguelite.getArenaSpots(area)) do
+                    assert(player:getZone():isNavigablePoint(spot), string.format('place %d in %s is in a wall', i, player:getZoneName()))
+                end
+            end
+        end
+    end)
+
+    it('starts with a bag of 80 places', function()
+        xi.player.charCreate(player)
+        assert(player:getContainerSize(xi.inv.INVENTORY) == 80, string.format('%d places', player:getContainerSize(xi.inv.INVENTORY)))
+    end)
+
     it('gives an upgrade from a chest to everyone, once, and in later rooms', function()
         start()
         kill(getEnemies())

@@ -2118,7 +2118,6 @@ describe('Roguelite run', function()
         kill({ getEnemies()[1] })
         player:addGil(50)
         wait(2)
-        xi.roguelite.enemyAccessoryChance = chance
 
         local state = readWindow()
         assert(not state, 'the whole run again')
@@ -2127,14 +2126,13 @@ describe('Roguelite run', function()
         assert(live.points == getRun().points and live.points > 0, string.format('%d points', live.points))
         assert(live.free[player:getID()], 'the player can not change')
 
-        player.actions:engage(getEnemies()[1]) -- The companions help
-        for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            member:setAutoAttackEnabled(false)
-        end
-
         -- The window hears of it up to a second later. The healer doesn't always join the fight.
         local isRight, fighting
         for _ = 1, 15 do
+            if not player:isEngaged() then
+                player.actions:engage(getEnemies()[1]) -- The companions help
+            end
+
             wait(1)
             assert(not readWindow(), 'the whole run again after an attack')
             assert(live.free[player:getID()], 'the player can not change')
@@ -2150,6 +2148,7 @@ describe('Roguelite run', function()
             end
         end
 
+        xi.roguelite.enemyAccessoryChance = chance
         assert(isRight and fighting > 0, string.format('%d fighting, and the window does not know it', fighting))
     end)
 

@@ -9,6 +9,7 @@ local d3d   = require('d3d8');
 local ffi   = require('ffi');
 
 local items = {
+    loads       = 0,  -- Icons that can still be made for this picture
     textures    = {}, -- By item id, and false for those without an icon
     statuses    = {}, -- The same for the icons of effects, by the id of the effect
     texts       = {}, -- By item id, and false for those that the game doesn't know
@@ -21,6 +22,13 @@ local elements = { 'Fire', 'Ice', 'Wind', 'Earth', 'Lightning', 'Water', 'Light'
 local races = { 'Hume M', 'Hume F', 'Elvaan M', 'Elvaan F', 'Tarutaru M', 'Tarutaru F', 'Mithra', 'Galka' };
 local jobs  = { 'WAR', 'MNK', 'WHM', 'BLM', 'RDM', 'THF', 'PLD', 'DRK', 'BST', 'BRD', 'RNG', 'SAM', 'NIN', 'DRG', 'SMN', 'BLU', 'COR', 'PUP', 'DNC', 'SCH', 'GEO', 'RUN' };
 local flags = { ex = 0x4000, rare = 0x8000 };
+
+local most_loads = 2; -- Icons for each picture. Many new ones at once would stop the game for a moment.
+
+-- Before each picture
+function items.new_frame()
+    items.loads = most_loads;
+end
 
 -- From an item or an effect in the files of the game
 local function load_texture(source)
@@ -41,6 +49,10 @@ end
 --]]
 function items.get_icon(item_id)
     if (items.textures[item_id] == nil) then
+        if (items.loads <= 0) then
+            return nil; -- It comes with one of the next pictures
+        end
+        items.loads = items.loads - 1;
         items.textures[item_id] = load_texture(AshitaCore:GetResourceManager():GetItemById(item_id));
     end
 
@@ -53,6 +65,10 @@ end
 --]]
 function items.get_status_icon(effect_id)
     if (items.statuses[effect_id] == nil) then
+        if (items.loads <= 0) then
+            return nil;
+        end
+        items.loads = items.loads - 1;
         local is_read, texture = pcall(function ()
             local resources = AshitaCore:GetResourceManager();
             return load_texture(resources:GetStatusIconById(effect_id) or resources:GetStatusIconByIndex(effect_id));

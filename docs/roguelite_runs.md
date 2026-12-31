@@ -370,6 +370,11 @@ mini-boss, once. It can be chosen before a run too. `!run nextboss` does the sam
 Boons are shown as the icons that the game has for effects (`icon` in `xi.roguelite.chestUpgrades`), with the name and the
 effect behind the mouse. `/roguelite size 75` sets how big all windows are, from 50 to 150 percent. It is kept.
 
+Ctrl and F12, or `/roguelite note`, opens a window for a note. It goes to the LOG page of the launcher with the time of the
+key press, through `log.txt` in the folder of the add-on. The add-on also writes a line there when the game stands still
+for more than 150 ms, with how long the add-on itself worked and which message came last (`freezes.lua`). The times are
+those of the computer, so they can be compared with the logs of the server.
+
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
 completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It
 resembles the menus of the game, whose own letters are small pictures. It was slanted, and its lines were
@@ -377,6 +382,8 @@ set closer together.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
 How far away the objectives are is a small message of its own, twice a second (`xi.roguelite.updateDistances`).
+What changes with every kill and fight is another one, so that the big message doesn't come each time: the gil, what was
+earned, how many enemies are left, and who can change their equipment (`sendLive`).
 The names of enemies with more than 15 letters go in another one, because the packets of the game have no room for
 them. The add-on writes them into the game, which keeps up to 23 (`launcher/addons/roguelite/names.lua`).
 It only does so after the add-on said `!run ui 1` in this zone, so a game without it never gets one. The add-on

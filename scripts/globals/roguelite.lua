@@ -2028,6 +2028,7 @@ local function tick(player, visit)
 
     xi.roguelite.rateFound(player, run)
     xi.roguelite.fillBag(player, run)
+    xi.roguelite.updateMeals(player, run)
 
     if run.arriving > 0 then
         xi.roguelite.updateWindow(player, run, left)
@@ -2129,6 +2130,7 @@ xi.roguelite.start = function(player, companions)
         plans       = planRooms(player),
         companions  = {},
         partySize   = #companions + 1,
+        meals       = {}, -- What companions eat next, by character id
         supportJobs = {}, -- From masters, by character id. before is the one that comes back after the run
         objectives  = {},
         upgrades    = player:getRogueliteUpgrades(), -- The launcher can sell during a run, that counts for the next one

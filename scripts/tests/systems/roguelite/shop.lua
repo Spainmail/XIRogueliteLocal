@@ -84,6 +84,41 @@ describe('Roguelite shop', function()
         xi.roguelite.wakeZone(player:getID())
     end)
 
+    it('gives food to a companion, who eats it once there is room for it', function()
+        goToShop()
+        local run      = getRun()
+        local memberId = getCompanion():getID()
+        local jerky    = xi.item.STRIP_OF_MEAT_JERKY
+        local crab     = xi.item.BOILED_CRAB
+        local pie      = xi.item.APPLE_PIE
+        for _, itemId in ipairs({ jerky, crab, pie }) do
+            while player:getItemCount(itemId) > 0 do -- From the enemies before
+                player:delItem(itemId, 1)
+            end
+
+            player:addItem(itemId)
+        end
+
+        local function getEaten()
+            local effect = getCompanion():getStatusEffect(xi.effect.FOOD)
+
+            return effect and effect:getSourceTypeParam()
+        end
+
+        assert(not xi.roguelite.feed(player, memberId, xi.item.POTION), 'ate a potion')
+        assert(not xi.roguelite.feed(player, player:getID(), jerky), 'the player eats from the bag')
+        assert(xi.roguelite.feed(player, memberId, jerky) and getEaten() == jerky and player:getItemCount(jerky) == 0, 'did not eat')
+
+        -- The second one waits, and comes back for the third
+        assert(xi.roguelite.feed(player, memberId, crab) and getEaten() == jerky and player:getItemCount(crab) == 0, 'the crab does not wait')
+        assert(xi.roguelite.feed(player, memberId, pie) and run.meals[memberId] == pie and player:getItemCount(crab) == 1, 'the crab did not come back')
+
+        getCompanion():delStatusEffect(xi.effect.FOOD)
+        wait(2)
+        assert(getEaten() == pie and not run.meals[memberId], 'did not eat the pie')
+        assert(not xi.roguelite.feed(player, memberId, pie), 'gave a pie that is gone')
+    end)
+
     it('pays for enemies and for the zone, with the bonus of the merit upgrade', function()
         assert(xi.roguelite.start(player, companions))
         wait(12)

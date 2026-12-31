@@ -45,6 +45,7 @@ close the game. Only `!run start` opens it at other times.
 | `!run` | Tells what to do in this room, and where the nearest enemy is |
 | `!run next` | Goes on once the room is cleared. The crystal that appears does the same |
 | `!run gear` | Changes what companions wear of the gear you found. The crystal offers it too |
+| `!run feed (companion id) (item id)` | Gives a companion one of the foods from your bag. They eat it at once, or when the food before wears off |
 | `!run traits` | Tells the traits of the party with their ranks. Each bought bonus of a trait is a rank. The game itself can only list the names |
 | `!run end` | Ends the run and shows the results. The crystal offers this too, with everything earned kept |
 | `!run finish` | Leaves the results |

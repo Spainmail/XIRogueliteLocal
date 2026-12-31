@@ -16,7 +16,8 @@ picks one start for each, and three places for enemies that are at least 40 yalm
 
 Rows of statues stand in open passages out of a small zone. They don't stop anyone, so whoever walks past them is put back.
 
-La Theine Plateau has 170 enemies and Valkurm Dunes 120, about one every 70 yalms in both.
+La Theine Plateau has 170 enemies and Valkurm Dunes 120, about one every 70 and 60 yalms. All are placed on ground that
+the player can walk to, not on the cliffs.
 
 The order of the areas is random, and none comes twice in a run. Areas and mini-bosses that a player hasn't met yet come
 first, over all runs of the server, and the last one never comes back right away. The server variables that begin with
@@ -73,6 +74,7 @@ close the game. Only `!run start` opens it at other times.
   stay by day there, unlike in the original game.
 - No enemy of an open area is placed within 40 yalms of the start, and none attacks first until the player is 20 yalms
   away from it.
+- Fights in Nashmau and Eastern Adoulin have the battle music of the wilds nearby, because towns have none.
 - In Valkurm Dunes only the 12 goblins attack first. Each is at a spot of its own, more than 80 yalms from the next goblin.
 - Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).

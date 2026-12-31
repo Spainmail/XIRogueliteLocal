@@ -229,9 +229,11 @@ namespace Roguelite
                 {
                     Server.CheckAlive();
                     Ashita.SayGame(to);
+                    Ashita.SayNotes(to);
                     to.Cancel.WaitHandle.WaitOne(1000);
                     if (to.Cancel.IsCancellationRequested) return;
                 }
+                Ashita.SayNotes(to);
                 if (clock.Elapsed.TotalSeconds < 45) to.Say("The game closed after a few seconds. The loader's log ends with:\n" + Ashita.LoaderLog());
                 else to.Say("The game was closed.");
                 if (Party.Supported) Macros.Keep(Party.Character, to);

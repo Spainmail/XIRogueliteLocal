@@ -19,8 +19,11 @@ local imgui     = require('imgui');
 local settings  = require('settings');
 local chat      = require('chat');
 local banner    = require('banner');
+local freezes   = require('freezes');
 local items     = require('items');
+local log       = require('log');
 local news      = require('news');
+local notes     = require('notes');
 local marker    = require('marker');
 local protocol  = require('protocol');
 local volume    = require('volume');
@@ -39,7 +42,8 @@ local roguelite = T{
     settings    = settings.load(default_settings),
     read        = protocol.new_reader(),
     state       = nil,
-    near        = T{ }, -- By the id of the objective
+    near        = nil,  -- The newest small messages, see protocol.apply
+    live        = nil,
     next_try    = 0,    -- When to ask the server again
     tries       = 0,    -- Since the last answer. An older server doesn't know this window.
 };
@@ -62,11 +66,10 @@ local function ask_again()
     roguelite.tries     = max_tries;
 end
 
--- How far away the objectives are comes in messages of its own, which are small and frequent
-local function apply_near()
-    for _, objective in ipairs(roguelite.state ~= nil and roguelite.state.objectives or {}) do
-        local near = roguelite.near[objective.id];
-        objective.distance, objective.point = near ~= nil and near.distance or 0, near ~= nil and near.point or '';
+-- What changes all the time comes in messages of its own, which are small and frequent
+local function apply_small()
+    if (roguelite.state ~= nil) then
+        protocol.apply(roguelite.state, roguelite.live, roguelite.near);
     end
 end
 
@@ -94,6 +97,8 @@ ashita.events.register('load', 'load_cb', function (e)
     volume.load(tonumber(args[4]), tonumber(args[5]));
     news.load(addon.path:append('\\news.txt'));
     pcall(report.write, addon.path:append('\\game.txt'));
+    log.load(addon.path:append('\\log.txt'));
+    AshitaCore:GetChatManager():QueueCommand(1, ('/bind %s /roguelite note'):format(notes.key));
     ask_again();
 end);
 
@@ -103,6 +108,7 @@ end);
 --]]
 ashita.events.register('unload', 'unload_cb', function ()
     settings.save();
+    AshitaCore:GetChatManager():QueueCommand(1, ('/unbind %s'):format(notes.key));
 
     -- The game doesn't know the packets, so they have to stop
     if (GetPlayerEntity() ~= nil) then
@@ -110,11 +116,8 @@ ashita.events.register('unload', 'unload_cb', function ()
     end
 end);
 
---[[
-* event: packet_in
-* desc : Event called when the addon is processing incoming packets.
---]]
-ashita.events.register('packet_in', 'packet_in_cb', function (e)
+-- Returns the first word of a message for the add-on, once all of it is there
+local function read_packet(e)
     -- Packet: Zone Enter
     if (e.id == 0x000A) then
         marker.set();
@@ -144,13 +147,17 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
 
         local text = roguelite.read(e.data);
         local state = text and protocol.parse(text);
+        local kind  = text and text:match('^%a+');
         if (state and state.quit) then
             AshitaCore:GetChatManager():QueueCommand(1, '/shutdown');
         elseif (state and state.names) then
             names.set(state.names);
         elseif (state and state.near) then
             roguelite.near = state.near;
-            apply_near();
+            apply_small();
+        elseif (state and state.live) then
+            roguelite.live = state.live;
+            apply_small();
         elseif (state and state.mark) then
             marker.set(state.mark[1], state.mark[2], state.mark[3]);
         elseif (state and state.shop) then
@@ -163,9 +170,21 @@ ashita.events.register('packet_in', 'packet_in_cb', function (e)
             banner.add(state.banner);
         elseif (state) then
             roguelite.state = state;
-            apply_near();
+            apply_small();
         end
+        return kind;
     end
+end
+
+--[[
+* event: packet_in
+* desc : Event called when the addon is processing incoming packets.
+--]]
+ashita.events.register('packet_in', 'packet_in_cb', function (e)
+    local started   = os.clock();
+    local message   = read_packet(e);
+    local now       = os.clock();
+    freezes.add_packet(now - started, message, now);
 end);
 
 --[[
@@ -199,6 +218,14 @@ ashita.events.register('command', 'command_cb', function (e)
         return;
     end
 
+    -- Opens a window for a line in the log of the launcher. The key does the same.
+    if (args[2] == 'note') then
+        e.blocked = true;
+        local player = GetPlayerEntity();
+        notes.add(player ~= nil and player.Name or 'Player');
+        return;
+    end
+
     -- For testing: a list of the mini-bosses, the server answers with it
     if (args[2] == 'nextboss') then
         e.blocked = true;
@@ -220,10 +247,13 @@ end);
 ashita.events.register('d3d_present', 'present_cb', function ()
     -- Nobody is logged in, or the next zone is loading
     if (GetPlayerEntity() == nil) then
+        freezes.pause();
         return;
     end
 
     local now = os.clock();
+    freezes.begin_frame(now);
+    items.new_frame();
     volume.tick(now);
     names.tick();
     for _, text in ipairs(news.tick(now)) do
@@ -245,4 +275,5 @@ ashita.events.register('d3d_present', 'present_cb', function ()
         roguelite.settings.y            = window.position[2];
         settings.save();
     end
+    freezes.end_frame(os.clock());
 end);

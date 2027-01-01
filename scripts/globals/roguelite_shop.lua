@@ -390,7 +390,11 @@ end
 ---@return boolean success
 xi.roguelite.upgradeFound = function(player, run, entry)
     local hq = xi.roguelite.getHQVersion(run, entry)
-    if not hq or isFighting(player) or not pay(player, getDiscounted(run, prices.upgradeToHQ)) then
+    if
+        not hq or
+        isFighting(player) or
+        not pay(player, getDiscounted(run, prices.upgradeToHQ))
+    then
         return false
     end
 

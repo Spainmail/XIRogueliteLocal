@@ -100,7 +100,7 @@ end
 * Turns the text into a table for the window. Lines that a newer server may add are left out.
 --]]
 function protocol.parse(text)
-    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {}, upgrades = {}, foods = {}, meals = {} };
+    local state = { objectives = {}, chests = {}, gear_chests = {}, armor = {}, companions = {}, effects = {}, bought = {}, traits = {}, upgrades = {}, foods = {}, meals = {}, orders = {} };
     local member; -- Of the party, for the lines after theirs
 
     local add = {
@@ -228,6 +228,21 @@ function protocol.parse(text)
         meal = function (f)
             state.meals[f[2]] = { eaten = f[3], waiting = f[4] };
         end,
+        -- What a companion was told, and what they can be told. ws is auto, hold or an id of skills.
+        order = function (f)
+            local roles = {};
+            for role in tostring(f[7]):gmatch('[^,]+') do
+                table.insert(roles, role);
+            end
+            table.insert(state.orders, { id = f[2], ws = f[3], stays = f[4] == 1, role = f[5], doing = f[6], roles = roles, skills = {} });
+        end,
+        skill = function (f)
+            table.insert(state.orders[#state.orders].skills, { id = f[2], name = tostring(f[3]) });
+        end,
+        -- ready is by the clock of the server, and 0 if it can be used
+        twohour = function (f)
+            state.orders[#state.orders].two_hour = { name = tostring(f[2]), is_known = f[3] == 1, ready = f[4] };
+        end,
         trait = function (f)
             table.insert(state.traits, { name = f[2], text = tostring(f[3] or '') });
         end,
@@ -249,6 +264,7 @@ end
 --]]
 function protocol.new_state()
     local parts, shop, waiting = {}, nil, nil;
+    local offset = 0; -- Seconds from the clock of this computer to that of the server
 
     -- An open shop stays as it is until all of its lists are there again
     local function read_shop(news)
@@ -274,8 +290,9 @@ function protocol.new_state()
     end
 
     return function (text)
-        local name, revision, content = text:match('^part\t([^\t]*)\t(%d+)\n(.*)$');
+        local name, revision, time, content = text:match('^part\t([^\t]*)\t(%d+)\t(%d+)\n(.*)$');
         if (name ~= nil) then
+            offset      = tonumber(time) - os.time();
             parts[name] = { revision = revision, content = content };
             return nil;
         end
@@ -298,7 +315,9 @@ function protocol.new_state()
             table.insert(contents, part.content);
         end
         parts = listed;
-        return protocol.parse(table.concat(contents, '\n'));
+        local state     = protocol.parse(table.concat(contents, '\n'));
+        state.offset    = offset;
+        return state;
     end
 end
 

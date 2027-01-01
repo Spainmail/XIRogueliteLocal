@@ -2348,6 +2348,48 @@ describe('Roguelite run', function()
         assert(readWindow(), 'no answer to a new window')
     end)
 
+    it('shows the orders of companions in the window, and gives new ones', function()
+        start()
+        sendFromWindow('!run ui 1')
+        wait(2)
+
+        local function getOrder(name)
+            local state = assert(readWindow(), 'no news')
+            assert(#state.orders == #state.companions, string.format('%d orders', #state.orders))
+            for index, companion in ipairs(state.companions) do
+                if companion.name == name then
+                    return state.orders[index], companion, state
+                end
+            end
+        end
+
+        local order, companion = getOrder('Mira')
+        assert(order and order.id == companion.id, 'the orders of another one')
+        assert(order.ws == 'auto' and order.role == 'auto' and order.roles[1] == 'auto' and not order.stays, 'wrong orders at first')
+        assert(order.doing ~= 'auto' and order.two_hour, 'no role or no two-hour ability')
+
+        sendFromWindow('!order Mira ws hold')
+        sendFromWindow('!order Mira stay')
+        order = getOrder('Mira')
+        assert(order.ws == 'hold' and order.stays, 'the window did not follow')
+
+        local member = assert(GetPlayerByID(companion.id))
+        member:setLevel(20)
+        player.packets:clear()
+        sendFromWindow('!run ui 1')
+        wait(2)
+        sendFromWindow('!order Mira 2hr')
+        wait(8)
+        order = getOrder('Mira')
+        assert(order.two_hour.is_known and order.two_hour.ready > GetSystemTime(), 'ready again at once')
+
+        -- Skipped time moves the recast and not the clock, so this asks twice at the same time
+        xi.roguelite.refreshWindow(player, getRun())
+        readWindow()
+        xi.roguelite.refreshWindow(player, getRun())
+        assert(not readWindow(), 'sent again although nothing changed')
+    end)
+
     it('takes an upgrade and goes on from the window', function()
         start()
         kill(getEnemies())

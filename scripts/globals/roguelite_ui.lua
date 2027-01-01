@@ -39,6 +39,32 @@ local sentLive = {}
 ---@type table<integer, string>
 local sentNames = {}
 
+-- The effects whose icons stand for two-hour abilities. Some have no effect of their own, and get a similar one.
+---@type table<xi.job, xi.effect>
+local twoHourIcons =
+{
+    [xi.job.WAR] = xi.effect.MIGHTY_STRIKES,
+    [xi.job.MNK] = xi.effect.HUNDRED_FISTS,
+    [xi.job.WHM] = xi.effect.REGEN,
+    [xi.job.BLM] = xi.effect.MANAFONT,
+    [xi.job.RDM] = xi.effect.CHAINSPELL,
+    [xi.job.THF] = xi.effect.PERFECT_DODGE,
+    [xi.job.PLD] = xi.effect.INVINCIBLE,
+    [xi.job.DRK] = xi.effect.BLOOD_WEAPON,
+    [xi.job.BST] = xi.effect.BEAST_ROLL,
+    [xi.job.BRD] = xi.effect.SOUL_VOICE,
+    [xi.job.RNG] = xi.effect.SHARPSHOT,
+    [xi.job.SAM] = xi.effect.MEIKYO_SHISUI,
+    [xi.job.NIN] = xi.effect.COPY_IMAGE,
+    [xi.job.DRG] = xi.effect.SPIRIT_SURGE,
+    [xi.job.SMN] = xi.effect.ASTRAL_FLOW,
+    [xi.job.BLU] = xi.effect.AZURE_LORE,
+    [xi.job.COR] = xi.effect.CORSAIRS_ROLL,
+    [xi.job.PUP] = xi.effect.OVERDRIVE,
+    [xi.job.DNC] = xi.effect.TRANCE,
+    [xi.job.SCH] = xi.effect.TABULA_RASA,
+}
+
 -- When each companion can use the two-hour ability again, by their id
 ---@type table<integer, integer>
 local twoHourReady = {}
@@ -382,7 +408,8 @@ local function describeOrders(add, player)
         local id      = member:getID()
         local order   = xi.companion.orders.describe(member)
         local twoHour = order.twoHour
-        add('order', id, order.ws, order.stay and 1 or 0, order.role, order.doing, table.concat(order.roles, ','))
+        local chain   = order.chain or { mode = 'off', partner = '' }
+        add('order', id, order.ws, order.role, order.doing, table.concat(order.roles, ','), chain.mode, chain.partner)
         for _, skill in ipairs(order.skills) do
             add('skill', skill.id, skill.name)
         end
@@ -394,7 +421,7 @@ local function describeOrders(add, player)
                 twoHourReady[id] = ready
             end
 
-            add('twohour', twoHour.name, twoHour.recast and 1 or 0, twoHourReady[id] or 0)
+            add('twohour', twoHour.name, twoHour.recast and 1 or 0, twoHourReady[id] or 0, twoHourIcons[member:getMainJob()] or 0)
         end
     end
 end

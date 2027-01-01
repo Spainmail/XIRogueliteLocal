@@ -742,7 +742,7 @@ local function render_list(id, width, chosen, choices)
 
     local clicked = nil;
     imgui.PushItemWidth(width);
-    if (imgui.BeginCombo(id, shown)) then
+    if (imgui.BeginCombo(id, shown, ImGuiComboFlags_HeightLarge)) then
         for number, choice in ipairs(choices) do
             if (imgui.Selectable(('%s##%s%d'):format(choice.name, id, number), choice.value == chosen)) then
                 clicked = choice.value;
@@ -754,37 +754,104 @@ local function render_list(id, width, chosen, choices)
     return clicked;
 end
 
--- It can only be used every now and then, so it takes two clicks
-local function render_two_hour(state, companion, order, width, give, now)
+--[[
+* The two-hour ability as a small button with its icon. It takes two clicks, and shows the time until it is ready again.
+--]]
+local function render_two_hour(name, order, width, give, now, items)
     local two_hour = order.two_hour;
     if (two_hour == nil) then
         imgui.Dummy({ width, 1 });
         return;
     end
 
-    local left      = two_hour.ready > 0 and two_hour.ready - os.time() - state.offset or 0;
+    local left      = two_hour.left;
     local is_sure   = window.sure ~= nil and window.sure.id == order.id and now < window.sure.ends;
-    local label     = is_sure and 'Click to confirm' or two_hour.name;
+    local is_ready  = two_hour.is_known and left <= 0;
+    local icon      = items.get_status_icon(two_hour.icon);
+    local height    = imgui.GetFrameHeight();
+    local x, y      = imgui.GetCursorScreenPos();
+    local list      = imgui.GetWindowDrawList();
+
+    local is_clicked    = imgui.InvisibleButton(('##twohour%d'):format(order.id), { width, height });
+    local is_hovered    = imgui.IsItemHovered();
+    local color         = is_ready and (is_hovered and colors.hovered or colors.button) or colors.cell;
+    list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32(color), 3);
+
+    local label, hint = two_hour.name:sub(1, 4), 'Click twice to use it';
     if (left > 0) then
-        label = ('%s %d:%02d'):format(two_hour.name, math.floor(left / 60), left % 60);
+        label   = ('%d:%02d'):format(math.floor(left / 60), left % 60);
+        hint    = 'Ready in ' .. label;
+    elseif (not two_hour.is_known) then
+        hint = 'Not learned yet';
+    elseif (is_sure) then
+        label   = 'Sure?';
+        hint    = 'Click again to use it';
     end
 
-    imgui.BeginDisabled(not two_hour.is_known or left > 0);
-    if (button(('%s##twohour%d'):format(label, order.id), { width, 0 }, now)) then
-        if (is_sure) then
-            window.sure = nil;
-            give(companion.name, '2hr');
-        else
-            window.sure = { id = order.id, ends = now + 4 };
+    if (icon ~= nil and left <= 0 and not is_sure) then
+        local middle = x + width / 2;
+        list:AddImage(icon, { middle - height / 2 + 1, y + 1 }, { middle + height / 2 - 1, y + height - 1 });
+        if (not is_ready) then
+            list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32({ 0, 0, 0, 0.6 }), 3);
+        end
+    else
+        local text_width, text_height = imgui.CalcTextSize(label);
+        list:AddText({ x + (width - text_width) / 2, y + (height - text_height) / 2 }, imgui.GetColorU32(is_ready and colors.title or colors.dim), label);
+    end
+
+    if (is_hovered) then
+        imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
+        imgui.BeginTooltip();
+        imgui.TextColored(colors.title, two_hour.name);
+        imgui.TextColored(colors.text, hint);
+        imgui.EndTooltip();
+        imgui.PopStyleColor(1);
+    end
+
+    if (not is_clicked or not is_ready or now < window.waiting) then
+        return;
+    end
+
+    if (is_sure) then
+        window.sure = nil;
+        give(name, '2hr');
+    else
+        window.sure = { id = order.id, ends = now + 4 };
+    end
+end
+
+-- The choices of the three lists for a companion
+local function get_choices(state, companion, order)
+    local roles = {};
+    for _, role in ipairs(order.roles) do
+        -- What they do now can be another role than the order, such as with auto
+        local name = role_names[role] or role;
+        if (role == order.role and order.doing ~= role) then
+            name = ('%s (%s)'):format(name, role_names[order.doing] or order.doing);
+        end
+        table.insert(roles, { value = role, name = name });
+    end
+
+    local skills = { { value = 'auto', name = 'Auto' }, { value = 'hold', name = 'Never' } };
+    for _, skill in ipairs(order.skills) do
+        table.insert(skills, { value = skill.id, name = skill.name });
+    end
+
+    -- Open or close a skillchain with someone else of the party
+    local chains = { { value = 'off', name = 'None' } };
+    for _, partner in ipairs({ state.player, unpack(state.companions) }) do
+        if (partner.id ~= companion.id) then
+            table.insert(chains, { value = 'open ' .. partner.name, name = 'Open for ' .. partner.name });
+            table.insert(chains, { value = 'close ' .. partner.name, name = 'Close for ' .. partner.name });
         end
     end
-    imgui.EndDisabled();
+    return roles, skills, chains;
 end
 
 --[[
-* What companions are told to do. Orders last until they are changed, and only staying ends with the zone.
+* What companions are told to do, a line for each. Orders last until they are changed.
 --]]
-local function render_orders_window(state, send, now)
+local function render_orders_window(state, send, now, items)
     if (not window.orders or #state.orders == 0) then
         return;
     end
@@ -803,57 +870,67 @@ local function render_orders_window(state, send, now)
     if (imgui.Begin('Party Orders', { true }, flags)) then
         draw_panel();
 
-        local each  = get_width(20);
-        local width = each * 4 + 18;
-        local third = (width - 12) / 3;
-        imgui.TextColored(colors.title, 'Party Orders');
-        for number, all in ipairs({ { 'All stay', 'stay' }, { 'All follow', 'follow' }, { 'All use a weapon skill', 'ws now' } }) do
-            if (number > 1) then
-                imgui.SameLine(0, 6);
+        -- The columns begin at the same place in each line
+        local gap       = 4;
+        local titles    = { 'Companion', 'Role', 'Weapon skill', 'Skillchain', '2-hour' };
+        local widths    = { get_width(15), get_width(19), get_width(21), get_width(20), get_width(7) };
+        local starts    = {};
+        local width     = -gap;
+        for column, each in ipairs(widths) do
+            starts[column]  = padding + width + gap;
+            width           = width + gap + each;
+        end
+
+        for column, title in ipairs(titles) do
+            if (column > 1) then
+                imgui.SameLine(starts[column]);
             end
-            if (button(all[1] .. '##all', { third, 0 }, now)) then
-                give('all', all[2]);
-            end
+            imgui.TextColored(colors.title, title);
         end
 
         for _, order in ipairs(state.orders) do
             local companion = by_id[order.id];
             if (companion ~= nil) then
-                heading(companion.name, width);
-                right_text(colors.dim, ('%s, %s Lv.%d'):format(role_names[order.doing] or '', companion.job, companion.level), width);
+                local name                      = companion.name;
+                local roles, skills, chains     = get_choices(state, companion, order);
+                imgui.AlignTextToFramePadding();
+                imgui.TextColored(colors.text, name);
+                right_text(colors.dim, ('%s %d'):format(companion.job, companion.level), widths[1] - 4);
 
-                local roles = {};
-                for _, role in ipairs(order.roles) do
-                    table.insert(roles, { value = role, name = 'Role: ' .. (role_names[role] or role) });
-                end
-                local role = render_list(('##role%d'):format(order.id), each, order.role, roles);
+                imgui.SameLine(starts[2]);
+                local role = render_list(('##role%d'):format(order.id), widths[2], order.role, roles);
                 if (role ~= nil) then
-                    give(companion.name, 'role ' .. role);
+                    give(name, 'role ' .. role);
                 end
 
-                imgui.SameLine(0, 6);
-                local skills = { { value = 'auto', name = 'WS: Auto' }, { value = 'hold', name = 'WS: Never' } };
-                for _, skill in ipairs(order.skills) do
-                    table.insert(skills, { value = skill.id, name = skill.name });
-                end
-                local skill = render_list(('##ws%d'):format(order.id), each, order.ws, skills);
+                imgui.SameLine(starts[3]);
+                local skill = render_list(('##ws%d'):format(order.id), widths[3], order.ws, skills);
                 if (skill ~= nil) then
-                    give(companion.name, 'ws ' .. skill);
+                    give(name, 'ws ' .. skill);
                 end
 
-                imgui.SameLine(0, 6);
-                render_two_hour(state, companion, order, each, give, now);
-
-                imgui.SameLine(0, 6);
-                if (button(('%s##stay%d'):format(order.stays and 'Follow me' or 'Stay here', order.id), { each, 0 }, now)) then
-                    give(companion.name, order.stays and 'follow' or 'stay');
+                imgui.SameLine(starts[4]);
+                local chain = render_list(('##chain%d'):format(order.id), widths[4], order.chain, chains);
+                if (chain ~= nil) then
+                    give(name, 'chain ' .. chain);
                 end
+
+                imgui.SameLine(starts[5]);
+                if (order.two_hour ~= nil) then
+                    local ready         = order.two_hour.ready;
+                    order.two_hour.left = ready > 0 and ready - os.time() - state.offset or 0;
+                end
+                render_two_hour(name, order, widths[5], give, now, items);
             end
         end
 
-        imgui.Dummy({ width, 2 });
-        wrapped_text(colors.dim, 'Orders last until you change them. Staying ends with the zone.', width);
-        if (imgui.Button('Close##orders', { width, 0 })) then
+        imgui.Dummy({ width, 1 });
+        local each = (width - gap) / 2;
+        if (button('All use a weapon skill##all', { each, 0 }, now)) then
+            give('all', 'ws now');
+        end
+        imgui.SameLine(0, gap);
+        if (imgui.Button('Close##orders', { each, 0 })) then
             window.orders = false;
         end
     end
@@ -1548,7 +1625,7 @@ function window.render(state, send, items, now)
     if (state ~= nil) then
         render_boon_windows(state, send, now);
         render_equipment_window(state, items, send, now);
-        render_orders_window(state, send, now);
+        render_orders_window(state, send, now, items);
         render_shop_window(items, send, now);
         render_bosses_window(send, now);
     end

@@ -11212,7 +11212,19 @@ void CLuaBaseEntity::capAllSkills() const
 
             db::preparedStmt(query, PChar->id, i, 5000, PChar->RealSkills.rank[i], 5000, PChar->RealSkills.rank[i]);
 
-            uint16 maxSkill               = 10 * battleutils::GetMaxSkill(static_cast<xi::SkillType>(i), PChar->GetMJob(), PChar->GetMLevel());
+            const auto skillType = static_cast<xi::SkillType>(i);
+            const auto cap       = [&]
+            {
+                // No job has a rank in these. A+ is capped down to the automaton's rating, as in BuildingCharSkillsTable.
+                if (skillType >= xi::SkillType::AutomatonMelee && skillType <= xi::SkillType::AutomatonMagic)
+                {
+                    return battleutils::GetMaxSkill(1, PChar->GetMLevel());
+                }
+
+                return battleutils::GetMaxSkill(skillType, PChar->GetMJob(), PChar->GetMLevel());
+            }();
+
+            const uint16 maxSkill         = 10 * cap;
             PChar->RealSkills.skill[i]    = maxSkill; // set to capped
             PChar->WorkingSkills.skill[i] = maxSkill / 10;
             PChar->WorkingSkills.skill[i] |= 0x8000; // set blue capped flag

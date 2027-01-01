@@ -268,6 +268,22 @@ describe('Roguelite jobs', function()
         end
     end)
 
+    it('keeps the skills of an automaton after a level', function()
+        start(xi.job.PUP, 1)
+        player.actions:useAbility(player, xi.jobAbility.ACTIVATE)
+        wait(3)
+        setLevel(20)
+        player.actions:useAbility(player, xi.jobAbility.DEACTIVATE)
+        wait(3)
+        player.actions:useAbility(player, xi.jobAbility.ACTIVATE)
+        wait(3)
+        local pet = assert(player:getPet(), 'no automaton')
+        assert(pet:getMainLvl() == 20, string.format('the automaton has level %d', pet:getMainLvl()))
+        for _, skill in ipairs({ xi.skill.AUTOMATON_MELEE, xi.skill.AUTOMATON_RANGED, xi.skill.AUTOMATON_MAGIC }) do
+            assert(pet:getSkillLevel(skill) > 0, string.format('nothing in skill %d', skill))
+        end
+    end)
+
     it('lets a summoner call an avatar', function()
         start(xi.job.SMN, 10)
         assert(player:hasSpell(xi.magic.spell.CARBUNCLE) and not player:hasSpell(xi.magic.spell.CAIT_SITH), 'the wrong avatars')

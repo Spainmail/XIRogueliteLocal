@@ -33,6 +33,7 @@
 #include "spell.h"
 #include "utils/battleutils.h"
 #include "utils/charutils.h"
+#include "utils/companionutils.h"
 #include "weapon_skill.h"
 
 #include "ai/controllers/mob_controller.h"
@@ -42,6 +43,20 @@
 #include "zone.h"
 
 #include <algorithm>
+
+namespace
+{
+
+auto getChainProperties(const gambits::TrustSkill_t& skill) -> std::list<xi::SkillchainType>
+{
+    return {
+        static_cast<xi::SkillchainType>(skill.primary),
+        static_cast<xi::SkillchainType>(skill.secondary),
+        static_cast<xi::SkillchainType>(skill.tertiary),
+    };
+}
+
+} // namespace
 
 namespace gambits
 {
@@ -1669,10 +1684,29 @@ auto CGambitsContainer::TryTrustSkill(const bool isOrder) -> bool
         }
     };
 
+    const auto plan = [&]() -> Maybe<ChainPlan>
+    {
+        if (isOrder || tp_trigger == G_TP_TRIGGER::HOLD || tp_skills.empty())
+        {
+            return std::nullopt;
+        }
+
+        return planSkillchain(target);
+    }();
+
+    if (plan && !plan->skill)
+    {
+        return false;
+    }
+
     Maybe<TrustSkill_t> chosen_skill;
     xi::SkillchainType  chosen_skillchain = xi::SkillchainType::None;
-    const bool          mayUse            = checkTPTrigger() && !tp_skills.empty();
-    if (const auto ordered = std::ranges::find(tp_skills, tp_ordered, &TrustSkill_t::skill_id); mayUse && ordered != tp_skills.end())
+    const bool          mayUse            = !tp_skills.empty() && checkTPTrigger();
+    if (plan)
+    {
+        chosen_skill = plan->skill;
+    }
+    else if (const auto ordered = std::ranges::find(tp_skills, tp_ordered, &TrustSkill_t::skill_id); mayUse && ordered != tp_skills.end())
     {
         chosen_skill = *ordered;
     }
@@ -1911,6 +1945,199 @@ auto CGambitsContainer::TryTrustSkill(const bool isOrder) -> bool
         return true;
     }
     return false;
+}
+
+auto CGambitsContainer::planSkillchain(CBattleEntity* PTarget) const -> Maybe<ChainPlan>
+{
+    constexpr ChainPlan wait{};
+
+    const auto* PEffect  = PTarget->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Skillchain, 0);
+    const auto  lastUser = [&]() -> uint32
+    {
+        if (PEffect == nullptr)
+        {
+            return 0;
+        }
+
+        return PTarget->GetLocalVar(battleutils::kLastSkillUser);
+    }();
+
+    if (lastUser != 0 && isSkillchainOfOthers(lastUser))
+    {
+        return wait;
+    }
+
+    const auto* PPartner = findMember(tp_partner);
+    if (tp_chain == ChainRole::None || PPartner == nullptr || PPartner->isDead() || PPartner->GetBattleTarget() != PTarget)
+    {
+        return std::nullopt;
+    }
+
+    if (tp_chain == ChainRole::Close)
+    {
+        // Nobody can close in the first three seconds
+        if (lastUser != PPartner->id || PEffect->GetStartTime() + 3s >= timer::now())
+        {
+            return wait;
+        }
+
+        return ChainPlan{ chooseCloser(*PEffect) };
+    }
+
+    // The partner's turn
+    if (lastUser == POwner->id)
+    {
+        return wait;
+    }
+
+    // At the limit, waiting any longer only loses TP
+    if (PPartner->health.tp < 1000 && POwner->health.tp < 3000)
+    {
+        return wait;
+    }
+
+    return ChainPlan{ chooseOpener(PPartner) };
+}
+
+auto CGambitsContainer::findMember(const uint32 id) const -> CBattleEntity*
+{
+    CBattleEntity* PFound = nullptr;
+    m_host->GetMaster()->ForPartyWithTrusts(
+        [&](CBattleEntity* PMember)
+        {
+            if (id != 0 && PMember->id == id && PMember->loc.zone == POwner->loc.zone)
+            {
+                PFound = PMember;
+            }
+        });
+
+    return PFound;
+}
+
+// Whether someone else is about to close what the last one opened for them
+auto CGambitsContainer::isSkillchainOfOthers(const uint32 lastUserId) const -> bool
+{
+    bool isOfOthers = false;
+    m_host->GetMaster()->ForPartyWithTrusts(
+        [&](CBattleEntity* PMember)
+        {
+            const auto* PHost = HostOf(PMember);
+            if (PHost == nullptr)
+            {
+                return;
+            }
+
+            const auto* PGambits = PHost->GetGambits();
+            const auto* PCloser  = [&]() -> const CBattleEntity*
+            {
+                if (PGambits->tp_chain == ChainRole::Open && PMember->id == lastUserId)
+                {
+                    return findMember(PGambits->tp_partner);
+                }
+
+                if (PGambits->tp_chain == ChainRole::Close && PGambits->tp_partner == lastUserId)
+                {
+                    return PMember;
+                }
+
+                return nullptr;
+            }();
+
+            if (PCloser != nullptr && PCloser != POwner && !PCloser->isDead() && PCloser->health.tp >= 1000)
+            {
+                isOfOthers = true;
+            }
+        });
+
+    return isOfOthers;
+}
+
+// What it may use, the strongest last
+auto CGambitsContainer::listSkills() const -> std::vector<TrustSkill_t>
+{
+    if (const auto ordered = std::ranges::find(tp_skills, tp_ordered, &TrustSkill_t::skill_id); ordered != tp_skills.end())
+    {
+        return { *ordered };
+    }
+
+    return tp_skills;
+}
+
+// For the best skillchain that the partner can close, or else the strongest
+auto CGambitsContainer::chooseOpener(const CBattleEntity* PPartner) const -> TrustSkill_t
+{
+    std::vector<std::list<xi::SkillchainType>> closers;
+    if (const auto* PHost = HostOf(PPartner))
+    {
+        for (const auto& skill : PHost->GetGambits()->listSkills())
+        {
+            closers.emplace_back(getChainProperties(skill));
+        }
+    }
+    else if (auto* PChar = dynamic_cast<CCharEntity*>(findMember(PPartner->id)))
+    {
+        for (auto* PSkill : companionutils::GetUsableWeaponSkills(PChar))
+        {
+            closers.emplace_back(std::list{
+                static_cast<xi::SkillchainType>(PSkill->getPrimarySkillchain()),
+                static_cast<xi::SkillchainType>(PSkill->getSecondarySkillchain()),
+                static_cast<xi::SkillchainType>(PSkill->getTertiarySkillchain()),
+            });
+        }
+    }
+
+    const auto skills = listSkills();
+    auto       best   = skills.back();
+    auto       chain  = xi::SkillchainType::None;
+    for (const auto& skill : skills)
+    {
+        for (const auto& closer : closers)
+        {
+            const auto possible = battleutils::FormSkillchain(getChainProperties(skill), closer);
+            if (possible != xi::SkillchainType::None && possible >= chain)
+            {
+                best  = skill;
+                chain = possible;
+            }
+        }
+    }
+
+    return best;
+}
+
+// For the best skillchain, or else the strongest
+auto CGambitsContainer::chooseCloser(const CStatusEffect& effect) const -> TrustSkill_t
+{
+    // An opener leaves all its properties, a skillchain only itself
+    const auto power     = effect.GetPower();
+    const auto resonance = [&]() -> std::list<xi::SkillchainType>
+    {
+        if (effect.GetTier() != 0)
+        {
+            return { static_cast<xi::SkillchainType>(power) };
+        }
+
+        return {
+            static_cast<xi::SkillchainType>(power & 0xF),
+            static_cast<xi::SkillchainType>((power >> 4) & 0xF),
+            static_cast<xi::SkillchainType>((power >> 8) & 0xF),
+        };
+    }();
+
+    const auto skills = listSkills();
+    auto       best   = skills.back();
+    auto       chain  = xi::SkillchainType::None;
+    for (const auto& skill : skills)
+    {
+        const auto possible = battleutils::FormSkillchain(resonance, getChainProperties(skill));
+        if (possible != xi::SkillchainType::None && possible >= chain)
+        {
+            best  = skill;
+            chain = possible;
+        }
+    }
+
+    return best;
 }
 
 // currently only used for Uka Totlihn to determin what samba to use.

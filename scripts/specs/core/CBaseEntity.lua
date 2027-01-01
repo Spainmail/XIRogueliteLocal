@@ -3617,8 +3617,9 @@ end
 function CBaseEntity:setCompanionGuards(guards)
 end
 
----@param stays boolean
-function CBaseEntity:setCompanionStays(stays)
+---@param chainRole xi.companion.chain
+---@param partnerId integer?
+function CBaseEntity:setCompanionSkillchain(chainRole, partnerId)
 end
 
 ---@param skillId integer

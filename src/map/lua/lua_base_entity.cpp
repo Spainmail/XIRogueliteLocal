@@ -16803,21 +16803,20 @@ void CLuaBaseEntity::setCompanionGuards(const bool guards) const
 }
 
 /************************************************************************
- *  Function: setCompanionStays()
- *  Purpose : Lets a companion stay where it is, until it is turned off or the zone changes
- *  Example : member:setCompanionStays(true)
- *  Notes   :
+ *  Function: setCompanionSkillchain()
+ *  Purpose : Lets a companion open or close skillchains for a party member
+ *  Example : member:setCompanionSkillchain(xi.companion.chain.CLOSE, player:getID())
+ *  Notes   : While that one does not fight the same enemy, it uses weapon skills as usual
  ************************************************************************/
 
-void CLuaBaseEntity::setCompanionStays(const bool stays) const
+void CLuaBaseEntity::setCompanionSkillchain(const uint8 chainRole, const sol::optional<uint32>& partnerId) const
 {
-    auto* PController = companionController(m_PBaseEntity);
-    if (PController == nullptr)
+    if (auto* PController = companionController(m_PBaseEntity))
     {
-        return;
+        auto* PGambits       = PController->GetGambits();
+        PGambits->tp_chain   = static_cast<gambits::ChainRole>(chainRole);
+        PGambits->tp_partner = partnerId.value_or(0);
     }
-
-    PController->SetStays(stays);
 }
 
 /************************************************************************
@@ -22357,7 +22356,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("setCompanionDistance", CLuaBaseEntity::setCompanionDistance);
     SOL_REGISTER("setCompanionPlace", CLuaBaseEntity::setCompanionPlace);
     SOL_REGISTER("setCompanionGuards", CLuaBaseEntity::setCompanionGuards);
-    SOL_REGISTER("setCompanionStays", CLuaBaseEntity::setCompanionStays);
+    SOL_REGISTER("setCompanionSkillchain", CLuaBaseEntity::setCompanionSkillchain);
     SOL_REGISTER("setCompanionWeaponSkill", CLuaBaseEntity::setCompanionWeaponSkill);
     SOL_REGISTER("useCompanionWeaponSkill", CLuaBaseEntity::useCompanionWeaponSkill);
     SOL_REGISTER("replanCompanion", CLuaBaseEntity::replanCompanion);

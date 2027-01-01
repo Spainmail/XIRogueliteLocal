@@ -1,6 +1,6 @@
 -----------------------------------
 -- What players tell their companions to do. Orders last until they are changed, also in the next zones.
--- Only staying ends with the zone. The two-hour ability and a weapon skill right now are used once.
+-- The two-hour ability and a weapon skill right now are used once.
 -- Player command: scripts/commands/order.lua
 -----------------------------------
 require('scripts/globals/companion_roles')
@@ -14,13 +14,35 @@ xi.companion.orders = xi.companion.orders or {}
 local skillVar   = '[Companion]WeaponSkill' -- The id, or one of these
 local skillAuto  = 0
 local skillHold  = 65535
-local staysVar   = '[Companion]Stays'
+local chainVar   = '[Companion]Chain'
+local partnerVar = '[Companion]ChainPartner'
 local twoHourVar = '[Companion]TwoHourTries'
 
 local twoHourTries = 6 -- One every two seconds
 
 -- These two are used on the enemy
 local twoHoursOnEnemy = set{ xi.jobAbility.EAGLE_EYE_SHOT, xi.jobAbility.MIJIN_GAKURE }
+
+-- Mirrors gambits::ChainRole
+---@enum xi.companion.chain
+xi.companion.chain =
+{
+    NONE  = 0,
+    OPEN  = 1,
+    CLOSE = 2,
+}
+
+local chainNames =
+{
+    [xi.companion.chain.OPEN ] = 'open',
+    [xi.companion.chain.CLOSE] = 'close',
+}
+
+local counterparts =
+{
+    [xi.companion.chain.OPEN ] = xi.companion.chain.CLOSE,
+    [xi.companion.chain.CLOSE] = xi.companion.chain.OPEN,
+}
 
 xi.companion.orders.roleNames =
 {
@@ -56,6 +78,27 @@ local function refresh(player)
     if run then
         xi.roguelite.refreshWindow(player, run)
     end
+end
+
+-- With whom the member makes skillchains, if that one is in the party
+local function findPartner(member)
+    if member:getCharVar(chainVar) == xi.companion.chain.NONE then
+        return nil
+    end
+
+    for _, other in ipairs(member:getPartyWithTrusts()) do
+        if other:getID() == member:getCharVar(partnerVar) then
+            return other
+        end
+    end
+
+    return nil
+end
+
+local function setChain(member, chain, partnerId)
+    member:setCharVar(chainVar, chain)
+    member:setCharVar(partnerVar, partnerId)
+    member:setCompanionSkillchain(chain, partnerId)
 end
 
 -----------------------------------
@@ -120,15 +163,62 @@ orders['2hr'] = function(member)
     return nil
 end
 
-orders.stay = function(member)
-    member:setLocalVar(staysVar, 1)
-    member:setCompanionStays(true)
-    return nil
-end
+-- Two companions always get both parts, because two who open, or two who close, would only wait for each other
+orders.chain = function(member, value)
+    local how, name = string.match(value, '^(%a+)%s*(%S*)$')
+    if how == 'off' then
+        local former = findPartner(member)
+        setChain(member, xi.companion.chain.NONE, 0)
+        if
+            former and
+            former:isCompanion() and
+            former:getCharVar(partnerVar) == member:getID()
+        then
+            setChain(former, xi.companion.chain.NONE, 0)
+        end
 
-orders.follow = function(member)
-    member:setLocalVar(staysVar, 0)
-    member:setCompanionStays(false)
+        return nil
+    end
+
+    local chain = (how == 'open' and xi.companion.chain.OPEN) or (how == 'close' and xi.companion.chain.CLOSE) or nil
+    if not chain then
+        return 'can open, close, or do neither with off.'
+    end
+
+    local partner = nil
+    for _, other in ipairs(member:getPartyWithTrusts()) do
+        if string.lower(other:getName()) == name then
+            partner = other
+        end
+    end
+
+    if not partner then
+        return 'finds nobody with that name in the party.'
+    elseif partner:getID() == member:getID() then
+        return 'needs someone else for a skillchain.'
+    end
+
+    if partner:isCompanion() then
+        local theirs = findPartner(partner)
+        if not theirs or theirs:getID() == member:getID() then
+            setChain(partner, counterparts[chain], member:getID())
+        elseif partner:getCharVar(chainVar) == chain then
+            return string.format('can\'t. %s does that for %s already.', partner:getName(), theirs:getName())
+        end
+    end
+
+    -- The former partner is free again
+    local former = findPartner(member)
+    if
+        former and
+        former:getID() ~= partner:getID() and
+        former:isCompanion() and
+        former:getCharVar(partnerVar) == member:getID()
+    then
+        setChain(former, xi.companion.chain.NONE, 0)
+    end
+
+    setChain(member, chain, partner:getID())
     return nil
 end
 
@@ -197,6 +287,7 @@ end
 xi.companion.orders.apply = function(member)
     local skill = member:getCharVar(skillVar)
     member:setCompanionWeaponSkill(skill)
+    member:setCompanionSkillchain(member:getCharVar(chainVar), member:getCharVar(partnerVar))
 
     if skill == skillHold then
         member:setTrustTPSkillSettings(ai.tp.HOLD, ai.s.HIGHEST)
@@ -278,12 +369,13 @@ xi.companion.orders.describe = function(member)
     end
 
     local currentRole = xi.companion.roles.get(member)
+    local partner     = findPartner(member)
 
     return
     {
         ws      = ws,
         skills  = skills,
-        stay    = member:getLocalVar(staysVar) == 1,
+        chain   = partner and { mode = chainNames[member:getCharVar(chainVar)], partner = partner:getName() } or nil,
         role    = xi.companion.orders.roleNames[xi.companion.roles.getOrder(member)],
         doing   = xi.companion.orders.roleNames[currentRole],
         roles   = roles,

@@ -703,6 +703,158 @@ actions[xi.job.PUP] = function(member, target)
     return false
 end
 
+-- The strongest first, with what they cost in TP
+local waltzes =
+{
+    { ability = xi.jobAbility.CURING_WALTZ_V,   cost = 800 },
+    { ability = xi.jobAbility.CURING_WALTZ_IV,  cost = 650 },
+    { ability = xi.jobAbility.CURING_WALTZ_III, cost = 500 },
+    { ability = xi.jobAbility.CURING_WALTZ_II,  cost = 350 },
+    { ability = xi.jobAbility.CURING_WALTZ,     cost = 200 },
+}
+
+local sambas =
+{
+    { ability = xi.jobAbility.HASTE_SAMBA,     cost = 350, needsHealer = true },
+    { ability = xi.jobAbility.DRAIN_SAMBA_III, cost = 400 },
+    { ability = xi.jobAbility.DRAIN_SAMBA_II,  cost = 250 },
+    { ability = xi.jobAbility.DRAIN_SAMBA,     cost = 100 },
+}
+
+local sambaEffects = { xi.effect.DRAIN_SAMBA, xi.effect.ASPIR_SAMBA, xi.effect.HASTE_SAMBA }
+
+-- In the order of the dancers, so that each weakens the enemy in another way
+local steps =
+{
+    { ability = xi.jobAbility.QUICKSTEP,    effect = xi.effect.LETHARGIC_DAZE_5 },
+    { ability = xi.jobAbility.BOX_STEP,     effect = xi.effect.SLUGGISH_DAZE_5  },
+    { ability = xi.jobAbility.STUTTER_STEP, effect = xi.effect.WEAKENED_DAZE_5  },
+}
+
+local stepCost         = 100
+local healingWaltzCost = 200
+local stepPause        = 10 -- Calls of act, like the next one
+local sambaPatience    = 7  -- How long everyone waits for a dancer who could start one
+
+local function hasSamba(member)
+    for _, effectId in ipairs(sambaEffects) do
+        if member:hasStatusEffect(effectId) then
+            return true
+        end
+    end
+
+    return false
+end
+
+-- How many dancers in the fight choose before the member, and whether any other dances a samba.
+-- Those with the main job go first, the player too, and then the support jobs, each in the order of the party.
+local function countDancers(member, target)
+    local isMain    = member:getMainJob() == xi.job.DNC
+    local isBefore  = true
+    local before    = 0
+    local sambaIsUp = false
+    for _, other in ipairs(member:getPartyWithTrusts()) do
+        local enemy = other:getTarget()
+        if other:getID() == member:getID() then
+            isBefore = false
+        elseif other:isAlive() and enemy and enemy:getID() == target:getID() then
+            local otherIsMain = other:getMainJob() == xi.job.DNC
+            sambaIsUp         = sambaIsUp or hasSamba(other)
+
+            if
+                (otherIsMain and (not isMain or isBefore)) or
+                (not otherIsMain and not isMain and isBefore and other:getSubJob() == xi.job.DNC)
+            then
+                before = before + 1
+            end
+        end
+    end
+
+    return before, sambaIsUp
+end
+
+-- Whether something has been left to the others for long enough. It counts while it is needed.
+local function waitTurn(member, key, isNeeded, turns)
+    if not isNeeded then
+        member:setLocalVar(key, 0)
+        return false
+    end
+
+    member:setLocalVar(key, member:getLocalVar(key) + 1)
+    return member:getLocalVar(key) > turns
+end
+
+local function canPay(member, cost)
+    return member:getTP() >= cost or member:hasStatusEffect(xi.effect.TRANCE)
+end
+
+-- The next dancer only helps if the one before did not, or at once if someone is about to fall
+local function danceWaltz(member, before)
+    local canWaltz = not member:hasStatusEffect(xi.effect.SABER_DANCE)
+    local hurt     = canWaltz and getHurt(member, 50)
+    local turns    = hurt and hurt:getHPP() < 25 and 0 or before
+    if waitTurn(member, '[Companion]WaltzTurn', hurt, turns) then
+        for _, waltz in ipairs(waltzes) do
+            if
+                canPay(member, waltz.cost) and
+                useAbility(member, waltz.ability, hurt)
+            then
+                return true
+            end
+        end
+    end
+
+    local ailing = nil
+    for _, other in ipairs(getHelpable(member)) do
+        if other:hasStatusEffectByFlag(xi.effectFlag.WALTZABLE) then
+            ailing = other
+        end
+    end
+
+    return waitTurn(member, '[Companion]HealingWaltzTurn', ailing and canWaltz, before) and
+        canPay(member, healingWaltzCost) and
+        useAbility(member, xi.jobAbility.HEALING_WALTZ, ailing)
+end
+
+-- An enemy only keeps the samba of whoever hit it last, so a second one would be wasted
+local function danceSamba(member, before, sambaIsUp)
+    local needsSamba = not sambaIsUp and not hasSamba(member) and not member:hasStatusEffect(xi.effect.FAN_DANCE)
+    if not waitTurn(member, '[Companion]SambaTurn', needsSamba, before * sambaPatience) then
+        return false
+    end
+
+    for _, samba in ipairs(sambas) do
+        local ability = GetAbility(samba.ability)
+        if
+            ability and
+            (ability:getLevel() <= getLevelFor(member, ability) or member:knowsAbility(samba.ability)) and
+            (not samba.needsHealer or partyHas(member, healerJobs))
+        then
+            -- Saves up for the best one
+            return canPay(member, samba.cost) and useAbility(member, samba.ability, member)
+        end
+    end
+
+    return false
+end
+
+local function danceStep(member, target, before)
+    local step = steps[before + 1]
+    local now  = member:getLocalVar('[Companion]JobTicks')
+    if
+        step and
+        now >= member:getLocalVar('[Companion]NextStep') and
+        not target:hasStatusEffect(step.effect) and
+        canPay(member, stepCost) and
+        useAbility(member, step.ability, target)
+    then
+        member:setLocalVar('[Companion]NextStep', now + stepPause)
+        return true
+    end
+
+    return false
+end
+
 actions[xi.job.DNC] = function(member, target)
     if not target then
         return false
@@ -711,6 +863,15 @@ actions[xi.job.DNC] = function(member, target)
     if
         target:getCurrentAction() == xi.action.category.MAGIC_START and
         useAbility(member, xi.jobAbility.VIOLENT_FLOURISH, target)
+    then
+        return true
+    end
+
+    local before, sambaIsUp = countDancers(member, target)
+    if
+        danceWaltz(member, before) or
+        danceSamba(member, before, sambaIsUp) or
+        danceStep(member, target, before)
     then
         return true
     end

@@ -228,20 +228,22 @@ function protocol.parse(text)
         meal = function (f)
             state.meals[f[2]] = { eaten = f[3], waiting = f[4] };
         end,
-        -- What a companion was told, and what they can be told. ws is auto, hold or an id of skills.
+        -- What a companion was told, and what they can be told. ws is auto, hold or an id of skills. chain is off,
+        -- or open or close with the name of the partner, such as "open Billy".
         order = function (f)
             local roles = {};
-            for role in tostring(f[7]):gmatch('[^,]+') do
+            for role in tostring(f[6]):gmatch('[^,]+') do
                 table.insert(roles, role);
             end
-            table.insert(state.orders, { id = f[2], ws = f[3], stays = f[4] == 1, role = f[5], doing = f[6], roles = roles, skills = {} });
+            local chain = f[7] == 'off' and 'off' or ('%s %s'):format(f[7], f[8]);
+            table.insert(state.orders, { id = f[2], ws = f[3], role = f[4], doing = f[5], roles = roles, chain = chain, skills = {} });
         end,
         skill = function (f)
             table.insert(state.orders[#state.orders].skills, { id = f[2], name = tostring(f[3]) });
         end,
         -- ready is by the clock of the server, and 0 if it can be used
         twohour = function (f)
-            state.orders[#state.orders].two_hour = { name = tostring(f[2]), is_known = f[3] == 1, ready = f[4] };
+            state.orders[#state.orders].two_hour = { name = tostring(f[2]), is_known = f[3] == 1, ready = f[4], icon = f[5] or 0 };
         end,
         trait = function (f)
             table.insert(state.traits, { name = f[2], text = tostring(f[3] or '') });

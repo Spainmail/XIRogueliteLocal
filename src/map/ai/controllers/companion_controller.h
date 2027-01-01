@@ -66,7 +66,6 @@ public:
 
     void SetPlace(Place place, uint32 memberId);
     void SetGuards(bool guards); // Takes on other enemies that attack the party
-    void SetStays(bool stays);   // Does not move
     void Replan();               // Chooses skills, spells and tactics again
 
 private:
@@ -124,7 +123,6 @@ private:
     Place  m_place{ Place::Anywhere };
     uint32 m_placeMemberId{};
     bool   m_guards{ false };
-    bool   m_stays{ false };
     bool   m_fightsAlone{ false }; // From the player's defeat until the player fights again or nothing attacks the party
 
     timer::time_point m_nextJobAction{};

@@ -162,6 +162,14 @@ enum class G_TP_TRIGGER : uint16
     HOLD            = 5, // Never by itself
 };
 
+// What a character does in the skillchains with its partner. Mirrors xi.companion.chain.
+enum class ChainRole : uint8
+{
+    None  = 0,
+    Open  = 1,
+    Close = 2,
+};
+
 struct Predicate_t
 {
     G_CONDITION condition{};
@@ -325,10 +333,26 @@ public:
     G_SELECT                  tp_select{};
     uint16                    tp_value{};
     uint32                    tp_ordered{}; // The id of the only skill to use, if it is in tp_skills
+    ChainRole                 tp_chain{};
+    uint32                    tp_partner{}; // The id of the character to chain with
 
 private:
     auto CheckTrigger(const CBattleEntity* triggerTarget, const Gambit_t& gambit, size_t predicateGroupIndex, PredicateGroup_t& predicateGroup) -> bool;
     auto TryTrustSkill(bool isOrder = false) -> bool;
+
+    // What the skillchains of the party mean for the next weapon skill. Nothing if it is free to use any.
+    struct ChainPlan
+    {
+        Maybe<TrustSkill_t> skill; // Waits without one
+    };
+
+    auto planSkillchain(CBattleEntity* PTarget) const -> Maybe<ChainPlan>;
+    auto findMember(uint32 id) const -> CBattleEntity*;
+    auto isSkillchainOfOthers(uint32 lastUserId) const -> bool;
+    auto chooseOpener(const CBattleEntity* PPartner) const -> TrustSkill_t;
+    auto chooseCloser(const CStatusEffect& effect) const -> TrustSkill_t;
+    auto listSkills() const -> std::vector<TrustSkill_t>;
+
     auto PartyHasHealer() -> bool;
     auto PartyHasTank() -> bool;
 

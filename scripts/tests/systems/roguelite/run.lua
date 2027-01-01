@@ -2365,13 +2365,13 @@ describe('Roguelite run', function()
 
         local order, companion = getOrder('Mira')
         assert(order and order.id == companion.id, 'the orders of another one')
-        assert(order.ws == 'auto' and order.role == 'auto' and order.roles[1] == 'auto' and not order.stays, 'wrong orders at first')
-        assert(order.doing ~= 'auto' and order.two_hour, 'no role or no two-hour ability')
+        assert(order.ws == 'auto' and order.role == 'auto' and order.roles[1] == 'auto' and order.chain == 'off', 'wrong orders at first')
+        assert(order.doing ~= 'auto' and order.two_hour and order.two_hour.icon > 0, 'no role or no two-hour ability')
 
         sendFromWindow('!order Mira ws hold')
-        sendFromWindow('!order Mira stay')
+        sendFromWindow(string.format('!order Mira chain close %s', player:getName()))
         order = getOrder('Mira')
-        assert(order.ws == 'hold' and order.stays, 'the window did not follow')
+        assert(order.ws == 'hold' and order.chain == string.format('close %s', player:getName()), 'the window did not follow')
 
         local member = assert(GetPlayerByID(companion.id))
         member:setLevel(20)

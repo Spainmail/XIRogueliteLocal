@@ -76,6 +76,7 @@ xi.roguelite.areas =
     -- music is for fights, in towns, which have none.
     -- A small room starts at one of starts. Its enemies are at smallSpots of the spots. Neither they nor the chest are near the start.
     -- enemies takes the place of the number for the room. wilds are more places for them, but not for objectives.
+    -- raiders guard captives and attack outposts in an open area.
     -- notorious are the main and side objectives of an open area, each at most once in a room. Early rooms use the first list.
     -- loners are never two at the same spot. There have to be fewer of them than spots, without those of the side objectives.
     [roomType.SMALL] =
@@ -266,6 +267,8 @@ xi.roguelite.areas =
                 'Battering_Ram',
             },
 
+            raiders = { 'Orcish_Fodder', 'Orcish_Grunt', 'Orcish_Neckchopper', 'Orcish_Mesmerizer' },
+
             notorious =
             {
                 {
@@ -371,6 +374,8 @@ xi.roguelite.areas =
                 amount = 12,
                 names  = { 'Goblin_Ambusher', 'Goblin_Butcher', 'Goblin_Tinkerer', 'Goblin_Gambler', 'Goblin_Leecher', 'Goblin_Mugger' },
             },
+
+            raiders = { 'Goblin_Ambusher', 'Goblin_Butcher', 'Goblin_Tinkerer', 'Goblin_Gambler', 'Goblin_Leecher', 'Goblin_Mugger' },
 
             notorious =
             {
@@ -480,6 +485,14 @@ xi.roguelite.areas =
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Rivulet_Sahagin' },
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Marsh_Sahagin'   },
                 { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Bog_Sahagin'     },
+            },
+
+            raiders =
+            {
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Brook_Sahagin'    },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Rivulet_Sahagin'  },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Marsh_Sahagin'    },
+                { zone = xi.zone.SEA_SERPENT_GROTTO, template = 'Bog_Sahagin'      },
             },
 
             notorious =

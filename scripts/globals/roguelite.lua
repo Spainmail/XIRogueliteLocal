@@ -10,6 +10,7 @@ require('scripts/globals/roguelite_learning')
 require('scripts/globals/roguelite_rooms')
 require('scripts/globals/roguelite_bosses')
 require('scripts/globals/roguelite_masters')
+require('scripts/globals/roguelite_sides')
 require('scripts/globals/roguelite_chests')
 require('scripts/globals/roguelite_shop')
 require('scripts/globals/roguelite_ui')
@@ -80,6 +81,7 @@ xi.roguelite.group =
     MAIN      = 1,
     SIDE      = 2, -- The first of sideObjectives in a row
     BONUS     = 5, -- An objective without enemies, see roguelite_bonus.lua
+    COFFER    = 6, -- The first of the coffers, in the order of the side objectives
 }
 
 -- The run window knows these numbers too
@@ -522,6 +524,8 @@ local function spawnOrdinary(player, plan, spot, distance, angle, enemyGroup, ch
     })
 end
 
+xi.roguelite.spawnOrdinary = spawnOrdinary
+
 -- A stronger enemy with a name, for a bonus objective. It waits until someone attacks it.
 ---@param player CBaseEntity
 ---@param plan table
@@ -584,28 +588,34 @@ local spawnRoom =
         local spots     = getFarPlaces(plan, area.spots)
         local notorious = { unpack(area.notorious[room.notorious]) }
 
-        for i = 0, sideObjectives do
-            local enemy  = table.remove(notorious, math.randomInt(1, #notorious))
-            local isMain = i == 0
-            local id     = isMain and group.MAIN or group.SIDE + i - 1
+        local kinds     = xi.roguelite.planSides()
 
-            local mob = spawnEnemy(player,
+        for i = 0, sideObjectives do
+            local isMain    = i == 0
+            local id        = isMain and group.MAIN or group.SIDE + i - 1
+            local spot      = isMain and plan.objective or table.remove(spots)
+            local make      = not isMain and xi.roguelite.sideMakers[kinds[i]]
+            local objective = make and make(player, run, plan, id, spot)
+            local enemy     = not objective and table.remove(notorious, math.randomInt(1, #notorious))
+
+            local mob = enemy and spawnEnemy(player,
             {
                 zone     = enemy.zone,
                 template = enemy.template,
                 name     = enemy.name,
-                spot     = isMain and plan.objective or table.remove(spots),
+                spot     = spot,
                 levels   = isMain and { room.mainLevel, room.mainLevel } or room.sideLevels,
                 group    = id,
             })
 
             if mob then
-                run.objectives[id] =
-                {
-                    text   = string.format('Defeat %s', enemy.name or getDisplayName(enemy.template)),
-                    points = not isMain and room.optional or nil,
-                    exp    = not isMain and room.sideExp or nil,
-                }
+                local name = enemy.name or getDisplayName(enemy.template)
+                objective  = { text = string.format('Defeat %s', name) }
+                if not isMain then
+                    objective.reward = function(playerArg)
+                        xi.roguelite.dropCofferKey(playerArg, run, id, name)
+                    end
+                end
 
                 mob:setMaxHP(isMain and room.mainHP or room.sideHP)
                 mob:setHP(mob:getMaxHP())
@@ -615,7 +625,16 @@ local spawnRoom =
                     mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
                 end
             end
+
+            if objective then
+                objective.spot     = spot
+                objective.points   = not isMain and room.optional or nil
+                objective.exp      = not isMain and room.sideExp or nil
+                run.objectives[id] = objective
+            end
         end
+
+        xi.roguelite.restoreSides(player, run)
 
         -- The loners come first, and the wilds would be too close together for them. Not all wilds may get an enemy, but
         -- without one at each spot a corner of the area could be empty.
@@ -1129,7 +1148,9 @@ xi.roguelite.findNearest = function(player, enemies)
 end
 
 -- Tells how to get to the nearest enemy of an objective
-local function describe(player, objective, enemies)
+local function describe(player, run, left, id)
+    local objective = run.objectives[id]
+    local enemies   = xi.roguelite.getGoals(run, left, id)
     if objective.done then
         return string.format('%s: done.', objective.text)
     end
@@ -1141,6 +1162,10 @@ local function describe(player, objective, enemies)
     local distance, point = xi.roguelite.findNearest(player, enemies)
     if not distance then
         return string.format('%s.', objective.text)
+    end
+
+    if objective.isWaiting then
+        return string.format('%s: %d yalms to the %s.', objective.text, distance, point)
     end
 
     return string.format('%s: %d left, the nearest is %d yalms to the %s.', objective.text, objective.needed or #enemies, distance, point)
@@ -1172,18 +1197,18 @@ xi.roguelite.printStatus = function(player)
     end
 
     local left = sweep(player)
-    for id = group.MAIN, group.SIDE + sideObjectives - 1 do
-        local objective = run.objectives[id]
+    for id = group.MAIN, table.maxn(run.objectives) do
+        local objective = id ~= group.BONUS and run.objectives[id]
         if objective and objective.points then
-            player:printToPlayer(string.format('Bonus objective (%d job points): %s', objective.points, describe(player, objective, left[id])), xi.msg.channel.SYSTEM_3)
+            player:printToPlayer(string.format('Bonus objective (%d job points): %s', objective.points, describe(player, run, left, id)), xi.msg.channel.SYSTEM_3)
         elseif objective then
-            player:printToPlayer(describe(player, objective, left[id]), xi.msg.channel.SYSTEM_3)
+            player:printToPlayer(describe(player, run, left, id), xi.msg.channel.SYSTEM_3)
         end
     end
 
     local bonus = run.objectives[group.BONUS]
     if bonus then
-        player:printToPlayer(string.format('Bonus objective: %s', describe(player, bonus, left[group.BONUS])), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer(string.format('Bonus objective: %s', describe(player, run, left, group.BONUS)), xi.msg.channel.SYSTEM_3)
     end
 
     if run.state == state.FIGHT then
@@ -1240,6 +1265,18 @@ xi.roguelite.openMenu = function(player)
             player:printToPlayer('There is still a boon reward here. It is lost when you leave.', xi.msg.channel.SYSTEM_3)
             break
         end
+    end
+
+    for _, objective in pairs(run.objectives) do
+        if objective.hasKey and objective.isWaiting then
+            player:printToPlayer('You still have a coffer key. It is lost when you leave.', xi.msg.channel.SYSTEM_3)
+            break
+        end
+    end
+
+    local captive = run.plans[run.room].captive
+    if captive and captive.isFree and not captive.hasTaught then
+        player:printToPlayer(string.format('%s can still teach a support job here.', xi.roguelite.bosses[captive.boss].name), xi.msg.channel.SYSTEM_3)
     end
 
     -- Staying is first, so that nobody leaves by pressing a button too often
@@ -1467,6 +1504,8 @@ local function placeNpc(player, npcInfo, spot)
 
     return npc
 end
+
+xi.roguelite.placeNpc = placeNpc
 
 local function rollRarity(odds)
     local roll = math.randomInt(1, 100)
@@ -1747,12 +1786,12 @@ xi.roguelite.openGearChestAt = function(player, chestIndex)
     end
 end
 
--- Without armor to give there is no chest, unless only others are asked for
-local function placeGearChest(player, run, spot, armor, accessories, weapons)
+-- Without armor to give there is nothing, unless only others are asked for
+local function rollPieces(player, run, armor, accessories, weapons)
     local members = getMembers(player)
     local pieces  = xi.roguelite.rollGear(members, run.found, armor)
     if armor > 0 and #pieces == 0 then
-        return false
+        return pieces
     end
 
     local known = getKnownGear(run)
@@ -1772,6 +1811,11 @@ local function placeGearChest(player, run, spot, armor, accessories, weapons)
         end
     end
 
+    return pieces
+end
+
+local function placeGearChest(player, run, spot, armor, accessories, weapons)
+    local pieces = rollPieces(player, run, armor, accessories, weapons)
     if #pieces == 0 then
         return false
     end
@@ -1792,8 +1836,54 @@ local function placeGearChest(player, run, spot, armor, accessories, weapons)
     return true
 end
 
+-- A single piece for a side objective: a weapon, armor or an accessory. If nothing of that kind is left, it is another one.
+local function giveSideChest(player, run)
+    local spots       = getSpots(player, 2)
+    local number      = math.randomInt(1, 100)
+    local accessories = number <= xi.roguelite.sideAccessoryOdds and 1 or 0
+    local isWeapon    = accessories == 0 and number <= xi.roguelite.sideAccessoryOdds + xi.roguelite.sideWeaponOdds
+    local weapons     = isWeapon and 1 or 0
+    if
+        placeGearChest(player, run, spots[1], 1 - accessories - weapons, accessories, weapons) or
+        placeGearChest(player, run, spots[1], 1, 0, 0) or
+        placeGearChest(player, run, spots[1], 0, 1, 0)
+    then
+        player:printToPlayer('A gear chest appears beside you.', xi.msg.channel.SYSTEM_3)
+    end
+
+    if math.randomInt(1, 100) <= xi.roguelite.sideChestChance then
+        placeChest(player, run, xi.roguelite.sideChestOdds, spots[2])
+        player:printToPlayer('There is a boon chest as well!', xi.msg.channel.SYSTEM_3)
+    end
+end
+
+-- The key that a notorious monster dropped fits. Two different kinds of gear, and sometimes a boon chest.
+---@param player CBaseEntity
+---@param run table
+xi.roguelite.emptyCoffer = function(player, run)
+    local missing = math.randomInt(1, 3)
+    for kind = 1, 3 do
+        local pieces = kind ~= missing and rollPieces(player, run, kind == 1 and 1 or 0, kind == 2 and 1 or 0, kind == 3 and 1 or 0) or {}
+        for _, entry in ipairs(pieces) do
+            xi.roguelite.findGear(player, run, entry)
+        end
+    end
+
+    xi.roguelite.rateFound(player, run)
+    xi.roguelite.fillBag(player, run)
+
+    if math.randomInt(1, 100) <= xi.roguelite.sides.cofferChance then
+        placeChest(player, run, xi.roguelite.sideChestOdds, getSpots(player, 1)[1])
+        player:printToPlayer('There is a boon chest as well!', xi.msg.channel.SYSTEM_3)
+    end
+end
+
 local function arrive(player, run)
     local area = run.plans[run.room].area
+    if run.state ~= state.TRAVEL then
+        xi.roguelite.restoreSides(player, run)
+    end
+
     if area.music then
         player:changeMusic(xi.musicSlot.COMBAT_SOLO, area.music)
         player:changeMusic(xi.musicSlot.COMBAT_PARTY, area.music)
@@ -2028,58 +2118,51 @@ local function isDefeated(player, run)
 end
 
 local function checkObjectives(player, run, left)
+    -- First, because a reward can be another objective
+    local finished = {}
     for id, objective in pairs(run.objectives) do
         if
             not objective.done and
             not objective.bonus and
+            not objective.isWaiting and
             (not left[id] or (objective.needed and objective.needed <= 0))
         then
-            objective.done   = true
-            objective.needed = nil
+            table.insert(finished, id)
+        end
+    end
 
-            -- The rest leaves the party alone
-            for _, mob in ipairs(left[id] or {}) do
-                mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
-            end
+    for _, id in ipairs(finished) do
+        local objective  = run.objectives[id]
+        objective.done   = true
+        objective.needed = nil
 
-            local isBoss = id == group.MAIN and run.plans[run.room].boss
-            xi.roguelite.showBanner(player, isBoss and 'BOSS DEFEATED!' or 'OBJECTIVE COMPLETE!')
+        -- The rest leaves the party alone
+        for _, mob in ipairs(left[id] or {}) do
+            mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
+        end
 
-            if id == group.MAIN then
-                for _, member in ipairs(getMembers(player)) do
-                    if member:getLocalVar(xi.roguelite.mijinVar) == 1 then
-                        player:printToPlayer(string.format('%s\'s Mijin Gakure saved the party!', member:getName()), xi.msg.channel.SYSTEM_3)
-                    end
-                end
+        local isBoss = id == group.MAIN and run.plans[run.room].boss
+        xi.roguelite.showBanner(player, isBoss and 'BOSS DEFEATED!' or 'OBJECTIVE COMPLETE!')
 
-                clearRoom(player, run)
-            else
-                payPoints(player, run, objective.points)
-                local gil = xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
-                for _, member in ipairs(getMembers(player)) do
-                    member:addExp(objective.exp)
-                end
-
-                player:printToPlayer(string.format('%s: done! %d job points for each job in your party, and %d gil.', objective.text, objective.points, gil), xi.msg.channel.SYSTEM_3)
-
-                local spots       = getSpots(player, 2)
-                local number      = math.randomInt(1, 100)
-                local accessories = number <= xi.roguelite.sideAccessoryOdds and 1 or 0
-                local isWeapon    = accessories == 0 and number <= xi.roguelite.sideAccessoryOdds + xi.roguelite.sideWeaponOdds
-                local weapons     = isWeapon and 1 or 0
-                if
-                    placeGearChest(player, run, spots[1], 1 - accessories - weapons, accessories, weapons) or
-                    placeGearChest(player, run, spots[1], 1, 0, 0) or -- Nothing left of the first kind
-                    placeGearChest(player, run, spots[1], 0, 1, 0)
-                then
-                    player:printToPlayer('A gear chest appears beside you.', xi.msg.channel.SYSTEM_3)
-                end
-
-                if math.randomInt(1, 100) <= xi.roguelite.sideChestChance then
-                    placeChest(player, run, xi.roguelite.sideChestOdds, spots[2])
-                    player:printToPlayer('There is a boon chest as well!', xi.msg.channel.SYSTEM_3)
+        if id == group.MAIN then
+            for _, member in ipairs(getMembers(player)) do
+                if member:getLocalVar(xi.roguelite.mijinVar) == 1 then
+                    player:printToPlayer(string.format('%s\'s Mijin Gakure saved the party!', member:getName()), xi.msg.channel.SYSTEM_3)
                 end
             end
+
+            clearRoom(player, run)
+        else
+            payPoints(player, run, objective.points)
+            local gil = xi.roguelite.earnGil(player, run, xi.roguelite.gil.side)
+            for _, member in ipairs(objective.exp and getMembers(player) or {}) do
+                member:addExp(objective.exp)
+            end
+
+            player:printToPlayer(string.format('%s: done! %d job points for each job in your party, and %d gil.', objective.text, objective.points, gil), xi.msg.channel.SYSTEM_3)
+
+            local reward = objective.reward or giveSideChest
+            reward(player, run)
         end
     end
 end

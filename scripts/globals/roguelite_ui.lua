@@ -303,7 +303,7 @@ local function updateMarker(player, run, left)
     end
 
     local nearest
-    for _, mob in ipairs(tracked.visit == run.visit and left[tracked.id] or {}) do
+    for _, mob in ipairs(tracked.visit == run.visit and xi.roguelite.getGoals(run, left, tracked.id) or {}) do
         if not nearest or player:checkDistance(mob) < player:checkDistance(nearest) then
             nearest = mob
         end
@@ -504,7 +504,8 @@ local function sendLive(player, run, left)
     for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
         local objective = run.objectives[id]
         if objective then
-            table.insert(lines, string.format('left\t%d\t%d', id, objective.needed or left[id] and #left[id] or 0))
+            local goals = xi.roguelite.getGoals(run, left, id)
+            table.insert(lines, string.format('left\t%d\t%d', id, objective.needed or goals and #goals or 0))
         end
     end
 
@@ -609,7 +610,7 @@ xi.roguelite.updateDistances = function(player, run, left)
 
     local lines = { 'near' }
     for id = xi.roguelite.group.MAIN, table.maxn(run.objectives) do
-        local distance, point = xi.roguelite.findNearest(player, left[id])
+        local distance, point = xi.roguelite.findNearest(player, xi.roguelite.getGoals(run, left, id))
         if distance then
             table.insert(lines, string.format('near\t%d\t%d\t%s', id, distance, point))
         end

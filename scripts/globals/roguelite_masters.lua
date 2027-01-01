@@ -1,5 +1,5 @@
 -----------------------------------
--- Masters: mini-bosses who teach their job
+-- Masters: mini-bosses who teach their job. Some are captives in open areas, see roguelite_sides.lua
 -- Whoever beats one can use that job as a support job from then on, and gives it to one member of the party at once.
 -- How they fight is in scripts/globals/roguelite_bosses.lua. See docs/roguelite_runs.md
 -----------------------------------
@@ -28,17 +28,18 @@ local function getJobText(member)
     return string.format('%s/%s', names[member:getMainJob()], names[member:getSubJob()])
 end
 
--- The master of this room who was beaten and still has something to teach
+-- The master of this room who was beaten or freed, and still has something to teach
 local function getMaster(player, visit)
-    local run  = xi.roguelite.runs[player:getID()]
-    local plan = run and run.plans[run.room]
-    if
-        run and
-        run.visit == visit and
-        run.state == xi.roguelite.state.CLEARED and
-        not plan.hasTaught
-    then
-        return xi.roguelite.bosses[plan.boss], run, plan
+    local run = xi.roguelite.runs[player:getID()]
+    if not run or run.visit ~= visit then
+        return
+    end
+
+    local plan    = run.plans[run.room]
+    local lesson  = plan.captive or plan
+    local isReady = lesson.isFree or (lesson.boss and run.state == xi.roguelite.state.CLEARED)
+    if isReady and not lesson.hasTaught then
+        return xi.roguelite.bosses[lesson.boss], run, lesson
     end
 end
 
@@ -114,7 +115,7 @@ end
 ---@param memberId integer
 ---@return boolean success
 xi.roguelite.giveSupportJob = function(player, visit, npc, memberId)
-    local boss, run, plan = getMaster(player, visit)
+    local boss, run, lesson = getMaster(player, visit)
     if not boss then
         return false
     end
@@ -128,7 +129,7 @@ xi.roguelite.giveSupportJob = function(player, visit, npc, memberId)
             local given               = run.supportJobs[memberId] or { before = member:getSubJob() }
             given.job                 = boss.master
             run.supportJobs[memberId] = given
-            plan.hasTaught            = true
+            lesson.hasTaught          = true
 
             xi.roguelite.prepareSupportJob(member, run)
             if memberId == player:getID() then

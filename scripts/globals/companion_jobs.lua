@@ -382,7 +382,11 @@ actions[xi.job.BST] = function(member, target)
         return true
     end
 
-    if not target or not pet:getTarget() or pet:checkDistance(target) > 5 then
+    if
+        not target or
+        not pet:getTarget() or
+        pet:checkDistance(target) > math.max(5, pet:getMeleeRange(target))
+    then
         return false
     end
 
@@ -539,7 +543,10 @@ actions[xi.job.BLU] = function(member, target)
     end
 
     -- The rest of the MP is for cures
-    if member:getMPP() < 35 or member:checkDistance(target) > 5 then
+    if
+        member:getMPP() < 35 or
+        member:checkDistance(target) > math.max(5, member:getMeleeRange(target))
+    then
         return false
     end
 

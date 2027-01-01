@@ -2738,6 +2738,10 @@ end
 function CBaseEntity:sendReraise(raiseLevel)
 end
 
+---@return nil
+function CBaseEntity:acceptRaise()
+end
+
 ---@param xPos number
 ---@param yPos number
 ---@param zPos number

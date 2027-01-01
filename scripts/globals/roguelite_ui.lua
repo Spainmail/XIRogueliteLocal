@@ -77,6 +77,10 @@ local purchased =
 
 -- The effect of several copies together. Each text has the number that grows first.
 local function getTotal(upgrade, copies)
+    if upgrade.getText then
+        return upgrade.getText(copies)
+    end
+
     local text = string.gsub(upgrade.text, '%d+', function(number)
         return tostring(tonumber(number) * copies)
     end, 1)
@@ -306,7 +310,7 @@ local function describeChests(add, run)
         if chest.visit == run.visit and not chest.taken then
             add('chest', index)
             for _, upgrade in ipairs(xi.roguelite.getOptions(run, chest)) do
-                add('option', upgrade.name, upgrade.text, upgrade.rarity, run.copies[upgrade.id] or 0)
+                add('option', upgrade.name, xi.roguelite.describeUpgrade(run, upgrade), upgrade.rarity, run.copies[upgrade.id] or 0)
             end
         end
     end

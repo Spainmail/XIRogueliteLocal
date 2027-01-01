@@ -13052,6 +13052,22 @@ void CLuaBaseEntity::sendReraise(uint8 raiseLevel)
 }
 
 /************************************************************************
+ *  Function: acceptRaise()
+ *  Purpose : Gets a knocked out PC up at once, without asking them
+ *  Example : target:acceptRaise()
+ *  Notes   : Needs sendRaise() or sendReraise() first
+ ************************************************************************/
+
+void CLuaBaseEntity::acceptRaise()
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+    if (PChar && PChar->isDead() && PChar->m_hasRaise)
+    {
+        PChar->Raise();
+    }
+}
+
+/************************************************************************
  *  Function: sendTractor()
  *  Purpose : Sends a Tractor request to a PC
  *  Example : target:sendTractor(caster:getXPos(), caster:getYPos(), caster:getZPos()
@@ -22104,6 +22120,7 @@ void CLuaBaseEntity::Register()
 
     SOL_REGISTER("sendRaise", CLuaBaseEntity::sendRaise);
     SOL_REGISTER("sendReraise", CLuaBaseEntity::sendReraise);
+    SOL_REGISTER("acceptRaise", CLuaBaseEntity::acceptRaise);
     SOL_REGISTER("sendTractor", CLuaBaseEntity::sendTractor);
     SOL_REGISTER("allowSendRaisePrompt", CLuaBaseEntity::allowSendRaisePrompt);
 

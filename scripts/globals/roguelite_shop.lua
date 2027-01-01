@@ -117,6 +117,11 @@ local function pay(player, price)
     return player:delGil(price)
 end
 
+-- With the boon Haggler. What the party sells is worth the same with it.
+local function getDiscounted(run, price)
+    return math.ceil(price * (100 - xi.roguelite.getBoonValue('haggler', run.copies.haggler or 0)) / 100)
+end
+
 local function getPrice(entry)
     if entry.kind or entry.slot == xi.slot.AMMO then
         return prices.weapon
@@ -282,10 +287,11 @@ local function changeFound(player, run, entry, changes)
     xi.roguelite.rateFound(player, run)
 end
 
+---@param run table
 ---@param entry table
 ---@return integer
-xi.roguelite.getRerollPrice = function(entry)
-    return prices.reroll * 2 ^ (entry.rerolls or 0)
+xi.roguelite.getRerollPrice = function(run, entry)
+    return getDiscounted(run, prices.reroll * 2 ^ (entry.rerolls or 0))
 end
 
 ---@param player CBaseEntity
@@ -308,7 +314,7 @@ xi.roguelite.rerollFound = function(player, run, entry)
         #entry.augments == 0 or
         #wearers == 0 or
         isFighting(player) or
-        not pay(player, xi.roguelite.getRerollPrice(entry))
+        not pay(player, xi.roguelite.getRerollPrice(run, entry))
     then
         return false
     end
@@ -342,7 +348,7 @@ xi.roguelite.tradeFound = function(player, run, entry)
     local members = xi.roguelite.getMembers(player)
     local member  = members[math.randomInt(1, #members)]
     local new     = xi.roguelite.rollWeaponFor(member, run.found, true, xi.roguelite.getUsedType(member))
-    if not new or not pay(player, prices.trade) then
+    if not new or not pay(player, getDiscounted(run, prices.trade)) then
         return false
     end
 
@@ -384,7 +390,7 @@ end
 ---@return boolean success
 xi.roguelite.upgradeFound = function(player, run, entry)
     local hq = xi.roguelite.getHQVersion(run, entry)
-    if not hq or isFighting(player) or not pay(player, prices.upgradeToHQ) then
+    if not hq or isFighting(player) or not pay(player, getDiscounted(run, prices.upgradeToHQ)) then
         return false
     end
 
@@ -598,7 +604,7 @@ end
 ---@return boolean success
 xi.roguelite.buyGear = function(player, run, entry)
     for i, other in ipairs(run.shop.stock) do
-        if other == entry and pay(player, getPrice(entry)) then
+        if other == entry and pay(player, getDiscounted(run, getPrice(entry))) then
             table.remove(run.shop.stock, i)
             xi.roguelite.findGear(player, run, entry)
 
@@ -669,8 +675,8 @@ local function openList(player, visit, title, first, getEntries, describe, onPic
     xi.roguelite.openLater(player, { title = title, options = options })
 end
 
-local function describeStock(_, entry)
-    return xi.roguelite.describeFound(entry), getPrice(entry)
+local function describeStock(run, entry)
+    return xi.roguelite.describeFound(entry), getDiscounted(run, getPrice(entry))
 end
 
 -- Tells who would lose it
@@ -720,22 +726,22 @@ local function hasAugments(_, entry)
     return #entry.augments > 0
 end
 
-local function describeReroll(_, entry)
-    return xi.roguelite.describeFound(entry), xi.roguelite.getRerollPrice(entry)
+local function describeReroll(run, entry)
+    return xi.roguelite.describeFound(entry), xi.roguelite.getRerollPrice(run, entry)
 end
 
 local function isWeapon(_, entry)
     return entry.kind ~= nil
 end
 
-local function describeTrade(_, entry)
-    return xi.roguelite.describeFound(entry), prices.trade
+local function describeTrade(run, entry)
+    return xi.roguelite.describeFound(entry), getDiscounted(run, prices.trade)
 end
 
 local function describeHQ(run, entry)
     local hq = xi.roguelite.getHQVersion(run, entry)
 
-    return string.format('%s becomes %s (%s)', entry.name, xi.roguelite.getItemName(hq), xi.roguelite.describeAccessory(hq)), prices.upgradeToHQ
+    return string.format('%s becomes %s (%s)', entry.name, xi.roguelite.getItemName(hq), xi.roguelite.describeAccessory(hq)), getDiscounted(run, prices.upgradeToHQ)
 end
 
 -- Potions have a price of their own, ammunition and jugs come from the stock
@@ -820,8 +826,8 @@ xi.roguelite.shopLists =
             getEntries = function(run)
                 return
                 {
-                    { item = xi.item.POTION, name = 'Potion', price = prices.potion },
-                    { item = xi.item.ETHER,  name = 'Ether',  price = prices.ether },
+                    { item = xi.item.POTION, name = 'Potion', price = getDiscounted(run, prices.potion) },
+                    { item = xi.item.ETHER,  name = 'Ether',  price = getDiscounted(run, prices.ether) },
                     unpack(getStock(run, true)),
                 }
             end,

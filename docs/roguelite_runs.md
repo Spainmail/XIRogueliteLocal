@@ -393,8 +393,9 @@ effect behind the mouse. `/rlxi size 75` sets how big all windows are, from 50 t
 
 "Party Orders" opens a window with a line for the orders of each companion (`!order`, see [companions](companions.md)):
 role, weapon skill, and whether they open or close skillchains for someone in the party. "Auto (Tank)" is the role that
-auto gives them now. The icon of the two-hour ability takes two clicks. The server says when it is ready again, and the
-window counts down.
+auto gives them now. A click on the icon of the two-hour ability uses it. The server says when it is ready again, and the
+window counts down. The button in its corner makes the window small, with only the names and two-hour abilities. Its
+size and place are kept.
 
 The window for gear has buttons that give the food of the player to a companion (`!run feed`).
 

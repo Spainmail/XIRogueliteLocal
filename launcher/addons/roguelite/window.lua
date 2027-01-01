@@ -33,7 +33,9 @@ local window = {
     page        = 1,        -- Of that list
     good        = nil,      -- The one that was clicked, by its place in the list
     orders      = false,    -- The window for the orders of companions is open
-    sure        = nil,      -- Whose two-hour ability waits for a second click: id and until when
+    orders_small = false,   -- It only shows the buttons for two-hour abilities
+    orders_corner = nil,    -- Its top right corner, where the button for its size is
+    orders_placed = 0,      -- For how many pictures it is still put there. A new size takes two.
     clock       = nil,      -- The time in this zone: limit, started and stopped
     waiting     = 0,        -- Until when the buttons are off, after one of them was used
 };
@@ -458,6 +460,7 @@ local function render_gear(state, width, items, send, now)
     end
     if (#state.orders > 0 and button('Party Orders', { width, 0 }, now)) then
         window.orders = not window.orders;
+        window.orders_placed = 2;
     end
 end
 
@@ -755,7 +758,7 @@ local function render_list(id, width, chosen, choices)
 end
 
 --[[
-* The two-hour ability as a small button with its icon. It takes two clicks, and shows the time until it is ready again.
+* The two-hour ability as a small button with its icon. It shows the time until it is ready again.
 --]]
 local function render_two_hour(name, order, width, give, now, items)
     local two_hour = order.two_hour;
@@ -765,7 +768,6 @@ local function render_two_hour(name, order, width, give, now, items)
     end
 
     local left      = two_hour.left;
-    local is_sure   = window.sure ~= nil and window.sure.id == order.id and now < window.sure.ends;
     local is_ready  = two_hour.is_known and left <= 0;
     local icon      = items.get_status_icon(two_hour.icon);
     local height    = imgui.GetFrameHeight();
@@ -777,18 +779,15 @@ local function render_two_hour(name, order, width, give, now, items)
     local color         = is_ready and (is_hovered and colors.hovered or colors.button) or colors.cell;
     list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32(color), 3);
 
-    local label, hint = two_hour.name:sub(1, 4), 'Click twice to use it';
+    local label, hint = two_hour.name:sub(1, 4), 'Click to use it';
     if (left > 0) then
         label   = ('%d:%02d'):format(math.floor(left / 60), left % 60);
         hint    = 'Ready in ' .. label;
     elseif (not two_hour.is_known) then
         hint = 'Not learned yet';
-    elseif (is_sure) then
-        label   = 'Sure?';
-        hint    = 'Click again to use it';
     end
 
-    if (icon ~= nil and left <= 0 and not is_sure) then
+    if (icon ~= nil and left <= 0) then
         local middle = x + width / 2;
         list:AddImage(icon, { middle - height / 2 + 1, y + 1 }, { middle + height / 2 - 1, y + height - 1 });
         if (not is_ready) then
@@ -808,15 +807,8 @@ local function render_two_hour(name, order, width, give, now, items)
         imgui.PopStyleColor(1);
     end
 
-    if (not is_clicked or not is_ready or now < window.waiting) then
-        return;
-    end
-
-    if (is_sure) then
-        window.sure = nil;
+    if (is_clicked and is_ready and now >= window.waiting) then
         give(name, '2hr');
-    else
-        window.sure = { id = order.id, ends = now + 4 };
     end
 end
 
@@ -848,12 +840,60 @@ local function get_choices(state, companion, order)
     return roles, skills, chains;
 end
 
+-- The lists with the orders of a companion, in the columns after the name
+local function render_order_lists(state, companion, order, starts, widths, give, now)
+    local name                      = companion.name;
+    local roles, skills, chains     = get_choices(state, companion, order);
+    right_text(colors.dim, ('%s %d'):format(companion.job, companion.level), widths[1] - 4);
+
+    for number, list in ipairs({ { 'role', order.role, roles }, { 'ws', order.ws, skills }, { 'chain', order.chain, chains } }) do
+        imgui.SameLine(starts[number + 1]);
+        local clicked = render_list(('##%s%d'):format(list[1], order.id), widths[number + 1], list[2], list[3]);
+        if (clicked ~= nil) then
+            give(name, ('%s %s'):format(list[1], clicked));
+        end
+    end
+end
+
+-- Keeps the top right corner in its place, so that the button for the size stays under the mouse
+local function place_orders_window(width)
+    local corner = window.orders_corner;
+    if (corner == nil) then
+        center_next();
+        return;
+    end
+
+    local display   = imgui.GetIO().DisplaySize;
+    local right     = math.max(width + 2 * padding, math.min(corner[1], display.x));
+    local top       = math.max(0, math.min(corner[2], display.y - 50));
+    imgui.SetNextWindowPos({ right, top }, window.orders_placed > 0 and ImGuiCond_Always or ImGuiCond_Appearing, { 1, 0 });
+end
+
+-- Returns whether the corner is somewhere else now, and not only while it is dragged
+local function follow_orders_window()
+    if (window.orders_placed > 0) then
+        window.orders_placed = window.orders_placed - 1;
+        return false;
+    end
+
+    local x, y      = imgui.GetWindowPos();
+    local right     = x + imgui.GetWindowSize();
+    local corner    = window.orders_corner;
+    if (imgui.IsMouseDown(0) or (corner ~= nil and corner[1] == right and corner[2] == y)) then
+        return false;
+    end
+
+    window.orders_corner = { right, y };
+    return true;
+end
+
 --[[
-* What companions are told to do, a line for each. Orders last until they are changed.
+* What companions are told to do, a line for each. Orders last until they are changed. The small window only has the
+* names and the buttons for two-hour abilities. Returns true if its place or size should be saved.
 --]]
 local function render_orders_window(state, send, now, items)
     if (not window.orders or #state.orders == 0) then
-        return;
+        return false;
     end
 
     local function give(name, what)
@@ -866,20 +906,28 @@ local function render_orders_window(state, send, now, items)
         by_id[companion.id] = companion;
     end
 
-    center_next();
+    -- The columns begin at the same place in each line
+    local is_small  = window.orders_small;
+    local gap       = 4;
+    local titles    = { 'Companion', 'Role', 'Weapon skill', 'Skillchain', '2-hour' };
+    local widths    = { get_width(15), get_width(19), get_width(21), get_width(20), get_width(8) };
+    if (is_small) then
+        titles = { '2-hour', '' };
+        widths = { get_width(10), get_width(8) };
+    end
+
+    local starts    = {};
+    local width     = -gap;
+    for column, each in ipairs(widths) do
+        starts[column]  = padding + width + gap;
+        width           = width + gap + each;
+    end
+
+    place_orders_window(width);
+    local changed = false;
     if (imgui.Begin('Party Orders', { true }, flags)) then
         draw_panel();
-
-        -- The columns begin at the same place in each line
-        local gap       = 4;
-        local titles    = { 'Companion', 'Role', 'Weapon skill', 'Skillchain', '2-hour' };
-        local widths    = { get_width(15), get_width(19), get_width(21), get_width(20), get_width(7) };
-        local starts    = {};
-        local width     = -gap;
-        for column, each in ipairs(widths) do
-            starts[column]  = padding + width + gap;
-            width           = width + gap + each;
-        end
+        changed = follow_orders_window();
 
         for column, title in ipairs(titles) do
             if (column > 1) then
@@ -888,53 +936,48 @@ local function render_orders_window(state, send, now, items)
             imgui.TextColored(colors.title, title);
         end
 
+        local side = imgui.GetTextLineHeight();
+        imgui.SameLine(padding + width - side);
+        imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 0, 0 });
+        if (imgui.Button(is_small and '+##orders' or '-##orders', { side, side })) then
+            window.orders_small     = not is_small;
+            window.orders_placed    = 2;
+            changed                 = true;
+        end
+        imgui.PopStyleVar(1);
+
         for _, order in ipairs(state.orders) do
             local companion = by_id[order.id];
             if (companion ~= nil) then
-                local name                      = companion.name;
-                local roles, skills, chains     = get_choices(state, companion, order);
                 imgui.AlignTextToFramePadding();
-                imgui.TextColored(colors.text, name);
-                right_text(colors.dim, ('%s %d'):format(companion.job, companion.level), widths[1] - 4);
-
-                imgui.SameLine(starts[2]);
-                local role = render_list(('##role%d'):format(order.id), widths[2], order.role, roles);
-                if (role ~= nil) then
-                    give(name, 'role ' .. role);
+                imgui.TextColored(colors.text, companion.name);
+                if (not is_small) then
+                    render_order_lists(state, companion, order, starts, widths, give, now);
                 end
 
-                imgui.SameLine(starts[3]);
-                local skill = render_list(('##ws%d'):format(order.id), widths[3], order.ws, skills);
-                if (skill ~= nil) then
-                    give(name, 'ws ' .. skill);
-                end
-
-                imgui.SameLine(starts[4]);
-                local chain = render_list(('##chain%d'):format(order.id), widths[4], order.chain, chains);
-                if (chain ~= nil) then
-                    give(name, 'chain ' .. chain);
-                end
-
-                imgui.SameLine(starts[5]);
+                imgui.SameLine(starts[#starts]);
                 if (order.two_hour ~= nil) then
                     local ready         = order.two_hour.ready;
                     order.two_hour.left = ready > 0 and ready - os.time() - state.offset or 0;
                 end
-                render_two_hour(name, order, widths[5], give, now, items);
+                render_two_hour(companion.name, order, widths[#widths], give, now, items);
             end
         end
 
-        imgui.Dummy({ width, 1 });
-        local each = (width - gap) / 2;
-        if (button('All use a weapon skill##all', { each, 0 }, now)) then
-            give('all', 'ws now');
-        end
-        imgui.SameLine(0, gap);
-        if (imgui.Button('Close##orders', { each, 0 })) then
-            window.orders = false;
+        if (not is_small) then
+            imgui.Dummy({ width, 1 });
+            local each = (width - gap) / 2;
+            if (button('All use a weapon skill##all', { each, 0 }, now)) then
+                give('all', 'ws now');
+            end
+            imgui.SameLine(0, gap);
+            if (imgui.Button('Close##orders', { each, 0 })) then
+                window.orders = false;
+            end
         end
     end
     imgui.End();
+    return changed;
 end
 
 -- What all ranks of a trait do together is behind the mouse
@@ -1521,6 +1564,14 @@ function window.restore(minimized, x, y)
     window.placed       = false;
 end
 
+-- The same for the window with the orders of companions
+function window.restore_orders(is_open, is_small, right, top)
+    window.orders           = is_open;
+    window.orders_small     = is_small;
+    window.orders_corner    = right ~= nil and { right, top } or nil;
+    window.orders_placed    = 2;
+end
+
 --[[
 * Draws one frame.
 *
@@ -1550,7 +1601,8 @@ function window.render(state, send, items, now)
 
     render_note_window();
 
-    local changed = false;
+    local changed   = false;
+    local was_open  = window.orders;
     if (state ~= nil and state.results ~= nil) then
         -- They come back if the server didn't get it
         if (state.results ~= window.finished or now > window.asked + 15) then
@@ -1625,7 +1677,7 @@ function window.render(state, send, items, now)
     if (state ~= nil) then
         render_boon_windows(state, send, now);
         render_equipment_window(state, items, send, now);
-        render_orders_window(state, send, now, items);
+        changed = render_orders_window(state, send, now, items) or changed;
         render_shop_window(items, send, now);
         render_bosses_window(send, now);
     end
@@ -1633,7 +1685,7 @@ function window.render(state, send, items, now)
     imgui.PopStyleColor(8);
     imgui.PopStyleVar(4);
     imgui.PopFont();
-    return changed;
+    return changed or window.orders ~= was_open;
 end
 
 return window;

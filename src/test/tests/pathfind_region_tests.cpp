@@ -19,6 +19,7 @@
 ===========================================================================
 */
 
+#include "map/ai/helpers/pathfind/path_builder.h"
 #include "map/ai/helpers/pathfind/path_owner.h"
 #include "map/ai/helpers/pathfind/pathfind.h"
 #include "map/ai/helpers/pathfind/pathfind_step.h"
@@ -204,16 +205,15 @@ TEST_CASE("pathfind: a roam leg never crosses out of its region", "[pathfind][re
     {
         for (int i = 0; i < 300; ++i)
         {
-            auto      owner    = std::make_unique<StubOwner>(start, navMesh);
-            auto*     ownerPtr = owner.get();
-            CPathFind pathFind(std::move(owner));
-
-            if (!pathFind.RoamAround(start, 30.0f, 1, 1, xi::RoamFlag::None, &region))
+            // A mob that gets no leg at all walks to a random point of the region instead, over the full navmesh
+            const auto turns = pathfind::NavPathBuilder{ navMesh }.findRoamTurnPoints(start, 30.0f, 1, 1, &region);
+            REQUIRE(turns.has_value());
+            if (turns->empty())
             {
                 continue;
             }
 
-            REQUIRE(legStaysInside(region, ownerPtr->position(), pathFind.GetDestination()));
+            REQUIRE(legStaysInside(region, start, turns->front()));
         }
     }
 }

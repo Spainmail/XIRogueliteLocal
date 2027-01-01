@@ -245,6 +245,13 @@ void GP_CLI_COMMAND_ACTION::process(MapSession* PSession, CCharEntity* PChar) co
                 return;
             }
 
+            // Everybody in Jeuno is closed for the player's character of the roguelite, see xi.roguelite
+            if (PNpc->objtype == TYPE_NPC && luautils::callGlobal<bool>("xi.roguelite.refuseNpc", PChar))
+            {
+                PChar->pushPacket<GP_SERV_COMMAND_EVENTUCOFF>(PChar, GP_SERV_COMMAND_EVENTUCOFF_MODE::Standard);
+                return;
+            }
+
             // A Monipulator triggers nothing outside the Feretory, doors and levers included (FFXIclopedia, retail).
             // TODO: FFXIclopedia's exceptions, such as the Castle Zvahl Keep doors and the Garlaige gates with the key item.
             if (PChar->m_PMonstrosity != nullptr && PChar->getZone() != xi::ZoneId::Feretory)

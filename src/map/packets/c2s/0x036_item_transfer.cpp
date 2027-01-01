@@ -89,6 +89,12 @@ void GP_CLI_COMMAND_ITEM_TRANSFER::process(MapSession* PSession, CCharEntity* PC
         return;
     }
 
+    // Everybody in Jeuno is closed for the player's character of the roguelite, see xi.roguelite
+    if (PNpc->objtype == TYPE_NPC && luautils::callGlobal<bool>("xi.roguelite.refuseNpc", PChar))
+    {
+        return;
+    }
+
     // close any previous offer before this one replaces it
     if (auto* previous = PChar->activeTransaction<NpcTradeTransaction>())
     {

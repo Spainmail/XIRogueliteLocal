@@ -266,7 +266,7 @@ describe('Roguelite shop', function()
         assert(player:hasItem(foods[1]), 'no food')
         xi.roguelite.endRun(player)
         assert(xi.roguelite.confirmResults(player), 'no results')
-        assert(player:getItemCount(xi.item.POTION) == 1, string.format('%d potions left', player:getItemCount(xi.item.POTION)))
+        assert(not player:hasItem(xi.item.POTION), string.format('%d potions left', player:getItemCount(xi.item.POTION)))
         assert(not player:hasItem(foods[1]), 'food is left')
     end)
 

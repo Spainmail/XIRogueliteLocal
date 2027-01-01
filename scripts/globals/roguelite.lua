@@ -39,8 +39,6 @@ local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belo
 local groupVar    = 'RogueliteGroup'
 local preparedVar = 'RoguelitePrepared'
 
-local jeuno = set{ xi.zone.RULUDE_GARDENS, xi.zone.UPPER_JEUNO, xi.zone.LOWER_JEUNO, xi.zone.PORT_JEUNO }
-
 local basePartySize    = 3 -- With the player
 local firstRunMerits   = 10
 local tickMs           = 1000
@@ -954,6 +952,8 @@ xi.roguelite.confirmResults = function(player)
     return true
 end
 
+local jeuno = set{ xi.zone.RULUDE_GARDENS, xi.zone.UPPER_JEUNO, xi.zone.LOWER_JEUNO, xi.zone.PORT_JEUNO }
+
 -- The launcher sets it on the character that it makes for the player. Others can use the towns as in the original game.
 local characterVar = '[Run]Character'
 
@@ -970,15 +970,37 @@ xi.roguelite.refuseMogHouse = function(player)
     return true
 end
 
--- The server asks before the player talks or trades to somebody
+-- The server asks before the player walks into another zone. A run is the only way out of Jeuno, but not out of other places.
 ---@param player CBaseEntity
+---@param zoneId xi.zone Where the way leads
 ---@return boolean refused
-xi.roguelite.refuseNpc = function(player)
-    if not jeuno[player:getZoneID()] or player:getCharVar(characterVar) == 0 then
+xi.roguelite.refuseExit = function(player, zoneId)
+    if
+        not jeuno[player:getZoneID()] or
+        jeuno[zoneId] or
+        player:getCharVar(characterVar) == 0
+    then
         return false
     end
 
-    player:printToPlayer('The people and shops of Jeuno are closed. Type !run start to begin a run.', xi.msg.channel.SYSTEM_3)
+    player:printToPlayer('The way out of Jeuno is closed. Type !run start to begin a run.', xi.msg.channel.SYSTEM_3)
+
+    return true
+end
+
+-- The server asks before the player talks or trades to somebody. A few rooms of a run are in cities, with NPCs of their own.
+---@param player CBaseEntity
+---@return boolean refused
+xi.roguelite.refuseNpc = function(player)
+    if
+        bit.band(player:getZone():getTypeMask(), xi.zoneType.CITY) == 0 or
+        xi.roguelite.runs[player:getID()] or
+        player:getCharVar(characterVar) == 0
+    then
+        return false
+    end
+
+    player:printToPlayer('The people and shops of the cities are closed. Type !run start to begin a run.', xi.msg.channel.SYSTEM_3)
 
     return true
 end

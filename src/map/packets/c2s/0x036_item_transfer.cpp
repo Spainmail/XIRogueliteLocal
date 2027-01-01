@@ -89,7 +89,7 @@ void GP_CLI_COMMAND_ITEM_TRANSFER::process(MapSession* PSession, CCharEntity* PC
         return;
     }
 
-    // Everybody in Jeuno is closed for the player's character of the roguelite, see xi.roguelite
+    // Everybody in a city is closed for the player's character of the roguelite, see xi.roguelite
     if (PNpc->objtype == TYPE_NPC && luautils::callGlobal<bool>("xi.roguelite.refuseNpc", PChar))
     {
         return;

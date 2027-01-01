@@ -319,6 +319,11 @@ void GP_CLI_COMMAND_MAPRECT::process(MapSession* PSession, CCharEntity* PChar) c
                 denyZone(PChar);
                 return;
             }
+            else if (!isMogHouseEntrance && luautils::callGlobal<bool>("xi.roguelite.refuseExit", PChar, static_cast<uint16>(PZoneLine->destinationZoneId)))
+            {
+                denyZone(PChar);
+                return;
+            }
             else if (PChar->m_PMonstrosity != nullptr) // Not allowed to use zonelines while MON
             {
                 denyZone(PChar);

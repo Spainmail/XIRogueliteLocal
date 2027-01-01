@@ -602,15 +602,9 @@ local spawnRoom =
             end
         end
 
-        -- The loners come first, and the wilds would be too close together for them
-        local loners = area.loners and { unpack(spots, 1, area.loners.amount) } or {}
-        local others = { unpack(spots, #loners + 1) }
+        -- The loners come first, and the wilds would be too close together for them. Not all wilds may get an enemy, but
+        -- without one at each spot a corner of the area could be empty.
         for _, spot in ipairs(getFarPlaces(plan, area.wilds or {})) do
-            table.insert(others, spot)
-        end
-
-        spots = loners
-        for _, spot in ipairs(utils.shuffle(others)) do
             table.insert(spots, spot)
         end
 

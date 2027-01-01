@@ -1047,6 +1047,7 @@ describe('Roguelite run', function()
     end)
 
     it('has enemies that attack first only if their family does', function()
+        plateau.enemies = 50 -- Among a few, there may be no orc
         goToRoom(3, xi.zone.LA_THEINE_PLATEAU)
         for _, member in ipairs(player:getPartyWithTrusts()) do
             if member:getID() ~= player:getID() then
@@ -1775,8 +1776,8 @@ describe('Roguelite run', function()
         dunes.enemies   = dunesEnemies
         for _, area in ipairs({ plateau, dunes }) do
             goToRoom(3, area.zone)
-            local enemies = getEnemies(0)
-            assert(#enemies == area.enemies, string.format('%d enemies', #enemies))
+            assert(#getEnemies(0) == area.enemies, string.format('%d enemies', #getEnemies(0)))
+            local enemies = getEnemies() -- At some spots there is a bonus objective
 
             for _, spot in ipairs(area.spots) do
                 local nearest = 1000
@@ -1785,7 +1786,7 @@ describe('Roguelite run', function()
                     nearest   = math.min(nearest, math.sqrt((pos.x - spot[1]) ^ 2 + (pos.z - spot[3]) ^ 2))
                 end
 
-                assert(nearest < 100, string.format('%s: nothing within %d yalms of %d, %d', player:getZoneName(), nearest, spot[1], spot[3]))
+                assert(nearest < 40, string.format('%s: nothing within %d yalms of %d, %d', player:getZoneName(), nearest, spot[1], spot[3]))
             end
 
             xi.roguelite.runs[player:getID()] = nil
@@ -1795,6 +1796,7 @@ describe('Roguelite run', function()
     end)
 
     it('has stronger enemies in later open areas, also undead by day', function()
+        dunes.enemies = dunesEnemies -- Among a few, there may be no undead
         goToRoom(9, xi.zone.VALKURM_DUNES)
         local names = {}
         for _, mob in ipairs(getEnemies()) do

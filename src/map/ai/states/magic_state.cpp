@@ -308,7 +308,16 @@ auto CMagicState::Update(timer::time_point tick) -> bool
             const auto targetCount = action.targets.size();
             for (size_t i = 0; i < targetCount; ++i)
             {
-                auto* PActionTarget = dynamic_cast<CBattleEntity*>(zoneutils::GetEntity(action.targets[i].actorId));
+                auto* PActionTarget = [&]() -> CBattleEntity*
+                {
+                    // zoneutils doesn't find the entities of an instance
+                    if (action.targets[i].actorId == PTarget->id)
+                    {
+                        return PTarget;
+                    }
+
+                    return dynamic_cast<CBattleEntity*>(zoneutils::GetEntity(action.targets[i].actorId));
+                }();
                 if (PActionTarget)
                 {
                     PActionTarget->PAI->EventHandler.triggerListener("MAGIC_TAKE", PActionTarget, m_PEntity, m_PSpell.get(), &action);

@@ -110,6 +110,15 @@ is added to the first swing. A first swing takes 3 seconds, as on retail.
 - Aggressive enemies leave companions alone, until an enemy has them on its hate list. From then on other
   enemies nearby can notice them too, by the rules that apply to the player. Enemies in a run don't link by family.
 
+## Dancers
+
+Dancers choose their dances one after another: first those with the main job, you included, and then the support dancers.
+
+- Only one of them dances a samba. An enemy only keeps the samba of whoever hit it last, so a second one would be
+  wasted TP. The others take over if nobody has started one after about 14 seconds.
+- They use a waltz if nobody before them has helped within about 2 seconds, or at once below 25% HP.
+- Each uses another step: Quickstep, Box Step (from 30) or Stutter Step (from 40).
+
 ## Rangers
 
 - They shoot from the sweet spot of their weapon, where the distance costs no attack. It is closest for guns and

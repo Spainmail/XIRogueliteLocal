@@ -364,9 +364,27 @@ The lists are in `scripts/globals/roguelite_weapons.lua`. They cover all jobs up
 
 `scripts/globals/roguelite_learning.lua` teaches the player what the level of the main and the support job allows, at the
 start and at every level: spells, songs, ninjutsu, blue magic, avatars, Corsair rolls and automaton parts. New blue magic
-is also set at once if there is room. Automaton frames come at level 1, 10, 20 and 30, and the basic attachments at once.
+is also set at once if there is room.
 Ninja tools, cards, pet food and automaton oil are never needed (`CONSUME_JOB_ITEMS`). Jugs are needed, but never
 used up.
+
+### The automaton
+
+`scripts/globals/roguelite_automaton.lua` has the parts of a puppetmaster's automaton, the chances and the texts. The
+player sets it up in the menu of the game, under Equipment, Automaton. That menu only works while the automaton is away.
+
+- Each run starts over, with the Harlequin frame and head, and with Strobe, Tension Spring and Auto-Repair Kit equipped.
+- **Frames** come with their head and one attachment: Valoredge with Shock Absorber at level 5, Sharpshot with Scope at
+  level 10, and Stormwaker with Loudspeaker at level 15. This is not from retail.
+- **Deactivate** outside a fight makes Activate ready at once, also when the automaton is hurt. It comes back with the
+  same share of its HP and MP. During a fight the rules of retail stay.
+- An automaton that is out gains levels with its owner, and is healed by that.
+- **Attachments** are ready as soon as they are found, and never go into the bag. They come from ordinary enemies (2%),
+  side objectives (50%), a chest with three to choose from after each mini-boss, and the gear seller, who has one
+  under Supplies after each zone (300 gil). Half of them suit the frame in use, the others can be anything.
+  Nothing comes twice in a run. There are 62, the basic one of each kind without the Percolator.
+- All this needs puppetmaster as the main or support job of the player. Companions keep the sets in
+  `scripts/globals/companion_jobs.lua`.
 
 ### Accessories
 

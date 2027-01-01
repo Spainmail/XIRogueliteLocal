@@ -167,6 +167,10 @@ describe('Roguelite run', function()
         companions = player:getCompanions()
         assert(#companions == 2, 'the companions were not made')
         xi.roguelite.bonusObjectives = {} -- Only where a test is about them
+        stub('xi.roguelite.planSides', function() -- The other kinds have tests of their own in sides.lua
+            return { xi.roguelite.sideKind.NOTORIOUS, xi.roguelite.sideKind.NOTORIOUS, xi.roguelite.sideKind.NOTORIOUS }
+        end)
+
         plateau.enemies              = 12 -- A zone only has 512 ids for enemies, and tests don't free them
         dunes.enemies                = 20
     end)
@@ -1101,34 +1105,6 @@ describe('Roguelite run', function()
         wait(2)
         assert(player:getMod(xi.mod.TRIPLE_ATTACK) == 0, 'the purchase for the main job counts')
         assert(not player:hasTrait(xi.trait.GILFINDER), 'still learned')
-    end)
-
-    it('leaves gear for each bonus objective of an open area, and seldom a boon chest', function()
-        goToRoom(3)
-        for _, member in ipairs(xi.roguelite.getMembers(player)) do
-            member:setLevel(math.max(7, member:getMainLvl()))
-        end
-
-        local lucky = false
-        stub('math.randomInt', function(low, high)
-            if lucky then
-                return high and low or 1
-            end
-
-            return high or low
-        end)
-
-        kill(getEnemies(2))
-        wait(3)
-        assert(#getRun().gearChests == 1, string.format('%d gear chests', #getRun().gearChests))
-        assert(#getRun().gearChests[1].pieces == 1, 'the wrong number of pieces')
-        assert(#getRun().chests == 0, 'a boon chest without luck')
-
-        lucky = true
-        kill(getEnemies(3))
-        wait(3)
-        assert(#getRun().gearChests == 2, string.format('%d gear chests after two', #getRun().gearChests))
-        assert(#getRun().chests == 1, 'no boon chest with luck')
     end)
 
     it('never leaves a treasure casket', function()

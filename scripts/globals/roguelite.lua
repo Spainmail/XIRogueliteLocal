@@ -453,6 +453,10 @@ local function spawnEnemy(player, enemy)
             xi.roguelite.findGear(owner, run, dropped)
         end
 
+        if enemy.canDrop then
+            xi.roguelite.dropAttachment(owner, run, xi.roguelite.attachmentOdds.enemy)
+        end
+
         local jug = math.randomInt(1, 100) <= xi.roguelite.jugChance and xi.roguelite.rollFamilyJug(getMembers(owner), getKnownGear(run), mob:getFamily())
         if jug then
             xi.roguelite.findGear(owner, run, jug)
@@ -1262,7 +1266,7 @@ xi.roguelite.openMenu = function(player)
 
     for _, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
-            player:printToPlayer('There is still a boon reward here. It is lost when you leave.', xi.msg.channel.SYSTEM_3)
+            player:printToPlayer('There is still a reward to choose here. It is lost when you leave.', xi.msg.channel.SYSTEM_3)
             break
         end
     end
@@ -1578,6 +1582,11 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
         return true
     end
 
+    if upgrade.item then
+        xi.roguelite.findAttachment(player, upgrade)
+        return true
+    end
+
     local text             = xi.roguelite.describeUpgrade(run, upgrade)
     run.copies[upgrade.id] = (run.copies[upgrade.id] or 0) + 1
 
@@ -1593,13 +1602,13 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
     return true
 end
 
--- The boons, and gil in place of one while there is still a shop to come
+-- The boons, and gil in place of one while there is still a shop to come. Attachments come without gil.
 ---@param run table
 ---@param chest table
 ---@return table[]
 xi.roguelite.getOptions = function(run, chest)
     local options = { unpack(chest.options) }
-    if run.room < #run.plans then
+    if run.room < #run.plans and not chest.hasAttachments then
         table.insert(options, xi.roguelite.getGilBoon(run))
     end
 
@@ -1665,7 +1674,7 @@ xi.roguelite.openChest = function(player, chest)
     end
 
     player:customMenu({
-        title   = 'Choose one for the party',
+        title   = chest.hasAttachments and 'Choose one for your automaton' or 'Choose one for the party',
         options = options,
     })
 end
@@ -1695,6 +1704,26 @@ local function placeChest(player, run, odds, spot, isSecret)
     }, spot)
 
     return chest
+end
+
+-- After a mini-boss, for a player with an automaton
+local function placeAttachmentChest(player, run, spot)
+    local chest = { visit = run.visit, taken = false, options = xi.roguelite.rollAttachments(player, run, xi.roguelite.attachmentOptions), hasAttachments = true }
+    if #chest.options == 0 then
+        return
+    end
+
+    table.insert(run.chests, chest)
+    chest.npc = placeNpc(player,
+    {
+        name       = 'Run_Attachments',
+        packetName = 'Attachment Chest',
+        look       = chestLook,
+        onTrigger  = function(playerArg)
+            xi.roguelite.openChest(playerArg, chest)
+        end,
+    }, spot)
+    player:printToPlayer('There is an attachment chest for your automaton as well!', xi.msg.channel.SYSTEM_3)
 end
 
 -- Nobody hears about this one until it is found
@@ -2027,6 +2056,14 @@ local function payExp(player, run)
         return
     end
 
+    if
+        run.plans[run.room].room.type == xi.roguelite.roomType.MINI_BOSS and
+        xi.roguelite.hasAutomaton(player)
+    then
+        local x, y, z = unpack(run.plans[run.room].area.spots[1])
+        placeAttachmentChest(player, run, { x = x, y = y, z = z }) -- In the middle of the others
+    end
+
     local visit = run.visit
     xi.roguelite.stockShop(player, run, getKnownGear(run))
     placeNpc(player,
@@ -2163,6 +2200,11 @@ local function checkObjectives(player, run, left)
 
             local reward = objective.reward or giveSideChest
             reward(player, run)
+
+            -- Coffers don't count, or else a notorious monster would give two
+            if id < group.COFFER then
+                xi.roguelite.dropAttachment(player, run, xi.roguelite.attachmentOdds.side)
+            end
         end
     end
 end
@@ -2448,6 +2490,7 @@ xi.roguelite.start = function(player, companions)
 
         setFirstLevel(playerArg)
         playerArg:setCharVar('expLost', 0)
+        xi.roguelite.resetAutomaton(playerArg)
         xi.roguelite.learn(playerArg)
         goToRoom(playerArg, run)
     end)
@@ -2622,7 +2665,9 @@ end
 
 ---@param player CBaseEntity
 xi.roguelite.onLevelUp = function(player)
-    if xi.roguelite.runs[player:getID()] then
+    local run = xi.roguelite.runs[player:getID()]
+    if run then
+        run.automaton = nil -- A level heals, also the one that is away
         xi.roguelite.learn(player)
     end
 end

@@ -904,6 +904,7 @@ public:
     auto getAutomatonHead() const -> Maybe<xi::AutomatonHead>;
     void setAutomatonHead(xi::AutomatonHead head) const;
     auto unlockAttachment(uint16 itemID) const -> bool;
+    void resetAutomaton() const;
     auto getActiveManeuverCount() const -> uint8;
     void removeOldestManeuver() const;
     void removeAllManeuvers() const;

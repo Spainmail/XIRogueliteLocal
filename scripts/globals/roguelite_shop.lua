@@ -38,6 +38,7 @@ xi.roguelite.gil =
     armor               = 500,
     accessory           = 300,
     accessoryHQ         = 450,
+    attachment          = 300,
     potion              = 50,
     ether               = 50,
     sellPercent         = 10, -- Of the price
@@ -598,7 +599,8 @@ xi.roguelite.stockShop = function(player, run, known)
         end
     end
 
-    run.shop = { visit = run.visit, stock = stock }
+    local isPuppetmaster = xi.roguelite.hasAutomaton(player)
+    run.shop             = { visit = run.visit, stock = stock, attachment = isPuppetmaster and xi.roguelite.rollAttachments(player, run, 1)[1] or nil }
     xi.roguelite.stockAmmunition(player, run)
 end
 
@@ -617,6 +619,21 @@ xi.roguelite.buyGear = function(player, run, entry)
     end
 
     return false
+end
+
+---@param player CBaseEntity
+---@param run table
+---@return boolean success
+xi.roguelite.buyAttachment = function(player, run)
+    local option = run.shop.attachment
+    if not option or not pay(player, getDiscounted(run, prices.attachment)) then
+        return false
+    end
+
+    run.shop.attachment = nil
+    xi.roguelite.findAttachment(player, option)
+
+    return true
 end
 
 -- A list with one page after the other. Every line is told in the chat, because a menu has little space.
@@ -748,10 +765,10 @@ local function describeHQ(run, entry)
     return string.format('%s becomes %s (%s)', entry.name, xi.roguelite.getItemName(hq), xi.roguelite.describeAccessory(hq)), getDiscounted(run, prices.upgradeToHQ)
 end
 
--- Potions have a price of their own, ammunition and jugs come from the stock
+-- Potions and attachments have a price of their own, ammunition and jugs come from the stock
 local function describeSupply(run, entry)
     if entry.price then
-        return entry.name, entry.price
+        return entry.note and string.format('%s: %s', entry.name, entry.note) or entry.name, entry.price
     end
 
     return describeStock(run, entry)
@@ -828,15 +845,26 @@ xi.roguelite.shopLists =
             title      = 'Which one?',
             describe   = describeSupply,
             getEntries = function(run)
-                return
+                local attachment = run.shop.attachment
+                local entries    =
                 {
                     { item = xi.item.POTION, name = 'Potion', price = getDiscounted(run, prices.potion) },
                     { item = xi.item.ETHER,  name = 'Ether',  price = getDiscounted(run, prices.ether) },
                     unpack(getStock(run, true)),
                 }
+
+                if attachment then
+                    table.insert(entries, { item = attachment.item, name = attachment.name, note = attachment.text, price = getDiscounted(run, prices.attachment), isAttachment = true })
+                end
+
+                return entries
             end,
 
             onPick     = function(player, run, entry)
+                if entry.isAttachment then
+                    return xi.roguelite.buyAttachment(player, run)
+                end
+
                 if not entry.price then
                     return xi.roguelite.buyGear(player, run, entry)
                 end

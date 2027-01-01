@@ -238,8 +238,20 @@ None of these are in the original game like this. The name Economizer is from Fi
 
 ## Gear from before a run
 
-Equipment that the player had before a run stays in the bag, and can't be put on until the run is over. The server refuses it
-(`xi.roguelite.refuseGear`), and the run window doesn't list it. Gear of the same kind that the run gives is fine.
+When a run ends, however it ends, everything in the bag, the satchel, the sack, the case and the wardrobes is deleted, for the
+player and the companions. Then everyone gets their starting gear again, with the merit upgrade for it (`xi.roguelite.startOver`).
+If the player left during the results, it happens at the next login. Key items and the storage in the Mog House stay. The launcher
+makes the player's character anew for every PLAY anyway, and everything in storage is gone then too.
+
+Equipment that the player gets between two runs, or takes out of storage, can't be put on during the next run. The server refuses
+it (`xi.roguelite.refuseGear`), and the run window doesn't list it. Gear of the same kind that the run gives is fine.
+
+## Jeuno
+
+Nobody prepares for a run in town. The player can't talk or trade to anybody in the four areas of Jeuno, which includes shops, the
+auction house, delivery, home points and doors, and can't enter a Mog House in any city. The way out of a Mog House stays open.
+A message tells to type `!run start`. This is only for the character that the launcher makes (`[Run]Character`), so other
+characters can use the towns as in the original game. The roguelite has no NPCs of its own in Jeuno.
 
 ## Purchased upgrades
 

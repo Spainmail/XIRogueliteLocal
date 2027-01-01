@@ -37,6 +37,8 @@ local runVar      = 'RogueliteRun'  -- On an enemy: the player whose run it belo
 local groupVar    = 'RogueliteGroup'
 local preparedVar = 'RoguelitePrepared'
 
+local jeuno = set{ xi.zone.RULUDE_GARDENS, xi.zone.UPPER_JEUNO, xi.zone.LOWER_JEUNO, xi.zone.PORT_JEUNO }
+
 local basePartySize    = 3 -- With the player
 local firstRunMerits   = 10
 local tickMs           = 1000
@@ -942,6 +944,35 @@ xi.roguelite.confirmResults = function(player)
 
     local back = run.back
     player:setPos(back.x, back.y, back.z, back.rot, back.zone)
+
+    return true
+end
+
+-- The launcher sets it on the character that it makes for the player. Others can use the towns as in the original game.
+local characterVar = '[Run]Character'
+
+-- Nobody prepares for a run in town. The server asks before the player enters a Mog House.
+---@param player CBaseEntity
+---@return boolean refused
+xi.roguelite.refuseMogHouse = function(player)
+    if player:getCharVar(characterVar) == 0 then
+        return false
+    end
+
+    player:printToPlayer('The Mog House is closed. Type !run start to begin a run.', xi.msg.channel.SYSTEM_3)
+
+    return true
+end
+
+-- The server asks before the player talks or trades to somebody
+---@param player CBaseEntity
+---@return boolean refused
+xi.roguelite.refuseNpc = function(player)
+    if not jeuno[player:getZoneID()] or player:getCharVar(characterVar) == 0 then
+        return false
+    end
+
+    player:printToPlayer('The people and shops of Jeuno are closed. Type !run start to begin a run.', xi.msg.channel.SYSTEM_3)
 
     return true
 end

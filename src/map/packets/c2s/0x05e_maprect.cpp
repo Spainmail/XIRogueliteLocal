@@ -28,6 +28,7 @@
 #include "common/utils.h"
 #include "entities/char_entity.h"
 #include "enums/msg_std.h"
+#include "lua/luautils.h"
 #include "packets/c2s/validation.h"
 #include "packets/s2c/0x053_systemmes.h"
 #include "packets/s2c/0x065_wpos2.h"
@@ -309,6 +310,11 @@ void GP_CLI_COMMAND_MAPRECT::process(MapSession* PSession, CCharEntity* PChar) c
                 return;
             }
             else if (PChar->GetLocalVar("RogueliteRoom") != 0) // The exits are closed during a run, see xi.roguelite
+            {
+                denyZone(PChar);
+                return;
+            }
+            else if (isMogHouseEntrance && luautils::callGlobal<bool>("xi.roguelite.refuseMogHouse", PChar))
             {
                 denyZone(PChar);
                 return;

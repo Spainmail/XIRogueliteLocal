@@ -5250,6 +5250,7 @@ void AddExperiencePoints(bool expFromRaise, bool awardRegionPoints, bool fromScr
                 BuildingCharTraitsTable(PChar);
                 BuildingCharWeaponSkills(PChar);
                 puppetutils::LoadAutomaton(PChar);
+                puppetutils::RecalculateAutomaton(PChar);
             }
             PChar->PLatentEffectContainer->CheckLatentsJobLevel();
 

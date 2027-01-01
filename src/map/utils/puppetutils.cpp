@@ -235,6 +235,27 @@ void SaveAutomaton(CCharEntity* PChar)
     }
 }
 
+// For an automaton that is out when its owner gains a level. Without a clean slate its modifiers would be added a second time.
+void RecalculateAutomaton(CCharEntity* PChar)
+{
+    auto* PAutomaton = dynamic_cast<CAutomatonEntity*>(PChar->PPet);
+    if (PAutomaton == nullptr)
+    {
+        return;
+    }
+
+    PreLevelRestriction(PChar);
+    PAutomaton->StatusEffectContainer->KillAllStatusEffect();
+    PAutomaton->restoreModifiers();
+    PAutomaton->restoreMobModifiers();
+    PAutomaton->TraitList.clear();
+
+    petutils::CalculateAutomatonStats(PChar, PAutomaton);
+    PostLevelRestriction(PChar);
+    petutils::SetupPetWithMaster(PChar, PAutomaton);
+    PAutomaton->updatemask |= UPDATE_HP;
+}
+
 auto UnlockAttachment(CCharEntity* PChar, const CItem* PItem) -> bool
 {
     const uint16 id = PItem->getID();

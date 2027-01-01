@@ -32,6 +32,7 @@ namespace puppetutils
 void LoadAutomaton(CCharEntity* PChar);
 void SaveAttachments(CCharEntity* PChar);
 void SaveAutomaton(CCharEntity* PChar);
+void RecalculateAutomaton(CCharEntity* PChar);
 auto UnlockAttachment(CCharEntity* PChar, const CItem* PItem) -> bool;
 auto HasAttachment(const CCharEntity* PChar, const CItem* PItem) -> bool;
 void setAttachment(CCharEntity* PChar, uint8 slotId, uint8 attachment);

@@ -54,6 +54,21 @@ public:
     // and how much nearer or farther is as good.
     void SetCombatDistance(float combatDistance, float tolerance);
 
+    // Where it stands in a fight. Mirrors xi.companion.place.
+    enum class Place : uint8
+    {
+        Anywhere     = 0,
+        Nearest      = 1, // Nearer than all others, as Decoy Shot wants it
+        Behind       = 2,
+        Side         = 3,
+        BehindMember = 4, // With the member between itself and the enemy, for Trick Attack and Decoy Shot
+    };
+
+    void SetPlace(Place place, uint32 memberId);
+    void SetGuards(bool guards); // Takes on other enemies that attack the party
+    void SetStays(bool stays);   // Does not move
+    void Replan();               // Chooses skills, spells and tactics again
+
 private:
     // What decides its skills, spells and tactics
     struct Build
@@ -86,11 +101,13 @@ private:
 
     auto wantsToEngage() const -> bool;
     void updateFightsAlone();
-    auto findAttacker() const -> CBattleEntity*;
+    auto findAttacker(const CBattleEntity* PExcept = nullptr) const -> CBattleEntity*;
     auto findFallen(float range) const -> std::vector<CBattleEntity*>;
     auto followTarget() const -> CBattleEntity*;
 
     void positionForCombat(const CBattleEntity* PTarget, timer::time_point tick);
+    auto takePlace(const CBattleEntity* PTarget, timer::time_point tick) -> bool;
+    auto shootingRange(const CBattleEntity* PTarget) const -> float;
     void keepRange(const CBattleEntity* PTarget, timer::time_point tick);
     void spreadOut(const CBattleEntity* PTarget) const;
     void moveInRange(const CBattleEntity* PTarget, float range, timer::time_point tick) const;
@@ -101,9 +118,13 @@ private:
     std::unique_ptr<gambits::CGambitsContainer> m_gambits;
     std::unique_ptr<CMobSpellContainer>         m_spells;
 
-    float m_combatDistance{};
-    float m_combatTolerance{};
-    bool  m_fightsAlone{ false }; // From the player's defeat until the player fights again or nothing attacks the party
+    float  m_combatDistance{};
+    float  m_combatTolerance{};
+    Place  m_place{ Place::Anywhere };
+    uint32 m_placeMemberId{};
+    bool   m_guards{ false };
+    bool   m_stays{ false };
+    bool   m_fightsAlone{ false }; // From the player's defeat until the player fights again or nothing attacks the party
 
     timer::time_point m_nextJobAction{};
     timer::time_point m_nextAggroCheck{};

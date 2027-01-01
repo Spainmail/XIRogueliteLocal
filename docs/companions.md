@@ -50,6 +50,43 @@ over `call` and `dismiss` in the next zone. Without one, `dismiss` lasts until t
 | `!companion delete (name)` | Removes them for good. They can't hold gear |
 | `!companion level (name) (level)` | GM only |
 
+## Roles
+
+Each companion has a role from its job. `!order (name) role` gives it another one that suits the job.
+
+| Role | Who has it | Where it stands and what it does |
+| --- | --- | --- |
+| Tank | The first of: an ordered tank, PLD, RUN, NIN, an ordered off-tank, WAR, another fighter with a support WAR | Nearest to the enemy, so that Decoy Shot gives it the enmity. The only one with Provoke and Flash on the main enemy |
+| Off-tank | Other PLD, RUN and NIN | At the enemy's side. Takes other enemies that attack the party, and becomes the tank when the tank is down |
+| Fighter | The other jobs that fight up close | At the enemy's sides, a step farther away than the tank |
+| Shooter | RNG, or COR by order | At the sweet spot of the weapon |
+| Healer | WHM, SCH, or RDM by order | Farther back. Does not fight up close |
+| Caster | BLM, SMN, GEO, SCH with another healer, or RDM and BRD by order | Farther back. Does not fight up close |
+
+- A player with a tank job can be the tank too, before companions with the same job. Another companion is the tank then
+  only by order.
+- Fighters with Sneak Attack stand behind the enemy. While Trick Attack is ready they line up behind the tank.
+  They use each only from the place where it works.
+- With Decoy Shot up, a ranger stands behind the tank at the sweet spot, or as far away as it can shoot if the enemy is a
+  boss or a notorious monster.
+- Nobody goes to another place while the enemy is after them.
+
+## Orders
+
+`!order (name or all) (what)` works in macros, at any time.
+
+| Order | What it does |
+| --- | --- |
+| `role auto`, `tank`, `offtank`, `fighter`, `shooter`, `healer`, `caster` | Gives a role |
+| `ws auto`, `ws hold` | Chooses weapon skills by itself, or never uses them |
+| `ws (name or id)` | Only uses this one, as long as the weapon has it |
+| `ws now` | Uses one at once, also while holding. Needs 1000 TP |
+| `2hr` | Uses the two-hour ability. Companions never do so by themselves |
+| `stay`, `follow` | Waits where it is, also in a fight, or comes along again |
+
+`!order` alone tells what everyone does. Orders last until they are changed, also after a zone change, except for `stay`.
+Summoners also use the strongest pact of their avatar while Astral Flow is up.
+
 ## Going into a fight
 
 Companions attack as soon as the player does. They don't wait for the player's first swing, as trusts do.
@@ -59,9 +96,8 @@ is added to the first swing. A first swing takes 3 seconds, as on retail.
 
 ## Tanks, support jobs and enemies that join in
 
-- Paladins, ninjas and rune fencers with a support warrior use Provoke whenever it is ready. Other fighters use it when
-  the party has none of these three as a main job, and mages never do.
-- A paladin without Provoke uses Shield Bash (from 15, with a shield) and Flash (from 37), and cures party members
+- The tank uses Provoke whenever it is ready, with WAR as main or support job.
+- A paladin who tanks also uses Shield Bash (from 15, with a shield) and Flash (from 37), and cures party members
   below 80% HP while the enemy is after someone else, because cures draw enemies too.
 - Support jobs also bring their abilities, as far as their level has them: sambas and waltzes, rolls, and Light Arts, or
   Dark Arts for black mages and dark knights. Pets and blue magic are only for main jobs.
@@ -132,8 +168,10 @@ Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROS
 - `src/map/ai/helpers/gambits_container.*`: the rules for abilities and spells, shared with trusts
 - `scripts/globals/companion.lua`: names, messages and call rules
 - `scripts/globals/companion_tactics.lua`: how each job fights, as gambits
+- `scripts/globals/companion_roles.lua`: who has which role, and where it stands
+- `scripts/globals/companion_orders.lua`: orders from the player
 - `scripts/globals/companion_jobs.lua`: pets, rolls, blue magic and arts
-- `scripts/commands/companion.lua`: the command
+- `scripts/commands/companion.lua`, `scripts/commands/order.lua`: the commands
 - `sql/char_companions.sql`: which characters are companions, and whose. The rest is in the `char_*` tables,
   under an account of its own that nobody can log in to
 - `tools/migrations/093_companion_characters.py`: converts the companions of older versions.
@@ -142,7 +180,7 @@ Settings are in `settings/default/main.lua`: `ENABLE_COMPANIONS`, `COMPANION_ROS
 
 ## Known limits
 
-- No charmed pets, two-hour abilities or ancient magic.
+- No charmed pets or ancient magic.
 
 ## Credits
 

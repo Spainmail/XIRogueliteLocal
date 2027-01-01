@@ -675,6 +675,7 @@ public:
     void timer(int ms, sol::function func); // execute lua closure after some time
     void queue(int ms, sol::function func);
     void addRecast(uint8 recastCont, uint16 recastID, uint32 duration);
+    auto getRecastLeft(uint8 rType, uint16 recastID) const -> uint32;
     auto hasRecast(uint8 rType, uint16 recastID, const sol::object& arg2) -> bool;
     void resetRecast(uint8 rType, uint16 recastID); // Reset one recast ID
     void resetRecasts();                            // Reset recasts for the caller
@@ -837,6 +838,13 @@ public:
     auto callCompanion(uint32 companionId) const -> CBaseEntity*;
     auto dismissCompanion(uint32 companionId) const -> bool;
     void setCompanionDistance(float combatDistance, const sol::optional<float>& tolerance) const;
+    void setCompanionPlace(uint8 place, const sol::optional<uint32>& memberId) const;
+    void setCompanionGuards(bool guards) const;
+    void setCompanionStays(bool stays) const;
+    void setCompanionWeaponSkill(uint32 skillId) const;
+    void useCompanionWeaponSkill() const;
+    void replanCompanion() const;
+    auto getCompanionWeaponSkills() const -> sol::table;
 
     void addRogueliteJobPoints(uint8 job, uint32 points) const;
     void addRogueliteMerits(uint32 merits) const;

@@ -179,6 +179,23 @@
 
 #include <magic_enum/magic_enum.hpp>
 
+namespace
+{
+
+// Null and a warning for everyone else
+auto companionController(CBaseEntity* PEntity) -> CCompanionController*
+{
+    if (!companionutils::IsCompanion(PEntity))
+    {
+        ShowWarning("Invalid entity type calling function (%s).", PEntity->getName());
+        return nullptr;
+    }
+
+    return static_cast<CCompanionController*>(PEntity->PAI->GetController());
+}
+
+} // namespace
+
 //======================================================//
 
 CLuaBaseEntity::CLuaBaseEntity(CBaseEntity* PEntity)
@@ -13412,6 +13429,32 @@ void CLuaBaseEntity::addRecast(uint8 recastCont, uint16 recastID, uint32 duratio
 }
 
 /************************************************************************
+ *  Function: getRecastLeft()
+ *  Purpose : Returns the seconds until an ability or spell is ready again
+ *  Example : member:getRecastLeft(xi.recast.ABILITY, ability:getRecastID())
+ *  Notes   : Of all charges together
+ ************************************************************************/
+
+auto CLuaBaseEntity::getRecastLeft(const uint8 rType, const uint16 recastID) const -> uint32
+{
+    auto* PBattleEntity = dynamic_cast<CBattleEntity*>(m_PBaseEntity);
+    if (PBattleEntity == nullptr)
+    {
+        return 0;
+    }
+
+    const auto* PRecast = PBattleEntity->PRecastContainer->GetRecast(static_cast<xi::RecastType>(rType), static_cast<xi::Recast>(recastID));
+    if (PRecast == nullptr || PRecast->RecastTime == 0s)
+    {
+        return 0;
+    }
+
+    const auto left = std::chrono::ceil<std::chrono::seconds>(PRecast->TimeStamp + PRecast->RecastTime - timer::now());
+
+    return static_cast<uint32>(std::max<int64>(left.count(), 0));
+}
+
+/************************************************************************
  *  Function: hasRecast()
  *  Purpose : Checks to see if a particular Ability is on cooldown
  *  Example : automaton:hasRecast(xi.recast.ABILITY, skill:getID(), recast)
@@ -16701,13 +16744,142 @@ auto CLuaBaseEntity::dismissCompanion(uint32 companionId) const -> bool
 
 void CLuaBaseEntity::setCompanionDistance(const float combatDistance, const sol::optional<float>& tolerance) const
 {
-    if (!companionutils::IsCompanion(m_PBaseEntity))
+    if (auto* PController = companionController(m_PBaseEntity))
     {
-        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        PController->SetCombatDistance(combatDistance, tolerance.value_or(0.0f));
+    }
+}
+
+/************************************************************************
+ *  Function: setCompanionPlace()
+ *  Purpose : Sets on which side of the enemy a companion fights, if it fights up close
+ *  Example : member:setCompanionPlace(xi.companion.place.BEHIND_MEMBER, tank:getID())
+ *  Notes   : The member is only for BEHIND_MEMBER
+ ************************************************************************/
+
+void CLuaBaseEntity::setCompanionPlace(const uint8 place, const sol::optional<uint32>& memberId) const
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
         return;
     }
 
-    static_cast<CCompanionController*>(m_PBaseEntity->PAI->GetController())->SetCombatDistance(combatDistance, tolerance.value_or(0.0f));
+    PController->SetPlace(static_cast<CCompanionController::Place>(place), memberId.value_or(0));
+}
+
+/************************************************************************
+ *  Function: setCompanionGuards()
+ *  Purpose : Lets a companion take on other enemies that attack the party
+ *  Example : member:setCompanionGuards(true)
+ *  Notes   :
+ ************************************************************************/
+
+void CLuaBaseEntity::setCompanionGuards(const bool guards) const
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
+        return;
+    }
+
+    PController->SetGuards(guards);
+}
+
+/************************************************************************
+ *  Function: setCompanionStays()
+ *  Purpose : Lets a companion stay where it is, until it is turned off or the zone changes
+ *  Example : member:setCompanionStays(true)
+ *  Notes   :
+ ************************************************************************/
+
+void CLuaBaseEntity::setCompanionStays(const bool stays) const
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
+        return;
+    }
+
+    PController->SetStays(stays);
+}
+
+/************************************************************************
+ *  Function: setCompanionWeaponSkill()
+ *  Purpose : Sets the only weapon skill that a companion uses, or 0 for its own choice
+ *  Example : member:setCompanionWeaponSkill(34)
+ *  Notes   : It chooses by itself while its weapon does not have the skill
+ ************************************************************************/
+
+void CLuaBaseEntity::setCompanionWeaponSkill(const uint32 skillId) const
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
+        return;
+    }
+
+    PController->GetGambits()->tp_ordered = skillId;
+}
+
+/************************************************************************
+ *  Function: useCompanionWeaponSkill()
+ *  Purpose : Lets a companion use a weapon skill as soon as it can
+ *  Example : member:useCompanionWeaponSkill()
+ *  Notes   :
+ ************************************************************************/
+
+void CLuaBaseEntity::useCompanionWeaponSkill() const
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
+        return;
+    }
+
+    PController->GetGambits()->UseSkillSoon();
+}
+
+/************************************************************************
+ *  Function: replanCompanion()
+ *  Purpose : Calls xi.companion.tactics.set again with the next tick
+ *  Example : member:replanCompanion()
+ *  Notes   :
+ ************************************************************************/
+
+void CLuaBaseEntity::replanCompanion() const
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
+        return;
+    }
+
+    PController->Replan();
+}
+
+/************************************************************************
+ *  Function: getCompanionWeaponSkills()
+ *  Purpose : Returns what a companion can use with its weapon, as a list of { id, name }
+ *  Example : member:getCompanionWeaponSkills()[1].name
+ *  Notes   :
+ ************************************************************************/
+
+auto CLuaBaseEntity::getCompanionWeaponSkills() const -> sol::table
+{
+    auto* PController = companionController(m_PBaseEntity);
+    if (PController == nullptr)
+    {
+        return lua.create_table();
+    }
+
+    auto skills = lua.create_table();
+    for (auto* PSkill : companionutils::GetUsableWeaponSkills(static_cast<CCharEntity*>(m_PBaseEntity)))
+    {
+        skills.add(lua.create_table_with("id", PSkill->getID(), "name", PSkill->getName()));
+    }
+
+    return skills;
 }
 
 /************************************************************************
@@ -21946,6 +22118,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("timer", CLuaBaseEntity::timer);
     SOL_REGISTER("queue", CLuaBaseEntity::queue);
     SOL_REGISTER("addRecast", CLuaBaseEntity::addRecast);
+    SOL_REGISTER("getRecastLeft", CLuaBaseEntity::getRecastLeft);
     SOL_REGISTER("hasRecast", CLuaBaseEntity::hasRecast);
     SOL_REGISTER("resetRecast", CLuaBaseEntity::resetRecast);
     SOL_REGISTER("resetRecasts", CLuaBaseEntity::resetRecasts);
@@ -22165,6 +22338,13 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("callCompanion", CLuaBaseEntity::callCompanion);
     SOL_REGISTER("dismissCompanion", CLuaBaseEntity::dismissCompanion);
     SOL_REGISTER("setCompanionDistance", CLuaBaseEntity::setCompanionDistance);
+    SOL_REGISTER("setCompanionPlace", CLuaBaseEntity::setCompanionPlace);
+    SOL_REGISTER("setCompanionGuards", CLuaBaseEntity::setCompanionGuards);
+    SOL_REGISTER("setCompanionStays", CLuaBaseEntity::setCompanionStays);
+    SOL_REGISTER("setCompanionWeaponSkill", CLuaBaseEntity::setCompanionWeaponSkill);
+    SOL_REGISTER("useCompanionWeaponSkill", CLuaBaseEntity::useCompanionWeaponSkill);
+    SOL_REGISTER("replanCompanion", CLuaBaseEntity::replanCompanion);
+    SOL_REGISTER("getCompanionWeaponSkills", CLuaBaseEntity::getCompanionWeaponSkills);
 
     // Roguelite runs
     SOL_REGISTER("addRogueliteJobPoints", CLuaBaseEntity::addRogueliteJobPoints);

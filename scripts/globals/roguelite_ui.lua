@@ -39,6 +39,10 @@ local sentLive = {}
 ---@type table<integer, string>
 local sentNames = {}
 
+-- When each companion can use the two-hour ability again, by their id
+---@type table<integer, integer>
+local twoHourReady = {}
+
 -- Counts the messages, so that pieces of two are never mixed
 local serial = 0
 
@@ -372,6 +376,29 @@ local function describeMeals(add, player, run)
     end
 end
 
+-- What each companion was told to do, and what they can be told
+local function describeOrders(add, player)
+    for _, member in ipairs(xi.companion.orders.listMembers(player)) do
+        local id      = member:getID()
+        local order   = xi.companion.orders.describe(member)
+        local twoHour = order.twoHour
+        add('order', id, order.ws, order.stay and 1 or 0, order.role, order.doing, table.concat(order.roles, ','))
+        for _, skill in ipairs(order.skills) do
+            add('skill', skill.id, skill.name)
+        end
+
+        -- The time when it is ready stays the same, and the window counts down. Rounding moves it by a second or two.
+        if twoHour then
+            local ready = twoHour.recast and twoHour.recast > 0 and GetSystemTime() + twoHour.recast or 0
+            if math.abs(ready - (twoHourReady[id] or 0)) > 2 then
+                twoHourReady[id] = ready
+            end
+
+            add('twohour', twoHour.name, twoHour.recast and 1 or 0, twoHourReady[id] or 0)
+        end
+    end
+end
+
 -- Adds a part to the list. describe gets a function that adds a line with these fields.
 local function addPart(parts, name, describe, ...)
     local lines = {}
@@ -398,6 +425,7 @@ local function describeRun(player, run)
     end
 
     addPart(parts, 'meals', describeMeals, player, run)
+    addPart(parts, 'orders', describeOrders, player)
     addPart(parts, 'upgrades', function(add)
         for _, member in ipairs(xi.roguelite.getMembers(player)) do
             for _, text in ipairs(xi.roguelite.describeJobBonuses(member, run)) do
@@ -421,7 +449,7 @@ local function sendParts(player, parts)
         else
             revision                 = revision + 1
             current.parts[part.name] = { text = part.text, revision = revision }
-            send(player, string.format('part\t%s\t%d\n%s', part.name, revision, part.text))
+            send(player, string.format('part\t%s\t%d\t%d\n%s', part.name, revision, GetSystemTime(), part.text))
         end
 
         current.list = string.format('%s\t%s\t%d', current.list, part.name, current.parts[part.name].revision)

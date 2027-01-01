@@ -391,6 +391,9 @@ All commands of the add-on begin with `/rlxi`, and `/roguelite` works too.
 Boons are shown as the icons that the game has for effects (`icon` in `xi.roguelite.chestUpgrades`), with the name and the
 effect behind the mouse. `/rlxi size 75` sets how big all windows are, from 50 to 150 percent. It is kept.
 
+"Party Orders" opens a window with the orders of each companion (`!order`, see [companions](companions.md)). The two-hour
+ability takes two clicks. The server says when it is ready again, and the window counts down.
+
 The window for gear has buttons that give the food of the player to a companion (`!run feed`).
 
 The game refuses abilities below their usual level, even if the server allows them. In a run the add-on sends Quick Draw

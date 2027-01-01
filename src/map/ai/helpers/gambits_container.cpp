@@ -185,7 +185,8 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
     uint8 currentPartyPos = m_host->GetPartyPosition();
     auto  position_offset = static_cast<std::chrono::milliseconds>(currentPartyPos * 100);
 
-    if ((tick + position_offset) < m_lastAction)
+    const bool hasSkillOrder = scope == GambitScope::All && tick < m_skillOrderEnds;
+    if (!hasSkillOrder && (tick + position_offset) < m_lastAction)
     {
         co_return;
     }
@@ -197,6 +198,21 @@ auto CGambitsContainer::Tick(timer::time_point tick, const GambitScope scope) ->
         POwner->PAI->IsCurrentState<CPetSkillState>())
     {
         co_return;
+    }
+
+    // It can be out of reach for a moment, so it tries again until the order ends
+    if (hasSkillOrder)
+    {
+        if (POwner->health.tp >= 1000 && TryTrustSkill(true) && POwner->PAI->IsCurrentState<CWeaponSkillState>())
+        {
+            m_skillOrderEnds = {};
+            co_return;
+        }
+
+        if ((tick + position_offset) < m_lastAction)
+        {
+            co_return;
+        }
     }
 
     // One scope can follow the other in the same tick, so their caller keeps the pause
@@ -1550,7 +1566,12 @@ auto CGambitsContainer::CheckTrigger(const CBattleEntity* triggerTarget, const G
     }
 }
 
-auto CGambitsContainer::TryTrustSkill() -> bool
+void CGambitsContainer::UseSkillSoon()
+{
+    m_skillOrderEnds = timer::now() + 10s;
+}
+
+auto CGambitsContainer::TryTrustSkill(const bool isOrder) -> bool
 {
     TracyZoneScoped;
 
@@ -1563,6 +1584,16 @@ auto CGambitsContainer::TryTrustSkill() -> bool
 
     auto checkTPTrigger = [&]() -> bool
     {
+        if (isOrder)
+        {
+            return true;
+        }
+
+        if (tp_trigger == G_TP_TRIGGER::HOLD)
+        {
+            return false;
+        }
+
         if (POwner->health.tp >= 3000)
         {
             return true;
@@ -1640,7 +1671,12 @@ auto CGambitsContainer::TryTrustSkill() -> bool
 
     Maybe<TrustSkill_t> chosen_skill;
     xi::SkillchainType  chosen_skillchain = xi::SkillchainType::None;
-    if (checkTPTrigger() && !tp_skills.empty())
+    const bool          mayUse            = checkTPTrigger() && !tp_skills.empty();
+    if (const auto ordered = std::ranges::find(tp_skills, tp_ordered, &TrustSkill_t::skill_id); mayUse && ordered != tp_skills.end())
+    {
+        chosen_skill = *ordered;
+    }
+    else if (mayUse)
     {
         switch (tp_select)
         {
@@ -1830,6 +1866,12 @@ auto CGambitsContainer::TryTrustSkill() -> bool
                 break;
             }
         }
+    }
+
+    // None of them would close the skillchain
+    if (isOrder && !chosen_skill && !tp_skills.empty())
+    {
+        chosen_skill = tp_skills.back();
     }
 
     if (chosen_skill)

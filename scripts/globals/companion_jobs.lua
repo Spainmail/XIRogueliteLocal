@@ -5,6 +5,8 @@
 -----------------------------------
 require('scripts/globals/job_utils/corsair')
 require('scripts/globals/job_utils/summoner')
+require('scripts/globals/companion_orders')
+require('scripts/globals/companion_roles')
 -----------------------------------
 xi = xi or {}
 xi.companion = xi.companion or {}
@@ -82,12 +84,13 @@ local readyMoves =
     [xi.petId.AMIGO_SABOTENDER] = { xi.jobAbility.NEEDLESHOT },
 }
 
--- Rage: by level, the best first. Ward: what helps the whole party, with the effect it leaves.
+-- Flow: with Astral Flow. Rage: by level, the best first. Ward: what helps the whole party, with the effect it leaves.
 local avatars =
 {
     {
         spell   = xi.magic.spell.GARUDA,
         petId   = xi.petId.GARUDA,
+        flow    = xi.jobAbility.AERIAL_BLAST,
         resist  = xi.mod.WIND_RES_RANK,
         rage    = { xi.jobAbility.PREDATOR_CLAWS, xi.jobAbility.AERO_IV, xi.jobAbility.AERO_II, xi.jobAbility.CLAW },
         cure    = xi.jobAbility.WHISPERING_WIND,
@@ -101,6 +104,7 @@ local avatars =
     {
         spell  = xi.magic.spell.IFRIT,
         petId  = xi.petId.IFRIT,
+        flow   = xi.jobAbility.INFERNO,
         resist = xi.mod.FIRE_RES_RANK,
         rage   = { xi.jobAbility.FLAMING_CRUSH, xi.jobAbility.FIRE_IV, xi.jobAbility.DOUBLE_PUNCH, xi.jobAbility.BURNING_STRIKE, xi.jobAbility.FIRE_II, xi.jobAbility.PUNCH },
         ward   = { { ability = xi.jobAbility.CRIMSON_HOWL, effect = xi.effect.WARCRY } },
@@ -108,6 +112,7 @@ local avatars =
     {
         spell  = xi.magic.spell.SHIVA,
         petId  = xi.petId.SHIVA,
+        flow   = xi.jobAbility.DIAMOND_DUST,
         resist = xi.mod.ICE_RES_RANK,
         rage   = { xi.jobAbility.RUSH, xi.jobAbility.BLIZZARD_IV, xi.jobAbility.DOUBLE_SLAP, xi.jobAbility.BLIZZARD_II, xi.jobAbility.AXE_KICK },
         ward   = { { ability = xi.jobAbility.FROST_ARMOR, effect = xi.effect.ICE_SPIKES } },
@@ -115,6 +120,7 @@ local avatars =
     {
         spell  = xi.magic.spell.RAMUH,
         petId  = xi.petId.RAMUH,
+        flow   = xi.jobAbility.JUDGMENT_BOLT,
         resist = xi.mod.THUNDER_RES_RANK,
         rage   = { xi.jobAbility.CHAOTIC_STRIKE, xi.jobAbility.THUNDER_IV, xi.jobAbility.THUNDERSPARK, xi.jobAbility.THUNDER_II, xi.jobAbility.SHOCK_STRIKE },
         ward   = { { ability = xi.jobAbility.ROLLING_THUNDER, effect = xi.effect.ENTHUNDER } },
@@ -122,6 +128,7 @@ local avatars =
     {
         spell  = xi.magic.spell.TITAN,
         petId  = xi.petId.TITAN,
+        flow   = xi.jobAbility.EARTHEN_FURY,
         resist = xi.mod.EARTH_RES_RANK,
         rage   = { xi.jobAbility.MOUNTAIN_BUSTER, xi.jobAbility.STONE_IV, xi.jobAbility.MEGALITH_THROW, xi.jobAbility.ROCK_BUSTER, xi.jobAbility.STONE_II, xi.jobAbility.ROCK_THROW },
         ward   = { { ability = xi.jobAbility.EARTHEN_WARD, effect = xi.effect.STONESKIN } },
@@ -129,6 +136,7 @@ local avatars =
     {
         spell   = xi.magic.spell.LEVIATHAN,
         petId   = xi.petId.LEVIATHAN,
+        flow    = xi.jobAbility.TIDAL_WAVE,
         resist  = xi.mod.WATER_RES_RANK,
         rage    = { xi.jobAbility.SPINNING_DIVE, xi.jobAbility.WATER_IV, xi.jobAbility.TAIL_WHIP, xi.jobAbility.WATER_II, xi.jobAbility.BARRACUDA_DIVE },
         cure    = xi.jobAbility.SPRING_WATER,
@@ -138,6 +146,7 @@ local avatars =
     {
         spell  = xi.magic.spell.FENRIR,
         petId  = xi.petId.FENRIR,
+        flow   = xi.jobAbility.HOWLING_MOON,
         resist = xi.mod.DARK_RES_RANK,
         rage   = { xi.jobAbility.ECLIPSE_BITE, xi.jobAbility.CRESCENT_FANG, xi.jobAbility.MOONLIT_CHARGE },
         ward   =
@@ -149,6 +158,7 @@ local avatars =
     {
         spell  = xi.magic.spell.DIABOLOS,
         petId  = xi.petId.DIABOLOS,
+        flow   = xi.jobAbility.RUINOUS_OMEN,
         resist = xi.mod.DARK_RES_RANK,
         rage   = { xi.jobAbility.NETHER_BLAST, xi.jobAbility.CAMISADO },
         ward   = { { ability = xi.jobAbility.NOCTOSHIELD, effect = xi.effect.PHALANX } },
@@ -160,6 +170,7 @@ local carbuncle =
 {
     spell  = xi.magic.spell.CARBUNCLE,
     petId  = xi.petId.CARBUNCLE,
+    flow   = xi.jobAbility.SEARING_LIGHT,
     resist = xi.mod.LIGHT_RES_RANK,
     rage   = { xi.jobAbility.METEORITE, xi.jobAbility.POISON_NAILS },
     cure   = xi.jobAbility.HEALING_RUBY,
@@ -226,7 +237,7 @@ local maneuverEffects =
 
 local healerJobs = set{ xi.job.WHM, xi.job.RDM, xi.job.SCH }
 -- These also do it as a support job. The pets of the others belong to a main job.
-local supportJobs = set{ xi.job.COR, xi.job.DNC, xi.job.SCH }
+local supportJobs = set{ xi.job.THF, xi.job.COR, xi.job.DNC, xi.job.SCH }
 
 local mageJobs   = set{ xi.job.WHM, xi.job.BLM, xi.job.RDM, xi.job.SMN, xi.job.SCH, xi.job.GEO }
 
@@ -382,7 +393,11 @@ actions[xi.job.BST] = function(member, target)
         return true
     end
 
-    if not target or not pet:getTarget() or pet:checkDistance(target) > 5 then
+    if
+        not target or
+        not pet:getTarget() or
+        pet:checkDistance(target) > math.max(5, pet:getMeleeRange(target))
+    then
         return false
     end
 
@@ -479,6 +494,15 @@ actions[xi.job.SMN] = function(member, target)
         return true
     end
 
+    local flow = GetAbility(avatar.flow)
+    if
+        member:hasStatusEffect(xi.effect.ASTRAL_FLOW) and
+        member:getMP() >= xi.job_utils.summoner.getBaseMPCost(member, flow) and
+        useAbility(member, avatar.flow, target)
+    then
+        return true
+    end
+
     -- With both kinds at hand the cure goes first, then what helps the party, then the damage
     local pacts        = {}
     local hurt, amount = getHurt(member, 60)
@@ -539,7 +563,10 @@ actions[xi.job.BLU] = function(member, target)
     end
 
     -- The rest of the MP is for cures
-    if member:getMPP() < 35 or member:checkDistance(target) > 5 then
+    if
+        member:getMPP() < 35 or
+        member:checkDistance(target) > math.max(5, member:getMeleeRange(target))
+    then
         return false
     end
 
@@ -714,11 +741,36 @@ actions[xi.job.DNC] = function(member, target)
     return finishing:getPower() >= 4 and member:getTP() < 1000 and useAbility(member, xi.jobAbility.REVERSE_FLOURISH, member)
 end
 
+-- Each only from the place where it works. The thief goes there by itself, see scripts/globals/companion_roles.lua
+actions[xi.job.THF] = function(member, target)
+    local enemy = target and target:getTarget()
+    if
+        not enemy or
+        enemy:getID() == member:getID() or
+        member:hasStatusEffect(xi.effect.SNEAK_ATTACK) or
+        member:hasStatusEffect(xi.effect.TRICK_ATTACK)
+    then
+        return false
+    end
+
+    local tank = xi.companion.roles.getTank(member)
+    if
+        tank and
+        tank:getID() ~= member:getID() and
+        xi.companion.roles.isInLine(member, tank, target) and
+        useBought(member, xi.jobAbility.TRICK_ATTACK, member)
+    then
+        return true
+    end
+
+    return member:isBehind(target) and useBought(member, xi.jobAbility.SNEAK_ATTACK, member)
+end
+
 -- Cures with Light Arts, unless someone else in the party does
 actions[xi.job.SCH] = function(member, target)
     local arts, addendum, artsEffect, addendumEffect = xi.jobAbility.LIGHT_ARTS, xi.jobAbility.ADDENDUM_WHITE, xi.effect.LIGHT_ARTS, xi.effect.ADDENDUM_WHITE
     local mainJob   = member:getMainJob()
-    local wantsDark = mainJob == xi.job.SCH and partyHas(member, healerJobs) or mainJob == xi.job.BLM or mainJob == xi.job.DRK
+    local wantsDark = mainJob == xi.job.SCH and xi.companion.roles.get(member) == xi.companion.role.CASTER or mainJob == xi.job.BLM or mainJob == xi.job.DRK
     if wantsDark then
         arts, addendum, artsEffect, addendumEffect = xi.jobAbility.DARK_ARTS, xi.jobAbility.ADDENDUM_BLACK, xi.effect.DARK_ARTS, xi.effect.ADDENDUM_BLACK
     end
@@ -770,6 +822,25 @@ end
 ---@return boolean
 xi.companion.jobs.act = function(member, target)
     member:setLocalVar('[Companion]JobTicks', member:getLocalVar('[Companion]JobTicks') + 1)
+
+    if xi.companion.orders.act(member, target) then
+        return true
+    end
+
+    -- Another enemy than the tank's is for the off-tank
+    local role, tank = xi.companion.roles.update(member, target)
+    local enemy      = target and target:getTarget()
+    local held       = tank and tank:getTarget()
+    if
+        role == xi.companion.role.OFFTANK and
+        target and
+        held and
+        held:getID() ~= target:getID() and
+        (not enemy or enemy:getID() ~= member:getID()) and
+        (useBought(member, xi.jobAbility.PROVOKE, target) or castSpell(member, xi.magic.spell.FLASH, target))
+    then
+        return true
+    end
 
     local action = actions[member:getMainJob()]
     if action and action(member, target) then

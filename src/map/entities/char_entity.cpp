@@ -1839,6 +1839,7 @@ void CCharEntity::OnWeaponSkillFinished(CWeaponSkillState& state, action_t& acti
                             PWeaponSkill->getPrimarySkillchain(),
                             PWeaponSkill->getSecondarySkillchain(),
                             PWeaponSkill->getTertiarySkillchain());
+                        PBattleTarget->SetLocalVar(battleutils::kLastSkillUser, this->id);
                         if (effect != ActionProcSkillChain::None)
                         {
                             actionResult.recordSkillchain(effect, battleutils::TakeSkillchainDamage(this, PBattleTarget, damage, taChar));

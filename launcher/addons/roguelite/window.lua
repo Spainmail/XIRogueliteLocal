@@ -80,6 +80,7 @@ local grid = {
 };
 
 local padding   = 10;
+local button_digits = 22; -- How wide the buttons of the run window are
 local goods_per_page = 8;
 local max_lines = 12; -- Of job upgrades, before they become one text
 local edge      = 20; -- Between a window on the right and the edge of the screen
@@ -264,7 +265,7 @@ local function render_rewards(state, width, now)
     heading(#state.chests > 1 and ('Rewards: %d'):format(#state.chests) or ('%s Reward'):format(state.chests[1].kind), width);
     for _, chest in ipairs(state.chests) do
         local label = chest.kind == 'Boon' and 'Choose a boon' or 'Choose an attachment';
-        if (button(('%s##boon%d'):format(label, chest.index), { width, 0 }, now, window.boons[chest.index])) then
+        if (button(('%s##boon%d'):format(label, chest.index), { get_width(button_digits), 0 }, now, window.boons[chest.index])) then
             window.boons[chest.index] = not window.boons[chest.index] or nil;
             window.chosen[chest.index] = nil;
             window.small[chest.index] = nil;
@@ -410,7 +411,7 @@ local function render_gear(state, width, items, send, now)
     for _, chest in ipairs(state.gear_chests) do
         heading('Gear chest', width);
         skin.text(colors.text, ('%d pieces of gear for the party'):format(chest.pieces));
-        if (button(('Open it##gear%d'):format(chest.index), { width, 0 }, now)) then
+        if (button(('Open it##gear%d'):format(chest.index), { get_width(button_digits), 0 }, now)) then
             use(('!run open %d'):format(chest.index), send, now);
         end
     end
@@ -442,10 +443,10 @@ local function render_gear(state, width, items, send, now)
         heading('Gear', width);
     end
 
-    if (state.player ~= nil and button('Party Equipment', { width, 0 }, now)) then
+    if (state.player ~= nil and button('Party Equipment', { get_width(button_digits), 0 }, now)) then
         window.equipment = not window.equipment;
     end
-    if (#state.orders > 0 and button('Party Orders', { width, 0 }, now)) then
+    if (#state.orders > 0 and button('Party Orders', { get_width(button_digits), 0 }, now)) then
         window.orders = not window.orders;
         window.orders_placed = 2;
     end
@@ -950,12 +951,11 @@ local function render_orders_window(state, send, now, items)
 
         if (not is_small) then
             imgui.Dummy({ width, 1 });
-            local each = (width - gap) / 2;
-            if (button('All use a weapon skill##all', { each, 0 }, now)) then
+            if (button('All use a weapon skill##all', { get_width(25), 0 }, now)) then
                 give('all', 'ws now');
             end
             imgui.SameLine(0, gap);
-            if (skin.button('Close##orders', { each, 0 })) then
+            if (skin.button('Close##orders', { get_width(12), 0 })) then
                 window.orders = false;
             end
         end
@@ -1122,14 +1122,14 @@ local function render_leaving(state, width, send, now)
 
     local is_last   = state.room >= state.rooms;
     local chests    = #state.chests + #state.gear_chests;
-    if (button(is_last and 'Finish Run' or 'Next Zone', { width, 0 }, now)) then
+    if (button(is_last and 'Finish Run' or 'Next Zone', { get_width(button_digits), 0 }, now)) then
         if (chests > 0) then
             window.confirm = '!run next';
         else
             use('!run next', send, now);
         end
     end
-    if (not is_last and button('End Run', { width, 0 }, now)) then
+    if (not is_last and button('End Run', { get_width(button_digits), 0 }, now)) then
         window.confirm = '!run end';
     end
     render_confirmation(state, is_last, send, now);
@@ -1179,7 +1179,7 @@ local function render_idle(state, width, send, now)
     end
 
     wrapped_text(colors.dim, 'A run sets the job each of them has now to level 1. The game asks before it starts.', width);
-    if (button('Display run menu', { width, 0 }, now)) then
+    if (button('Display run menu', { get_width(button_digits), 0 }, now)) then
         use('!run start', send, now);
     end
 end

@@ -108,6 +108,7 @@ private:
     void positionForCombat(const CBattleEntity* PTarget, timer::time_point tick);
     auto takePlace(const CBattleEntity* PTarget, timer::time_point tick) -> bool;
     auto shootingRange(const CBattleEntity* PTarget) const -> float;
+    auto findShootingSpot(position_t spot) const -> Maybe<position_t>;
     void keepRange(const CBattleEntity* PTarget, timer::time_point tick);
     void spreadOut(const CBattleEntity* PTarget) const;
     void moveInRange(const CBattleEntity* PTarget, float range, timer::time_point tick) const;

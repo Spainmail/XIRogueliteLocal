@@ -88,9 +88,9 @@ close the game. Only `!run start` opens it at other times.
 - Eastern Adoulin is a town. Red crabs, jagils and leeches have come ashore, and there are 30 in place of 50,
   because it is much smaller. Pets can be called there, unlike in the original game (`misc` in its `zone.yaml`).
 - Small areas and Eastern Adoulin give the map of their zone.
-- Everyone starts in the clothes of their race, with a weapon for their job. This gear is taken back when the run
-  ends. With Dual Wield, of the main or the support job, the weapon comes twice in place of a shield. A paladin keeps the
-  shield. What they wore before comes off at the start, and stays in the bag.
+- Everyone starts in the clothes of their race, with a weapon for their job. After the run they get it
+  again, and everything else is deleted, see below. With Dual Wield, of the main or the support job, the weapon comes twice in place of a shield. A paladin keeps the
+  shield. What they wore before comes off at the start.
 - Armor has a defense that grows with the level of its wearer, see below.
 - The party takes full damage. Enemies of open areas and bosses hit less hard than in the original game (`enemyDamage` in
   `xi.roguelite.rooms`). Enemies of later regions hit far harder in the original game, but all are alike in a run. Billy

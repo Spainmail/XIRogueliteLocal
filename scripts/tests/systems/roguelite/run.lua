@@ -1153,8 +1153,9 @@ describe('Roguelite run', function()
         end
     end)
 
-    it('dresses everyone for the run, and takes it back', function()
-        player:addItem(xi.item.BRONZE_AXE) -- Owned before, so it stays
+    it('dresses everyone for the run, and leaves only the starting gear after it', function()
+        player:addItem(xi.item.BRONZE_AXE) -- Owned before
+        player:addItem(xi.item.FIRE_CRYSTAL)
         start()
 
         -- They would wear what an enemy drops
@@ -1185,14 +1186,23 @@ describe('Roguelite run', function()
         xi.roguelite.endRun(player)
         assert(xi.roguelite.confirmResults(player), 'no results')
         for _, member in ipairs(party) do
-            for _, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob())) do
-                if piece.item ~= xi.item.BRONZE_AXE then
-                    assert(member:getItemCount(piece.item) == 0, string.format('%s kept %d', member:getName(), piece.item))
-                end
+            local kit = xi.roguelite.getKit(member:getRace(), member:getMainJob())
+            for _, piece in ipairs(kit) do
+                assert(member:getEquipID(piece.slot) == piece.item, string.format('%s does not wear %d after the run', member:getName(), piece.item))
             end
+
+            local left = member:getContainerSize(xi.inv.INVENTORY) - member:getFreeSlotsCount(xi.inv.INVENTORY)
+            assert(left == #kit, string.format('%s has %d items after the run', member:getName(), left))
         end
 
-        assert(player:getItemCount(xi.item.BRONZE_AXE) == 1, 'took an axe that was there before')
+        -- After a login, only if the player left during the results
+        for startOver = 0, 1 do
+            player:addItem(xi.item.FIRE_CRYSTAL)
+            player:setCharVar(xi.roguelite.startOverVar, startOver)
+            xi.roguelite.onGameIn(player, false)
+            assert(player:hasItem(xi.item.FIRE_CRYSTAL) == (startOver == 0), string.format('wrong items after a login with %d', startOver))
+            assert(player:getCharVar(xi.roguelite.startOverVar) == 0, 'would be emptied again')
+        end
     end)
 
     it('has defense that is best within the levels of a set', function()
@@ -1474,7 +1484,7 @@ describe('Roguelite run', function()
         player:equipItem(vest.item, xi.inv.INVENTORY, vest.slot)
         assert(player:getMaxHP() == maxHP + 5, string.format('%d more HP', player:getMaxHP() - maxHP))
 
-        -- It is still there in the next room. Their own things stay after the run.
+        -- It is still there in the next room. Nothing is left after the run.
         assert(xi.roguelite.nextRoom(player), 'could not go on')
         wait(12)
         assert(player:getEquipID(xi.slot.BODY) == vest.item, 'lost on the way')
@@ -1485,8 +1495,7 @@ describe('Roguelite run', function()
         xi.roguelite.endRun(player)
         assert(xi.roguelite.confirmResults(player), 'no results')
         for _, member in ipairs(members) do
-            local own = member:getID() == player:getID() and 1 or 0
-            assert(member:getItemCount(vest.item) == own, string.format('%s has %d', member:getName(), member:getItemCount(vest.item)))
+            assert(not member:hasItem(vest.item), string.format('%s has %d', member:getName(), member:getItemCount(vest.item)))
         end
     end)
 
@@ -1629,8 +1638,8 @@ describe('Roguelite run', function()
 
         xi.roguelite.endRun(player)
         assert(xi.roguelite.confirmResults(player), 'no results')
-        assert(not player:hasItem(bomb.item) and player:getItemCount(leather.item) == 1, 'the player has the wrong rings')
         for _, itemId in ipairs({ bomb.item, leather.item, better.item }) do
+            assert(not player:hasItem(itemId), string.format('the player has %d', itemId))
             assert(not companion:hasItem(itemId), string.format('the companion has %d', itemId))
         end
     end)
@@ -2039,7 +2048,8 @@ describe('Roguelite run', function()
 
             xi.roguelite.endRun(player)
             assert(xi.roguelite.confirmResults(player), 'no results')
-            assert(#player:findItems(case.main, xi.inv.INVENTORY) == 0, string.format('kept a weapon in case %d', i))
+            local weapons = case.main == case.other and 2 or 1
+            assert(#player:findItems(case.main, xi.inv.INVENTORY) == weapons, string.format('not %d weapons after case %d', weapons, i))
             wait(12)
         end
     end)

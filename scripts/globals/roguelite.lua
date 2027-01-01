@@ -29,6 +29,8 @@ xi.roguelite.offers = xi.roguelite.offers or {}
 
 xi.roguelite.startVar = '[Run]Start' -- Character variable: the launcher sets it, so that PLAY goes straight into a run
 
+xi.roguelite.startOverVar = '[Run]StartOver' -- Character variable: the bags have to be emptied, also if the player left during the results
+
 xi.roguelite.mijinVar = '[Run]Mijin' -- On whoever used Mijin Gakure in the last second
 
 local roomVar     = '[Run]Room'     -- Character variable: the room, 0 without a run
@@ -907,15 +909,19 @@ local function resetLevels(player, ticks)
     end
 end
 
--- Forgets the run, and takes back what it gave
+-- Forgets the run. Everyone is left with their starting gear.
 local function closeRun(player)
-    local run = xi.roguelite.runs[player:getID()]
+    local run  = xi.roguelite.runs[player:getID()]
+    local rank = player:getRogueliteUpgrades().starting_gear
     for _, member in ipairs(getMembers(player)) do
-        xi.roguelite.takeKit(member)
         if run then
             xi.roguelite.returnSupportJob(member, run)
         end
+
+        xi.roguelite.startOver(member, rank)
     end
+
+    player:printToPlayer('Your bag was emptied, and you have your starting gear again.', xi.msg.channel.SYSTEM_3)
 
     xi.roguelite.runs[player:getID()]   = nil
     xi.roguelite.offers[player:getID()] = 'again'
@@ -2324,6 +2330,7 @@ xi.roguelite.start = function(player, companions)
     xi.roguelite.runs[player:getID()]   = run
     xi.roguelite.offers[player:getID()] = nil
     player:setCharVar(roomVar, run.room)
+    player:setCharVar(xi.roguelite.startOverVar, 1)
     player:setGil(player:useRogueliteUpgrade('extra_gil') and xi.roguelite.gil.start or 0)
     player:printToPlayer('The run begins...', xi.msg.channel.SYSTEM_3)
     xi.roguelite.updateWindow(player, run, {})
@@ -2436,7 +2443,9 @@ xi.roguelite.onGameIn = function(player, zoning)
             xi.roguelite.offers[player:getID()] = 'login'
 
             -- They left during the results
-            xi.roguelite.takeKit(player)
+            if player:getCharVar(xi.roguelite.startOverVar) == 1 then
+                xi.roguelite.startOver(player, player:getRogueliteUpgrades().starting_gear)
+            end
         elseif xi.roguelite.offers[player:getID()] == 'again' then
             resetLevels(player, homeTicks)
         end

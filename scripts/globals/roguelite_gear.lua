@@ -303,11 +303,6 @@ xi.roguelite.takeFoundFromBag = function(player)
     player:setCharVar(bagVar, 0)
 end
 
--- Only what a run gives has augments
----@param member CBaseEntity
----@param itemId integer
----@param isAugmented boolean
----@return CItem?
 -- From the bag and from everything that can be carried into it
 local bags =
 {
@@ -366,6 +361,11 @@ xi.roguelite.refuseGear = function(player, itemId)
     return true
 end
 
+-- Only what a run gives has augments
+---@param member CBaseEntity
+---@param itemId integer
+---@param isAugmented boolean
+---@return CItem?
 local function findCopy(member, itemId, isAugmented)
     for _, item in ipairs(member:findItems(itemId, xi.inv.INVENTORY)) do
         if (item:getAugment(0)[1] > 0) == isAugmented then
@@ -470,6 +470,21 @@ xi.roguelite.giveKit = function(member, rank)
     member:setCharVar(kitRankVar, rank or 0)
 
     return complete
+end
+
+-- After a run nothing is left in the bags, and everyone has their starting gear again. The storage in the Mog House stays.
+---@param member CBaseEntity
+---@param rank integer? Of the merit upgrade for starting gear
+xi.roguelite.startOver = function(member, rank)
+    xi.roguelite.takeKit(member)
+    for _, bag in ipairs(bags) do
+        if member:getContainerSize(bag) > 0 then
+            member:delContainerItems(bag)
+        end
+    end
+
+    xi.roguelite.giveKit(member, rank)
+    member:setCharVar(xi.roguelite.startOverVar, 0)
 end
 
 -----------------------------------

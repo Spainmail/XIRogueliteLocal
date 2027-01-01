@@ -159,6 +159,7 @@ enum class G_TP_TRIGGER : uint16
     OPENER          = 2,
     CLOSER          = 3, // Will Hold TP Indefinitely to close a SC
     CLOSER_UNTIL_TP = 4, // Will Hold TP to close a SC until a certain threshold
+    HOLD            = 5, // Never by itself
 };
 
 struct Predicate_t
@@ -316,21 +317,25 @@ public:
     auto Tick(timer::time_point tick, GambitScope scope = GambitScope::All) -> Task<void>;
     auto isInScope(const Gambit_t& gambit, GambitScope scope) const -> bool;
 
+    void UseSkillSoon(); // Once, as soon as it can, whatever tp_trigger says
+
     // TODO: make private
     std::vector<TrustSkill_t> tp_skills;
     G_TP_TRIGGER              tp_trigger{};
     G_SELECT                  tp_select{};
     uint16                    tp_value{};
+    uint32                    tp_ordered{}; // The id of the only skill to use, if it is in tp_skills
 
 private:
     auto CheckTrigger(const CBattleEntity* triggerTarget, const Gambit_t& gambit, size_t predicateGroupIndex, PredicateGroup_t& predicateGroup) -> bool;
-    auto TryTrustSkill() -> bool;
+    auto TryTrustSkill(bool isOrder = false) -> bool;
     auto PartyHasHealer() -> bool;
     auto PartyHasTank() -> bool;
 
     CBattleEntity*        POwner;
     const IGambitsHost*   m_host;
     timer::time_point     m_lastAction;
+    timer::time_point     m_skillOrderEnds{};
     std::vector<Gambit_t> gambits;
 
     HashMap<std::string, timer::time_point> m_timerConditionLastTrigger;

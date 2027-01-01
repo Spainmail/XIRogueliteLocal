@@ -5,6 +5,8 @@
 -- if their jobs and levels allow them. Pets, rolls, blue magic and arts are in companion_jobs.lua.
 -----------------------------------
 require('scripts/globals/companion_jobs')
+require('scripts/globals/companion_orders')
+require('scripts/globals/companion_roles')
 require('scripts/globals/gambits')
 require('scripts/globals/trust')
 -----------------------------------
@@ -42,31 +44,11 @@ local function addNukes(member, delay)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_SC_AVAILABLE, 0 }, ai.s.HIGHEST, xi.magic.spellFamily.NONE, delay)
 end
 
-local function canShoot(member)
-    local weapon = member:getEquippedItem(xi.slot.RANGED)
-    local ammo   = member:getEquippedItem(xi.slot.AMMO)
-    if not weapon then
-        return ammo ~= nil and ammo:getSkillType() == xi.skill.THROWING
-    end
-
-    local skill = weapon:getSkillType()
-    if skill == xi.skill.THROWING then
-        return true
-    end
-
-    return ammo ~= nil and (skill == xi.skill.ARCHERY or skill == xi.skill.MARKSMANSHIP)
-end
-
--- Who the gambits count as the tank of a party
-local tankJobs = set{ xi.job.NIN, xi.job.PLD, xi.job.RUN }
-
 local profiles = {}
 
-profiles[xi.job.WAR] = function(member)
-    if tankJobs[member:getMainJob()] then
+profiles[xi.job.WAR] = function(member, role)
+    if role == xi.companion.role.TANK then
         addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.PROVOKE)
-    elseif not xi.companion.tactics.backLineJobs[member:getMainJob()] then
-        addAbility(member, ai.t.TARGET, { ai.c.NOT_PT_HAS_TANK, 0 }, xi.jobAbility.PROVOKE)
     end
 
     addStance(member, xi.jobAbility.BERSERK, xi.effect.BERSERK)
@@ -121,9 +103,9 @@ profiles[xi.job.BLM] = function(member)
     addNukes(member, 30)
 end
 
-profiles[xi.job.RDM] = function(member)
+profiles[xi.job.RDM] = function(member, role)
     addAbility(member, ai.t.SELF, { { ai.c.MPP_LT, 20 }, { ai.c.HPP_GTE, 60 } }, xi.jobAbility.CONVERT)
-    addCures(member, 25, 60)
+    addCures(member, 25, role == xi.companion.role.HEALER and 75 or 60)
 
     addStance(member, xi.jobAbility.COMPOSURE, xi.effect.COMPOSURE)
     addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, xi.jobAbility.SABOTEUR)
@@ -137,12 +119,16 @@ profiles[xi.job.RDM] = function(member)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.PARALYSIS }, ai.s.HIGHEST, xi.magic.spellFamily.PARALYZE, 60)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.SLOW }, ai.s.HIGHEST, xi.magic.spellFamily.SLOW, 60)
     addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.DIA }, ai.s.HIGHEST, xi.magic.spellFamily.DIA, 60)
-    addSpell(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, ai.s.MB_ELEMENT, xi.magic.spellFamily.NONE)
+
+    if role == xi.companion.role.CASTER then
+        addNukes(member, 45)
+    else
+        addSpell(member, ai.t.TARGET, { ai.c.MB_AVAILABLE, 0 }, ai.s.MB_ELEMENT, xi.magic.spellFamily.NONE)
+    end
 end
 
+-- Sneak Attack and Trick Attack depend on where the thief stands, see scripts/globals/companion_jobs.lua
 profiles[xi.job.THF] = function(member)
-    addAbility(member, ai.t.SELF, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.SNEAK_ATTACK)
-    addAbility(member, ai.t.SELF, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.TRICK_ATTACK)
     addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.BULLY)
     addAbility(member, ai.t.TARGET, { ai.c.ALWAYS, 0 }, xi.jobAbility.DESPOIL)
     addStance(member, xi.jobAbility.FEINT, xi.effect.FEINT)
@@ -150,7 +136,7 @@ profiles[xi.job.THF] = function(member)
     addStance(member, xi.jobAbility.CONSPIRATOR, xi.effect.CONSPIRATOR)
 end
 
-profiles[xi.job.PLD] = function(member)
+profiles[xi.job.PLD] = function(member, role)
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.SENTINEL)
     addAbility(member, ai.t.SELF, { ai.c.HPP_LT, 50 }, xi.jobAbility.RAMPART)
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.PALISADE)
@@ -163,15 +149,20 @@ profiles[xi.job.PLD] = function(member)
         addAbility(member, ai.t.TARGET, { ai.c.CASTING_MA, 0 }, xi.jobAbility.SHIELD_BASH)
 
         -- Until Flash at level 37 this is what gets the enemy's attention back without a warrior's Provoke
-        addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.SHIELD_BASH)
+        if role == xi.companion.role.TANK then
+            addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { ai.c.NOT_HAS_TOP_ENMITY, 0 }, xi.jobAbility.SHIELD_BASH)
+        end
     end
 
-    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, xi.jobAbility.DIVINE_EMBLEM)
-    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
+    if role == xi.companion.role.TANK then
+        addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, xi.jobAbility.DIVINE_EMBLEM)
+        addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
+    end
+
     addSpell(member, ai.t.PARTY, { ai.c.HPP_LT, 50 }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
 
     -- Cures draw the enemy too, so the tank helps with small wounds while it is after someone else
-    if member:getMainJob() == xi.job.PLD then
+    if role == xi.companion.role.TANK and member:getMainJob() == xi.job.PLD then
         addSpell(member, ai.t.PARTY, { { ai.c.HPP_LT, 80 }, { ai.c.NOT_HAS_TOP_ENMITY, 0 } }, ai.s.HIGHEST, xi.magic.spellFamily.CURE)
     end
 
@@ -218,7 +209,7 @@ profiles[xi.job.BRD] = function(member)
 end
 
 profiles[xi.job.RNG] = function(member)
-    if canShoot(member) then
+    if xi.companion.roles.canShoot(member) then
         addStance(member, xi.jobAbility.SHARPSHOT, xi.effect.SHARPSHOT)
         addStance(member, xi.jobAbility.VELOCITY_SHOT, xi.effect.VELOCITY_SHOT)
         addStance(member, xi.jobAbility.DOUBLE_SHOT, xi.effect.DOUBLE_SHOT)
@@ -301,55 +292,53 @@ profiles[xi.job.GEO] = function(member)
     addNukes(member, 45)
 end
 
-profiles[xi.job.RUN] = function(member)
+profiles[xi.job.RUN] = function(member, role)
     if member:knowsAbility(xi.jobAbility.IGNIS) then
         member:addGambit(ai.t.SELF, { ai.c.NO_MAX_RUNE, 0 }, { ai.r.JA, ai.s.RUNE_DAY, xi.jobAbility.IGNIS })
     end
 
     addAbility(member, ai.t.SELF, { { ai.c.HAS_RUNES, 0 }, { ai.c.HAS_TOP_ENMITY, 0 } }, xi.jobAbility.VALLATION)
     addStance(member, xi.jobAbility.SWORDPLAY, xi.effect.SWORDPLAY)
-    addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
+
+    if role == xi.companion.role.TANK then
+        addSpell(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.FLASH }, ai.s.SPECIFIC, xi.magic.spell.FLASH)
+    end
+
     addSpell(member, ai.t.SELF, { ai.c.NOT_STATUS, xi.effect.PHALANX }, ai.s.HIGHEST, xi.magic.spellFamily.PHALANX)
 end
-
-xi.companion.tactics.backLineJobs = set{ xi.job.WHM, xi.job.BLM, xi.job.SMN, xi.job.SCH, xi.job.GEO }
 
 ---@param member CBaseEntity
 xi.companion.tactics.set = function(member)
     local mainJob = member:getMainJob()
     local subJob  = member:getSubJob()
+    local role    = xi.companion.roles.start(member)
 
     xi.companion.jobs.learn(member)
 
     -- The main job goes first, so its actions win
     if profiles[mainJob] then
-        profiles[mainJob](member)
+        profiles[mainJob](member, role)
     end
 
     if profiles[subJob] then
-        profiles[subJob](member)
+        profiles[subJob](member, role)
     end
 
-    member:setAutoAttackEnabled(true)
-    member:setCompanionDistance(xi.trust.movementType.MELEE)
+    local shoots = xi.companion.roles.canShoot(member)
+    if shoots and mainJob == xi.job.COR then
+        addStance(member, xi.jobAbility.TRIPLE_SHOT, xi.effect.TRIPLE_SHOT)
+    end
 
-    if xi.companion.tactics.backLineJobs[mainJob] then
+    if shoots and role == xi.companion.role.SHOOTER then
+        member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 })
         member:setAutoAttackEnabled(false)
-        member:setCompanionDistance(xi.trust.movementType.NO_MOVE)
-    elseif canShoot(member) then
-        if mainJob == xi.job.RNG then
-            member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 })
-            member:setAutoAttackEnabled(false)
+    else
+        member:setAutoAttackEnabled(not xi.companion.roles.isBackLine(role))
 
-            -- In the middle of where the weapon has no penalty for the distance
-            local sweetSpot = xi.combat.ranged.getSweetSpotByAttacker(member)
-            member:setCompanionDistance((sweetSpot[1] + sweetSpot[2]) / 2, (sweetSpot[2] - sweetSpot[1]) / 2)
-        elseif mainJob == xi.job.COR then
-            addStance(member, xi.jobAbility.TRIPLE_SHOT, xi.effect.TRIPLE_SHOT)
+        if shoots and mainJob == xi.job.COR then
             member:addGambit(ai.t.TARGET, { ai.c.ALWAYS, 0 }, { ai.r.RATTACK, 0, 0 }, 10)
         end
     end
 
-    -- Waits a little for a skillchain to close
-    member:setTrustTPSkillSettings(ai.tp.CLOSER_UNTIL_TP, ai.s.HIGHEST, 1500)
+    xi.companion.orders.apply(member)
 end

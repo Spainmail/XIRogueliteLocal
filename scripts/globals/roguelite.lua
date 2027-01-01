@@ -673,6 +673,7 @@ local spawnRoom =
                 mob:setMobMod(xi.mobMod.NO_AGGRO, 1)
 
                 xi.roguelite.prepareBoss(mob, boss, kind, hp)
+                xi.companion.roles.markBoss(mob)
                 table.insert(mobs, mob)
                 if kind.isPet then
                     xi.roguelite.givePet(mobs[1], mob)

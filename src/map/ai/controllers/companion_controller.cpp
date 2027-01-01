@@ -66,6 +66,16 @@ constexpr float kMelee            = 0.0f;
 constexpr float kStandStillRange  = 9.0f; // Where it goes from out of casting range
 constexpr auto  kRepositionPeriod = 3s;
 
+constexpr float kMeleeGap       = 0.5f; // Nearer than melee range, so that the enemy can move a little
+constexpr float kNearestGap     = 1.3f;
+constexpr float kShotGap        = 2.0f; // Nearer than a shot reaches
+constexpr float kPlaceRadius    = 1.5f; // As good as the place itself
+constexpr float kLineRadius     = 0.4f;
+constexpr float kShotLineRadius = 0.15f; // Of the distance to the enemy
+constexpr float kPlaceSpacing   = 0.35f; // In radians
+constexpr auto  kShotParts      = std::to_array<float>({ 1.0f, 0.8f, 0.6f, 0.4f, 0.25f });
+constexpr auto  kShotTurns      = std::to_array<float>({ 0.0f, 0.15f, -0.15f, 0.3f, -0.3f });
+
 // Straight away from the enemy first, then further and further to the sides
 constexpr float kEighthTurn   = static_cast<float>(M_PI) / 4.0f;
 constexpr auto  kRetreatTurns = std::to_array<float>({ 0.0f, kEighthTurn, -kEighthTurn, 2 * kEighthTurn, -2 * kEighthTurn, 3 * kEighthTurn, -3 * kEighthTurn });
@@ -249,8 +259,31 @@ auto CCompanionController::combatTick(const timer::time_point tick) -> Task<void
         co_return;
     }
 
+    const auto* PExtra = [&]() -> const CBattleEntity*
+    {
+        if (!m_guards || !masterEngaged)
+        {
+            return nullptr;
+        }
+
+        const auto* PCurrent = POwner->GetBattleTarget();
+        if (PCurrent != nullptr && PCurrent != PMaster->GetBattleTarget() && !PCurrent->isDead() && PCurrent->PAI->IsEngaged())
+        {
+            return PCurrent;
+        }
+
+        return findAttacker(PMaster->GetBattleTarget());
+    }();
+
     // Follows to another target once the player has hit it
-    if (const auto* PMob = dynamic_cast<CMobEntity*>(PMaster->GetBattleTarget()); masterEngaged && PMob && POwner->battleTarget() != PMaster->battleTarget() && PMob->PEnmityContainer->HasID(PMaster->id))
+    if (PExtra != nullptr)
+    {
+        if (PExtra != POwner->GetBattleTarget())
+        {
+            ChangeTarget(PExtra->entityId());
+        }
+    }
+    else if (const auto* PMob = dynamic_cast<CMobEntity*>(PMaster->GetBattleTarget()); masterEngaged && PMob && POwner->battleTarget() != PMaster->battleTarget() && PMob->PEnmityContainer->HasID(PMaster->id))
     {
         ChangeTarget(PMaster->battleTarget());
     }
@@ -314,7 +347,7 @@ auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
     }
 
     const auto* PFollowTarget = followTarget();
-    if (const auto apart = distance(POwner->loc.p, PFollowTarget->loc.p); apart > kFollowRange)
+    if (const auto apart = distance(POwner->loc.p, PFollowTarget->loc.p); !m_stays && apart > kFollowRange)
     {
         standUp();
         matchSpeed(apart);
@@ -404,8 +437,14 @@ auto CCompanionController::raiseTick(const timer::time_point tick) -> Task<bool>
                                                          return distance(POwner->loc.p, PMember->loc.p);
                                                      });
 
+    const bool tooFar = distance(POwner->loc.p, PNearest->loc.p) > kCastingRange;
+    if (tooFar && m_stays)
+    {
+        co_return false;
+    }
+
     standUp();
-    if (distance(POwner->loc.p, PNearest->loc.p) > kCastingRange)
+    if (tooFar)
     {
         moveInRange(PNearest, kCastingRange - 1.0f, tick);
         co_return true;
@@ -473,7 +512,7 @@ void CCompanionController::updateFightsAlone()
 }
 
 // The nearest enemy that fights anyone in the party
-auto CCompanionController::findAttacker() const -> CBattleEntity*
+auto CCompanionController::findAttacker(const CBattleEntity* PExcept) const -> CBattleEntity*
 {
     TracyZoneScoped;
 
@@ -491,7 +530,7 @@ auto CCompanionController::findAttacker() const -> CBattleEntity*
         for (auto* PEnemy : *PMember->PNotorietyContainer)
         {
             const auto enemyDistance = distance(POwner->loc.p, PEnemy->loc.p);
-            if (PEnemy->isDead() || !PEnemy->PAI->IsEngaged() || PEnemy->loc.zone != POwner->loc.zone || enemyDistance > kWarpRange || !PChar->IsMobOwner(PEnemy))
+            if (PEnemy == PExcept || PEnemy->isDead() || !PEnemy->PAI->IsEngaged() || PEnemy->loc.zone != POwner->loc.zone || enemyDistance > kWarpRange || !PChar->IsMobOwner(PEnemy))
             {
                 continue;
             }
@@ -571,9 +610,27 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
         return;
     }
 
-    if (m_combatDistance == kMelee)
+    if (m_stays)
     {
-        moveInRange(PTarget, POwner->GetMeleeRange(PTarget) - 0.5f, tick);
+        PathFind->Clear();
+        PathFind->LookAt(PTarget->loc.p);
+        return;
+    }
+
+    const bool hasPlace = m_combatDistance != kStandStill && takePlace(PTarget, tick);
+    if (!hasPlace && m_combatDistance == kMelee)
+    {
+        const auto gap = [&]
+        {
+            if (m_place == Place::Nearest)
+            {
+                return kNearestGap;
+            }
+
+            return kMeleeGap;
+        }();
+
+        moveInRange(PTarget, POwner->GetMeleeRange(PTarget) - gap, tick);
     }
     else if (m_combatDistance == kStandStill)
     {
@@ -585,7 +642,7 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
             moveInRange(PTarget, kStandStillRange, tick);
         }
     }
-    else
+    else if (!hasPlace)
     {
         keepRange(PTarget, tick);
     }
@@ -597,15 +654,138 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
     }
 
     PathFind->LookAt(PTarget->loc.p);
-    if (m_combatDistance <= kMelee || PTarget->GetBattleTarget() != POwner)
+    if (!hasPlace && (m_combatDistance <= kMelee || PTarget->GetBattleTarget() != POwner))
     {
         spreadOut(PTarget);
     }
 }
 
+// Goes to its place around the enemy. False if it has none, or can't stand there.
+auto CCompanionController::takePlace(const CBattleEntity* PTarget, const timer::time_point tick) -> bool
+{
+    // The enemy turns to whoever it is after, so that one has no place
+    if (m_place == Place::Anywhere || m_place == Place::Nearest || PTarget->GetBattleTarget() == POwner)
+    {
+        return false;
+    }
+
+    const bool melee = m_combatDistance == kMelee;
+    const auto range = [&]
+    {
+        if (melee)
+        {
+            return POwner->GetMeleeRange(PTarget) - kMeleeGap;
+        }
+
+        return shootingRange(PTarget);
+    }();
+
+    auto  center = PTarget->loc.p;
+    float turn   = static_cast<float>(M_PI);
+    float radius = kPlaceRadius;
+    if (m_place == Place::Side)
+    {
+        // By turns on the left and right, each pair a little farther back than the one before
+        const auto number = GetPartyPosition();
+        turn              = static_cast<float>(M_PI) / 2.0f + static_cast<float>(number / 2) * kPlaceSpacing;
+        if (number % 2 == 1)
+        {
+            turn = -turn;
+        }
+    }
+    else if (m_place == Place::BehindMember)
+    {
+        const auto* PMember = zoneutils::GetChar(m_placeMemberId);
+        if (PMember == nullptr || PMember->loc.zone != POwner->loc.zone || PMember->isDead())
+        {
+            return false;
+        }
+
+        center.rotation = worldAngle(PTarget->loc.p, PMember->loc.p);
+        turn            = 0.0f;
+        radius          = kLineRadius;
+        if (!melee)
+        {
+            radius = range * kShotLineRadius;
+        }
+    }
+
+    const auto wanted = nearPosition(center, range, turn);
+    const auto isAt   = [&](const position_t& spot)
+    {
+        // Slopes don't count
+        auto here = POwner->loc.p;
+        here.y    = spot.y;
+
+        return distance(here, spot) <= radius;
+    };
+
+    const auto tolerance = [&]
+    {
+        if (melee)
+        {
+            return kMeleeGap / 2.0f;
+        }
+
+        return kShotGap * 0.75f;
+    }();
+
+    // Fighters leave the nearest place to the tank, and don't count as in place out of reach
+    const auto apart   = distance(POwner->loc.p, PTarget->loc.p);
+    const bool inRange = apart <= range + tolerance;
+    const bool tooNear = melee && apart < range - kMeleeGap;
+    if (inRange && !tooNear && isAt(wanted))
+    {
+        return true;
+    }
+
+    // Not at once whenever the enemy turns
+    if (inRange && tick - m_lastReposition < kRepositionPeriod)
+    {
+        return true;
+    }
+
+    const auto goTo = [&](const float distanceToEnemy, const float angle)
+    {
+        const auto spot = nearPosition(center, distanceToEnemy, angle);
+        if (!POwner->PAI->PathFind->ValidPosition(spot) || !POwner->CanSeeTarget(spot))
+        {
+            return false;
+        }
+
+        return isAt(spot) || POwner->PAI->PathFind->PathTo(spot, PATHFLAG_RUN);
+    };
+
+    m_lastReposition = tick;
+    if (melee)
+    {
+        return goTo(range, turn);
+    }
+
+    // With a wall in the way, shooters look a little to the sides, and then come closer
+    for (const auto part : kShotParts)
+    {
+        for (const auto angle : kShotTurns)
+        {
+            if (goTo(range * part, angle))
+            {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// As far as it wants to stand, but always near enough to shoot
+auto CCompanionController::shootingRange(const CBattleEntity* PTarget) const -> float
+{
+    return std::min(m_combatDistance + POwner->modelHitboxSize + PTarget->modelHitboxSize, POwner->GetRangedAttackRange() - kShotGap);
+}
+
 void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::time_point tick)
 {
-    const auto wanted = m_combatDistance + POwner->modelHitboxSize + PTarget->modelHitboxSize;
+    const auto wanted = shootingRange(PTarget);
     const auto apart  = distance(POwner->loc.p, PTarget->loc.p);
     if (apart > wanted + m_combatTolerance)
     {
@@ -815,4 +995,25 @@ void CCompanionController::SetCombatDistance(const float combatDistance, const f
 {
     m_combatDistance  = combatDistance;
     m_combatTolerance = tolerance;
+}
+
+void CCompanionController::SetPlace(const Place place, const uint32 memberId)
+{
+    m_place         = place;
+    m_placeMemberId = memberId;
+}
+
+void CCompanionController::SetGuards(const bool guards)
+{
+    m_guards = guards;
+}
+
+void CCompanionController::SetStays(const bool stays)
+{
+    m_stays = stays;
+}
+
+void CCompanionController::Replan()
+{
+    m_build = {};
 }

@@ -2805,6 +2805,13 @@ function CBaseEntity:addRecast(recastCont, recastID, duration)
 end
 
 ---@nodiscard
+---@param rType xi.recast
+---@param recastID integer
+---@return integer # Seconds
+function CBaseEntity:getRecastLeft(rType, recastID)
+end
+
+---@nodiscard
 ---@param rType integer
 ---@param recastID integer
 ---@param arg2 integer?
@@ -3595,6 +3602,33 @@ end
 ---@param combatDistance xi.trust.movementType | number
 ---@param tolerance number?
 function CBaseEntity:setCompanionDistance(combatDistance, tolerance)
+end
+
+---@param place xi.companion.place
+---@param memberId integer?
+function CBaseEntity:setCompanionPlace(place, memberId)
+end
+
+---@param guards boolean
+function CBaseEntity:setCompanionGuards(guards)
+end
+
+---@param stays boolean
+function CBaseEntity:setCompanionStays(stays)
+end
+
+---@param skillId integer
+function CBaseEntity:setCompanionWeaponSkill(skillId)
+end
+
+function CBaseEntity:useCompanionWeaponSkill()
+end
+
+function CBaseEntity:replanCompanion()
+end
+
+---@return { id: integer, name: string }[]
+function CBaseEntity:getCompanionWeaponSkills()
 end
 
 ---@param job xi.job

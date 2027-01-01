@@ -1886,13 +1886,15 @@ local function giveSideChest(player, run)
     end
 end
 
--- The key that a notorious monster dropped fits. Two different kinds of gear, and sometimes a boon chest.
+-- The key that a notorious monster dropped fits. Two different kinds of gear if the party has a use for them, and sometimes
+-- a boon chest.
 ---@param player CBaseEntity
 ---@param run table
 xi.roguelite.emptyCoffer = function(player, run)
-    local missing = math.randomInt(1, 3)
-    for kind = 1, 3 do
-        local pieces = kind ~= missing and rollPieces(player, run, kind == 1 and 1 or 0, kind == 2 and 1 or 0, kind == 3 and 1 or 0) or {}
+    local missing = xi.roguelite.sides.cofferPieces
+    for _, kind in ipairs(utils.shuffle({ 1, 2, 3 })) do
+        local pieces = missing > 0 and rollPieces(player, run, kind == 1 and 1 or 0, kind == 2 and 1 or 0, kind == 3 and 1 or 0) or {}
+        missing      = missing - #pieces
         for _, entry in ipairs(pieces) do
             xi.roguelite.findGear(player, run, entry)
         end

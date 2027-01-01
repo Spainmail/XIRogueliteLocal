@@ -32,6 +32,7 @@ xi.roguelite.sides =
     cofferPlaces     = 6,   -- One of this many, the nearest ones
     cofferSpace      = 20,  -- To everything else that is an objective
     cofferPoints     = 0.5, -- Of the job points of a side objective
+    cofferPieces     = 2,   -- Of gear
     cofferChance     = 30,  -- Of a boon chest beside an open coffer, in percent
 }
 

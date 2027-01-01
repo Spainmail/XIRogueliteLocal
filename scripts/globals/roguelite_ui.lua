@@ -334,7 +334,7 @@ end
 local function describeChests(add, run)
     for index, chest in ipairs(run.chests) do
         if chest.visit == run.visit and not chest.taken then
-            add('chest', index)
+            add('chest', index, chest.hasAttachments and 'Attachment' or 'Boon')
             for _, upgrade in ipairs(xi.roguelite.getOptions(run, chest)) do
                 add('option', upgrade.name, xi.roguelite.describeUpgrade(run, upgrade), upgrade.rarity, run.copies[upgrade.id] or 0)
             end

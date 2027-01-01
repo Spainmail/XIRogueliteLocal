@@ -270,10 +270,11 @@ local function render_rewards(state, width, now)
         return;
     end
 
-    heading(#state.chests > 1 and ('Boon Rewards: %d'):format(#state.chests) or 'Boon Reward', width);
+    heading(#state.chests > 1 and ('Rewards: %d'):format(#state.chests) or ('%s Reward'):format(state.chests[1].kind), width);
     for _, chest in ipairs(state.chests) do
         imgui.PushStyleColor(ImGuiCol_Button, window.boons[chest.index] and colors.chosen or colors.button);
-        if (button(('Choose a boon##boon%d'):format(chest.index), { width, 0 }, now)) then
+        local label = chest.kind == 'Boon' and 'Choose a boon' or 'Choose an attachment';
+        if (button(('%s##boon%d'):format(label, chest.index), { width, 0 }, now)) then
             window.boons[chest.index] = not window.boons[chest.index] or nil;
             window.chosen[chest.index] = nil;
             window.small[chest.index] = nil;
@@ -327,10 +328,10 @@ local function render_boon_windows(state, send, now)
     for number, chest in ipairs(state.chests) do
         if (window.boons[chest.index]) then
             right_next((number - 1) * step);
-            if (imgui.Begin(('Boon Reward##%d'):format(chest.index), { true }, flags)) then
+            if (imgui.Begin(('%s Reward##%d'):format(chest.kind, chest.index), { true }, flags)) then
                 draw_panel();
                 local is_small = window.small[chest.index];
-                if (render_header(is_small and 'Boon Reward' or 'Boon Reward: Choose one', colors.title, width, is_small)) then
+                if (render_header((is_small and '%s Reward' or '%s Reward: Choose one'):format(chest.kind), colors.title, width, is_small)) then
                     window.small[chest.index] = not is_small or nil;
                 end
                 if (not is_small) then
@@ -1098,7 +1099,7 @@ local function render_confirmation(state, is_last, send, now)
 
         local left = {};
         if (#state.chests > 0) then
-            table.insert(left, #state.chests > 1 and ('%d boon rewards'):format(#state.chests) or 'a boon reward');
+            table.insert(left, #state.chests > 1 and ('%d rewards'):format(#state.chests) or ('%s reward'):format(state.chests[1].kind == 'Boon' and 'a boon' or 'an attachment'));
         end
         if (#state.gear_chests > 0) then
             table.insert(left, #state.gear_chests > 1 and ('%d gear chests'):format(#state.gear_chests) or 'a gear chest');
@@ -1480,7 +1481,7 @@ local function summarize(state)
     end
 
     if (#state.chests > 0) then
-        return 'Boon Reward', colors.title;
+        return ('%s Reward'):format(state.chests[1].kind), colors.title;
     elseif (#state.gear_chests > 0) then
         return 'Gear chest', colors.title;
     elseif (state.state == protocol.state.CLEARED) then

@@ -179,7 +179,7 @@ function protocol.parse(text)
             state.names[f[2]] = { short = tostring(f[3]), long = tostring(f[4]) };
         end,
         chest = function (f)
-            table.insert(state.chests, { index = f[2], options = {} });
+            table.insert(state.chests, { index = f[2], kind = f[3] or 'Boon', options = {} });
         end,
         option = function (f)
             table.insert(state.chests[#state.chests].options, { name = f[2], text = f[3], rarity = f[4], owned = f[5] });

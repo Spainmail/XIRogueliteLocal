@@ -185,6 +185,7 @@ xi.job_utils.puppetmaster.onAbilityUseActivate = function(player, target, abilit
         -- ensure it spawns at full hp
         pet:addHP(pet:getMod(xi.mod.HP))
         pet:addMP(pet:getMod(xi.mod.MP))
+        xi.roguelite.onActivate(player, pet)
     end
 end
 
@@ -554,6 +555,10 @@ xi.job_utils.puppetmaster.onAbilityUseDeactivate = function(player, target, abil
         pet:getHP() == pet:getMaxHP()
     then
         player:resetRecast(xi.recast.ABILITY, xi.recastID.ACTIVATE)
+    end
+
+    if pet then
+        xi.roguelite.onDeactivate(player, pet)
     end
 
     target:despawnPet()

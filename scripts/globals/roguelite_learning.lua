@@ -4,6 +4,7 @@
 -- see scripts/globals/companion_jobs.lua and src/map/utils/companionutils.cpp
 -----------------------------------
 require('scripts/globals/job_utils/corsair')
+require('scripts/globals/roguelite_automaton')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -39,82 +40,6 @@ local questedWeaponSkills =
 
 -- Character variable: which of them the run gave, one bit each. It outlives a server restart.
 local weaponSkillsVar = '[Run]WeaponSkills'
-
-local automatonParts =
-{
-    { level = 1,  items = { xi.item.HARLEQUIN_FRAME, xi.item.HARLEQUIN_HEAD   } },
-    { level = 10, items = { xi.item.VALOREDGE_FRAME, xi.item.VALOREDGE_HEAD   } },
-    { level = 20, items = { xi.item.SHARPSHOT_FRAME, xi.item.SHARPSHOT_HEAD   } },
-    { level = 30, items = { xi.item.STORMWAKER_FRAME, xi.item.STORMWAKER_HEAD } },
-}
-
--- The basic one of each kind. What fits still depends on the frame and the head.
-local basicAttachments =
-{
-    xi.item.STROBE_ATTACHMENT,
-    xi.item.TENSION_SPRING_ATTACHMENT,
-    xi.item.INHIBITOR_ATTACHMENT,
-    xi.item.ATTUNER_ATTACHMENT,
-    xi.item.REACTIVE_SHIELD_ATTACHMENT,
-    xi.item.FLAME_HOLDER_ATTACHMENT,
-    xi.item.HEAT_CAPACITOR_ATTACHMENT,
-    xi.item.SPEEDLOADER_ATTACHMENT,
-    xi.item.MAGNIPLUG_ATTACHMENT,
-    xi.item.MANA_BOOSTER_ATTACHMENT,
-    xi.item.LOUDSPEAKER_ATTACHMENT,
-    xi.item.SCANNER_ATTACHMENT,
-    xi.item.TACTICAL_PROCESSOR_ATTACHMENT,
-    xi.item.TRANQUILIZER_ATTACHMENT,
-    xi.item.ICE_MAKER_ATTACHMENT,
-    xi.item.POWER_COOLER_ATTACHMENT,
-    xi.item.AMPLIFIER_ATTACHMENT,
-    xi.item.ARCANOCLUTCH_ATTACHMENT,
-    xi.item.ACCELERATOR_ATTACHMENT,
-    xi.item.SCOPE_ATTACHMENT,
-    xi.item.PATTERN_READER_ATTACHMENT,
-    xi.item.DRUM_MAGAZINE_ATTACHMENT,
-    xi.item.TURBO_CHARGER_ATTACHMENT,
-    xi.item.REPLICATOR_ATTACHMENT,
-    xi.item.BARRAGE_TURBINE_ATTACHMENT,
-    xi.item.REPEATER_ATTACHMENT,
-    xi.item.TRUESIGHTS_ATTACHMENT,
-    xi.item.SHOCK_ABSORBER_ATTACHMENT,
-    xi.item.ARMOR_PLATE_ATTACHMENT,
-    xi.item.ANALYZER_ATTACHMENT,
-    xi.item.EQUALIZER_ATTACHMENT,
-    xi.item.SCHURZEN_ATTACHMENT,
-    xi.item.HAMMERMILL_ATTACHMENT,
-    xi.item.BARRIER_MODULE_ATTACHMENT,
-    xi.item.STABILIZER_ATTACHMENT,
-    xi.item.VOLT_GUN_ATTACHMENT,
-    xi.item.HEAT_SEEKER_ATTACHMENT,
-    xi.item.TARGET_MARKER_ATTACHMENT,
-    xi.item.DYNAMO_ATTACHMENT,
-    xi.item.COILER_ATTACHMENT,
-    xi.item.GALVANIZER_ATTACHMENT,
-    xi.item.MANA_JAMMER_ATTACHMENT,
-    xi.item.HEATSINK_ATTACHMENT,
-    xi.item.STEALTH_SCREEN_ATTACHMENT,
-    xi.item.MANA_CHANNELER_ATTACHMENT,
-    xi.item.CONDENSER_ATTACHMENT,
-    xi.item.STEAM_JACKET_ATTACHMENT,
-    xi.item.PERCOLATOR_ATTACHMENT,
-    xi.item.RESISTER_ATTACHMENT,
-    xi.item.AUTO_REPAIR_KIT_ATTACHMENT,
-    xi.item.FLASHBULB_ATTACHMENT,
-    xi.item.DAMAGE_GAUGE_ATTACHMENT,
-    xi.item.ERASER_ATTACHMENT,
-    xi.item.OPTIC_FIBER_ATTACHMENT,
-    xi.item.VIVI_VALVE_ATTACHMENT,
-    xi.item.ARCANIC_CELL_ATTACHMENT,
-    xi.item.MANA_TANK_ATTACHMENT,
-    xi.item.MANA_CONVERTER_ATTACHMENT,
-    xi.item.MANA_CONSERVER_ATTACHMENT,
-    xi.item.SMOKE_SCREEN_ATTACHMENT,
-    xi.item.ECONOMIZER_ATTACHMENT,
-    xi.item.DISRUPTOR_ATTACHMENT,
-    xi.item.REGULATOR_ATTACHMENT,
-}
 
 local function learnSpells(player)
     local job      = player:getMainJob()
@@ -158,20 +83,6 @@ local function learnRolls(player, level)
     end
 end
 
-local function learnAutomatonParts(player, level)
-    for _, parts in ipairs(automatonParts) do
-        if parts.level <= level then
-            for _, itemId in ipairs(parts.items) do
-                player:unlockAttachment(itemId) -- Does nothing for those that are known
-            end
-        end
-    end
-
-    for _, itemId in ipairs(basicAttachments) do
-        player:unlockAttachment(itemId)
-    end
-end
-
 ---@param player CBaseEntity
 xi.roguelite.learn = function(player)
     player:capAllSkills()
@@ -181,7 +92,7 @@ xi.roguelite.learn = function(player)
         if job == xi.job.COR then
             learnRolls(player, level)
         elseif job == xi.job.PUP then
-            learnAutomatonParts(player, level)
+            xi.roguelite.learnAutomatonParts(player, level)
         end
     end
 end

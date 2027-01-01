@@ -22,18 +22,19 @@ local roomType = xi.roguelite.roomType
 -- enemyDamage is how hard enemies hit and cast, in percent of what they would in the original game.
 -- Small rooms have packs of packSize. enemyHP and enemyAttack are in percent. Enemies live long enough for a skillchain,
 -- and hit less hard in return. calm enemies don't attack first.
+-- outpostDamage is what the attackers of an outpost do, in percent of other enemies.
 -- hard adds the harder enemies of an area. notorious is which list of the area the objectives come from.
 xi.roguelite.rooms =
 {
     { type = roomType.SMALL,     levels = {  1,  2 }, enemyDamage = 100, enemies = 6,  points = 20, optional = 0,  merits = 5,  exp = 300, levelAfter = 3,  packSize = 1, calm = true },
     { type = roomType.SMALL,     levels = {  3,  5 }, enemyDamage = 100, enemies = 7,  points = 22, optional = 0,  merits = 6,  exp = 1500, levelAfter = 7,  packSize = 2, enemyHP = 160, enemyAttack = -15 },
-    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 80, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000, notorious = 1 },
+    { type = roomType.OPEN,      levels = {  6,  8 }, enemyDamage = 80, enemies = 50, points = 48, optional = 16, merits = 12, exp = 2500, levelAfter = 9, mainLevel = 10, mainHP = 450, mainDamage = 78, sideLevels = { 8, 9 }, sideHP = 280, sideExp = 1000, outpostDamage = 90, notorious = 1 },
     { type = roomType.SMALL,     levels = { 10, 12 }, enemyDamage = 100, enemies = 8,  points = 26, optional = 0,  merits = 7,  exp = 2800, levelAfter = 13, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
     { type = roomType.MINI_BOSS, levels = { 15, 15 }, enemyDamage = 68, enemies = 0,  points = 84, optional = 0,  merits = 21, exp = 1500, levelAfter = 15, bossHP = 800 },
-    { type = roomType.OPEN,      levels = { 14, 16 }, enemyDamage = 80, enemies = 50, points = 60, optional = 20, merits = 15, exp = 4200, levelAfter = 18, mainLevel = 18, mainHP = 1000, mainDamage = 78, sideLevels = { 16, 17 }, sideHP = 620, sideExp = 1700, notorious = 2 },
+    { type = roomType.OPEN,      levels = { 14, 16 }, enemyDamage = 80, enemies = 50, points = 60, optional = 20, merits = 15, exp = 4200, levelAfter = 18, mainLevel = 18, mainHP = 1000, mainDamage = 78, sideLevels = { 16, 17 }, sideHP = 620, sideExp = 1700, outpostDamage = 75, notorious = 2 },
     { type = roomType.SMALL,     levels = { 18, 20 }, enemyDamage = 100, enemies = 10, points = 32, optional = 0,  merits = 8,  exp = 4300, levelAfter = 21, packSize = 2, enemyHP = 115, enemyAttack = -5, hard = true },
     { type = roomType.MINI_BOSS, levels = { 23, 23 }, enemyDamage = 50, enemies = 0,  points = 102, optional = 0, merits = 26, exp = 3400, levelAfter = 24, bossHP = 1300 },
-    { type = roomType.OPEN,      levels = { 23, 26 }, enemyDamage = 105, enemies = 50, points = 72, optional = 24, merits = 18, exp = 5800, levelAfter = 27, mainLevel = 28, mainHP = 3000, mainDamage = 120, sideLevels = { 25, 26 }, sideHP = 1500, sideExp = 2300, notorious = 3, hard = true },
+    { type = roomType.OPEN,      levels = { 23, 26 }, enemyDamage = 105, enemies = 50, points = 72, optional = 24, merits = 18, exp = 5800, levelAfter = 27, mainLevel = 28, mainHP = 3000, mainDamage = 120, sideLevels = { 25, 26 }, sideHP = 1500, sideExp = 2300, outpostDamage = 55, notorious = 3, hard = true },
     { type = roomType.BOSS,      levels = { 31, 31 }, enemyDamage = 38, enemies = 0,  points = 190, optional = 0, merits = 76, exp = 5000, levelAfter = 30, bossHP = 4000, hpPerExtra = 0 },
 }
 

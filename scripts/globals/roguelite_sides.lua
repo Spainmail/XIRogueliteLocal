@@ -197,6 +197,10 @@ xi.roguelite.startOutpost = function(player, visit, id)
 
     xi.roguelite.linkBosses(attackers)
     for _, mob in ipairs(attackers) do
+        -- So many at once would be too much with the damage of a single enemy
+        local share = plan.room.outpostDamage
+        mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, math.floor(mob:getMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER) * share / 100))
+        mob:addMod(xi.mod.MATT, share - 100)
         xi.roguelite.sendBoss(mob, player)
     end
 

@@ -204,7 +204,31 @@ He waits in the Throne Room. The numbers are not from retail, except where it sa
 
 ## Bonus objectives
 
-An open area has three of them, each a stronger enemy with a name.
+An open area has three side objectives. One is always a notorious monster, and the other two are drawn from another notorious
+monster, a captive and an outpost. All pay the same job points, EXP and gil. None of this is from retail. The numbers are in
+`xi.roguelite.sides` in `scripts/globals/roguelite_sides.lua`.
+
+| Objective | What to do | Leaves |
+| --- | --- | --- |
+| Notorious monster | Defeat it | The key of a coffer |
+| Coffer | Find the locked coffer that the key opens. It is an objective of its own, at least 60 yalms away, with half the job points, the gil, and no EXP | Two pieces of gear of different kinds, and a boon chest 30% of the time |
+| Captive | Defeat the three guards, who fight together. The objective tells from the start who it is and which job they teach | The support job for one member |
+| Outpost | Touch the banner. Four enemies attack at once, five if the party has five members or more | A gear chest, and a boon chest 15% of the time |
+
+- A captive is one of the [masters](#masters), but not one whom the run has in an arena. Jobs that were won before can come
+  too, because this one is only for the run. It isn't unlocked in the launcher, which takes a win in an arena.
+- Guards and attackers are ordinary enemies of the area (`raiders` in `xi.roguelite.areas`): orcs, goblins or Sahagin.
+- The attackers of an outpost do 90%, 75% and 55% of the damage of other enemies in the third, sixth and ninth room
+  (`outpostDamage` in `xi.roguelite.rooms`). Practice fights with a simple player, each in full health and without upgrades:
+
+| Room, size of the party | Notorious monster | Captive | Outpost |
+| --- | --- | --- | --- |
+| 3, party of 3 | 8 of 8 won | 8 of 8 | 8 of 9 |
+| 6, party of 4 | 8 of 8 | 8 of 8 | 7 of 9 |
+| 9, party of 6 | 6 of 6 | 6 of 7 | 6 of 7 |
+
+- The arrow and the distances of the run window show a banner, a coffer or a captive's guards like any enemy.
+- Keys and captives can wait until the player leaves the area. The crystal tells what is still there.
 
 Each small room and boss arena has one bonus objective at random, never the same twice in a row. It pays a quarter of
 the job points of the room and adds one option to its chest. Most can be finished until the player leaves. They are in `scripts/globals/roguelite_bonus.lua`.
@@ -230,7 +254,7 @@ any completed zone. The numbers are guesses to be tested, not from retail.
 
 A chest offers three different upgrades, up to five with merits, and the player picks one. It counts for the
 whole party until the run is over, and copies stack. `!run` lists what the party has. There is one chest for
-each cleared room, a 15% chance of one more for each bonus objective of an open area, and one before the first room
+each cleared room, a chance of one more for a coffer or an outpost of an open area, and one before the first room
 with the early chest upgrade. Chests don't stay when the player leaves the room.
 
 These need more than a modifier (`scripts/globals/roguelite_boons.lua`, numbers in `roguelite_chests.lua`). Further copies
@@ -319,7 +343,7 @@ numbers, run the tests of `roguelite.run`: they rewrite that file and fail once.
 ## Found gear
 
 The gear chest of a cleared room holds a weapon, a piece of armor and an accessory. It appears once someone can wear the
-first sets, at level 7, and not after the last room. Each bonus objective of an open area leaves one with a single
+first sets, at level 7, and not after the last room. An outpost of an open area leaves one with a single
 piece: a weapon, armor or an accessory, a third each. Armor comes from the best set that each member can wear, and those
 that the party doesn't have yet come first.
 
@@ -505,6 +529,7 @@ keeps the packets from the game. When you change what is sent, change `scripts/g
 | `scripts/globals/roguelite_armor.lua` | Armor sets and their defense |
 | `scripts/globals/roguelite.lua` | The run |
 | `scripts/globals/roguelite_bonus.lua` | Bonus objectives |
+| `scripts/globals/roguelite_sides.lua` | Side objectives of open areas: captives, outposts and coffers |
 | `scripts/globals/roguelite_ui.lua` | What the run window is told |
 | `scripts/commands/run.lua` | The command |
 | `launcher/addons/roguelite/` | The run window |

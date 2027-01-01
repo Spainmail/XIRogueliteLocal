@@ -263,20 +263,11 @@ profiles[xi.job.DRG] = function(member)
     addAbility(member, ai.t.TRIGGER_SELF_ACTION_TARGET, { { ai.c.HAS_TOP_ENMITY, 0 }, { ai.c.HPP_LT, 60 } }, xi.jobAbility.SUPER_JUMP)
 end
 
+-- Sambas, waltzes and steps depend on the other dancers, see scripts/globals/companion_jobs.lua
 profiles[xi.job.DNC] = function(member)
-    if member:knowsAbility(xi.jobAbility.CURING_WALTZ) then
-        addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 40 }, xi.jobAbility.CONTRADANCE)
-        member:addGambit(ai.t.PARTY, { ai.c.HPP_LT, 50 }, { ai.r.JA, ai.s.HIGHEST_WALTZ, xi.jobAbility.CURING_WALTZ })
-    end
-
-    if member:knowsAbility(xi.jobAbility.DRAIN_SAMBA) then
-        member:addGambit(ai.t.SELF, { ai.c.NO_SAMBA, 0 }, { ai.r.JA, ai.s.BEST_SAMBA, xi.jobAbility.DRAIN_SAMBA })
-    end
-
-    addAbility(member, ai.t.PARTY, { ai.c.STATUS_FLAG, xi.effectFlag.WALTZABLE }, xi.jobAbility.HEALING_WALTZ)
+    addAbility(member, ai.t.PARTY, { ai.c.HPP_LT, 40 }, xi.jobAbility.CONTRADANCE)
     addAbility(member, ai.t.SELF, { ai.c.HAS_TOP_ENMITY, 0 }, xi.jobAbility.FAN_DANCE)
     addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.LETHARGIC_DAZE_5 }, xi.jobAbility.PRESTO)
-    addAbility(member, ai.t.TARGET, { ai.c.NOT_STATUS, xi.effect.LETHARGIC_DAZE_5 }, xi.jobAbility.QUICKSTEP, 20)
 end
 
 profiles[xi.job.SCH] = function(member)

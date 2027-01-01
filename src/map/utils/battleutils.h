@@ -125,6 +125,9 @@ void FreeWeaponSkillsList();
 void FreeMobSkillList();
 void FreePetSkillList();
 
+// On whatever a character used a weapon skill on, the id of the last one
+constexpr auto kLastSkillUser = "[Skillchain]LastUser";
+
 auto GetSkillChainEffect(const CBattleEntity* PDefender, uint8 primary, uint8 secondary, uint8 tertiary) -> ActionProcSkillChain;
 auto FormSkillchain(const std::list<xi::SkillchainType>& resonance, const std::list<xi::SkillchainType>& skill) -> xi::SkillchainType;
 auto GetSkillchainTier(xi::SkillchainType skillchain) -> uint8;

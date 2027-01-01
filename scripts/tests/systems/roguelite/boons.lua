@@ -191,46 +191,64 @@ describe('Roguelite boons', function()
         end
     end)
 
-    it('gives MP and recast back for a magic burst with Mana Echo', function()
-        start(xi.job.BLM, 30)
-        player:addSpell(xi.magic.spell.STONE_II)
-        local mob = getEnemies()[1]
-        mob:setMobMod(xi.mobMod.NO_MOVE, 1)
-        mob:setAutoAttackEnabled(false)
-        mob:clearPath()
-        mob:setPos(player:getXPos() + 3, player:getYPos(), player:getZPos())
-        player:lookAt(mob:getPos())
+    for _, isPrivate in ipairs({ true, false }) do
+        it(string.format('gives MP and recast back for a magic burst with Mana Echo in %s zone', isPrivate and 'a private' or 'an open'), function()
+            start(xi.job.BLM, 30)
 
-        local function cast(copies, isBurst)
-            getRun().copies.mana_echo = copies
-            player:resetRecasts()
-            player:setMP(player:getMaxMP() - 50)
-            local before = player:getMP()
-            if isBurst then
-                mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.SCISSION, tier = 1, duration = 60, subPower = 1, origin = player })
+            -- To the first small area of this kind, in place of a random one
+            local plan = getRun().plans[1]
+            for _, area in ipairs(xi.roguelite.areas[xi.roguelite.roomType.SMALL]) do
+                if (area.instance ~= nil) == isPrivate then
+                    plan.area = area
+                    break
+                end
             end
 
-            player.actions:useSpell(mob, xi.magic.spell.STONE_II)
-            local recast = 0
-            for _ = 1, 60 do
-                xi.test.world:skipTime(0.1)
-                xi.test.world:tick()
-                recast = math.max(recast, player:getRecastLeft(xi.recast.MAGIC, xi.magic.spell.STONE_II))
+            xi.roguelite.planSmallRoom(plan)
+            getRun().state = xi.roguelite.state.TRAVEL
+            player:setPos(0, 0, 0, 0, xi.zone.WEST_RONFAURE)
+            wait(20)
+            assert((player:getInstance() ~= nil) == isPrivate, 'the wrong kind of zone')
+
+            player:addSpell(xi.magic.spell.STONE_II)
+            local mob = getEnemies()[1]
+            mob:setMobMod(xi.mobMod.NO_MOVE, 1)
+            mob:setAutoAttackEnabled(false)
+            mob:clearPath()
+            mob:setPos(player:getXPos() + 3, player:getYPos(), player:getZPos())
+            player:lookAt(mob:getPos())
+
+            local function cast(copies, isBurst)
+                getRun().copies.mana_echo = copies
+                player:resetRecasts()
+                player:setMP(player:getMaxMP() - 50)
+                local before = player:getMP()
+                if isBurst then
+                    mob:addStatusEffect(xi.effect.SKILLCHAIN, { power = xi.skillchainType.SCISSION, tier = 1, duration = 60, subPower = 1, origin = player })
+                end
+
+                player.actions:useSpell(mob, xi.magic.spell.STONE_II)
+                local recast = 0
+                for _ = 1, 60 do
+                    xi.test.world:skipTime(0.1)
+                    xi.test.world:tick()
+                    recast = math.max(recast, player:getRecastLeft(xi.recast.MAGIC, xi.magic.spell.STONE_II))
+                end
+
+                mob:delStatusEffect(xi.effect.SKILLCHAIN)
+
+                return before - player:getMP(), recast
             end
 
-            mob:delStatusEffect(xi.effect.SKILLCHAIN)
-
-            return before - player:getMP(), recast
-        end
-
-        local cost, recast = cast(1, false)
-        assert(cost > 0 and recast > 0, string.format('%d MP, %d seconds', cost, recast))
-        local costOne, recastOne = cast(1, true)
-        assert(costOne == cost - math.floor(cost / 2), string.format('%d of %d MP', costOne, cost))
-        assert(recastOne < recast, string.format('%d of %d seconds', recastOne, recast))
-        local costTwo, recastTwo = cast(2, true)
-        assert(costTwo == 0 and recastTwo <= recastOne, string.format('%d MP, %d seconds', costTwo, recastTwo))
-    end)
+            local cost, recast = cast(1, false)
+            assert(cost > 0 and recast > 0, string.format('%d MP, %d seconds', cost, recast))
+            local costOne, recastOne = cast(1, true)
+            assert(costOne == cost - math.floor(cost / 2), string.format('%d of %d MP', costOne, cost))
+            assert(recastOne < recast, string.format('%d of %d seconds', recastOne, recast))
+            local costTwo, recastTwo = cast(2, true)
+            assert(costTwo == 0 and recastTwo <= recastOne, string.format('%d MP, %d seconds', costTwo, recastTwo))
+        end)
+    end
 
     it('counts enemies for Close Ranks and Bloodlust, and the time for Economizer', function()
         start(xi.job.WAR, 10)

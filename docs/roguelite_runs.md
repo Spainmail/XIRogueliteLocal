@@ -283,12 +283,18 @@ makes the player's character anew for every PLAY anyway, and everything in stora
 Equipment that the player gets between two runs, or takes out of storage, can't be put on during the next run. The server refuses
 it (`xi.roguelite.refuseGear`), and the run window doesn't list it. Gear of the same kind that the run gives is fine.
 
-## Jeuno
+## Cities
 
-Nobody prepares for a run in town. The player can't talk or trade to anybody in the four areas of Jeuno, which includes shops, the
-auction house, delivery, home points and doors, and can't enter a Mog House in any city. The way out of a Mog House stays open.
-A message tells to type `!run start`. This is only for the character that the launcher makes (`[Run]Character`), so other
-characters can use the towns as in the original game. The roguelite has no NPCs of its own in Jeuno.
+Nobody prepares for a run in town, so the player finds these closed, with a message that tells to type `!run start`:
+
+- Talking and trading to anybody in a city (the zones of the type `city`). This includes shops, the auction house, delivery,
+  home points and doors.
+- The Mog Houses. The way out of one stays open.
+- The ways out of Jeuno, but not those between its four areas. Other places keep theirs, so nobody gets stuck there. A run
+  still takes the player out of Jeuno.
+
+This is only for the character that the launcher makes (`[Run]Character`), so other characters can use the towns as in the
+original game. During a run nobody is refused, because some rooms are in cities, and the people who live there are hidden then.
 
 ## Purchased upgrades
 

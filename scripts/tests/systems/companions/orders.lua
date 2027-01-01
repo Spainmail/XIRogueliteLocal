@@ -192,7 +192,7 @@ describe('Companion orders and roles', function()
     local shotCases =
     {
         { what = 'at the sweet spot against a common enemy', isBoss = false, min = 3,  max = 19 },
-        { what = 'far away from a boss',                     isBoss = true,  min = 20, max = 25 },
+        { what = 'far away from a boss',                     isBoss = true,  min = 12, max = 25 },
     }
 
     for _, case in ipairs(shotCases) do

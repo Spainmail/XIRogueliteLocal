@@ -734,7 +734,8 @@ auto CCompanionController::takePlace(const CBattleEntity* PTarget, const timer::
     const auto apart   = distance(POwner->loc.p, PTarget->loc.p);
     const bool inRange = apart <= range + tolerance;
     const bool tooNear = melee && apart < range - kMeleeGap;
-    if (inRange && !tooNear && isAt(wanted))
+    const bool canSee  = melee || POwner->CanSeeTarget(PTarget->loc.p);
+    if (inRange && !tooNear && canSee && isAt(wanted))
     {
         return true;
     }
@@ -745,21 +746,11 @@ auto CCompanionController::takePlace(const CBattleEntity* PTarget, const timer::
         return true;
     }
 
-    const auto goTo = [&](const float distanceToEnemy, const float angle)
-    {
-        const auto spot = nearPosition(center, distanceToEnemy, angle);
-        if (!POwner->PAI->PathFind->ValidPosition(spot) || !POwner->CanSeeTarget(spot))
-        {
-            return false;
-        }
-
-        return isAt(spot) || POwner->PAI->PathFind->PathTo(spot, PATHFLAG_RUN);
-    };
-
+    auto* PathFind   = POwner->PAI->PathFind.get();
     m_lastReposition = tick;
     if (melee)
     {
-        return goTo(range, turn);
+        return PathFind->ValidPosition(wanted) && POwner->CanSeeTarget(wanted) && (isAt(wanted) || PathFind->PathTo(wanted, PATHFLAG_RUN));
     }
 
     // With a wall in the way, shooters look a little to the sides, and then come closer
@@ -767,7 +758,8 @@ auto CCompanionController::takePlace(const CBattleEntity* PTarget, const timer::
     {
         for (const auto angle : kShotTurns)
         {
-            if (goTo(range * part, angle))
+            const auto spot = findShootingSpot(nearPosition(center, range * part, angle));
+            if (spot && ((canSee && isAt(*spot)) || PathFind->PathTo(*spot, PATHFLAG_RUN)))
             {
                 return true;
             }
@@ -781,6 +773,23 @@ auto CCompanionController::takePlace(const CBattleEntity* PTarget, const timer::
 auto CCompanionController::shootingRange(const CBattleEntity* PTarget) const -> float
 {
     return std::min(m_combatDistance + POwner->modelHitboxSize + PTarget->modelHitboxSize, POwner->GetRangedAttackRange() - kShotGap);
+}
+
+// On the ground below or above the spot. Nothing if a shot from there would not reach the enemy.
+auto CCompanionController::findShootingSpot(position_t spot) const -> Maybe<position_t>
+{
+    if (!POwner->PAI->PathFind->ValidPosition(spot))
+    {
+        return std::nullopt;
+    }
+
+    POwner->loc.zone->navMesh()->snapToValidPosition(spot);
+    if (!POwner->GetBattleTarget()->CanSeeTarget(spot))
+    {
+        return std::nullopt;
+    }
+
+    return spot;
 }
 
 void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::time_point tick)
@@ -800,7 +809,8 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
         return;
     }
 
-    if (apart >= wanted - m_combatTolerance || tick - m_lastReposition < kRepositionPeriod)
+    const bool canSee = POwner->CanSeeTarget(PTarget->loc.p);
+    if ((canSee && apart >= wanted - m_combatTolerance) || tick - m_lastReposition < kRepositionPeriod)
     {
         return;
     }
@@ -814,11 +824,16 @@ void CCompanionController::keepRange(const CBattleEntity* PTarget, const timer::
     auto* PathFind = POwner->PAI->PathFind.get();
     for (const auto turn : kRetreatTurns)
     {
-        const auto spot = nearPosition(away, wanted, turn);
-        if (PathFind->ValidPosition(spot) && POwner->CanSeeTarget(spot) && PathFind->PathTo(spot, PATHFLAG_RUN))
+        const auto spot = findShootingSpot(nearPosition(away, wanted, turn));
+        if (spot && PathFind->PathTo(*spot, PATHFLAG_RUN))
         {
             return;
         }
+    }
+
+    if (!canSee)
+    {
+        moveInRange(PTarget, apart / 2.0f, tick);
     }
 }
 

@@ -18316,6 +18316,26 @@ auto CLuaBaseEntity::unlockAttachment(const uint16 itemID) const -> bool
 }
 
 /************************************************************************
+ *  Function: resetAutomaton()
+ *  Purpose : Takes all frames, heads and attachments back, and equips the Harlequin ones
+ *  Example : player:resetAutomaton()
+ *  Notes   : The automaton must not be out
+ ************************************************************************/
+
+void CLuaBaseEntity::resetAutomaton() const
+{
+    auto* PChar = dynamic_cast<CCharEntity*>(m_PBaseEntity);
+
+    if (PChar == nullptr)
+    {
+        ShowWarning("Invalid entity type calling function (%s).", m_PBaseEntity->getName());
+        return;
+    }
+
+    puppetutils::ResetAutomaton(PChar);
+}
+
+/************************************************************************
  *  Function: getActiveManeuverCount()
  *  Purpose : Get the amount of active maneuvers for an automation
  *  Example : if target:getActiveManeuverCount() == 3 then
@@ -22332,6 +22352,7 @@ void CLuaBaseEntity::Register()
     SOL_REGISTER("getAutomatonHead", CLuaBaseEntity::getAutomatonHead);
     SOL_REGISTER("setAutomatonHead", CLuaBaseEntity::setAutomatonHead);
     SOL_REGISTER("unlockAttachment", CLuaBaseEntity::unlockAttachment);
+    SOL_REGISTER("resetAutomaton", CLuaBaseEntity::resetAutomaton);
 
     SOL_REGISTER("getActiveManeuverCount", CLuaBaseEntity::getActiveManeuverCount);
     SOL_REGISTER("removeOldestManeuver", CLuaBaseEntity::removeOldestManeuver);

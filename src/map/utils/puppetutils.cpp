@@ -256,6 +256,29 @@ void RecalculateAutomaton(CCharEntity* PChar)
     PAutomaton->updatemask |= UPDATE_HP;
 }
 
+// Back to the Harlequin frame and head, without any attachment or unlocked part
+void ResetAutomaton(CCharEntity* PChar)
+{
+    for (uint8 slot = 0; slot < 12; slot++)
+    {
+        setAttachment(PChar, slot, 0);
+    }
+
+    setHead(PChar, xi::AutomatonHead::Harlequin);
+    setFrame(PChar, xi::AutomatonFrame::Harlequin);
+    PChar->m_unlockedAttachments = {};
+
+    // SaveAutomaton() only writes for puppetmasters, and another job can become one later
+    db::preparedStmt("UPDATE char_pet SET "
+                     "unlocked_attachments = ?, "
+                     "equipped_attachments = ? "
+                     "WHERE charid = ? LIMIT 1",
+                     PChar->m_unlockedAttachments,
+                     PChar->automatonInfo_.equip,
+                     PChar->id);
+    charutils::SendExtendedJobPackets(PChar);
+}
+
 auto UnlockAttachment(CCharEntity* PChar, const CItem* PItem) -> bool
 {
     const uint16 id = PItem->getID();

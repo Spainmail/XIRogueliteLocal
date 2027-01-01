@@ -3949,6 +3949,10 @@ end
 function CBaseEntity:unlockAttachment(itemID)
 end
 
+---@return nil
+function CBaseEntity:resetAutomaton()
+end
+
 ---@nodiscard
 ---@return integer
 function CBaseEntity:getActiveManeuverCount()

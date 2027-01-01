@@ -30,6 +30,7 @@ local protocol  = require('protocol');
 local volume    = require('volume');
 local report    = require('report');
 local names     = require('names');
+local skin      = require('skin');
 local window    = require('window');
 
 local default_settings = T{
@@ -121,8 +122,9 @@ settings.register('settings', 'settings_update', apply_settings);
 --]]
 ashita.events.register('load', 'load_cb', function (e)
     apply_settings();
-    window.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-medium-italic.ttf'), 20);
-    marker.font = window.font;
+    skin.load(addon.path);
+    pcall(skin.load_picture, addon.path); -- Without it, buttons are plain boxes
+    marker.font = skin.italic;
     banner.font = imgui.AddFontFromFileTTF(addon.path:append('\\mplus1p-extrabold-italic.ttf'), 60);
 
     -- Loaded with: /addon load roguelite <music> <effects>

@@ -6,9 +6,9 @@ local bit       = require('bit');
 local imgui     = require('imgui');
 local notes     = require('notes');
 local protocol  = require('protocol');
+local skin      = require('skin');
 
 local window = {
-    font        = nil,
     scale       = 75,       -- How big everything is, in percent. The player can change it.
     default_scale = 75,
     smallest    = 50,
@@ -41,24 +41,20 @@ local window = {
 };
 
 local colors = {
-    title       = { 1.00, 0.86, 0.52, 1.00 },
-    text        = { 0.94, 0.96, 1.00, 1.00 },
-    dim         = { 0.62, 0.70, 0.84, 1.00 },
-    good        = { 0.56, 0.90, 0.62, 1.00 },
+    title       = { 1.00, 0.86, 0.30, 1.00 },
+    text        = { 0.91, 0.91, 0.94, 1.00 },
+    dim         = { 0.68, 0.70, 0.82, 1.00 },
+    good        = { 0.50, 1.00, 0.58, 1.00 },
+    item        = { 0.68, 1.00, 0.76, 1.00 },
     warning     = { 1.00, 0.66, 0.45, 1.00 },
-    border      = { 0.60, 0.70, 0.90, 0.85 },
-    line        = { 0.60, 0.70, 0.90, 0.30 },
-    top         = { 0.10, 0.16, 0.38, 0.80 },
-    bottom      = { 0.03, 0.05, 0.16, 0.80 },
-    card        = { 0.16, 0.24, 0.50, 0.55 },
-    button      = { 0.24, 0.35, 0.68, 0.80 },
-    hovered     = { 0.24, 0.35, 0.68, 0.80 },
-    chosen      = { 0.30, 0.44, 0.82, 0.95 },
-    solid       = { 0.03, 0.05, 0.14, 0.90 },
-    augment     = { 0.62, 0.86, 1.00, 1.00 },
-    outline     = { 0.60, 0.70, 0.90, 0.55 },
-    cell        = { 0.02, 0.03, 0.10, 0.60 },
-    empty       = { 0.60, 0.70, 0.90, 0.25 },
+    augment     = { 0.45, 0.76, 1.00, 1.00 },
+    button      = { 0.45, 0.47, 0.70, 0.90 },
+    list        = { 0.55, 0.54, 0.74, 0.35 },
+    chosen      = { 0.66, 0.40, 0.20, 0.90 },
+    hovered     = { 0.66, 0.40, 0.20, 0.55 },
+    picked      = { 1.00, 0.55, 0.25, 1.00 },
+    solid       = { 0.09, 0.08, 0.20, 0.97 },
+    empty       = { 0.55, 0.54, 0.74, 0.35 },
 };
 
 -- xi.roguelite.rarity in scripts/globals/roguelite_chests.lua
@@ -91,14 +87,10 @@ local edge      = 20; -- Between a window on the right and the edge of the scree
 local flags = bit.bor(ImGuiWindowFlags_NoTitleBar, ImGuiWindowFlags_NoResize, ImGuiWindowFlags_AlwaysAutoResize, ImGuiWindowFlags_NoSavedSettings,
     ImGuiWindowFlags_NoFocusOnAppearing, ImGuiWindowFlags_NoNav, ImGuiWindowFlags_NoDocking, ImGuiWindowFlags_NoBackground);
 
--- The background of the current window
-local function draw_panel()
-    local x, y  = imgui.GetWindowPos();
-    local w, h  = imgui.GetWindowSize();
-    local list  = imgui.GetWindowDrawList();
-    local top, bottom = imgui.GetColorU32(colors.top), imgui.GetColorU32(colors.bottom);
-    list:AddRectFilledMultiColor({ x, y }, { x + w, y + h }, top, top, bottom, bottom);
-    list:AddRect({ x, y }, { x + w, y + h }, imgui.GetColorU32(colors.border), 0, 0, 1);
+-- The background of the current window, with the title on its upper edge
+local function draw_panel(title)
+    skin.panel(title, false);
+    imgui.Dummy({ 1, 1 }); -- The title needs a little space
 end
 
 -- So many digits wide, so that it fits every font
@@ -126,27 +118,22 @@ end
 local function right_text(color, text, width)
     local size = imgui.CalcTextSize(text);
     imgui.SameLine(padding + width - size);
-    imgui.TextColored(color, text);
+    skin.text(color, text);
 end
 
 local function wrapped_text(color, text, width)
-    imgui.PushTextWrapPos(padding + width);
-    imgui.TextColored(color, text);
-    imgui.PopTextWrapPos();
+    skin.wrapped_text(color, text, padding + width);
 end
 
 local function heading(text, width)
-    imgui.Dummy({ width, 2 });
-    local x, y = imgui.GetCursorScreenPos();
-    imgui.GetWindowDrawList():AddLine({ x, y }, { x + width, y }, imgui.GetColorU32(colors.line), 1);
-    imgui.Dummy({ width, 2 });
-    imgui.TextColored(colors.title, text);
+    imgui.Dummy({ width, 1 });
+    skin.heading(text);
 end
 
 -- Buttons are off for a moment after one was used, so that a double click doesn't do two things
-local function button(label, size, now)
+local function button(label, size, now, is_chosen, is_off)
     imgui.BeginDisabled(now < window.waiting);
-    local pressed = imgui.Button(label, size);
+    local pressed = skin.button(label, size, is_chosen, is_off);
     imgui.EndDisabled();
     return pressed;
 end
@@ -162,10 +149,10 @@ end
 --]]
 local function render_header(text, color, width, is_small)
     imgui.AlignTextToFramePadding();
-    imgui.TextColored(color, text);
+    skin.text(color, text);
     local side = imgui.GetFrameHeight();
     imgui.SameLine(padding + width - side);
-    return imgui.Button(is_small and '+##size' or '-##size', { side, side });
+    return skin.button(is_small and '+##size' or '-##size', { side, side });
 end
 
 local function render_progress(state, width)
@@ -181,15 +168,20 @@ local function render_progress(state, width)
         elseif (room == state.room) then
             color = colors.title;
         end
-        list:AddRectFilled({ left, y }, { left + each, y + 5 }, imgui.GetColorU32(color), 2);
+
+        -- Like the bars of the game, which are lighter at the top
+        local full = imgui.GetColorU32(color);
+        local soft = imgui.GetColorU32({ color[1] * 0.62, color[2] * 0.62, color[3] * 0.62, color[4] });
+        list:AddRectFilled({ left - 1, y - 1 }, { left + each + 1, y + 7 }, imgui.GetColorU32({ 0, 0, 0, 0.5 }), 2);
+        list:AddRectFilledMultiColor({ left, y }, { left + each, y + 6 }, full, full, soft, soft);
     end
-    imgui.Dummy({ width, 7 });
+    imgui.Dummy({ width, 8 });
 end
 
 local function render_objectives(state, width, send, now)
     heading('Objectives', width);
     if (state.state == protocol.state.TRAVEL) then
-        imgui.TextColored(colors.dim, 'On the way...');
+        skin.text(colors.dim, 'On the way...');
         return;
     end
 
@@ -208,25 +200,21 @@ local function render_objectives(state, width, send, now)
         elseif (objective.failed) then
             right_text(colors.dim, 'Failed', width);
         elseif (objective.left == 0 and is_side) then
-            imgui.TextColored(colors.dim, ('  %d job points'):format(objective.points)); -- Nothing to look for
+            skin.text(colors.dim, ('  %d job points'):format(objective.points)); -- Nothing to look for
         elseif (objective.left > 0) then
             local label         = objective.tracked and 'Shown' or 'Show';
             local label_width   = imgui.CalcTextSize(label);
             imgui.SameLine(padding + width - label_width - 12);
-            imgui.PushStyleColor(ImGuiCol_Button, objective.tracked and colors.chosen or colors.button);
-            imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 6, 0 });
-            if (button(('%s##map%d'):format(label, objective.id), { 0, 0 }, now)) then
+            if (button(('%s##map%d'):format(label, objective.id), { 0, 0 }, now, objective.tracked)) then
                 window.waiting = now + 1;
                 send(('!run track %d'):format(objective.id));
             end
-            imgui.PopStyleVar(1);
-            imgui.PopStyleColor(1);
 
             local place = ('%d yalms %s'):format(objective.distance, objective.point);
             if (not is_side) then
-                imgui.TextColored(colors.dim, ('  %d left, nearest %s'):format(objective.left, place));
+                skin.text(colors.dim, ('  %d left, nearest %s'):format(objective.left, place));
             else
-                imgui.TextColored(colors.dim, '  ' .. place);
+                skin.text(colors.dim, '  ' .. place);
                 right_text(colors.dim, ('%d job points'):format(objective.points), width);
             end
         end
@@ -239,7 +227,7 @@ end
 local function render_option(chest, number, option, width)
     local inner         = width - 16;
     local _, name       = imgui.CalcTextSize(option.name);
-    local _, text       = imgui.CalcTextSize(option.text, false, inner);
+    local text          = skin.get_height(option.text, inner);
     local height        = name + text + 14;
     local x, y          = imgui.GetCursorScreenPos();
     local is_chosen     = window.chosen[chest.index] == number;
@@ -247,15 +235,18 @@ local function render_option(chest, number, option, width)
     if (imgui.InvisibleButton(('##option%d_%d'):format(chest.index, number), { width, height })) then
         window.chosen[chest.index] = not is_chosen and number or nil;
     end
-    local color         = is_chosen and colors.chosen or (imgui.IsItemHovered() and colors.hovered or colors.card);
+    local color         = (is_chosen or imgui.IsItemHovered()) and colors.hovered or colors.list;
     local after_x, after_y = imgui.GetCursorScreenPos();
 
     local list = imgui.GetWindowDrawList();
-    list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32(color), 4);
-    list:AddRectFilled({ x, y }, { x + 3, y + height }, imgui.GetColorU32(rarity(option.rarity).color), 2);
+    list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32(color), 0);
+    list:AddRectFilled({ x, y }, { x + 3, y + height }, imgui.GetColorU32(rarity(option.rarity).color), 0);
+    if (is_chosen) then
+        list:AddRect({ x, y }, { x + width, y + height }, imgui.GetColorU32(colors.picked), 0, 0, 2);
+    end
 
     imgui.SetCursorScreenPos({ x + 10, y + 5 });
-    imgui.TextColored(rarity(option.rarity).color, option.name);
+    skin.text(rarity(option.rarity).color, option.name);
     local label = option.owned > 0 and ('Current: %d'):format(option.owned) or (option.rarity > 1 and rarity(option.rarity).name or '');
     if (label ~= '') then
         right_text(colors.dim, label, width - 8);
@@ -272,14 +263,12 @@ local function render_rewards(state, width, now)
 
     heading(#state.chests > 1 and ('Rewards: %d'):format(#state.chests) or ('%s Reward'):format(state.chests[1].kind), width);
     for _, chest in ipairs(state.chests) do
-        imgui.PushStyleColor(ImGuiCol_Button, window.boons[chest.index] and colors.chosen or colors.button);
         local label = chest.kind == 'Boon' and 'Choose a boon' or 'Choose an attachment';
-        if (button(('%s##boon%d'):format(label, chest.index), { width, 0 }, now)) then
+        if (button(('%s##boon%d'):format(label, chest.index), { width, 0 }, now, window.boons[chest.index])) then
             window.boons[chest.index] = not window.boons[chest.index] or nil;
             window.chosen[chest.index] = nil;
             window.small[chest.index] = nil;
         end
-        imgui.PopStyleColor(1);
     end
 end
 
@@ -300,7 +289,7 @@ local function render_boon_choice(chest, width, send, now)
         window.boons[chest.index] = nil;
         window.chosen[chest.index] = nil;
     end
-    imgui.TextColored(colors.dim, 'Lost when you leave this zone.');
+    skin.text(colors.dim, 'Lost when you leave this zone.');
 end
 
 --[[
@@ -329,9 +318,9 @@ local function render_boon_windows(state, send, now)
         if (window.boons[chest.index]) then
             right_next((number - 1) * step);
             if (imgui.Begin(('%s Reward##%d'):format(chest.kind, chest.index), { true }, flags)) then
-                draw_panel();
+                draw_panel(('%s Reward'):format(chest.kind));
                 local is_small = window.small[chest.index];
-                if (render_header((is_small and '%s Reward' or '%s Reward: Choose one'):format(chest.kind), colors.title, width, is_small)) then
+                if (render_header('Choose one', colors.title, width, is_small)) then
                     window.small[chest.index] = not is_small or nil;
                 end
                 if (not is_small) then
@@ -353,27 +342,22 @@ local function render_item(items, item_id, name, label, bonuses, note, level)
     local width = get_width(34);
     local side  = 36;
 
-    imgui.PushStyleColor(ImGuiCol_PopupBg, { 0, 0, 0, 0 });
-    imgui.BeginTooltip();
-
-    -- Over other text, so less of that shines through
-    local left, top     = imgui.GetWindowPos();
-    local wide, high    = imgui.GetWindowSize();
-    imgui.GetWindowDrawList():AddRectFilled({ left, top }, { left + wide, top + high }, imgui.GetColorU32(colors.solid), 0);
-    draw_panel();
+    skin.begin_tooltip();
 
     local x, y = imgui.GetCursorScreenPos();
     if (icon ~= nil) then
+        skin.tile(x, y, 32, 'item');
         imgui.GetWindowDrawList():AddImage(icon, { x, y }, { x + 32, y + 32 });
     end
 
     imgui.Indent(side);
-    imgui.TextColored(colors.text, items.get_name(item_id, name));
+    imgui.PushFont(skin.plain, skin.size);
+    skin.text(colors.item, items.get_name(item_id, name));
     if (item ~= nil and (item.rare or item.ex)) then
         right_text(colors.title, (item.rare and 'Rare ' or '') .. (item.ex and 'Ex' or ''), width);
     end
     if (label ~= nil) then
-        imgui.TextColored(colors.text, ('[%s]%s'):format(label, item ~= nil and item.races or ''));
+        skin.text(colors.text, ('[%s]%s'):format(label, item ~= nil and item.races or ''));
     end
     if (item ~= nil) then
         wrapped_text(colors.text, item.text, width);
@@ -383,8 +367,9 @@ local function render_item(items, item_id, name, label, bonuses, note, level)
         end
     end
     for bonus in (bonuses or ''):gmatch('[^,]+') do
-        imgui.TextColored(colors.augment, (bonus:gsub('^ ', '')));
+        skin.text(colors.augment, (bonus:gsub('^ ', '')));
     end
+    imgui.PopFont();
     if (note ~= nil and note ~= '') then
         -- An item in braces is told by its number
         local text = note:gsub('{(%d+)}', function (number)
@@ -395,8 +380,7 @@ local function render_item(items, item_id, name, label, bonuses, note, level)
     imgui.Unindent(side);
     imgui.Dummy({ width, 1 });
 
-    imgui.EndTooltip();
-    imgui.PopStyleColor(1);
+    skin.end_tooltip();
 end
 
 --[[
@@ -407,15 +391,17 @@ local function render_cell(id, x, y, cell, icon, label, color, is_open)
     local is_clicked    = imgui.InvisibleButton(id, { cell, cell });
     local is_hovered    = imgui.IsItemHovered();
     local list          = imgui.GetWindowDrawList();
-    list:AddRectFilled({ x + 1, y + 1 }, { x + cell - 1, y + cell - 1 }, imgui.GetColorU32((is_open or is_hovered) and colors.hovered or colors.cell), 0);
-    list:AddRect({ x, y }, { x + cell, y + cell }, imgui.GetColorU32(is_open and colors.title or colors.outline), 0, 0, 1);
+    skin.tile(x + 1, y + 1, cell - 2, (is_open or is_hovered) and 'chosen' or 'empty');
 
     if (icon ~= nil) then
         list:AddImage(icon, { x + 2, y + 2 }, { x + cell - 2, y + cell - 2 });
     else
+        -- The game writes the names of empty places like its titles
+        imgui.PushFont(skin.title, math.floor(skin.size * 0.85));
         local text_width, text_height = imgui.CalcTextSize(label);
         imgui.SetCursorScreenPos({ x + (cell - text_width) / 2, y + (cell - text_height) / 2 });
-        imgui.TextColored(color, label);
+        skin.text(color, label);
+        imgui.PopFont();
     end
     return is_clicked, is_hovered;
 end
@@ -423,7 +409,7 @@ end
 local function render_gear(state, width, items, send, now)
     for _, chest in ipairs(state.gear_chests) do
         heading('Gear chest', width);
-        imgui.TextColored(colors.text, ('%d pieces of gear for the party'):format(chest.pieces));
+        skin.text(colors.text, ('%d pieces of gear for the party'):format(chest.pieces));
         if (button(('Open it##gear%d'):format(chest.index), { width, 0 }, now)) then
             use(('!run open %d'):format(chest.index), send, now);
         end
@@ -505,13 +491,16 @@ local function render_choice(items, item_id, name, color, id, width)
     if (hovered) then
         list:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(colors.hovered), 0);
     end
+    skin.tile(x + 1, y + 1, size - 2, 'item');
 
     local icon = item_id ~= nil and items.get_icon(item_id) or nil;
     if (icon ~= nil) then
         list:AddImage(icon, { x + 1, y + 1 }, { x + size - 1, y + size - 1 });
     end
     imgui.SetCursorScreenPos({ x + size + 4, y + 4 });
-    imgui.TextColored(color, name);
+    imgui.PushFont(skin.plain, skin.size);
+    skin.text(color, name);
+    imgui.PopFont();
     imgui.SetCursorScreenPos({ after_x, after_y });
     return clicked, hovered;
 end
@@ -523,14 +512,14 @@ local function render_choices(state, companion, width, items, send, now)
     local worn  = companion.worn[window.slot];
     local any   = false;
 
-    imgui.TextColored(colors.title, slots[window.slot]);
+    skin.text(colors.title, slots[window.slot]);
     imgui.BeginDisabled(not companion.can_change or now < window.waiting);
     for index = #state.armor, 1, -1 do
         local piece = state.armor[index];
         if (piece.slot == (first_slot[window.slot] or window.slot) and companion.fits[index]) then
             any = true;
             local is_worn = worn ~= nil and worn.found == index;
-            local clicked, hovered = render_choice(items, piece.item, items.get_name(piece.item, piece.name), is_worn and colors.good or colors.text, ('##choice%d'):format(index), width);
+            local clicked, hovered = render_choice(items, piece.item, items.get_name(piece.item, piece.name), is_worn and colors.title or colors.item, ('##choice%d'):format(index), width);
             if (clicked and not is_worn) then
                 window.waiting = now + 1;
                 send(('!run wear %d %d %d'):format(companion.id, index, window.slot));
@@ -544,7 +533,7 @@ local function render_choices(state, companion, width, items, send, now)
     imgui.Dummy({ width, 1 }); -- ImGui wants an item after a cursor that was moved
 
     if (not any) then
-        imgui.TextColored(colors.dim, 'Nothing that fits yet');
+        skin.text(colors.dim, 'Nothing that fits yet');
     end
 end
 
@@ -567,7 +556,7 @@ local function render_bag(state, player, width, items, now)
         worn_in[worn.index] = slot;
     end
 
-    imgui.TextColored(colors.title, slots[window.slot]);
+    skin.text(colors.title, slots[window.slot]);
     imgui.BeginDisabled(not player.can_change or now < window.waiting);
 
     local any = false;
@@ -583,7 +572,7 @@ local function render_bag(state, player, width, items, now)
         if (fits_slot(player, items, piece.item, window.slot)) then
             any = true;
             local slot  = worn_in[piece.index];
-            local color = slot == window.slot and colors.good or slot ~= nil and colors.dim or colors.text;
+            local color = slot == window.slot and colors.title or slot ~= nil and colors.dim or colors.item;
             local clicked, hovered = render_choice(items, piece.item, items.get_name(piece.item, piece.name), color, ('##bag%d'):format(piece.index), width);
             -- The game doesn't move a piece from one ear, finger or hand to the other either
             if (clicked and slot == nil) then
@@ -600,7 +589,7 @@ local function render_bag(state, player, width, items, now)
     imgui.Dummy({ width, 1 });
 
     if (not any) then
-        imgui.TextColored(colors.dim, 'Nothing that fits');
+        skin.text(colors.dim, 'Nothing that fits');
     end
 end
 
@@ -608,7 +597,7 @@ end
 local function render_upgrades(texts, width)
     heading('Active job upgrades', width);
     if (#texts == 0) then
-        imgui.TextColored(colors.dim, 'None at this level');
+        skin.text(colors.dim, 'None at this level');
         return;
     end
 
@@ -627,7 +616,7 @@ local function render_upgrades(texts, width)
         if (name == nil or imgui.CalcTextSize(name .. value) + 12 > width) then
             wrapped_text(colors.text, text, width);
         else
-            imgui.TextColored(colors.text, name);
+            skin.text(colors.text, name);
             right_text(colors.good, value, width);
         end
     end
@@ -639,13 +628,13 @@ end
 local function render_food(state, companion, width, items, send, now)
     local meal = state.meals[companion.id] or { eaten = 0, waiting = 0 };
     heading('Food', width);
-    imgui.TextColored(meal.eaten > 0 and colors.text or colors.dim, meal.eaten > 0 and items.get_name(meal.eaten, 'Food') or 'None');
+    skin.text(meal.eaten > 0 and colors.text or colors.dim, meal.eaten > 0 and items.get_name(meal.eaten, 'Food') or 'None');
     if (meal.waiting > 0) then
         right_text(colors.good, 'Next: ' .. items.get_name(meal.waiting, 'Food'), width);
     end
 
     if (#state.foods == 0) then
-        imgui.TextColored(colors.dim, 'You have no food to give.');
+        skin.text(colors.dim, 'You have no food to give.');
         return;
     end
 
@@ -683,7 +672,7 @@ local function render_equipment_window(state, items, send, now)
 
     center_next();
     if (imgui.Begin('Party Equipment', { true }, flags)) then
-        draw_panel();
+        draw_panel('Party Equipment');
 
         local cell      = math.max(28, get_width(6));
         local side      = get_width(25);
@@ -695,14 +684,12 @@ local function render_equipment_window(state, items, send, now)
             if (number % 3 ~= 1) then
                 imgui.SameLine(0, 6);
             end
-            imgui.PushStyleColor(ImGuiCol_Button, other == companion and colors.chosen or colors.button);
-            if (imgui.Button(('%s##companion%d'):format(other.name, other.id), { each, 0 })) then
+            if (skin.button(('%s##companion%d'):format(other.name, other.id), { each, 0 }, other == companion)) then
                 window.companion = other.id;
             end
-            imgui.PopStyleColor(1);
         end
         imgui.Dummy({ width, 2 });
-        imgui.TextColored(colors.title, companion.name);
+        skin.text(colors.title, companion.name);
         right_text(colors.text, ('%s Lv.%d'):format(companion.job, companion.level), width);
 
         render_grid(state, companion, cell, items);
@@ -728,7 +715,7 @@ local function render_equipment_window(state, items, send, now)
             wrapped_text(colors.dim, 'Click a slot, then a piece on the right to put it on.', width);
         end
 
-        if (imgui.Button('Close', { width, 0 })) then
+        if (skin.button('Close', { width, 0 })) then
             window.equipment = false;
         end
     end
@@ -775,10 +762,8 @@ local function render_two_hour(name, order, width, give, now, items)
     local x, y      = imgui.GetCursorScreenPos();
     local list      = imgui.GetWindowDrawList();
 
-    local is_clicked    = imgui.InvisibleButton(('##twohour%d'):format(order.id), { width, height });
-    local is_hovered    = imgui.IsItemHovered();
-    local color         = is_ready and (is_hovered and colors.hovered or colors.button) or colors.cell;
-    list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32(color), 3);
+    local is_clicked    = skin.button(('##twohour%d'):format(order.id), { width, height }, false, not is_ready);
+    local is_hovered    = imgui.IsMouseHoveringRect({ x, y }, { x + width, y + height });
 
     local label, hint = two_hour.name:sub(1, 4), 'Click to use it';
     if (left > 0) then
@@ -792,7 +777,7 @@ local function render_two_hour(name, order, width, give, now, items)
         local middle = x + width / 2;
         list:AddImage(icon, { middle - height / 2 + 1, y + 1 }, { middle + height / 2 - 1, y + height - 1 });
         if (not is_ready) then
-            list:AddRectFilled({ x, y }, { x + width, y + height }, imgui.GetColorU32({ 0, 0, 0, 0.6 }), 3);
+            list:AddRectFilled({ middle - height / 2 + 1, y + 1 }, { middle + height / 2 - 1, y + height - 1 }, imgui.GetColorU32({ 0.10, 0.10, 0.20, 0.6 }), 0);
         end
     else
         local text_width, text_height = imgui.CalcTextSize(label);
@@ -800,12 +785,10 @@ local function render_two_hour(name, order, width, give, now, items)
     end
 
     if (is_hovered) then
-        imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
-        imgui.BeginTooltip();
-        imgui.TextColored(colors.title, two_hour.name);
-        imgui.TextColored(colors.text, hint);
-        imgui.EndTooltip();
-        imgui.PopStyleColor(1);
+        skin.begin_tooltip();
+        skin.text(colors.title, two_hour.name);
+        skin.text(colors.text, hint);
+        skin.end_tooltip();
     end
 
     if (is_clicked and is_ready and now >= window.waiting) then
@@ -927,20 +910,20 @@ local function render_orders_window(state, send, now, items)
     place_orders_window(width);
     local changed = false;
     if (imgui.Begin('Party Orders', { true }, flags)) then
-        draw_panel();
+        draw_panel('Party Orders');
         changed = follow_orders_window();
 
         for column, title in ipairs(titles) do
             if (column > 1) then
                 imgui.SameLine(starts[column]);
             end
-            imgui.TextColored(colors.title, title);
+            skin.text(colors.title, title);
         end
 
         local side = imgui.GetTextLineHeight();
         imgui.SameLine(padding + width - side);
         imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 0, 0 });
-        if (imgui.Button(is_small and '+##orders' or '-##orders', { side, side })) then
+        if (skin.button(is_small and '+##orders' or '-##orders', { side, side })) then
             window.orders_small     = not is_small;
             window.orders_placed    = 2;
             changed                 = true;
@@ -951,7 +934,7 @@ local function render_orders_window(state, send, now, items)
             local companion = by_id[order.id];
             if (companion ~= nil) then
                 imgui.AlignTextToFramePadding();
-                imgui.TextColored(colors.text, companion.name);
+                skin.text(colors.text, companion.name);
                 if (not is_small) then
                     render_order_lists(state, companion, order, starts, widths, give, now);
                 end
@@ -972,7 +955,7 @@ local function render_orders_window(state, send, now, items)
                 give('all', 'ws now');
             end
             imgui.SameLine(0, gap);
-            if (imgui.Button('Close##orders', { each, 0 })) then
+            if (skin.button('Close##orders', { each, 0 })) then
                 window.orders = false;
             end
         end
@@ -994,16 +977,14 @@ local function render_traits(traits, width)
             used = size;
         end
 
-        imgui.TextColored(colors.text, text);
+        skin.text(colors.text, text);
         if (trait.text ~= '' and imgui.IsItemHovered()) then
-            imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
-            imgui.BeginTooltip();
-            imgui.TextColored(colors.title, trait.name);
+            skin.begin_tooltip();
+            skin.text(colors.title, trait.name);
             for line in trait.text:gmatch('[^;]+') do
-                imgui.TextColored(colors.augment, (line:gsub('^ ', '')));
+                skin.text(colors.augment, (line:gsub('^ ', '')));
             end
-            imgui.EndTooltip();
-            imgui.PopStyleColor(1);
+            skin.end_tooltip();
         end
     end
 end
@@ -1031,18 +1012,16 @@ local function render_icons(entries, id, width, items)
             local w, h  = imgui.CalcTextSize(text);
             list:AddRectFilled({ x + cell - w - 4, y + cell - h - 1 }, { x + cell - 1, y + cell - 1 }, imgui.GetColorU32(colors.solid), 0);
             imgui.SetCursorScreenPos({ x + cell - w - 3, y + cell - h - 1 });
-            imgui.TextColored(colors.title, text);
+            skin.text(colors.title, text);
         end
 
         if (is_hovered) then
-            imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
-            imgui.BeginTooltip();
-            imgui.TextColored(color, (entry.copies or 1) > 1 and ('%s x%d'):format(entry.name, entry.copies) or entry.name);
+            skin.begin_tooltip();
+            skin.text(color, (entry.copies or 1) > 1 and ('%s x%d'):format(entry.name, entry.copies) or entry.name);
             if (entry.text ~= nil) then
-                imgui.TextColored(colors.text, entry.text);
+                skin.text(colors.text, entry.text);
             end
-            imgui.EndTooltip();
-            imgui.PopStyleColor(1);
+            skin.end_tooltip();
         end
     end
 
@@ -1064,7 +1043,7 @@ local function render_effects(state, width, items)
     if (#boons > 0) then
         render_icons(boons, 'boon', width, items);
     else
-        imgui.TextColored(colors.dim, 'None yet');
+        skin.text(colors.dim, 'None yet');
     end
 
     -- Bought in the launcher, for every run
@@ -1095,8 +1074,6 @@ local function render_confirmation(state, is_last, send, now)
 
     center_next();
     if (imgui.BeginPopupModal(name, { true }, flags)) then
-        draw_panel();
-
         local left = {};
         if (#state.chests > 0) then
             table.insert(left, #state.chests > 1 and ('%d rewards'):format(#state.chests) or ('%s reward'):format(state.chests[1].kind == 'Boon' and 'a boon' or 'an attachment'));
@@ -1115,8 +1092,7 @@ local function render_confirmation(state, is_last, send, now)
 
         local width = get_width();
         local half  = (width - 6) / 2;
-        imgui.TextColored(colors.title, title);
-        imgui.Dummy({ width, 2 });
+        draw_panel(title);
         if (warning ~= nil) then
             wrapped_text(colors.warning, warning, width);
         end
@@ -1180,17 +1156,17 @@ end
 
 local function render_run(state, width, items, send, now)
     render_progress(state, width);
-    imgui.TextColored(colors.text, state.zone);
+    skin.text(colors.text, state.zone);
     right_text(colors.dim, state.kind, width);
-    imgui.TextColored(colors.title, ('Gil: %d'):format(state.gil));
+    skin.text(colors.title, ('Gil: %d'):format(state.gil));
     render_clock(width, now);
     render_objectives(state, width, send, now);
     render_rewards(state, width, now);
     render_gear(state, width, items, send, now);
     render_effects(state, width, items);
     heading('Earned', width);
-    imgui.TextColored(colors.text, ('Job Points: %d'):format(state.points));
-    imgui.TextColored(colors.text, ('Merits: %d'):format(state.merits));
+    skin.text(colors.text, ('Job Points: %d'):format(state.points));
+    skin.text(colors.text, ('Merits: %d'):format(state.merits));
     imgui.Dummy({ width, 2 });
     render_leaving(state, width, send, now);
 end
@@ -1223,14 +1199,13 @@ local function render_results_window(state, items, send, now)
 
     right_next(0);
     if (imgui.Begin('Results', { true }, flags)) then
-        draw_panel();
+        draw_panel('Results');
 
         local width = get_width(44);
-        imgui.TextColored(colors.title, 'Results');
-        right_text(results.won and colors.good or colors.text, results.won and 'Run complete' or 'Run over', width);
+        skin.text(results.won and colors.good or colors.text, results.won and 'Run complete' or 'Run over');
         heading('This run', width);
         for _, row in ipairs(rows) do
-            imgui.TextColored(colors.dim, row[1]);
+            skin.text(colors.dim, row[1]);
             right_text(colors.text, row[2], width);
         end
 
@@ -1253,7 +1228,7 @@ local function render_goods(shop, list, width, items, send, now)
     local size  = imgui.GetTextLineHeight() + 12;
     window.page = math.min(window.page, pages);
     if (#list.goods == 0) then
-        imgui.TextColored(colors.dim, 'There is nothing for this now.');
+        skin.text(colors.dim, 'There is nothing for this now.');
     end
 
     local first = (window.page - 1) * goods_per_page;
@@ -1267,7 +1242,8 @@ local function render_goods(shop, list, width, items, send, now)
         local after_x, after_y  = imgui.GetCursorScreenPos();
         local is_hovered        = imgui.IsItemHovered();
         local draw              = imgui.GetWindowDrawList();
-        draw:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(window.good == index and colors.chosen or (is_hovered and colors.hovered or colors.card)), 3);
+        draw:AddRectFilled({ x, y }, { x + width, y + size }, imgui.GetColorU32(window.good == index and colors.chosen or (is_hovered and colors.hovered or colors.list)), 0);
+        skin.tile(x + 1, y + 1, size - 2, 'item');
 
         local icon = items.get_icon(good.item);
         if (icon ~= nil) then
@@ -1275,7 +1251,9 @@ local function render_goods(shop, list, width, items, send, now)
         end
 
         imgui.SetCursorScreenPos({ x + size + 6, y + 6 });
-        imgui.TextColored(colors.text, items.get_name(good.item, good.name));
+        imgui.PushFont(skin.plain, skin.size);
+        skin.text(colors.item, items.get_name(good.item, good.name));
+        imgui.PopFont();
         right_text((list.is_sale or good.price <= shop.gil) and colors.title or colors.warning, ('%d gil'):format(good.price), width - 8);
         if (list.is_sale) then
             -- The note says who wears it
@@ -1292,26 +1270,22 @@ local function render_goods(shop, list, width, items, send, now)
     if (pages > 1) then
         local half = (width - 6) / 2;
         local page = window.page;
-        imgui.BeginDisabled(page <= 1);
-        if (imgui.Button('Previous page', { half, 0 })) then
+        if (skin.button('Previous page', { half, 0 }, false, page <= 1)) then
             window.page = page - 1;
             window.good = nil;
         end
-        imgui.EndDisabled();
         imgui.SameLine(0, 6);
-        imgui.BeginDisabled(page >= pages);
-        if (imgui.Button('Next page', { half, 0 })) then
+        if (skin.button('Next page', { half, 0 }, false, page >= pages)) then
             window.page = page + 1;
             window.good = nil;
         end
-        imgui.EndDisabled();
     end
 
     local good = list.goods[window.good];
     if (good == nil) then
-        imgui.TextColored(colors.dim, #list.goods > 0 and 'Click a piece to choose it.' or '');
+        skin.text(colors.dim, #list.goods > 0 and 'Click a piece to choose it.' or '');
     elseif (not list.is_sale and good.price > shop.gil) then
-        imgui.TextColored(colors.warning, ('You need %d more gil for %s.'):format(good.price - shop.gil, items.get_name(good.item, good.name)));
+        skin.text(colors.warning, ('You need %d more gil for %s.'):format(good.price - shop.gil, items.get_name(good.item, good.name)));
     elseif (button(('%s %s for %d gil##pay'):format(list.button, items.get_name(good.item, good.name), good.price), { width, 0 }, now)) then
         window.waiting = now + 1;
         send(('!run shop %d %d %d'):format(window.list, window.good, shop.number));
@@ -1329,12 +1303,10 @@ local function render_bosses(is_master, each, send, now)
             count = count + 1;
 
             local label = is_master and ('%s (%s)'):format(boss.name, boss.job) or (boss.fight ~= '' and boss.fight or boss.name);
-            imgui.PushStyleColor(ImGuiCol_Button, boss.name == window.bosses.chosen and colors.chosen or colors.button);
-            if (button(('%s##boss%d'):format(label, boss.number), { each, 0 }, now)) then
+            if (button(('%s##boss%d'):format(label, boss.number), { each, 0 }, now, boss.name == window.bosses.chosen)) then
                 window.waiting = now + 1;
                 send(('!run nextboss %d'):format(boss.number));
             end
-            imgui.PopStyleColor(1);
             if (not is_master and boss.fight ~= '' and imgui.IsItemHovered()) then
                 imgui.SetTooltip(boss.name);
             end
@@ -1352,32 +1324,29 @@ local function render_bosses_window(send, now)
 
     center_next();
     if (imgui.Begin('Next mini-boss', { true }, flags)) then
-        draw_panel();
+        draw_panel('Next mini-boss');
 
         local each      = get_width(29);
         local width     = each * 3 + 12;
         local is_random = window.bosses.chosen == '';
-        imgui.TextColored(colors.title, 'Next mini-boss');
         local chosen = is_random and 'Random' or window.bosses.chosen;
         for _, boss in ipairs(window.bosses) do
             if (boss.name == window.bosses.chosen and boss.fight ~= '') then
                 chosen = ('%s (%s)'):format(boss.fight, boss.name);
             end
         end
-        right_text(colors.text, chosen, width);
+        skin.text(colors.title, chosen);
         render_bosses(false, each, send, now);
         heading('Support job masters', width);
         render_bosses(true, each, send, now);
         imgui.Dummy({ width, 2 });
         wrapped_text(colors.dim, 'Counts once, for the next mini-boss zone you travel to.', width);
 
-        imgui.BeginDisabled(is_random);
-        if (button('Random##bosses', { width, 0 }, now)) then
+        if (button('Random##bosses', { width, 0 }, now, false, is_random)) then
             window.waiting = now + 1;
             send('!run nextboss 0');
         end
-        imgui.EndDisabled();
-        if (imgui.Button('Close##bosses', { width, 0 })) then
+        if (skin.button('Close##bosses', { width, 0 })) then
             window.bosses = nil;
         end
     end
@@ -1393,11 +1362,11 @@ local function render_note_window()
 
     center_next();
     if (imgui.Begin('Note', { true }, flags)) then
-        draw_panel();
+        draw_panel('Note');
 
         local width = get_width(60);
         local half  = (width - 6) / 2;
-        imgui.TextColored(colors.title, note.title);
+        skin.text(colors.title, note.title);
         if (#notes.list > 1) then
             right_text(colors.dim, ('%d more after this'):format(#notes.list - 1), width);
         end
@@ -1410,12 +1379,12 @@ local function render_note_window()
         local is_entered = imgui.InputText('##note', note.text, notes.size, ImGuiInputTextFlags_EnterReturnsTrue);
         imgui.PopItemWidth();
 
-        if (imgui.Button('Save##note', { half, 0 }) or is_entered) then
+        if (skin.button('Save##note', { half, 0 }) or is_entered) then
             note.is_open = false; -- An empty note stays, and the keyboard goes back to it
             notes.save();
         end
         imgui.SameLine(0, 6);
-        if (imgui.Button('Cancel##note', { half, 0 })) then
+        if (skin.button('Cancel##note', { half, 0 })) then
             notes.drop();
         end
         wrapped_text(colors.dim, 'Goes to the LOG page of the launcher. Press the key again for another time.', width);
@@ -1434,11 +1403,11 @@ local function render_shop_window(items, send, now)
 
     center_next();
     if (imgui.Begin('Shop', { true }, flags)) then
-        draw_panel();
+        draw_panel('Shop');
 
         local width = get_width(46);
         local list  = shop.lists[window.list];
-        imgui.TextColored(colors.title, shop.name);
+        skin.text(colors.title, shop.name);
         right_text(colors.title, ('Gil: %d'):format(shop.gil), width);
 
         local each = math.floor((width - 6 * (#shop.lists - 1)) / #shop.lists);
@@ -1446,13 +1415,11 @@ local function render_shop_window(items, send, now)
             if (number > 1) then
                 imgui.SameLine(0, 6);
             end
-            imgui.PushStyleColor(ImGuiCol_Button, other == list and colors.chosen or colors.button);
-            if (imgui.Button(('%s##list%d'):format(other.name, number), { each, 0 })) then
+            if (skin.button(('%s##list%d'):format(other.name, number), { each, 0 }, other == list)) then
                 window.list = number;
                 window.page = 1;
                 window.good = nil;
             end
-            imgui.PopStyleColor(1);
         end
 
         imgui.Dummy({ width, 2 });
@@ -1462,7 +1429,7 @@ local function render_shop_window(items, send, now)
         render_goods(shop, list, width, items, send, now);
 
         imgui.Dummy({ width, 2 });
-        if (imgui.Button('Close##shop', { width, 0 })) then
+        if (skin.button('Close##shop', { width, 0 })) then
             window.shop = nil;
             send('!run shop 0');
         end
@@ -1586,19 +1553,20 @@ function window.render(state, send, items, now)
     place(imgui.GetIO().DisplaySize);
 
     -- Bigger on a big screen
-    imgui.PushFont(window.font, get_font_size(imgui.GetIO().DisplaySize.y));
+    skin.size = get_font_size(imgui.GetIO().DisplaySize.y);
+    imgui.PushFont(skin.italic, skin.size);
     imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, { padding, 8 });
     imgui.PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0);
-    imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 4);
+    imgui.PushStyleVar(ImGuiStyleVar_FrameRounding, 0);
     imgui.PushStyleVar(ImGuiStyleVar_ItemSpacing, { 6, 4 });
     imgui.PushStyleColor(ImGuiCol_Button, colors.button);
     imgui.PushStyleColor(ImGuiCol_ButtonHovered, colors.chosen);
     imgui.PushStyleColor(ImGuiCol_ButtonActive, colors.chosen);
     imgui.PushStyleColor(ImGuiCol_Text, colors.text);
-    imgui.PushStyleColor(ImGuiCol_FrameBg, colors.cell);
+    imgui.PushStyleColor(ImGuiCol_FrameBg, colors.list);
     imgui.PushStyleColor(ImGuiCol_PopupBg, colors.solid);
     imgui.PushStyleColor(ImGuiCol_Header, colors.chosen);
-    imgui.PushStyleColor(ImGuiCol_HeaderHovered, colors.button);
+    imgui.PushStyleColor(ImGuiCol_HeaderHovered, colors.hovered);
 
     render_note_window();
 
@@ -1615,13 +1583,12 @@ function window.render(state, send, items, now)
         return false;
     end
 
-    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, window.minimized and { padding, 2 } or { padding, 8 });
+    imgui.PushStyleVar(ImGuiStyleVar_WindowPadding, window.minimized and { padding, 5 } or { padding, 8 });
     local is_drawn = imgui.Begin('Roguelite run', { true }, flags);
     imgui.PopStyleVar(1);
     if (is_drawn) then
         local x, y  = imgui.GetWindowPos();
         local w, h  = imgui.GetWindowSize();
-        draw_panel();
 
         window.size = { w, h };
         if (not imgui.IsMouseDown(0) and (x ~= window.position[1] or y ~= window.position[2])) then
@@ -1630,6 +1597,8 @@ function window.render(state, send, items, now)
         end
 
         if (window.minimized) then
+            skin.panel(nil, false);
+
             -- One thin line, as wide as the big window
             local width                 = get_width();
             local side                  = imgui.GetTextLineHeight();
@@ -1642,20 +1611,21 @@ function window.render(state, send, items, now)
                 end
                 text = text .. '...';
             end
-            imgui.TextColored(color, text);
+            skin.text(color, text);
             if (place ~= nil) then
                 right_text(color, place, width - side - 8);
             end
             imgui.SameLine(padding + width - side);
             imgui.PushStyleVar(ImGuiStyleVar_FramePadding, { 0, 0 });
-            if (imgui.Button('+##size', { side, side })) then
+            if (skin.button('+##size', { side, side })) then
                 window.minimized = false;
                 changed = true;
             end
             imgui.PopStyleVar(1);
         else
             local width = get_width();
-            local text  = 'Roguelite';
+            local text  = '';
+            draw_panel('Roguelite');
             if (state ~= nil) then
                 text = state.idle and (state.starting and 'Starting a run' or 'No run') or ('Zone %d of %d'):format(state.room, state.rooms);
             end
@@ -1665,7 +1635,7 @@ function window.render(state, send, items, now)
             end
 
             if (state == nil) then
-                imgui.TextColored(colors.dim, 'Waiting for the server...');
+                skin.text(colors.dim, 'Waiting for the server...');
             elseif (state.idle) then
                 render_idle(state, width, send, now);
             else

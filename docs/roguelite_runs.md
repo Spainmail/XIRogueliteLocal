@@ -500,9 +500,14 @@ for more than 150 ms, with how long the add-on itself worked and which message c
 those of the computer, so they can be compared with the logs of the server.
 
 Big words appear above the player at the start of a run, for each objective, for a boss, and once the last zone is
-completed (`xi.roguelite.showBanner`). The window and these words use M PLUS 1p, under the SIL Open Font License. It
-resembles the menus of the game, whose own letters are small pictures. It was slanted, and its lines were
-set closer together.
+completed (`xi.roguelite.showBanner`). They use a slanted M PLUS 1p, with its lines closer
+together.
+
+`skin.lua` draws all windows in the manner of the game: dark blue panels with fine lines, light edges at the top and the
+bottom with the title on them, letters with a dark edge, and round buttons that turn orange under the mouse. The arrow
+above an enemy has the shape of the arrow of the game for a target, in red. Nothing is taken from the files of the game:
+`launcher/fonts/make_addon_skin.py` makes `skin.png` and the fonts, from Arimo and Zilla Slab. All fonts are under the SIL
+Open Font License.
 
 The server sends the state in packets with the unused id `0x1F0`, once a second at most and only when something changed.
 It goes out in parts (`describeRun`), and only those that changed, followed by a list of all parts with their versions.

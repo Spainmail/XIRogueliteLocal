@@ -6,6 +6,7 @@ require('common');
 
 local camera    = require('camera');
 local imgui     = require('imgui');
+local skin      = require('skin');
 
 local marker = {
     font    = nil,
@@ -21,8 +22,7 @@ local above_enemy   = 2.5;  -- In yalms
 local jump          = 20;   -- In yalms. Farther away it is another enemy.
 local margin        = 0.07; -- Of the screen
 
-local light = { 1.00, 0.42, 0.36, 1.00 }; -- The side of the arrow in the light
-local shade = { 0.74, 0.06, 0.08, 1.00 }; -- And the other one
+local red   = { light = { 1.00, 0.74, 0.68, 1 }, shade = { 0.72, 0.04, 0.06, 1 }, rim = { 0.96, 0.34, 0.28, 1 }, dark = { 0.16, 0.02, 0.04, 0.9 } };
 local dark  = { 0.16, 0.02, 0.04, 0.90 };
 local white = { 1.00, 0.93, 0.90, 1.00 };
 
@@ -108,12 +108,7 @@ function marker.render(now)
             y * display.y + math.sin(angle) * along + math.cos(angle) * across,
         };
     end
-    local half, notch = size * 0.62, size * 0.72; -- The back of the arrow is cut in
-    for side = -1, 1, 2 do
-        list:AddTriangleFilled(corner(5, 0), corner(-size - 4, side * (half + 4)), corner(-notch - 4, 0), imgui.GetColorU32(dark));
-    end
-    list:AddTriangleFilled(corner(0, 0), corner(-size, half), corner(-notch, 0), imgui.GetColorU32(light));
-    list:AddTriangleFilled(corner(0, 0), corner(-size, -half), corner(-notch, 0), imgui.GetColorU32(shade));
+    skin.draw_arrow(list, x * display.x, y * display.y, angle, size, red);
 
     -- The distance is behind the arrow, seen from its point. Ashita calls the height Z.
     local distance  = math.sqrt((shown[1] - position.X) ^ 2 + (shown[3] - position.Y) ^ 2);

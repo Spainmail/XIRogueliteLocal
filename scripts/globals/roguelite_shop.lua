@@ -264,6 +264,8 @@ local function changeFound(player, run, entry, changes)
         entry[key] = value
     end
 
+    xi.roguelite.allowGear(player, entry.item)
+
     -- The player gets it with the next tick. The game could mix it up with the old one, which had the same place in the bag.
     entry.waits  = nil
     entry.rated  = {}

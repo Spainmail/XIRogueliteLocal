@@ -93,6 +93,12 @@ void GP_CLI_COMMAND_EQUIP_SET::process(MapSession* PSession, CCharEntity* PChar)
         return;
     }
 
+    const auto* PItem = PChar->getStorage(static_cast<xi::Container>(this->Category))->GetItem(this->PropertyItemIndex);
+    if (PItem && luautils::callGlobal<bool>("xi.roguelite.refuseGear", PChar, PItem->getID()))
+    {
+        return;
+    }
+
     const auto* PBefore = PChar->getEquip(static_cast<SLOTTYPE>(this->EquipKind));
     charutils::EquipItem(PChar, this->PropertyItemIndex, this->EquipKind, static_cast<xi::Container>(this->Category));
     if (PChar->getEquip(static_cast<SLOTTYPE>(this->EquipKind)) != PBefore)

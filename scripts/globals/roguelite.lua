@@ -339,6 +339,7 @@ end
 xi.roguelite.findGear = function(player, run, entry)
     entry.visit = run.visit
     table.insert(run.found, entry)
+    xi.roguelite.allowGear(player, entry.item)
 
     -- The game only shows a name in green in its own messages
     player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, entry.item)
@@ -2242,6 +2243,7 @@ xi.roguelite.start = function(player, companions)
         gearChests  = {},
         keptHealth  = {}, -- By the id of a member, as they left the last room
         found       = {}, -- Gear for the whole party, see roguelite_gear.lua
+        ownGear     = xi.roguelite.listOwnGear(player),
         worn        = {}, -- Which of it they wear, by character id and slot
         ticks       = 0,
         firstRun    = player:getRogueliteMerits() == nil,

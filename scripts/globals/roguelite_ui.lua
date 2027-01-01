@@ -164,7 +164,11 @@ end
 local function describeBag(add, run, player)
     for index = 1, player:getContainerSize(xi.inv.INVENTORY) do
         local item = player:getStorageItem(xi.inv.INVENTORY, index, 255)
-        if item and player:canEquipItem(item:getID(), true) then
+        if
+            item and
+            player:canEquipItem(item:getID(), true) and
+            xi.roguelite.mayEquip(player, item:getID())
+        then
             add('bag', index, item:getID(), findFound(run, item), item:getReqLvl())
         end
     end

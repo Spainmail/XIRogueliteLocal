@@ -557,6 +557,40 @@ local function shareObjectiveExp(player, mob)
     mob:setMobMod(xi.mobMod.EXP_BONUS, math.floor((100 + mob:getMobMod(xi.mobMod.EXP_BONUS)) * ratio + 0.5) - 100)
 end
 
+-- The main objective of an open area, or a side objective
+local function makeNotorious(player, run, room, enemy, id, spot)
+    local isMain = id == group.MAIN
+    local name   = enemy.name or getDisplayName(enemy.template)
+    local mob    = spawnEnemy(player,
+    {
+        zone     = enemy.zone,
+        template = enemy.template,
+        name     = enemy.name,
+        spot     = spot,
+        levels   = isMain and { room.mainLevel, room.mainLevel } or room.sideLevels,
+        group    = id,
+    })
+
+    if not mob then
+        return
+    end
+
+    mob:setMaxHP(isMain and room.mainHP or room.sideHP)
+    mob:setHP(mob:getMaxHP())
+    shareObjectiveExp(player, mob)
+
+    local objective = { text = string.format('Defeat %s', name) }
+    if isMain then
+        mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
+    else
+        objective.reward = function(playerArg)
+            xi.roguelite.dropCofferKey(playerArg, run, id, name)
+        end
+    end
+
+    return objective
+end
+
 local spawnRoom =
 {
     [xi.roguelite.roomType.SMALL] = function(player, run, plan)
@@ -589,7 +623,6 @@ local spawnRoom =
         local area      = plan.area
         local spots     = getFarPlaces(plan, area.spots)
         local notorious = { unpack(area.notorious[room.notorious]) }
-
         local kinds     = xi.roguelite.planSides()
 
         for i = 0, sideObjectives do
@@ -598,34 +631,8 @@ local spawnRoom =
             local spot      = isMain and plan.objective or table.remove(spots)
             local make      = not isMain and xi.roguelite.sideMakers[kinds[i]]
             local objective = make and make(player, run, plan, id, spot)
-            local enemy     = not objective and table.remove(notorious, math.randomInt(1, #notorious))
-
-            local mob = enemy and spawnEnemy(player,
-            {
-                zone     = enemy.zone,
-                template = enemy.template,
-                name     = enemy.name,
-                spot     = spot,
-                levels   = isMain and { room.mainLevel, room.mainLevel } or room.sideLevels,
-                group    = id,
-            })
-
-            if mob then
-                local name = enemy.name or getDisplayName(enemy.template)
-                objective  = { text = string.format('Defeat %s', name) }
-                if not isMain then
-                    objective.reward = function(playerArg)
-                        xi.roguelite.dropCofferKey(playerArg, run, id, name)
-                    end
-                end
-
-                mob:setMaxHP(isMain and room.mainHP or room.sideHP)
-                mob:setHP(mob:getMaxHP())
-
-                shareObjectiveExp(player, mob)
-                if isMain then
-                    mob:setMobMod(xi.mobMod.BASE_DAMAGE_MULTIPLIER, room.mainDamage)
-                end
+            if not objective then
+                objective = makeNotorious(player, run, room, table.remove(notorious, math.randomInt(1, #notorious)), id, spot)
             end
 
             if objective then

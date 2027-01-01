@@ -46,7 +46,10 @@ describe('Roguelite side objective', function()
     local function getNpcs(name)
         local npcs = {}
         for _, npc in pairs(player:getZone():getNPCs()) do
-            if npc:getName() == string.format('DE_%s', name) and npc:getStatus() ~= xi.status.DISAPPEAR then
+            if
+                npc:getName() == string.format('DE_%s', name) and
+                npc:getStatus() ~= xi.status.DISAPPEAR
+            then
                 table.insert(npcs, npc)
             end
         end

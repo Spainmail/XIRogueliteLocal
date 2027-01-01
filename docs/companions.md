@@ -82,9 +82,15 @@ Each companion has a role from its job. `!order (name) role` gives it another on
 | `ws (name or id)` | Only uses this one, as long as the weapon has it |
 | `ws now` | Uses one at once, also while holding. Needs 1000 TP |
 | `2hr` | Uses the two-hour ability. Companions never do so by themselves |
-| `stay`, `follow` | Waits where it is, also in a fight, or comes along again |
+| `chain open (name)`, `chain close (name)` | Opens skillchains for that party member, or closes theirs |
+| `chain off` | Uses weapon skills without a partner |
 
-`!order` alone tells what everyone does. Orders last until they are changed, also after a zone change, except for `stay`.
+`!order` alone tells what everyone does. Orders last until they are changed, also after a zone change.
+An opener waits until the partner has 1000 TP, or until its own TP is full, and then uses the weapon skill that gives the best skillchain
+with what the partner has. A closer waits for the partner's weapon skill, at any TP. With a weapon skill chosen by `ws`
+they only use that one. The others don't use a weapon skill in between. Between two companions, one gets the other part by
+itself. While the partner is down or fights something else, they act as without one.
+
 Summoners also use the strongest pact of their avatar while Astral Flow is up.
 
 ## Going into a fight
@@ -103,6 +109,15 @@ is added to the first swing. A first swing takes 3 seconds, as on retail.
   Dark Arts for black mages and dark knights. Pets and blue magic are only for main jobs.
 - Aggressive enemies leave companions alone, until an enemy has them on its hate list. From then on other
   enemies nearby can notice them too, by the rules that apply to the player. Enemies in a run don't link by family.
+
+## Dancers
+
+Dancers choose their dances one after another: first those with the main job, you included, and then the support dancers.
+
+- Only one of them dances a samba. An enemy only keeps the samba of whoever hit it last, so a second one would be
+  wasted TP. The others take over if nobody has started one after about 14 seconds.
+- They use a waltz if nobody before them has helped within about 2 seconds, or at once below 25% HP.
+- Each uses another step: Quickstep, Box Step (from 30) or Stutter Step (from 40).
 
 ## Rangers
 

@@ -351,6 +351,54 @@ describe('Companion jobs', function()
         end), 'no Utsusemi')
     end)
 
+    describe('with two dancers', function()
+        local dancer
+        local support
+        local theirs
+        local mine
+
+        before_each(function()
+            support = call(xi.job.SAM, 60, nil, 'Mira')
+            support:changesJob(xi.job.DNC)
+            support:setsLevel(30)
+            dancer = call(xi.job.DNC, 60, nil, 'Nora')
+            mine   = listen(support, 'ABILITY_USE')
+            theirs = listen(dancer, 'ABILITY_USE')
+        end)
+
+        it('leaves samba to the main job, and uses another step', function()
+            fight(40, function()
+                support:setTP(900)
+                dancer:setTP(900)
+                return theirs[xi.jobAbility.QUICKSTEP] and mine[xi.jobAbility.BOX_STEP]
+            end)
+
+            assert(theirs[xi.jobAbility.DRAIN_SAMBA_II], 'the main dancer has no samba')
+            assert(not mine[xi.jobAbility.DRAIN_SAMBA], 'two sambas')
+            assert(theirs[xi.jobAbility.QUICKSTEP] and mine[xi.jobAbility.BOX_STEP], 'not two different steps')
+        end)
+
+        it('leaves waltzes to the main job', function()
+            fight(5)
+            dancer:setTP(900)
+            support:setTP(900)
+            player:setHP(player:getMaxHP() * 0.45)
+            wait(8)
+            assert(theirs[xi.jobAbility.CURING_WALTZ_III], 'the main dancer did not help')
+            assert(not mine[xi.jobAbility.CURING_WALTZ] and not mine[xi.jobAbility.CURING_WALTZ_II], 'both helped')
+        end)
+
+        it('takes over when the main job can\'t', function()
+            fight(40, function()
+                support:setTP(900)
+                dancer:setTP(0)
+                return mine[xi.jobAbility.DRAIN_SAMBA]
+            end)
+
+            assert(mine[xi.jobAbility.DRAIN_SAMBA], 'nobody dances')
+        end)
+    end)
+
     it('never gives up its life with Mijin Gakure', function()
         local member = call(xi.job.NIN, 50, { { xi.slot.MAIN, xi.item.KUNAI } })
         local used   = listen(member, 'ABILITY_USE')

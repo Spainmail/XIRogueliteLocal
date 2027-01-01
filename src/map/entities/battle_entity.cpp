@@ -3250,6 +3250,10 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
     {
         hitCount = 2;
     }
+    else if (isChar && xirand::GetRandomNumber(100) < static_cast<int32>(GetLocalVar("[Run]Volley"))) // A boon of roguelite runs
+    {
+        hitCount = 2;
+    }
 
     // Third Eye can anticipate ranged attacks. Mob ranged skills check this in mobskills.lua,
     // but entities using this auto ranged attack (players, trusts, Fomors, etc.) need it checked here.

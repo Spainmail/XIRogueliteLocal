@@ -347,7 +347,7 @@ auto CCompanionController::idleTick(const timer::time_point tick) -> Task<void>
     }
 
     const auto* PFollowTarget = followTarget();
-    if (const auto apart = distance(POwner->loc.p, PFollowTarget->loc.p); !m_stays && apart > kFollowRange)
+    if (const auto apart = distance(POwner->loc.p, PFollowTarget->loc.p); apart > kFollowRange)
     {
         standUp();
         matchSpeed(apart);
@@ -437,14 +437,8 @@ auto CCompanionController::raiseTick(const timer::time_point tick) -> Task<bool>
                                                          return distance(POwner->loc.p, PMember->loc.p);
                                                      });
 
-    const bool tooFar = distance(POwner->loc.p, PNearest->loc.p) > kCastingRange;
-    if (tooFar && m_stays)
-    {
-        co_return false;
-    }
-
     standUp();
-    if (tooFar)
+    if (distance(POwner->loc.p, PNearest->loc.p) > kCastingRange)
     {
         moveInRange(PNearest, kCastingRange - 1.0f, tick);
         co_return true;
@@ -607,13 +601,6 @@ void CCompanionController::positionForCombat(const CBattleEntity* PTarget, const
     auto* PathFind = POwner->PAI->PathFind.get();
     if (!POwner->PAI->CanFollowPath() || POwner->GetSpeed() == 0)
     {
-        return;
-    }
-
-    if (m_stays)
-    {
-        PathFind->Clear();
-        PathFind->LookAt(PTarget->loc.p);
         return;
     }
 
@@ -1021,11 +1008,6 @@ void CCompanionController::SetPlace(const Place place, const uint32 memberId)
 void CCompanionController::SetGuards(const bool guards)
 {
     m_guards = guards;
-}
-
-void CCompanionController::SetStays(const bool stays)
-{
-    m_stays = stays;
 }
 
 void CCompanionController::Replan()

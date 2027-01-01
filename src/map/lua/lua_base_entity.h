@@ -661,6 +661,7 @@ public:
     auto hasRaiseTractorMenu() -> bool;
     void sendRaise(uint8 raiseLevel);
     void sendReraise(uint8 raiseLevel);
+    void acceptRaise();
     void sendTractor(float xPos, float yPos, float zPos, uint8 rotation);
     void allowSendRaisePrompt();
 
@@ -840,7 +841,7 @@ public:
     void setCompanionDistance(float combatDistance, const sol::optional<float>& tolerance) const;
     void setCompanionPlace(uint8 place, const sol::optional<uint32>& memberId) const;
     void setCompanionGuards(bool guards) const;
-    void setCompanionStays(bool stays) const;
+    void setCompanionSkillchain(uint8 chainRole, const sol::optional<uint32>& partnerId) const;
     void setCompanionWeaponSkill(uint32 skillId) const;
     void useCompanionWeaponSkill() const;
     void replanCompanion() const;

@@ -37,6 +37,7 @@ local default_settings = T{
     scale       = window.default_scale,
     x           = 20,
     y           = 160,
+    orders      = { open = false, small = false }, -- And x and y, once it was somewhere
 };
 
 local roguelite = T{
@@ -108,6 +109,9 @@ local function apply_settings(s)
     end
     window.scale = roguelite.settings.scale or window.default_scale;
     window.restore(roguelite.settings.minimized, roguelite.settings.x, roguelite.settings.y);
+
+    local orders = roguelite.settings.orders or {};
+    window.restore_orders(orders.open == true, orders.small == true, orders.x, orders.y);
 end
 settings.register('settings', 'settings_update', apply_settings);
 
@@ -315,6 +319,9 @@ ashita.events.register('d3d_present', 'present_cb', function ()
         roguelite.settings.minimized    = window.minimized;
         roguelite.settings.x            = window.position[1];
         roguelite.settings.y            = window.position[2];
+
+        local corner                    = window.orders_corner or {};
+        roguelite.settings.orders       = { open = window.orders, small = window.orders_small, x = corner[1], y = corner[2] };
         settings.save();
     end
     freezes.end_frame(os.clock());

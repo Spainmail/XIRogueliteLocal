@@ -308,6 +308,64 @@ end
 ---@param itemId integer
 ---@param isAugmented boolean
 ---@return CItem?
+-- From the bag and from everything that can be carried into it
+local bags =
+{
+    xi.inv.INVENTORY, xi.inv.MOG_SATCHEL, xi.inv.MOG_SACK, xi.inv.MOG_CASE,
+    xi.inv.WARDROBE, xi.inv.WARDROBE_2, xi.inv.WARDROBE_3, xi.inv.WARDROBE_4,
+    xi.inv.WARDROBE_5, xi.inv.WARDROBE_6, xi.inv.WARDROBE_7, xi.inv.WARDROBE_8,
+}
+
+-- The equipment that the player has before a run. It stays off until the run is over.
+---@param player CBaseEntity
+---@return table<integer, boolean> By item id
+xi.roguelite.listOwnGear = function(player)
+    local own = {}
+    for _, bag in ipairs(bags) do
+        for index = 1, player:getContainerSize(bag) do
+            local item = player:getStorageItem(bag, index, 255)
+            if item and item:isType(xi.itemType.ARMOR + xi.itemType.WEAPON) then
+                own[item:getID()] = true
+            end
+        end
+    end
+
+    return own
+end
+
+-- The run gives something that they may have had before
+---@param member CBaseEntity
+---@param itemId integer
+xi.roguelite.allowGear = function(member, itemId)
+    local run = xi.roguelite.runs[member:getID()]
+    if run then
+        run.ownGear[itemId] = nil
+    end
+end
+
+---@param player CBaseEntity
+---@param itemId integer
+---@return boolean
+xi.roguelite.mayEquip = function(player, itemId)
+    local run = xi.roguelite.runs[player:getID()]
+
+    return not run or not run.ownGear[itemId]
+end
+
+-- The server asks before the player puts something on
+---@param player CBaseEntity
+---@param itemId integer
+---@return boolean refused
+xi.roguelite.refuseGear = function(player, itemId)
+    if xi.roguelite.mayEquip(player, itemId) then
+        return false
+    end
+
+    player:printToPlayer(string.format('%s is from before this run. You can wear it again after the run.', xi.roguelite.getItemName(itemId)), xi.msg.channel.SYSTEM_3)
+
+    return true
+end
+
 local function findCopy(member, itemId, isAugmented)
     for _, item in ipairs(member:findItems(itemId, xi.inv.INVENTORY)) do
         if (item:getAugment(0)[1] > 0) == isAugmented then
@@ -383,6 +441,7 @@ xi.roguelite.giveKit = function(member, rank)
     local copies       = {} -- Two of the same weapon
     for i, piece in ipairs(xi.roguelite.getKit(member:getRace(), member:getMainJob(), hasDualWield, rank)) do
         copies[piece.item] = (copies[piece.item] or 0) + 1
+        xi.roguelite.allowGear(member, piece.item)
 
         local exdata = nil
         local own    = piece.isAugmented and findCopy(member, piece.item, false)

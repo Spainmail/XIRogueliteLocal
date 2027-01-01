@@ -220,8 +220,26 @@ whole party until the run is over, and copies stack. `!run` lists what the party
 each cleared room, a 15% chance of one more for each bonus objective of an open area, and one before the first room
 with the early chest upgrade. Chests don't stay when the player leaves the room.
 
-Not built yet: the choice of gil in place of an upgrade, Haggler, and the legendary upgrades Second Wind,
-Endless Chain, Mana Echo, Close Ranks, Bloodlust, Volley and Free Casting.
+These need more than a modifier (`scripts/globals/roguelite_boons.lua`, numbers in `roguelite_chests.lua`). Further copies
+of the legendary ones add less than the first:
+
+| Boon | First copy | Each further copy |
+|---|---|---|
+| Haggler | Prices of the shops -10%. Sold gear pays the same | -10%, down to half |
+| Second Wind | The first member to fall in each room gets up within a second with half HP, without weakness | One more member |
+| Endless Chain | Every skillchain gives everyone 300 TP | 100 more |
+| Mana Echo | A magic burst gives back half of the spell's MP, and its recast is 25% shorter | The same again, twice in all |
+| Close Ranks | Damage taken -3% for each enemy that fights the party, 15% at most | 1% more, and 5% more at most |
+| Bloodlust | Attack, Ranged Attack and Magic Attack +3% for each enemy defeated in the room, 15% at most | 1% more, and 5% more at most |
+| Volley | A ranged attack has a 20% chance to fire twice. Only for a party with a RNG, COR or NIN | 10% more |
+| Economizer | Spells cost no MP in the first 30 seconds of each fight, from the first enemy that fights back | 10 seconds more |
+
+None of these are in the original game like this. The name Economizer is from Final Fantasy VI.
+
+## Gear from before a run
+
+Equipment that the player had before a run stays in the bag, and can't be put on until the run is over. The server refuses it
+(`xi.roguelite.refuseGear`), and the run window doesn't list it. Gear of the same kind that the run gives is fine.
 
 ## Purchased upgrades
 
@@ -391,8 +409,11 @@ All commands of the add-on begin with `/rlxi`, and `/roguelite` works too.
 Boons are shown as the icons that the game has for effects (`icon` in `xi.roguelite.chestUpgrades`), with the name and the
 effect behind the mouse. `/rlxi size 75` sets how big all windows are, from 50 to 150 percent. It is kept.
 
-"Party Orders" opens a window with the orders of each companion (`!order`, see [companions](companions.md)). The two-hour
-ability takes two clicks. The server says when it is ready again, and the window counts down.
+"Party Orders" opens a window with a line for the orders of each companion (`!order`, see [companions](companions.md)):
+role, weapon skill, and whether they open or close skillchains for someone in the party. "Auto (Tank)" is the role that
+auto gives them now. A click on the icon of the two-hour ability uses it. The server says when it is ready again, and the
+window counts down. The button in its corner makes the window small, with only the names and two-hour abilities. Its
+size and place are kept.
 
 The window for gear has buttons that give the food of the player to a companion (`!run feed`).
 

@@ -261,6 +261,7 @@ local countVar = '[Run]Given'
 ---@param itemId integer
 ---@return boolean hasIt
 xi.roguelite.giveAccessory = function(member, itemId)
+    xi.roguelite.allowGear(member, itemId)
     if member:hasItem(itemId, xi.inv.INVENTORY) then
         return true
     end

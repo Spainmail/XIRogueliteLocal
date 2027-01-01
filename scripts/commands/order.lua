@@ -17,11 +17,12 @@ local usage =
     '!order (name or all) role (auto, tank, offtank, fighter, shooter, healer or caster)',
     '!order (name or all) ws (auto, hold, now, or the name of a weapon skill)',
     '!order (name or all) 2hr: uses the two-hour ability',
-    '!order (name or all) stay: waits here until told to follow, or until the next zone',
-    '!order (name or all) follow',
+    '!order (name) chain open (name): opens skillchains for that party member',
+    '!order (name) chain close (name): closes their skillchains',
+    '!order (name) chain off',
 }
 
-local needsValue = set{ 'role', 'ws' }
+local needsValue = set{ 'role', 'ws', 'chain' }
 
 commandObj.onTrigger = function(player, input)
     local members = xi.companion.orders.listMembers(player)
@@ -40,7 +41,8 @@ commandObj.onTrigger = function(player, input)
                 end
             end
 
-            player:printToPlayer(string.format('%s: %s (role %s), weapon skills %s%s', member:getName(), state.doing, state.role, skill, state.stay and ', stays' or ''), xi.msg.channel.SYSTEM_3)
+            local chain = state.chain and string.format(', %ss skillchains for %s', state.chain.mode, state.chain.partner) or ''
+            player:printToPlayer(string.format('%s: %s (role %s), weapon skills %s%s', member:getName(), state.doing, state.role, skill, chain), xi.msg.channel.SYSTEM_3)
         end
 
         return

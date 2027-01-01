@@ -14,6 +14,7 @@ require('scripts/globals/roguelite_chests')
 require('scripts/globals/roguelite_shop')
 require('scripts/globals/roguelite_ui')
 require('scripts/globals/roguelite_bonus')
+require('scripts/globals/roguelite_boons')
 -----------------------------------
 xi = xi or {}
 xi.roguelite = xi.roguelite or {}
@@ -339,6 +340,7 @@ end
 xi.roguelite.findGear = function(player, run, entry)
     entry.visit = run.visit
     table.insert(run.found, entry)
+    xi.roguelite.allowGear(player, entry.item)
 
     -- The game only shows a name in green in its own messages
     player:messageSpecial(zones[player:getZoneID()].text.ITEM_OBTAINED, entry.item)
@@ -425,7 +427,8 @@ local function spawnEnemy(player, enemy)
             return
         end
 
-        run.kills = run.kills + 1
+        run.kills     = run.kills + 1
+        run.roomKills = run.roomKills + 1
         payPoints(owner, run, xi.roguelite.pointsPerKill)
         owner:printToPlayer(string.format('You obtain %d gil.', xi.roguelite.earnEnemyGil(owner, run)), xi.msg.channel.SYSTEM_3)
         if enemy.canDrop and math.randomInt(1, 100) <= xi.roguelite.gil.foodChance then
@@ -461,13 +464,15 @@ local function spawnEnemy(player, enemy)
         local run = xi.roguelite.runs[playerId]
         if run then
             xi.roguelite.checkFinish(run, target)
+            xi.roguelite.rewardSkillchain(GetPlayerByID(playerId), run)
         end
     end)
 
-    mob:addListener('MAGIC_TAKE', 'ROGUELITE_MAGIC', function(target, caster, spell)
+    mob:addListener('MAGIC_TAKE', 'ROGUELITE_MAGIC', function(target, caster, spell, action)
         local run = xi.roguelite.runs[playerId]
         if run then
             xi.roguelite.checkSpell(run, target, caster, spell)
+            xi.roguelite.rewardMagicBurst(run, target, caster, spell, action)
         end
     end)
 
@@ -1222,6 +1227,7 @@ local function prepareMember(member, run)
 
     -- A new entity has no bonuses yet. The kit depends on Dual Wield.
     run.jobBonuses[member:getID()] = nil
+    run.boonMods[member:getID()]   = nil
     xi.roguelite.updateJobBonuses(member, run)
 
     if not run.kits[member:getID()] then
@@ -1437,16 +1443,23 @@ local function rollRarity(odds)
 end
 
 -- Different upgrades that the party has a use for
-local function rollChest(player, run, odds)
-    local hasMP = false
+---@param player CBaseEntity
+---@param run table
+---@param odds table From xi.roguelite.chestOdds
+---@return table[]
+xi.roguelite.rollChest = function(player, run, odds)
+    local hasMP      = false
+    local hasShooter = false
     for _, member in ipairs(getMembers(player)) do
-        hasMP = hasMP or member:getMaxMP() > 0
+        hasMP      = hasMP or member:getMaxMP() > 0
+        hasShooter = hasShooter or utils.contains(member:getMainJob(), xi.roguelite.shooterJobs)
     end
 
     local pools = { {}, {}, {} }
     for _, upgrade in ipairs(xi.roguelite.chestUpgrades) do
         if
             (hasMP or not upgrade.needsMP) and
+            (hasShooter or not upgrade.needsShooter) and
             (run.copies[upgrade.id] or 0) < (upgrade.most or math.huge)
         then
             table.insert(pools[upgrade.rarity], upgrade)
@@ -1489,6 +1502,7 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
         return true
     end
 
+    local text             = xi.roguelite.describeUpgrade(run, upgrade)
     run.copies[upgrade.id] = (run.copies[upgrade.id] or 0) + 1
 
     for _, member in ipairs(getMembers(player)) do
@@ -1498,7 +1512,7 @@ xi.roguelite.takeUpgrade = function(player, chest, upgrade)
         end
     end
 
-    player:printToPlayer(string.format('Your party gains %s: %s.', upgrade.name, upgrade.text), xi.msg.channel.SYSTEM_3)
+    player:printToPlayer(string.format('Your party gains %s: %s.', upgrade.name, text), xi.msg.channel.SYSTEM_3)
 
     return true
 end
@@ -1564,7 +1578,7 @@ xi.roguelite.openChest = function(player, chest)
     }
 
     for _, upgrade in ipairs(xi.roguelite.getOptions(run, chest)) do
-        player:printToPlayer(string.format('%s: %s.', upgrade.name, upgrade.text), xi.msg.channel.SYSTEM_3)
+        player:printToPlayer(string.format('%s: %s.', upgrade.name, xi.roguelite.describeUpgrade(run, upgrade)), xi.msg.channel.SYSTEM_3)
         table.insert(options,
         {
             upgrade.name,
@@ -1586,7 +1600,7 @@ local function placeChest(player, run, odds, spot, isSecret)
         visit    = run.visit,
         taken    = false,
         odds     = odds,
-        options  = rollChest(player, run, odds),
+        options  = xi.roguelite.rollChest(player, run, odds),
         isSecret = isSecret,
     }
 
@@ -1633,7 +1647,7 @@ local function addOption(player, run, chest)
 
     -- All of a roll can already be in the chest
     for _ = 1, 20 do
-        for _, upgrade in ipairs(rollChest(player, run, chest.odds)) do
+        for _, upgrade in ipairs(xi.roguelite.rollChest(player, run, chest.odds)) do
             if not utils.contains(upgrade, chest.options) then
                 table.insert(chest.options, upgrade)
                 return
@@ -1772,7 +1786,9 @@ end
 local function startRoom(player, run)
     local plan = run.plans[run.room]
 
-    run.state = state.FIGHT
+    run.state       = state.FIGHT
+    run.roomKills   = 0
+    run.secondWinds = 0
     run.clock =
     {
         visit   = run.visit,
@@ -2156,6 +2172,7 @@ local function tick(player, visit)
     end
 
     xi.roguelite.updateBonus(player, run, left)
+    xi.roguelite.updateBoons(player, run, left)
 
     run.ticks = run.ticks + 1
     if run.copies.renewal and run.ticks % renewalTicks == 0 then
@@ -2238,10 +2255,14 @@ xi.roguelite.start = function(player, companions)
         copies      = {}, -- Of the upgrades from chests, by id
         chests      = {},
         gilPart     = 0, -- Less than one gil, see roguelite_shop.lua
+        boonMods    = {}, -- What they give each member right now, by character id
+        roomKills   = 0,
+        secondWinds = 0, -- Who got up by themselves in this room
         kits        = {}, -- Who has their starting gear, by character id
         gearChests  = {},
         keptHealth  = {}, -- By the id of a member, as they left the last room
         found       = {}, -- Gear for the whole party, see roguelite_gear.lua
+        ownGear     = xi.roguelite.listOwnGear(player),
         worn        = {}, -- Which of it they wear, by character id and slot
         ticks       = 0,
         firstRun    = player:getRogueliteMerits() == nil,

@@ -311,20 +311,88 @@ describe('Companion orders and roles', function()
         end), string.format('Eagle Eye Shot: %s, Searing Light: %s', used[xi.jobAbility.EAGLE_EYE_SHOT], used[xi.jobAbility.SEARING_LIGHT]))
     end)
 
-    it('stays where it is until told to follow', function()
-        local warrior = call('Mira', xi.job.WAR, 75)
-        wait(3)
-        order('all stay')
+    -- Both fight the same enemy. Returns what was used on it in the next seconds, in order.
+    local function listSkills(first, second)
+        local used = {}
+        for _, member in ipairs({ first, second }) do
+            member:addListener('WEAPONSKILL_USE', 'COMPANION_ORDERS', function(user, _, skill)
+                table.insert(used, { user = user:getID(), skill = skill:getID() })
+            end)
+        end
 
-        local start = warrior:getPos()
-        player:setPos(player:getXPos() + 12, player:getYPos(), player:getZPos())
-        wait(5)
-        assert(warrior:checkDistance(start) < 0.5, 'went along')
-        assert(xi.companion.orders.describe(warrior).stay)
+        return used
+    end
 
-        order('mira follow')
+    it('makes skillchains with another companion', function()
+        local opener = call('Mira', xi.job.WAR, 75, { { xi.slot.MAIN, xi.item.BRONZE_AXE } })
+        local closer = call('Nora', xi.job.WAR, 75, { { xi.slot.MAIN, xi.item.BRONZE_AXE } })
+        local used   = listSkills(opener, closer)
+
+        order('nora chain close mira')
+        assert(xi.companion.orders.describe(closer).chain.partner == 'Mira')
+        assert(xi.companion.orders.describe(opener).chain.mode == 'open', 'the other one did not get its part')
+
+        -- Only forms at least three seconds after the first one, and both can miss
+        assert(fight(player, 90, function()
+            opener:setTP(1200)
+            closer:setTP(3000)
+            local effect = mob:getStatusEffect(xi.effect.SKILLCHAIN)
+            return effect and effect:getTier() > 0
+        end), string.format('no skillchain with %d weapon skills', #used))
+
+        assert(used[1].user == opener:getID(), 'the closer went first')
+    end)
+
+    it('waits with the opening until the player has TP, and leaves the closing to the player', function()
+        local opener = call('Mira', xi.job.WAR, 75, { { xi.slot.MAIN, xi.item.BRONZE_AXE } })
+        local other  = call('Nora', xi.job.WAR, 75, { { xi.slot.MAIN, xi.item.BRONZE_AXE } })
+        local used   = listSkills(opener, other)
+
+        order(string.format('mira chain open %s', player:getName()))
+        order('nora ws hold')
+        fight(player, 3)
+        player:setTP(0)
+        opener:setTP(1600)
+        wait(4)
+        assert(#used == 0, 'did not wait')
+
+        player:setTP(1000)
         assert(wait(10, function()
-            return warrior:checkDistance(player) < 4
-        end), 'does not follow')
+            return #used == 1
+        end), 'did not open')
+
+        order('nora ws auto')
+        other:setTP(2000)
+        player:setTP(1000)
+        opener:setTP(1600)
+        wait(5)
+        assert(#used == 1, 'did not leave it to the player')
+
+        order('mira chain off')
+        assert(not xi.companion.orders.describe(opener).chain)
+        assert(wait(15, function()
+            return #used >= 3
+        end), 'stopped using them')
+    end)
+
+    it('only makes skillchains with others in the party', function()
+        local first  = call('Mira', xi.job.WAR, 75)
+        local second = call('Nora', xi.job.WAR, 75)
+        local third  = call('Otto', xi.job.WAR, 75)
+
+        order('mira chain open mira')
+        order('mira chain open nobody')
+        order('mira chain open')
+        assert(not xi.companion.orders.describe(first).chain)
+
+        -- The one without a partner any more is free again
+        order('mira chain open nora')
+        order('mira chain open otto')
+        assert(not xi.companion.orders.describe(second).chain)
+        assert(xi.companion.orders.describe(third).chain.mode == 'close')
+
+        -- Three who wait for each other
+        order('nora chain close otto')
+        assert(not xi.companion.orders.describe(second).chain)
     end)
 end)

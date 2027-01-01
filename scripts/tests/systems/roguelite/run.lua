@@ -2580,7 +2580,7 @@ describe('Roguelite run', function()
             assert(xi.roguelite.bosses[boss.number].name == boss.name, boss.name)
         end
 
-        assert(bosses.chosen == '' and #bosses == #xi.roguelite.bosses - 1 and not numbers['Shadow Lord'], string.format('%d bosses', #bosses))
+        assert(bosses.chosen == '' and #bosses == #xi.roguelite.bosses, string.format('%d bosses', #bosses))
 
         sendFromWindow('!run nextboss 99')
         sendFromWindow(string.format('!run nextboss %d', numbers.Apis))
@@ -2618,6 +2618,10 @@ describe('Roguelite run', function()
         assert(plans[first].boss == numbers.Zeid and plans[second].boss == numbers.Titan, 'not Zeid, or twice in a run')
         goTo(second)
         assert(plans[second].boss == numbers.Titan, 'chosen twice')
+
+        sendFromWindow(string.format('!run nextboss %d', numbers.Kirin))
+        goTo(#plans)
+        assert(plans[#plans].boss == numbers.Kirin and player:getZoneID() == xi.zone.THE_SHRINE_OF_RUAVITAU, 'not Kirin in his shrine')
     end)
 
     it('shows no old objectives in the window on the way, and the new ones without being asked', function()
@@ -2851,6 +2855,14 @@ describe('Roguelite run', function()
     it('shows big words for the boss at the end', function()
         local last = #xi.roguelite.rooms
         assert(xi.roguelite.rooms[last].type == xi.roguelite.roomType.BOSS, 'the last room has no boss')
+
+        -- The only one with a second form
+        for number, boss in ipairs(xi.roguelite.bosses) do
+            if boss.nextForm then
+                xi.roguelite.chooseNextBoss(player, number)
+            end
+        end
+
         goToRoom(last)
         sendFromWindow('!run ui 1')
         wait(2)

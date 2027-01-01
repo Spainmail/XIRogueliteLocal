@@ -8,7 +8,7 @@ about 30.
 | 1, 2, 4, 7 | Small room | Level 1 to 2, 3 to 5, 10 to 12, 18 to 20 | Four of the nine small zones |
 | 3, 6, 9 | Open area | Level 6 to 10, 14 to 18, 23 to 28 | La Theine Plateau, Valkurm Dunes and Eastern Adoulin |
 | 5, 8 | Mini-boss | Level 15, 23 | Two of five arenas |
-| 10 | Boss of the chapter | Level 31 | Throne Room |
+| 10 | Boss of the chapter | Level 31 | Where this boss is on retail |
 
 The small zones are Middle Delkfutt's Tower, Periqia, Leujaoam Sanctum, Nyzul Isle, Mamool Ja Training Grounds, Nashmau,
 Everbloom Hollow, Ghoyu's Reverie and Outer Ra'Kaznar. Each has three places to start and at least five for enemies. A run
@@ -173,9 +173,22 @@ Pets (`isPet`) don't have to be defeated. They leave with their master.
   [roguelite_upgrades.md](roguelite_upgrades.md#party). A master who defeats the party can come again in a later run.
 - `scripts/globals/roguelite_masters.lua` has everything but the fights.
 
+## Bosses of the chapter
+
+One of six waits in the last room, each in an arena of its own (`boss` in `xi.roguelite.areas`): the Shadow Lord in the
+Throne Room, Genbu, Suzaku, Seiryu and Byakko on their islands in Ru'Aun Gardens, and Kirin in the Shrine of Ru'Avitau.
+Those that a player hasn't met yet come first.
+
+- Nobody gets farther than 63 yalms from a god (`radius`), so the portals can't be reached. Whoever does is put back.
+- The spells of the gods are two tiers lower than on retail. They have their moves, except for breaths, which take a part of
+  a boss's HP, and Seiryu's Wind Wall. Like the Shadow Lord they wait 15 seconds after each move.
+- At around half of their HP, Genbu uses Invincible, Suzaku Chainspell, Seiryu Hundred Fists and Byakko Perfect Dodge.
+- Kirin comes without the other gods, and without Astral Flow.
+- In practice fights with six at level 30 and basic gear, all gods were won more often than the Shadow Lord. The numbers are not from retail.
+
 ## The Shadow Lord
 
-He waits in the Throne Room, and is the boss of the chapter. The numbers are not from retail, except where it says so.
+He waits in the Throne Room. The numbers are not from retail, except where it says so.
 
 - Below half of his HP he ignores either magic or weapons. He changes after losing 10% of his HP or after 30 seconds.
   On retail it is 1000 HP or five minutes, which a party without mages could not wait for.
